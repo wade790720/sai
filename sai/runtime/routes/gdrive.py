@@ -6,20 +6,10 @@ from typing import Any, cast
 
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-from sai.knowledge.taken_away import DELETED, drive_file, left_out, same_original
-from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, safe_scope_dir
+from sai.knowledge.taken_away import DELETED, left_out
+from sai.knowledge.workspace_store import WorkspaceKnowledgeError, safe_scope_dir
 from sai.runtime.routes._handler import Handler
-from sai.runtime.routes.collections import (
-    _PROMOTE_LOCK,
-    _promote,
-    _shelve_activated,
-    add_again,
-    archive_off,
-    still_wanted,
-)
-
-#: The Library reason of a source the person turned off on the Drive card; only these come back on a re-pick.
-OFF = "drive_deactivated"
+from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated, stays_off, still_wanted
 
 
 def _live(core: Any, sid: str) -> bool:
@@ -28,88 +18,36 @@ def _live(core: Any, sid: str) -> bool:
 
 
 def _state(core: Any, run_id: str, added: str | None = None) -> str:
-    """active, off (the person turned it off, or called its bytes Personal), deleted (the Owner deleted it in the
-    Library) or staged (an import that stopped before it was activated; the next start finishes it). `added` as in
-    `left_out`."""
-    sid = f"source.ingest.{run_id}"
-    library = getattr(core, "library", None)
-    row = library._current(sid) if library is not None else None
-    if row is not None and row.get("withdrawn"):
-        return "off" if row.get("reason") == OFF else "deleted"
-    if library is not None and sid in library.off_ids():
-        return "off"
-    if _live(core, sid):
-        return "active"
-    left = left_out(library, [sid], added=added).get(sid) if library is not None else None
-    return "staged" if left is None else "deleted" if left == DELETED else "off"
+    """active, off (the person turned the file off), personal (the person called its bytes Personal), deleted (the
+    Owner deleted it in the Library) or staged (an import that stopped before it was activated; the next start finishes
+    it). `added` as in `left_out`."""
+    sid, library = f"source.ingest.{run_id}", core.library
+    left = left_out(library, [sid]).get(sid)
+    if left or (library._current(sid) or {}).get("withdrawn"):
+        return left or DELETED
+    return "active" if _live(core, sid) else left_out(library, [sid], added=added).get(sid, "staged")
 
 
-def _drive_ids(core: Any, external_id: str) -> list[str]:
-    """Every source the Drive import of this file brought in, any version. A local copy of the same text is not one."""
-    library = core.library
-    ids = set(library._current_map()) | {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
-    return [sid for sid in sorted(ids) if external_id and drive_file(library._find_source(sid)) == external_id]
-
-
-def _activate(core: Any, run_id: str, external_id: str, added: str | None = None) -> bool:
-    """ADR-134 point 10: a Drive import is active on arrival, through the same promote path as a local import.
-    A re-pick brings back exactly what 停用 took out. A source the Owner deleted stays deleted, and bytes called
-    Personal stay out. A start that finishes the import passes `added` (`left_out`) and brings nothing back.
+def _activate(core: Any, run_id: str, added: str | None = None) -> bool:
+    """ADR-134 point 10: a Drive import is active on arrival, through the same promote path as a local import. A file
+    that is turned off stays off, its new version too. A start that finishes the import passes `added` (`left_out`).
     True when this call turned something on."""
     if not run_id or not core.staging_run_visible(run_id):
         return False
-    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     left = core.collections.kept_out(core.workspace_id, [run_id], added).get(run_id)
-    if left == PERSONAL or (left and added is not None):
+    if left in (PERSONAL, DELETED) or _state(core, run_id) != "staged" or stays_off(core, f"source.ingest.{run_id}"):
         return False
-    runs = []
-    was_off = _state(core, run_id) == "off"
-    if added is None:
-        add_again(core, f"source.ingest.{run_id}")
-        others = [sid.removeprefix("source.ingest.") for sid in _drive_ids(core, external_id)]
-        out = core.collections.kept_out(core.workspace_id, others)
-        for run in others:
-            sid = f"source.ingest.{run}"
-            if out.get(run) == PERSONAL:
-                continue
-            if core.library.restore(sid, withdrawn_for=OFF, reason="drive_reactivated") and not _live(core, sid):
-                runs.append(run)
-    if _state(core, run_id) == "staged":
-        runs.append(run_id)
-    if not runs:
-        return was_off and _state(core, run_id) == "active"
-    bundles = [(run, _promote(core, run, scope)) for run in runs]
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    bundles = [(run_id, _promote(core, run_id, scope))]
     with _PROMOTE_LOCK:
         bundles = still_wanted(core, bundles, added)
     _shelve_activated(core, *(bundle for _run, bundle in bundles))
     return bool(bundles)
 
 
-def _deactivate(core: Any, external_id: str) -> None:
-    """The person turns a Drive file off: each of its active versions leaves the Library, retrieval and the refine
-    queue. A version the Owner deleted keeps its delete, and the bytes stay on disk. The same file from the computer
-    goes off with it and stays in the Library, marked 已停用."""
-    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
-    for sid in same_original(core.library, _drive_ids(core, external_id)):
-        core.library.set_off([i for i in core.library.whole_document(sid) if not _is_drive(core, i)], True)
-    with _PROMOTE_LOCK:
-        for sid in _drive_ids(core, external_id):
-            if _live(core, sid) and core.library._visible(sid):
-                core.library.withdraw(sid, reason=OFF)
-                archive_promoted_bundle(
-                    sid.removeprefix("source.ingest."), destination_scope=scope, workspace_root=core.knowledge.root
-                )
-        core.knowledge.reload()
-    archive_off(core)
-
-
-def _is_drive(core: Any, sid: str) -> bool:
-    return bool(drive_file(core.library._find_source(sid)))
-
-
 def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], data: dict[str, Any]) -> None:
     """LIVING-002B (ADR-072): Google Drive connect / pick / import / disconnect.
-    An import is active on arrival; the person can turn it off (ADR-134 point 10)."""
+    An import is active on arrival (ADR-134 point 10)."""
     from sai.connectors.gdrive import DriveError
     from sai.knowledge.ingestion.pipeline import IngestionError
 
@@ -143,7 +81,7 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         elif method == "POST" and sub == "import":
             summary = h.srv._gdrive_adapter(core).import_file(str(data.get("file_id") or ""))
             run_id = str(summary.get("run_id") or "")
-            activated = _activate(core, run_id, str(summary.get("file_id") or ""))
+            activated = _activate(core, run_id)
             state = _state(core, run_id) if run_id else "staged"
             h._json(
                 200,
@@ -152,15 +90,6 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
                     "import": {**summary, "state": state, "active": state == "active", "activated": activated},
                 },
             )
-        elif method == "POST" and sub == "deactivate":
-            run_id = str(data.get("run_id") or "")
-            record = next((r for r in h.srv._gdrive_adapter(core).imports() if r.get("run_id") == run_id), None)
-            if not run_id or record is None:
-                h._json(404, {"ok": False, "error": "drive_import_not_found"})
-                return
-            _deactivate(core, str(record.get("external_id") or ""))
-            state = _state(core, run_id)
-            h._json(200, {"ok": True, "run_id": run_id, "state": state, "active": state == "active"})
         elif method == "DELETE" and sub == "connection":
             h._json(200, {"ok": True, **oauth.disconnect()})
         else:

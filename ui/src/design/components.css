@@ -468,6 +468,13 @@
   min-width: 0;
 }
 
+.sai-menu-hint {
+  display: block;
+  color: var(--v-t3);
+  font-size: var(--sai-fs-meta);
+  line-height: 1.5;
+}
+
 .sai-menu-check {
   flex: none;
   color: var(--color-primary);

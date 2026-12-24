@@ -65,6 +65,7 @@
   },
   "attachments": {
     "add": "新增檔案或相片",
+    "scope": "只用在這段對話，不會存進檔案庫。",
     "defaultPrompt": "幫我看看這份附件",
     "waitUpload": "等附件上傳完成",
     "listLabel": "{{count}} 個附件",

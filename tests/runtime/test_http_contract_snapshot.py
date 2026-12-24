@@ -224,7 +224,6 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("POST", "/v1/connectors/gdrive/connect", {}),
     ("POST", "/v1/connectors/gdrive/picker", {}),
     ("POST", "/v1/connectors/gdrive/import", {"file_id": ""}),
-    ("POST", "/v1/connectors/gdrive/deactivate", {"run_id": ""}),
     ("DELETE", "/v1/connectors/gdrive/connection", None),
     ("DELETE", f"/v1/library/refined/{REFINED_ID}", None),
     ("DELETE", "/v1/context/{context}", None),

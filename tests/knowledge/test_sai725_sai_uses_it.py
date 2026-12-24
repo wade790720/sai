@@ -197,7 +197,7 @@ def test_the_person_turns_a_source_off_and_on_again(server: Any) -> None:
 
     assert post(base, f"/v1/library/sources/{sid}/deactivate", {})[0] == 200
     add(base, {"定價.txt": NOTE.decode()})
-    assert found() and source(base, sid)["off"] is False
+    assert not found() and source(base, sid)["off"] is True
     assert post(base, "/v1/library/sources/source.ingest.nobody/deactivate", {})[0] == 404
 
 

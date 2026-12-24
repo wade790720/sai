@@ -11,6 +11,7 @@ from typing import Any
 from sai.cognition.universe import UniverseRef
 from sai.connectors.gdrive import DriveAdapter, DriveClient
 from sai.knowledge.ingestion.stored import OPEN
+from sai.knowledge.taken_away import OFF
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime.routes import collections, gdrive
 
@@ -50,8 +51,8 @@ def _activate(core: Any, collection_id: str) -> bool:
 def _activate_drive(core: Any, record: dict[str, Any]) -> None:
     run_id, added = str(record.get("run_id") or ""), str(record.get("staged_at") or "")
     state = gdrive._state(core, run_id, added) if run_id else ""
-    if state == "staged":
-        gdrive._activate(core, run_id, str(record.get("external_id") or ""), added)
+    if state in ("staged", OFF):
+        gdrive._activate(core, run_id, added)
     elif state == "active" and core.library._current(f"source.ingest.{run_id}") is None:
         # The import stopped between Knowledge and the Library.
         collections._shelve_activated(core, *(b for b in core.knowledge.list_bundles() if _brings(b, run_id)))

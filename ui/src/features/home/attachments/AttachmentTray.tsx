@@ -133,6 +133,7 @@ export function AttachmentTray({ api }: { api: AttachmentsApi }) {
     <div className="sai-att">
       <span className="sai-att__sr" aria-live="polite">{api.announcement}</span>
       <DeliveryBanner api={api} />
+      {api.chips.length > 0 && <p className="sai-att__scope">{t('attachments.scope')}</p>}
       {api.chips.length > 0 && (
         <ul className="sai-att__list" aria-label={t('attachments.listLabel', { count: api.chips.length })}>
           {api.chips.map((c) => (

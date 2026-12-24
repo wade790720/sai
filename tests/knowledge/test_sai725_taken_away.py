@@ -88,7 +88,7 @@ def take(server: Any, how: str, cid: str, sid: str) -> None:
         assert post(base, f"/v1/collections/{cid}/confirm", {"routes": {NAME: "personal"}})[0] == 200
     elif how == "withdrawn":
         for one in core.library.whole_document(sid):
-            core.library.withdraw(one, reason="drive_deactivated")
+            core.library.withdraw(one, reason="withdrawn")
 
 
 def start_again(core: Any) -> None:
@@ -323,33 +323,35 @@ def test_a_choice_on_the_drive_copy_holds_for_the_copy_from_the_computer(
     assert reachable(core) == set()
 
 
-def test_turning_a_drive_file_off_on_its_card_takes_its_copy_along_and_a_repick_brings_both_back(
+def test_turning_a_drive_file_off_takes_its_copy_along_and_only_the_source_page_brings_both_back(
     server: Any, drive: FakeDrive
 ) -> None:
     core, base = server
     mine = sid_of(add(base, {NAME: TEXT})[1][NAME])
     run = pick(base)["run_id"]
-    assert post(base, "/v1/connectors/gdrive/deactivate", {"run_id": run})[0] == 200
+    take(server, "off", "", f"source.ingest.{run}")
     start_again(core)
     assert reachable(core) == set() and source(base, mine)["off"] is True
-    assert pick(base)["active"] is True
+    assert pick(base)["state"] == "off" and reachable(core) == set()
+    assert post(base, f"/v1/knowledge/{run}/activate", {})[0] == 200
     assert reachable(core) == {mine, f"source.ingest.{run}"}
 
 
 @pytest.mark.parametrize("how", ["nothing", *CHOICES])
-def test_picking_a_drive_file_is_the_person_adding_it_again_unless_its_bytes_are_personal(
+def test_picking_a_drive_file_is_the_person_adding_it_again_unless_it_is_off_or_its_bytes_are_personal(
     server: Any, sent: Sent, drive: FakeDrive, how: str
 ) -> None:
     core, base = server
     cid, items = add(base, {NAME: TEXT})
     take(server, how, cid, sid_of(items[NAME]))
     got = pick(base)
-    assert got["active"] is (how != "personal")
-    assert (f"source.ingest.{got['run_id']}" in reachable(core)) is (how != "personal")
+    out = how in ("off", "personal")
+    assert got["active"] is not out
+    assert (f"source.ingest.{got['run_id']}" in reachable(core)) is not out
     start_again(core)
-    assert (f"source.ingest.{got['run_id']}" in reachable(core)) is (how != "personal")
-    if how == "personal":
-        assert _drive_states(base) == {got["run_id"]: "off"}
+    assert (f"source.ingest.{got['run_id']}" in reachable(core)) is not out
+    if out:
+        assert _drive_states(base) == {got["run_id"]: how}
 
 
 @pytest.mark.parametrize("how", CHOICES)
@@ -443,7 +445,7 @@ def test_a_drive_version_turned_off_before_the_stop_stays_off(
 ) -> None:
     core, base = server
     old = pick(base)["run_id"]
-    assert post(base, "/v1/connectors/gdrive/deactivate", {"run_id": old})[0] == 200
+    take(server, "off", "", f"source.ingest.{old}")
     drive.add(FILE, "text/plain", PLAIN.encode(), name=NAME)
     pick_and_stop(base, monkeypatch)
     start_again(core)
@@ -476,7 +478,7 @@ def test_the_organise_preview_does_not_count_a_source_that_is_off(server: Any) -
     assert shown["source_ids"] == [] and core.library_reorg.run_titles([sid_of(items[NAME])]) == []
 
 
-def test_one_old_copy_that_cannot_be_read_is_named_and_the_other_files_go_on(server: Any) -> None:
+def test_an_old_copy_that_is_off_and_cannot_be_read_does_not_stop_the_other_files(server: Any) -> None:
     core, base = server
     first, items = add(base, {NAME: TEXT})
     take(server, "off", first, sid_of(items[NAME]))
@@ -485,7 +487,7 @@ def test_one_old_copy_that_cannot_be_read_is_named_and_the_other_files_go_on(ser
     cid = _upload(base, {"0.txt": TEXT, "1.txt": PLAIN})
     status, body = post(base, f"/v1/collections/{cid}/inventory", {})
     done = by_path(body["collection"])
-    assert status == 200 and [one["path"] for one in body["activation_error"]["failed"]] == ["0.txt"]
+    assert status == 200 and "activation_error" not in body and done["0.txt"]["off"] is True
     assert (done["0.txt"].get("activated"), done["1.txt"].get("activated")) == (None, True)
     assert reachable(core) == {sid_of(done["1.txt"])}
 
@@ -633,7 +635,7 @@ def test_the_naming_request_leaves_out_what_was_taken_away_before_its_next_model
     assert [MARK in prompt for prompt in sent[:2]] == [True, False]
 
 
-def test_turning_a_drive_file_off_on_its_card_reaches_a_copy_that_is_locked(
+def test_turning_a_drive_file_off_reaches_a_copy_that_is_locked(
     server: Any, sent: Sent, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     core, base = server
@@ -643,20 +645,23 @@ def test_turning_a_drive_file_off_on_its_card_reaches_a_copy_that_is_locked(
     _forget(core)
     with monkeypatch.context() as held:
         _held_by_another_program(held, _path(core, first))
-        assert post(base, "/v1/connectors/gdrive/deactivate", {"run_id": run})[0] == 200
+        take(server, "off", "", f"source.ingest.{run}")
     start_again(core)
     drain(core)
     assert reachable(core) == set() and not any(MARK in prompt for prompt in sent)
 
 
-def test_a_press_that_fails_on_an_unreadable_old_copy_puts_nothing_in_use(server: Any) -> None:
+@pytest.mark.parametrize("broken", [min, max], ids=["first copy", "last copy"])
+def test_a_press_that_fails_on_an_unreadable_copy_puts_nothing_in_use(
+    server: Any, broken: Callable[[list[str]], str]
+) -> None:
     core, base = server
     first, items = add(base, {NAME: TEXT})
     take(server, "off", first, sid_of(items[NAME]))
-    staged = core.collections.staging_root / items[NAME]["run_id"] / "staged_bundle.yaml"
-    staged.write_text("{", encoding="utf-8")
     cid = _upload(base, {"0.txt": TEXT})
     run = by_path(post(base, f"/v1/collections/{cid}/inventory", {})[1]["collection"])["0.txt"]["run_id"]
+    staged = core.collections.staging_root / broken([items[NAME]["run_id"], run]) / "staged_bundle.yaml"
+    staged.write_text("{", encoding="utf-8")
     assert post(base, f"/v1/knowledge/{run}/activate", {})[0] == 400
     core.knowledge.reload()
     assert in_use(core) == set()

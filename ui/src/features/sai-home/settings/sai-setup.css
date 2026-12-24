@@ -159,22 +159,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.sn-set-drive {
-  list-style: none;
-  margin: var(--sai-space-6) 0 0;
-  padding: 0;
-}
-
-.sn-set-drive .sn-set-key {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-
-.sn-set-drive .sn-set-key__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .sn-set-row {
   display: flex;
   align-items: center;

@@ -170,6 +170,7 @@
 
 .v84r .limport-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-12);margin:var(--sai-space-12) 0 var(--sai-space-4)}
 .v84r .limport-bar .lnone{margin:0;font-size:var(--sai-fs-13)}
+.v84r .sai-empty .limport-bar{justify-content:center;margin:0}
 .v84r .limport [role="status"]:not(:empty){margin:var(--sai-space-8) 0 var(--sai-space-4);font-size:var(--sai-fs-14);color:var(--t2)}
 .v84r .limport [role="status"] p{margin:0 0 var(--sai-space-4)}
 .v84r .limport progress{display:block;width:240px;accent-color:var(--accent)}

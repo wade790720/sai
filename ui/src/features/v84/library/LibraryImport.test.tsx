@@ -32,8 +32,8 @@ function draw(routes: Collection['vision_routes'], items: Item[] = [LABEL]) {
     const collection: Collection = {
       id: 'col_1', name: '', status: 'INVENTORIED', file_count: rows.length, summary: null, vision_routes: routes, items: rows,
     }
-    const imp = { phase, done: 1, total: 1, failedUploads: [], activateFailures: [], collection, error: null, busyFile: null, inactive: false, retryActivation: vi.fn(),
-      start: vi.fn(), confirm: vi.fn(), activate: vi.fn(), readImages, close: vi.fn() } satisfies CollectionImport
+    const imp = { phase, done: 1, total: 1, failedUploads: [], activateFailures: [], collection, driveRows: [], error: null, busyFile: null, inactive: false, retryActivation: vi.fn(),
+      start: vi.fn(), startDrive: vi.fn(), confirm: vi.fn(), activate: vi.fn(), readImages, close: vi.fn() } satisfies CollectionImport
     return <ImportZone imp={imp}><ImportReport /></ImportZone>
   }
   host = document.createElement('div')
@@ -108,7 +108,7 @@ describe('reading the text of imported images', () => {
     expect([...el.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'slow.pdf 沒有讀完（vision_timeout）。在下面按「讀取圖片文字」再讀一次。',
       'render.pdf 沒有讀完（pdf_render_timeout）。在下面按「讀取圖片文字」再讀一次。',
-      'text.pdf 讀不出文字。請確認檔案沒有損壞，或另存成 PDF 或純文字檔再匯入。',
+      'text.pdf 讀不出文字，請確認檔案沒有損壞或加密，或另存成 PDF 或純文字檔再匯入。',
       'blank.pdf 掃描檔的每一頁都讀不到文字，所以沒有放進檔案庫。',
       'dense.pdf 這一頁字太多，超過讀取上限。這份掃描檔沒有放進檔案庫，再讀一次也一樣。',
       'dense.png 這張圖片字太多，超過讀取上限。它沒有放進檔案庫，再讀一次也一樣。',
@@ -116,4 +116,13 @@ describe('reading the text of imported images', () => {
     ])
     expect(el.querySelector('[data-testid="v85-lib-import-images"] p')?.textContent).toMatch(/^這批有 2 個圖片或掃描檔還沒讀。/)
   })
+})
+
+it('says that a new version of a turned-off file was saved and is still turned off', () => {
+  const page: Item = { path: 'page.md', folder: '', kind: 'md', status: 'STAGED', run_id: 'col_1-0001', revision_of: 'source.ingest.v1', off: true }
+  const { el } = draw([], [{ ...page, path: 'note.md', run_id: 'col_1-0000', revision_of: undefined, off: undefined }, page])
+  expect(el.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent).toBe('匯入完成：新增 1 份原件，更新 1 份原件，0 份已在檔案庫，0 份沒有匯入。')
+  const row = el.querySelector('li[data-outcome="off_revised"]')
+  expect(row?.textContent).toBe('page.md 新內容已經存好，但這份檔案目前是停用的。要再使用，請打開它，按「重新啟用」。 打開')
+  expect(row?.className).toBe('')
 })

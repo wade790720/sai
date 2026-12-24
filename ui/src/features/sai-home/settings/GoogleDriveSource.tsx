@@ -1,67 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  runtimeDriveConnect, runtimeDriveDeactivate, runtimeDriveDisconnect, runtimeDriveImport, runtimeDrivePicker, runtimeDriveStatus,
-  type DrivePickerSession, type DriveStatus,
-} from '../../../lib/runtimeApi'
+import { runtimeDriveConnect, runtimeDriveDisconnect, runtimeDriveStatus, type DriveStatus } from '../../../lib/runtimeApi'
 import { Button } from '../../../components/Button'
 import { useToast } from '../../../components/useToast'
-
-/** What the first version reads (Owner decision, ADR-072). */
-const MIME_TYPES = 'application/vnd.google-apps.document,application/pdf,text/plain,text/markdown'
-
-type PickerResult = { action: string; docs?: { id: string }[] }
-interface PickerBuilder {
-  addView(v: unknown): PickerBuilder
-  enableFeature(f: unknown): PickerBuilder
-  setOAuthToken(t: string): PickerBuilder
-  setDeveloperKey(k: string): PickerBuilder
-  setAppId(id: string): PickerBuilder
-  setCallback(cb: (r: PickerResult) => void): PickerBuilder
-  build(): { setVisible(v: boolean): void }
-}
-type PickerNs = {
-  PickerBuilder: new () => PickerBuilder
-  DocsView: new () => { setMimeTypes(m: string): unknown }
-  Feature: { MULTISELECT_ENABLED: unknown }
-  Action: { PICKED: string }
-}
-type GoogleWindow = Window & {
-  gapi?: { load(name: string, opts: { callback: () => void; onerror: () => void }): void }
-  google?: { picker: PickerNs }
-}
-
-const libraryChanged = () => window.dispatchEvent(new Event('sai:library'))
-
-let pickerScript: Promise<PickerNs> | null = null
-/** Google Picker is browser-only JS; loaded the first time the person picks. */
-function loadPicker(): Promise<PickerNs> {
-  pickerScript ??= new Promise<PickerNs>((resolve, reject) => {
-    const w = window as GoogleWindow
-    const fail = () => { pickerScript = null; reject(new Error('picker_load')) }
-    const script = document.createElement('script')
-    script.src = 'https://apis.google.com/js/api.js'
-    script.async = true
-    script.onload = () => w.gapi?.load('picker', { callback: () => (w.google ? resolve(w.google.picker) : fail()), onerror: fail })
-    script.onerror = fail
-    document.head.appendChild(script)
-  })
-  return pickerScript
-}
-
-function openPicker(ns: PickerNs, session: DrivePickerSession, onPicked: (ids: string[]) => void) {
-  const view = new ns.DocsView()
-  view.setMimeTypes(MIME_TYPES)
-  new ns.PickerBuilder()
-    .addView(view)
-    .enableFeature(ns.Feature.MULTISELECT_ENABLED)
-    .setOAuthToken(session.oauth_token)
-    .setDeveloperKey(session.developer_key)
-    .setAppId(session.app_id)
-    .setCallback((r) => { if (r.action === ns.Action.PICKED) onPicked((r.docs ?? []).map((d) => d.id)) })
-    .build()
-    .setVisible(true)
-}
 
 export function GoogleDriveSource() {
   const { t } = useTranslation('saiSetup')
@@ -92,25 +33,6 @@ export function GoogleDriveSource() {
     window.open(await runtimeDriveConnect(), '_blank', 'noopener')
     setWaiting(true)
   })
-  const importPicked = (ids: string[]) => run(async () => {
-    let added = 0
-    for (const id of ids) {
-      try { if ((await runtimeDriveImport(id)).activated) added += 1 } catch { toast(t('drive.importFailed'), 'error') }
-    }
-    await read()
-    libraryChanged()
-    if (ids.length) toast(added ? t('drive.added', { count: added }) : t('drive.nothingAdded'))
-  })
-  const pick = () => run(async () => {
-    const [ns, session] = await Promise.all([loadPicker(), runtimeDrivePicker()])
-    openPicker(ns, session, (ids) => void importPicked(ids))
-  })
-  const deactivate = (runId: string) => run(async () => {
-    await runtimeDriveDeactivate(runId)
-    await read()
-    libraryChanged()
-    toast(t('drive.deactivated'))
-  })
   const disconnect = () => run(async () => {
     const r = await runtimeDriveDisconnect()
     await read()
@@ -127,10 +49,7 @@ export function GoogleDriveSource() {
         </span>
         <span className="sn-set-key__form">
           {connected ? (
-            <>
-              <Button variant="primary" disabled={busy || !status?.picker_configured} onClick={() => void pick()}>{t('drive.pick')}</Button>
-              <Button disabled={busy} onClick={() => void disconnect()}>{t('drive.disconnect')}</Button>
-            </>
+            <Button disabled={busy} onClick={() => void disconnect()}>{t('drive.disconnect')}</Button>
           ) : status?.configured && (
             <Button variant="primary" disabled={busy || waiting} onClick={() => void connect()}>{waiting ? t('drive.waiting') : t('drive.connect')}</Button>
           )}
@@ -138,19 +57,6 @@ export function GoogleDriveSource() {
       </div>
       {status && !status.configured && <p className="sn-set-reason">{t('drive.setupHint')}</p>}
       {connected && !status?.picker_configured && <p className="sn-set-reason">{t('drive.pickerHint')}</p>}
-      {(status?.imports.length ?? 0) > 0 && (
-        <ul className="sn-set-drive" aria-label={t('drive.listLabel')}>
-          {status?.imports.map((f) => (
-            <li key={f.external_id} className="sn-set-key">
-              <span className="sn-set-key__name">{f.title}</span>
-              <span className={`sn-set-key__state${f.active ? ' is-on' : ''}`}><i aria-hidden />{t(`drive.state.${f.state}`)}</span>
-              <span className="sn-set-key__form">
-                {f.active && <Button disabled={busy} onClick={() => void deactivate(f.run_id)}>{t('drive.deactivate')}</Button>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
 import type { EvidenceLabel, LibraryGroup, LibraryPage, LibrarySource, LibraryTree, RegionRef, SourcePlace } from '../../sai-home/knowledge/library/model'
 import { UNPLACED } from '../../sai-home/knowledge/model'
 import type { CollectionItem } from '../../sai-home/collection/model'
+import type { DriveRow } from '../../sai-home/collection/useCollectionImport'
 
 export type LibraryView = 'lib' | 'shelf' | 'src' | 'reorg' | 'refined'
 
@@ -333,16 +334,19 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
 
 const RETRY_RENDER: ReadonlySet<string> = new Set(['pdf_render_timeout', 'pdf_render_failed'])
 
-export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
+export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'off' | 'off_revised' | 'deleted' | 'drive_gone' | 'drive_trashed' | 'drive_no_access' | 'drive_unsupported' | 'drive_failed' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
   | 'scanned' | 'scan_no_text' | 'scan_over_cap' | 'read_failed' | 'renderer_missing' | 'too_large' | 'unsupported'
   | 'unreadable' | 'offline' | 'busy' | 'failed'
 
+export type ImportRow = { path: string; outcome: ImportOutcome; code?: string; maxMb?: number; sourceId?: string }
+
 /**
  * What one 「匯入檔案」 batch did, one row per file. Upload failures come first; then each inventoried
- * file. Same bytes as an earlier import is a hidden copy, so it is shown as already in the library. A path imported
+ * file. Same bytes as an earlier import is a hidden copy, so it is shown as already in the library, with the id of the one there. A path imported
  * before with other bytes is 'revised': a new version of that original, not another original.
  * An image a page uses is saved with that page. One confirmed as a personal reference is 'personal', and
- * so is a file whose bytes the person had moved to Personal before. Any other
+ * so is a file whose bytes the person had moved to Personal before. A file the person turned off is 'off', or 'off_revised' when this import saved
+ * a new version of it. Any other
  * image is an original once a vision route read its text; until then it is 'image', and one with no text is
  * 'image_no_text'. A PDF with no text layer is 'scanned' until its pages are read the same way, and 'scan_no_text'
  * when no page had text. More text than one reading returns is 'image_over_cap' or 'scan_over_cap'. A failed reading,
@@ -352,10 +356,10 @@ export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'figure' | 'pers
 export function importOutcomes(
   items: readonly Pick<
     CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'revision_of' | 'reason' | 'run_id' | 'personal_context_id'
-    | 'kept_personal'
+    | 'kept_personal' | 'off'
   >[],
   failedUploads: readonly { path: string; code: string }[],
-): { path: string; outcome: ImportOutcome; code?: string; sourceId?: string }[] {
+): ImportRow[] {
   const failed = failedUploads.map(({ path, code }) => (
     code === 'file_too_large' ? { path, outcome: 'too_large' as const }
       : code === 'network' ? { path, outcome: 'offline' as const }
@@ -363,6 +367,7 @@ export function importOutcomes(
           : { path, outcome: 'failed' as const, code }))
   const outcome = (i: (typeof items)[number]): ImportOutcome => {
     if (i.kept_personal) return 'personal'
+    if (i.off) return i.revision_of && !i.same_bytes_as ? 'off_revised' : 'off'
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : i.revision_of ? 'revised' : 'added'
     if (i.status === 'FIGURE') return 'figure'
     if (i.personal_context_id) return 'personal'
@@ -381,9 +386,32 @@ export function importOutcomes(
     return {
       path: i.original_path || i.path, outcome: o,
       ...(o === 'read_failed' ? { code: i.reason } : {}),
-      ...((o === 'added' || o === 'revised') && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
+      ...((o === 'added' || o === 'revised' || o === 'off_revised') && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
+      ...(o === 'duplicate' ? { sourceId: i.same_bytes_as } : {}),
+      ...(o === 'off' ? { sourceId: i.same_bytes_as ?? `source.ingest.${i.run_id}` } : {}),
     }
   })]
+}
+
+const DRIVE_REFUSED: Readonly<Record<string, ImportOutcome>> = {
+  too_large: 'too_large', network: 'offline', not_connected: 'drive_gone', unauthorized: 'drive_gone', collection_busy: 'busy',
+  pdf_encrypted: 'unreadable', pdf_unreadable: 'unreadable', pdf_no_text: 'unreadable', empty: 'unreadable',
+  trashed: 'drive_trashed', not_found: 'drive_no_access', forbidden: 'drive_no_access', bad_file_id: 'drive_no_access',
+  unsupported_type: 'drive_unsupported',
+}
+
+/** The same rows for files picked in Google Drive. One the person turned off, deleted or called Personal stays that way. */
+export function driveOutcomes(rows: readonly DriveRow[]): ImportRow[] {
+  return rows.map(({ name: path, result, code = '' }) => {
+    if (!result) {
+      const outcome = DRIVE_REFUSED[code] ?? 'drive_failed'
+      return { path, outcome, ...(outcome === 'too_large' ? { maxMb: 10 } : {}) }
+    }
+    const { state } = result
+    if (state === 'deleted' || state === 'personal') return { path, outcome: state }
+    if (state === 'staged') return { path, outcome: 'drive_failed' }
+    return { path, outcome: state === 'off' ? 'off' : result.activated ? 'added' : 'duplicate', sourceId: `source.ingest.${result.run_id}` }
+  })
 }
 
 export const kindLabel = (t: TFunction, kind: string | null) =>

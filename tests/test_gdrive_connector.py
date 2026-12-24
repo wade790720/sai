@@ -296,7 +296,7 @@ def served(monkeypatch, tmp_path):
 
 
 def test_http_connect_callback_import_is_active_and_can_be_turned_off(served):
-    """ADR-134 point 10: a Drive import is active on arrival; the person turns it off, and picking it again turns it on."""
+    """A Drive import is active on arrival (ADR-134 point 10); picking it again leaves it off (ADR-138 point 6)."""
     from sai.runtime.schema import SaiRequest
 
     base, auth, oauth, core = served
@@ -318,29 +318,25 @@ def test_http_connect_callback_import_is_active_and_can_be_turned_off(served):
     assert body["connected"] and [(i["run_id"], i["active"]) for i in body["imports"]] == [(run_id, True)]
     assert "1//" not in json.dumps(body) and "ya29" not in json.dumps(body)
 
-    def shelved() -> bool:
-        return sid in {row["id"] for row in _req("GET", f"{base}/v1/library/sources")[1]["sources"]}
+    def shelved() -> dict[str, bool]:
+        return {row["id"]: row["off"] for row in _req("GET", f"{base}/v1/library/sources")[1]["sources"]}
 
     def answered() -> bool:
         run = core.handle(SaiRequest(input="根據資料 DRIVETOKEN5531")).run
         return any(row.get("source_id") == sid for row in run.knowledge_used)
 
-    assert shelved() and answered()
+    assert shelved() == {sid: False} and answered()
     assert core.auto_growth._source_check()(sid) is None
 
-    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": run_id})
-    assert status == 200 and body["active"] is False, body
+    assert _req("POST", f"{base}/v1/library/sources/{sid}/deactivate", {})[0] == 200
     status, body = _req("GET", f"{base}/v1/connectors/gdrive/status")
     assert [(i["run_id"], i["active"]) for i in body["imports"]] == [(run_id, False)]
-    assert not shelved() and not answered()
+    assert shelved() == {sid: True} and not answered()
     assert core.auto_growth._source_check()(sid) is not None
 
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})
-    assert status == 200 and body["import"]["status"] == "UNCHANGED" and body["import"]["active"] is True, body
-    assert shelved() and answered()
-
-    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": "col_other-0001"})
-    assert status == 404 and body["error"] == "drive_import_not_found"
+    assert status == 200 and body["import"]["status"] == "UNCHANGED" and body["import"]["state"] == "off", body
+    assert shelved() == {sid: True} and not answered()
 
     status, body = _req("DELETE", f"{base}/v1/connectors/gdrive/connection")
     assert status == 200 and body["revoked"] and not oauth.connected()
@@ -382,46 +378,6 @@ def _drive_states(base):
     return {i["run_id"]: i["state"] for i in _req("GET", f"{base}/v1/connectors/gdrive/status")[1]["imports"]}
 
 
-def test_turning_off_takes_out_only_what_drive_brought_in_and_a_repick_restores_exactly_that(served, monkeypatch):
-    """S1: a local copy grouped with the Drive file stays; every active Drive version goes off and comes back."""
-    base, auth, _oauth, core = served
-    _signed_in(base, auth)
-    _s, body = _req("POST", f"{base}/v1/collections", {"name": "local"})
-    cid = body["collection"]["id"]
-    req = urllib.request.Request(
-        f"{base}/v1/attachments",
-        data="本機的一份筆記。\n".encode(),
-        method="POST",
-        headers={
-            "Content-Type": "application/octet-stream",
-            "X-Sai-Collection": cid,
-            "X-Sai-Path": "local.txt",
-            "Origin": UI,
-        },
-    )
-    urllib.request.urlopen(req, timeout=10).read()
-    _req("POST", f"{base}/v1/collections/{cid}/release", {})
-    local = next(
-        s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id) if s.id.startswith(f"source.ingest.{cid}")
-    )
-
-    first = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
-    drive = f"source.ingest.{first['run_id']}"
-    real = core.library.document_ids
-    monkeypatch.setattr(core.library, "document_ids", lambda sid: [*real(sid), local])
-
-    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": first["run_id"]})
-    assert status == 200 and body["active"] is False
-    active = {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
-    assert local in active and drive not in active
-    assert core.library._visible(local)
-
-    again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
-    assert again["status"] == "UNCHANGED" and again["active"] is True and again["activated"] is True
-    active = {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
-    assert {local, drive} <= active
-
-
 def test_a_file_deleted_in_the_library_is_not_shown_active_and_a_repick_does_not_bring_it_back(served):
     """S2: Library delete wins over a Drive re-pick, and the card says so."""
     base, auth, _oauth, core = served
@@ -432,8 +388,6 @@ def test_a_file_deleted_in_the_library_is_not_shown_active_and_a_repick_does_not
     assert status == 200
     assert _drive_states(base) == {first["run_id"]: "deleted"}
 
-    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": first["run_id"]})
-    assert status == 200 and body["state"] == "deleted"
     again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
     assert again["active"] is False and again["activated"] is False
     assert not core.library._visible(sid)
@@ -475,24 +429,4 @@ def test_the_next_start_finishes_a_drive_import_that_stopped(served, monkeypatch
     assert _req("POST", f"{base}/v1/library/sources/{sid}/deactivate", {})[0] == 200
     assert staged_activation.activate_staged(core) is True and _drive_states(base) == {run_id: "off"}
     again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
-    assert again["state"] == "active" and again["activated"] is True
-
-    assert _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": run_id})[0] == 200
-    assert staged_activation.activate_staged(core) is True and _drive_states(base) == {run_id: "off"}
-
-
-def test_a_file_can_be_turned_off_after_drive_is_disconnected(served, monkeypatch):
-    from sai.connectors.gdrive import DriveClient
-    from sai.runtime import server as srv
-
-    base, auth, oauth, core = served
-    _signed_in(base, auth)
-    run_id = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]["run_id"]
-    assert _req("DELETE", f"{base}/v1/connectors/gdrive/connection")[0] == 200 and not oauth.connected()
-    signed_out = srv._gdrive_adapter(core)
-    signed_out.client = DriveClient(oauth.access_token)
-    with pytest.raises(DriveError):
-        signed_out.fetch(DOC_ID)
-    assert _drive_states(base) == {run_id: "active"}
-    status, body = _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": run_id})
-    assert status == 200 and body["state"] == "off", body
+    assert again["state"] == "off" and again["activated"] is False

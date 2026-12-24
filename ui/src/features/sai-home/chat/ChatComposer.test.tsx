@@ -23,23 +23,23 @@ afterEach(() => {
 
 const att = { busy: false, ids: [], chips: [], addFiles: vi.fn() } as unknown as AttachmentsApi
 
-function Harness() {
+function Harness({ api = att }: { api?: AttachmentsApi }) {
   const [armed, setArmed] = useState(false)
   const research: ResearchUi = { armed, setArmed, activeKey: null, searchChoice: 'existing', setSearchChoice: () => undefined, searchStatus: null }
   return (
     <ResearchProvider value={research}>
-      <AttachmentsProvider value={att}>
+      <AttachmentsProvider value={api}>
         <ChatComposer value="" onChange={() => undefined} onSubmit={() => undefined} disabled={false} />
       </AttachmentsProvider>
     </ResearchProvider>
   )
 }
 
-function draw() {
+function draw(api?: AttachmentsApi) {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => root!.render(<Harness />))
+  act(() => root!.render(<Harness api={api} />))
   return host
 }
 
@@ -55,7 +55,7 @@ describe('the + menu of the chat composer', () => {
     const buttons = [...host.querySelectorAll('.sai-composer__controls button')].map((b) => b.getAttribute('aria-label'))
     expect(buttons).toEqual(['input.tools', 'input.send'])
     act(() => plus().click())
-    expect([...document.querySelectorAll('[role=menu] button')].map((b) => b.textContent)).toEqual(['attachments.add', 'research.mode', 'research.history'])
+    expect([...document.querySelectorAll('[role=menu] button')].map((b) => b.textContent)).toEqual(['attachments.add attachments.scope', 'research.mode', 'research.history'])
   })
 
   it('works with the keyboard alone: open, move, pick research mode, and Escape gives the focus back to +', () => {
@@ -107,6 +107,14 @@ describe('the + menu of the chat composer', () => {
     act(() => document.querySelector<HTMLElement>('[data-action=research]')!.click())
     expect(chip()!.getAttribute('aria-label')).toBe('research.markLabel')
   })
+})
+
+it('an attached file says that it stays in this chat; without one the line is not there', () => {
+  expect(draw().querySelector('.sai-att__scope')).toBeNull()
+  act(() => root?.unmount())
+  const chip = { key: 'k', name: 'a.txt', size: 3, family: 'text', status: 'uploaded' }
+  const api = { ...att, chips: [chip], previews: {}, routes: [], approved: [] } as unknown as AttachmentsApi
+  expect(draw(api).querySelector('.sai-att__scope')?.textContent).toBe('attachments.scope')
 })
 
 describe('研究紀錄 from the + menu', () => {

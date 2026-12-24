@@ -15,7 +15,7 @@ afterEach(async () => { await setAppLocale('zh-TW'); vi.unstubAllGlobals() })
 async function home(unreadFiles?: string[]) {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ claims: [] }) })))
   const none = { count: 0, sourceIds: [], refined: { done: 0, total: 0 } }
-  const lib = { tree: { regions: [], unplaced: none, unreadFiles }, sources: [], essences: new Map(), imports: { phase: 'idle', failedUploads: [], busyFile: null } }
+  const lib = { tree: { regions: [], unplaced: none, unreadFiles }, sources: [], essences: new Map(), imports: { phase: 'idle', failedUploads: [], driveRows: [], busyFile: null } }
   const el = document.createElement('div')
   const root = createRoot(el)
   await act(async () => { root.render(<HomeScreen ctx={{ lib, atlas: new Set() } as unknown as LibraryContext} domain={null} />) })

@@ -6,9 +6,11 @@ import {
   runtimeReleaseCollection,
   runtimeCollectionInventory,
   runtimeCreateCollection,
+  runtimeDriveImport,
   runtimeReadCollectionImages,
   runtimeUploadCollectionFile,
   type CollectionRead,
+  type DriveImportResult,
 } from '../../../lib/runtimeApi'
 import type { EgressRoute } from '../../home/attachments/model'
 import { pickedPath, type Collection, type Phase, type Picked, type Route } from './model'
@@ -18,6 +20,9 @@ const PARALLEL = 3
 /** `record`: the import record another program held, on `collection_busy`. */
 type FailedUpload = { path: string; code: string; record?: string }
 
+/** One file picked in Google Drive: what the runtime did with it, or the code of the failure. */
+export type DriveRow = { name: string; result?: DriveImportResult; code?: string }
+
 export type CollectionImport = {
   phase: Phase
   done: number
@@ -25,6 +30,7 @@ export type CollectionImport = {
   failedUploads: FailedUpload[]
   activateFailures: { path: string; error: string }[]
   collection: Collection | null
+  driveRows: DriveRow[]
   error: string | null
   /** The import record another program holds (`collection_busy`) when it stopped the whole import, or null. */
   busyFile: string | null
@@ -32,6 +38,8 @@ export type CollectionImport = {
   inactive: boolean
   /** `source: 'instagram'` marks one zip as an Instagram export; the runtime then reads its posts. */
   start: (files: Picked[], source?: 'instagram') => void
+  /** Import files picked in Google Drive, one after the other. */
+  startDrive: (files: { id: string; name: string }[]) => void
   /** Release Knowledge, then confirm Personal routes. */
   confirm: (routes: Record<string, Route>) => void
   activate: (folder?: string) => void
@@ -55,6 +63,7 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   const [failedUploads, setFailed] = useState<FailedUpload[]>([])
   const [activateFailures, setActivateFailures] = useState<{ path: string; error: string }[]>([])
   const [collection, setCollection] = useState<Collection | null>(null)
+  const [driveRows, setDriveRows] = useState<DriveRow[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busyFile, setBusyFile] = useState<string | null>(null)
   const [inactive, setInactive] = useState(false)
@@ -66,12 +75,17 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   }, [])
   const take = useCallback((read: CollectionRead) => { setCollection(read.collection); setInactive(Boolean(read.activation_error)) }, [])
 
-  const start = useCallback((files: Picked[], source?: 'instagram') => {
-    if (!files.length) return
+  const begin = useCallback((count: number) => {
     abort.current?.abort()
     const ctl = new AbortController()
     abort.current = ctl
-    setPhase('uploading'); setDone(0); setTotal(files.length); setFailed([]); setActivateFailures([]); setCollection(null); setError(null); setBusyFile(null); setInactive(false)
+    setPhase('uploading'); setDone(0); setTotal(count); setFailed([]); setActivateFailures([]); setCollection(null); setDriveRows([]); setError(null); setBusyFile(null); setInactive(false)
+    return ctl
+  }, [])
+
+  const start = useCallback((files: Picked[], source?: 'instagram') => {
+    if (!files.length) return
+    const ctl = begin(files.length)
     const name = files[0].path.includes('/') ? files[0].path.split('/')[0] : ''
     void (async () => {
       try {
@@ -104,7 +118,21 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
         setPhase('failed')
       }
     })()
-  }, [looseIsNew, stop, take])
+  }, [looseIsNew, begin, stop, take])
+
+  const startDrive = useCallback((files: { id: string; name: string }[]) => {
+    if (!files.length) return
+    const ctl = begin(files.length)
+    void (async () => {
+      for (const { id, name } of files) {
+        const row: DriveRow = await runtimeDriveImport(id).then((result) => ({ name, result }), (err: unknown) => ({ name, code: codeOf(err) }))
+        if (ctl.signal.aborted) return
+        setDriveRows((rows) => [...rows, row])
+        setDone((n) => n + 1)
+      }
+      setPhase('ready')
+    })()
+  }, [begin])
 
   const run = useCallback((busy: Phase, fn: () => Promise<CollectionRead>) => {
     setPhase(busy)
@@ -135,11 +163,11 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
   }, [collection, run])
   const close = useCallback(() => {
     abort.current?.abort()
-    setPhase('idle'); setCollection(null); setError(null); setBusyFile(null); setInactive(false); setFailed([]); setActivateFailures([])
+    setPhase('idle'); setCollection(null); setDriveRows([]); setError(null); setBusyFile(null); setInactive(false); setFailed([]); setActivateFailures([])
   }, [])
 
-  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, error, busyFile, inactive, start, confirm, activate, readImages, retryActivation, close }),
-    [phase, done, total, failedUploads, activateFailures, collection, error, busyFile, inactive, start, confirm, activate, readImages, retryActivation, close])
+  return useMemo(() => ({ phase, done, total, failedUploads, activateFailures, collection, driveRows, error, busyFile, inactive, start, startDrive, confirm, activate, readImages, retryActivation, close }),
+    [phase, done, total, failedUploads, activateFailures, collection, driveRows, error, busyFile, inactive, start, startDrive, confirm, activate, readImages, retryActivation, close])
 }
 
 /** Every file of a drop, folders walked (DataTransfer entries), each with its path inside the drop. */

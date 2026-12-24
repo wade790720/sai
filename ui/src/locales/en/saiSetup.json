@@ -269,7 +269,7 @@
   },
   "drive": {
     "title": "Google Drive",
-    "lead": "Pick files from your Drive. Sai reads only the files you pick (Google Docs, PDF, plain text). An imported file is added to your knowledge right away. Turn off a file you do not want Sai to use; pick it again to turn it back on.",
+    "lead": "After you connect, press Pick from Google Drive in the Archive. Sai reads only the files you pick (Google Docs, PDF, plain text).",
     "notConfigured": "Not set up",
     "notConnected": "Not connected",
     "connected": "Connected",
@@ -277,22 +277,8 @@
     "connect": "Connect",
     "waiting": "Waiting for Google…",
     "disconnect": "Disconnect",
-    "pick": "Pick files",
     "setupHint": "Google Drive is not connected yet. Google sign-in is not set up for Sai on this computer; whoever installed Sai needs to set it up before you can connect here.",
     "pickerHint": "Google Drive is connected, but picking files is not set up yet. Whoever installed Sai needs to finish that setup.",
-    "listLabel": "Files from Google Drive",
-    "state": {
-      "active": "Active",
-      "off": "Off",
-      "deleted": "Deleted in the Archive",
-      "staged": "Not active yet. It is activated the next time Sai starts"
-    },
-    "deactivate": "Turn off",
-    "added_one": "{{count}} file added",
-    "added_other": "{{count}} files added",
-    "nothingAdded": "No file was added. Files already in your knowledge or deleted in the Archive are not added again.",
-    "deactivated": "Turned off. Sai no longer refines it or uses it in answers.",
-    "importFailed": "A file could not be imported.",
     "failed": "That did not work. Try again.",
     "disconnected": "Google Drive disconnected",
     "disconnectedLocal": "Disconnected here. Also remove Sai at myaccount.google.com/permissions."

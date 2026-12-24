@@ -9,7 +9,7 @@ import { Link } from '../../../components/Link'
 import { Tooltip } from '../../../components/Tooltip'
 import { runtimeLibrarySources, type EssenceResult, type LibrarySearchMeta } from '../../../lib/runtimeApi'
 import { searchQuery, type LibrarySource } from '../../sai-home/knowledge/library/model'
-import { ImportButton, ImportReport, ImportZone } from './LibraryImport'
+import { DriveButton, ImportButton, ImportReport, ImportZone } from './LibraryImport'
 import { openAtEssence } from './arrival'
 import { UNPLACED_KEY, byFolder, essenceState, inPlace, needs, recent, routeKey, searchLine, totals } from './model'
 import { LibraryClaims } from './TopicReview'
@@ -44,7 +44,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
   return (
     <ImportZone ref={root} data-testid="v85-lib-home" imp={lib.imports}>
       <Header />
-      {sources.length > 0 && <div className="limport-bar"><ImportButton /><span className="lnone">{t('library.import.dropHint')}</span></div>}
+      {sources.length > 0 && <div className="limport-bar"><ImportButton /><DriveButton /><span className="lnone">{t('library.import.dropHint')}</span></div>}
       <ImportReport />
       {tree.unreadFiles && (
         <div className="libneed" role="status" data-testid="v85-lib-unread">
@@ -58,7 +58,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
         <span><b>{all.cited.toLocaleString(i18n.language)}</b> {t('library.home.stat.cited', { count: all.cited })}</span>
       </div>
       {sources.length === 0
-        ? <Card data-testid="v85-lib-empty"><EmptyState title={t(tree.unreadFiles ? 'library.home.emptyWaiting' : 'library.home.emptyTitle')} action={<ImportButton />}>{t('library.home.empty')}</EmptyState></Card>
+        ? <Card data-testid="v85-lib-empty"><EmptyState title={t(tree.unreadFiles ? 'library.home.emptyWaiting' : 'library.home.emptyTitle')} action={<div className="limport-bar"><ImportButton /><DriveButton /></div>}>{t('library.home.empty')}</EmptyState></Card>
         : <LibrarySearch />}
       {need.length > 0 && <>
         <h3 className="sh">{t('library.home.needHeading')}</h3>

@@ -68,11 +68,11 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
   // With the grant first run wrote, Sai may already have placed it in a region (SAI-681), so look in the whole Library.
   const listed = page.getByTestId('v85-lib-home').getByRole('button', { name: new RegExp(`^${name}`) }).first()
   await pickFile()
-  await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 1 份原件，0 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
+  await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已放進檔案庫，在「未歸屬」。 打開`, { timeout: 30_000 })
   await expect(listed).toBeVisible()
   await pickFile()
-  await expect(report.getByTestId('v85-lib-import-summary')).toHaveText('匯入完成：新增 0 份原件，1 份已在檔案庫，0 份沒有匯入。', { timeout: 30_000 })
-  await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已經在檔案庫。沒有再存一份。`)
+  await expect(report.getByRole('listitem')).toHaveText(`${name}.txt 已經在檔案庫，沒有再存一份。 打開`, { timeout: 30_000 })
+  await expect(report.getByTestId('v85-lib-import-summary')).toHaveCount(0)
   await expect(listed).toBeVisible()
 })
 
@@ -82,11 +82,11 @@ test('自動整理開著時，提煉一份原件不問同意', async ({ page }) 
   // The standing grant covers active sources only; the fixture activates every other one. Source n has paragraphs
   // 0 to n % 4, so an active one with n % 4 == 2 ends on paragraph 2, which the fake model makes the heading.
   const active = await (await page.request.get(`${api}/v1/library/sources?active=1`, { headers })).json()
-  const title: string = active.sources.find((s: { title: string, refined: unknown }) =>
-    /^\S+ \d{4}$/.test(s.title) && !s.refined && Number(s.title.slice(-4)) % 4 === 2 && Number(s.title.slice(-4)) % 25 > 1).title
+  const { id, title }: { id: string, title: string } = active.sources.find((s: { title: string, refined: unknown }) =>
+    /^\S+ \d{4}$/.test(s.title) && !s.refined && Number(s.title.slice(-4)) % 4 === 2 && Number(s.title.slice(-4)) % 25 > 1)
   const n = Number(title.slice(-4))
-  await side(page).getByRole('button', { name: '檔案庫' }).click()
-  await page.getByRole('button', { name: new RegExp(`^${title} `) }).click()
+  // By address: the Library home lists only the first rows of each region.
+  await page.goto(`/?go=${encodeURIComponent(`src:${encodeURIComponent(id)}`)}`)
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: '提煉', exact: true }).click()
   await page.getByRole('button', { name: '打開提煉稿' }).click({ timeout: 30_000 })

@@ -430,7 +430,7 @@
       "noRegions": "No region yet. When Sai grows concepts from your sources, regions show here and on the star map.",
       "emptyTitle": "The archive has no source yet.",
       "emptyWaiting": "The archive has no source it can show right now.",
-      "empty": "Use Import files, or drop files on this page.",
+      "empty": "Use Import files, or drop files on this page. You can also pick files from Google Drive; connect it in Settings.",
       "allSources_one": "All {{count}} source →",
       "allSources_other": "All {{count}} sources →",
       "unplacedNote": "These sources have no region yet. They are grouped by source folder. You can move one to a region on its page."
@@ -672,6 +672,12 @@
       "busy": "The last batch is still importing. Wait until it finishes, then drop the files again.",
       "inactive": "The files are stored, but some could not be activated.",
       "dropUnreadable": "Sai could not read the dropped files. Use Import files to pick them.",
+      "driveFailed": "Google Drive did not open. Try again.",
+      "driveGone": "Google Drive is disconnected. Press Connect Google Drive to connect it again.",
+      "drive": {
+        "pick": "Pick from Google Drive",
+        "connect": "Connect Google Drive"
+      },
       "open": "Open",
       "images": {
         "title": "Read text in images",
@@ -682,10 +688,18 @@
       },
       "outcome": {
         "added": "Added to the archive, under Unplaced.",
-        "revised": "The content changed, so it was saved as a new version of this original. The earlier version is kept.",
-        "duplicate": "Already in the archive. No second copy was saved.",
-        "too_large": "The file is too large. A file can be at most 20 MB. Split it into smaller files and import again.",
-        "unsupported": "This format is not supported. You can import PDF, Markdown, HTML, plain text and zip files.",
+        "revised": "The content changed, so it was saved as a new version of this original, and the earlier version is kept.",
+        "duplicate": "Already in the archive, so no second copy was saved.",
+        "off": "Already in the archive, and turned off. To use it again, open it and press Turn on again.",
+        "off_revised": "The new content was saved, but this file is still turned off. To use it again, open it and press Turn on again.",
+        "deleted": "Not added, because you deleted this file from the archive before.",
+        "drive_gone": "Not imported, because Google Drive is disconnected; connect it again in Settings.",
+        "drive_trashed": "It is in the Google Drive trash. Restore it in Google Drive first, then pick it again.",
+        "drive_no_access": "Google Drive did not let Sai read this file. Check that it still exists and that you may download it, then pick it again.",
+        "drive_unsupported": "This format is not supported. From Google Drive you can import Google Docs, PDF, Markdown and plain text files.",
+        "drive_failed": "Not imported. Check the network, wait a moment, then pick it from Google Drive again.",
+        "too_large": "The file is over the {{mb}} MB limit, so split it into smaller files and import again.",
+        "unsupported": "This format is not supported; you can import PDF, Markdown, HTML, plain text and zip files.",
         "figure": "An image, saved in the archive with the page that uses it.",
         "image": "The image was not added: no model service that reads images is set up. An image in a web page is imported with that page.",
         "imageUnread": "The image is not read yet. Tick a service below to read its text, and it goes into the archive.",
@@ -699,10 +713,10 @@
         "renderer_missing": "The scanned PDF was not added: the PDF page renderer pypdfium2 is not installed on this computer, so it cannot be read. Install it, then import again.",
         "scanned": "The scanned PDF has no text layer and no service that reads text in images is set up, so it was not added.",
         "scannedUnread": "The scanned PDF is not read yet. Tick a service below to read its text page by page and add it to the archive.",
-        "unreadable": "Sai could not read text from it. Check that the file is not damaged, or save it as PDF or plain text and import again.",
+        "unreadable": "Sai could not read text from it, so check that the file is not damaged or encrypted, or save it as PDF or plain text and import again.",
         "offline": "The runtime did not respond. Check that Sai is running, then import again.",
         "busy": "Not imported, because another program is using the import record.",
-        "failed": "Not imported ({{code}}). Import again."
+        "failed": "Not imported ({{code}}), so import it again."
       }
     },
     "reorgStanding": "Sai sends {{count}} sources with no suggestion yet, with their titles and first 300 characters, to {{provider}}. \"Let Sai organize new material automatically\" is on in Settings, so Sai does not ask again. Sources you placed yourself are not sent and not moved. Originals are not changed."

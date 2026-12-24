@@ -116,7 +116,7 @@ export function ChatComposer({
   )
 
   const tools: MenuItem[] = [
-    ...(att ? [{ key: 'file', label: t('attachments.add'), icon: <Paperclip size={15} strokeWidth={1.8} aria-hidden />,
+    ...(att ? [{ key: 'file', label: t('attachments.add'), hint: t('attachments.scope'), icon: <Paperclip size={15} strokeWidth={1.8} aria-hidden />,
       disabled, onSelect: () => fileInput?.click() }] : []),
     ...(research ? [
       { key: 'research', label: t('research.mode'), icon: <FlaskConical size={15} strokeWidth={1.8} aria-hidden />,

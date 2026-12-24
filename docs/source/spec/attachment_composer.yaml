@@ -4,7 +4,7 @@ attachment_composer:
   source_task: RUNTIME-CHAT-003D
   decision: ADR-049
   composer:
-    input: "attach button (native multi-select, accept = txt/md/pdf/png/jpeg/webp), drag & drop, clipboard paste of files only (a text paste is never intercepted); each file uploads at once (POST /v1/attachments, X-Sai-Filename)"
+    input: "attach button (native multi-select, accept = txt/md/pdf/png/jpeg/webp), drag & drop, clipboard paste of files only (a text paste is never intercepted); each file uploads at once (POST /v1/attachments, X-Sai-Filename); the menu item and the line above the chips say 只用在這段對話，不會存進檔案庫 (SAI-726)"
     limits: "advisory in the UI, authoritative in the runtime: 4 files per message, 40 MB total, image 10 MB, PDF 20 MB, TXT/MD 2 MB; rejected files stay as chips that say why"
     chips: "name, kind, size, state in words (never colour alone): 上傳中 / 已上傳・傳送後才會讀取 (uploaded is not read) / failure reason; per-chip remove and retry; retry re-sends only that file"
     send: "text + attachments, or attachments only with a visible, editable default prompt 幫我看看這份附件 put into the box; send is disabled while any upload is in flight; a synchronous in-flight guard stops a double submit"

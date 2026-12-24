@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitcher } from '../../../i18n/LanguageSwitcher'
 import type { ProviderCard } from '../../../lib/runtimeApi'
@@ -12,6 +12,7 @@ import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { ArchiveFolder } from './ArchiveFolder'
 import { DataSkips } from './DataSkips'
+import { driveArrival } from './driveArrival'
 import { EraseData } from './EraseData'
 import { GoogleDriveSource } from './GoogleDriveSource'
 import { OutboundSwitches } from './OutboundSwitches'
@@ -28,8 +29,24 @@ const EditorSetting = DEV_MODE
 /** Decision F: no runtime process controls. */
 export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => void }) {
   const { t } = useTranslation('saiSetup')
+  const page = useRef<HTMLDivElement>(null)
+  const drive = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!driveArrival.wanted()) return
+    // The sections above load after the first paint and push this one down, so it is shown again until the person acts.
+    const grown = new ResizeObserver(() => {
+      driveArrival.shown()
+      drive.current?.focus({ preventScroll: true })
+      drive.current?.parentElement?.scrollIntoView({ block: 'start' })
+    })
+    grown.observe(page.current!)
+    const acts = ['wheel', 'pointerdown', 'keydown'] as const
+    const stop = () => { grown.disconnect(); acts.forEach((act) => window.removeEventListener(act, stop)) }
+    acts.forEach((act) => window.addEventListener(act, stop, { passive: true }))
+    return stop
+  }, [])
   return (
-    <div className="sn-set-page">
+    <div ref={page} className="sn-set-page">
       <h1>{t('settings.title')}</h1>
       <DataSkips />
 
@@ -54,7 +71,7 @@ export function SettingsView({ onReplayFirstRun }: { onReplayFirstRun: () => voi
       </Panel>
 
       <section aria-labelledby="sn-set-drive">
-        <h2 id="sn-set-drive">{t('drive.title')}</h2>
+        <h2 id="sn-set-drive" ref={drive} tabIndex={-1}>{t('drive.title')}</h2>
         <p>{t('drive.lead')}</p>
         <GoogleDriveSource />
       </section>

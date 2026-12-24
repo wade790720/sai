@@ -283,7 +283,7 @@ describe('importOutcomes', () => {
       { path: 'f.txt', outcome: 'offline' },
       { path: 'g.txt', outcome: 'failed', code: 'http_500' },
       { path: 'drop/a.md', outcome: 'added', sourceId: 'source.ingest.col_1-0000' },
-      { path: 'b.md', outcome: 'duplicate' },
+      { path: 'b.md', outcome: 'duplicate', sourceId: 'source.ingest.x' },
       { path: 'c.png', outcome: 'image' },
       { path: 'd.exe', outcome: 'unsupported' },
       { path: 'e.pdf', outcome: 'unreadable' },
@@ -301,7 +301,7 @@ describe('importOutcomes', () => {
     ], [])).toEqual([
       { path: 'proj/new.md', outcome: 'added', sourceId: 'source.ingest.col_3-0000' },
       { path: 'proj/page.md', outcome: 'revised', sourceId: 'source.ingest.col_3-0001' },
-      { path: 'proj/other.md', outcome: 'duplicate' },
+      { path: 'proj/other.md', outcome: 'duplicate', sourceId: 'source.ingest.col_2-0001' },
     ])
   })
 
@@ -312,6 +312,16 @@ describe('importOutcomes', () => {
       { path: 'c.png', status: 'IMAGE', kept_personal: true },
       { path: 'd.pdf', status: 'UNREADABLE', reason: 'pdf_no_text_layer', kept_personal: true },
     ], []).map((r) => r.outcome)).toEqual(['personal', 'personal', 'personal', 'personal'])
+  })
+
+  it('a file that is turned off says so, with the way to the one in the library', () => {
+    expect(importOutcomes([
+      { path: 'a.md', status: 'STAGED', run_id: 'col_5-0000', same_bytes_as: 'source.ingest.col_3-0000', off: true },
+      { path: 'b.md', status: 'STAGED', run_id: 'col_5-0001', revision_of: 'source.ingest.col_3-0001', off: true },
+    ], [])).toEqual([
+      { path: 'a.md', outcome: 'off', sourceId: 'source.ingest.col_3-0000' },
+      { path: 'b.md', outcome: 'off_revised', sourceId: 'source.ingest.col_5-0001' },
+    ])
   })
 
   it('an image with no text, or one a vision route failed to read, says so', () => {

@@ -65,6 +65,7 @@
   },
   "attachments": {
     "add": "Add files or photos",
+    "scope": "Used in this chat only, not saved in the Archive.",
     "defaultPrompt": "Take a look at this attachment",
     "waitUpload": "Wait for attachments to finish uploading",
     "listLabel": "{{count}} attachments",

@@ -13,6 +13,8 @@ import { useClickOutside, usePopStyle } from './popover'
 export interface MenuItem {
   key: string
   label: string
+  /** One line under the label that says what the item does. */
+  hint?: string
   onSelect: () => void
   danger?: boolean
   /** The item stays in the list but cannot be picked, e.g. while its action runs. It keeps focus so the arrow keys still work. */
@@ -41,7 +43,7 @@ export function Menu({ label, children, items, className, icon, disabled, testId
   const wrap = useRef<HTMLSpanElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const style = usePopStyle(open, wrap, 'down', 160)
+  const style = usePopStyle(open, wrap, 'down', items.some((it) => it.hint) ? 260 : 160)
   // The list is hidden until it has a position; a hidden element cannot take focus.
   const placed = style.visibility !== 'hidden'
   useClickOutside(open, [wrap, list], () => setOpen(false))
@@ -68,7 +70,9 @@ export function Menu({ label, children, items, className, icon, disabled, testId
       className={it.danger ? 'sai-menu-danger' : undefined} aria-disabled={it.disabled || undefined}
       onClick={() => { if (it.disabled) return; close(); it.onSelect() }}>
       {it.icon}
-      {it.icon || it.checked !== undefined ? <span className="sai-menu-label">{it.label}</span> : it.label}
+      {it.icon || it.hint || it.checked !== undefined
+        ? <span className="sai-menu-label">{it.label}{it.hint && <small className="sai-menu-hint"> {it.hint}</small>}</span>
+        : it.label}
       {it.checked && <Check className="sai-menu-check" size={14} strokeWidth={2} aria-hidden="true" />}
     </button>
   )

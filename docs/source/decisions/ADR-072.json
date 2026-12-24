@@ -28,6 +28,11 @@
       "on": "2026-12-24",
       "by": "SAI-725 (ADR-138)",
       "change": "The title and points (6) and (7): the text still said that the person activates a Drive import in Settings. It is activated on arrival, and an import that stopped is finished at the next start. Why: the button is gone since ADR-134, and a second pick is no longer needed."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-726",
+      "change": "The picker is on the Library home beside 匯入檔案. The Settings section keeps connect and disconnect only; the list of imported files and its 停用 are gone, and the person turns a file off on its source page (ADR-138 point 6). POST /v1/connectors/gdrive/deactivate is removed. A file it had turned off is listed as turned off after the next start, and picking a turned-off file leaves it off."
     }
   ]
 }

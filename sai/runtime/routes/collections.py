@@ -11,7 +11,7 @@ from urllib.parse import unquote
 
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-from sai.knowledge.taken_away import RECLASSIFIED, off_copies
+from sai.knowledge.taken_away import RECLASSIFIED, document_is_off, list_drive_withdrawals, off_in_document
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
 from sai.runtime import http_input
 from sai.runtime.core import SaiCore
@@ -70,9 +70,9 @@ def archive_off(core: Any) -> None:
 
 
 def turn_on(core: Any, source_id: str) -> None:
-    """Takes back what 停用 took out of this document. The marks go last, so a stop leaves the document off."""
-    off = core.library.off_ids(core.library._stored_rows())
-    ids = sorted(off.intersection(core.library.whole_document(source_id))) if off else []
+    """Takes back what 停用 took out of this document. The marks go last, so a stop or a copy that cannot be read
+    leaves the document off."""
+    ids = sorted(off_in_document(core.library, source_id))
     if not ids:
         return
     left = core.collections.kept_out(core.workspace_id, [sid.removeprefix("source.ingest.") for sid in ids])
@@ -80,17 +80,26 @@ def turn_on(core: Any, source_id: str) -> None:
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     live = core.library._active_ids()
     runs = [sid.removeprefix("source.ingest.") for sid in ids if sid not in live]
-    bundles = [(run, _promote(core, run, scope)) for run in runs]
+    try:
+        bundles = [(run, _promote(core, run, scope)) for run in runs]
+    except Exception:
+        with _PROMOTE_LOCK:
+            core.knowledge.reload()
+        archive_off(core)
+        raise
     core.library.set_off(ids, False)
     with _PROMOTE_LOCK:
         bundles = still_wanted(core, bundles)
     _shelve_activated(core, *(bundle for _run, bundle in bundles))
 
 
-def add_again(core: Any, source_id: str) -> None:
-    """The person adds a file whose bytes they had turned off: that document is in use again."""
-    if off_copies(core.library, source_id):
-        turn_on(core, source_id)
+def stays_off(core: Any, source_id: str) -> bool:
+    """Whether the document of this newly added source is turned off. The new source then gets the same mark: only
+    重新啟用 puts the document back in use."""
+    off = document_is_off(core.library, source_id)
+    if off and source_id not in core.library.off_ids(core.library._stored_rows()):
+        core.library.set_off([source_id], True)
+    return off
 
 
 def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = None) -> list[tuple[str, Any]]:
@@ -107,14 +116,13 @@ def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = 
 def _activate_collection(
     core: Any, collection_id: str, targets: list[dict[str, Any]], added: str | None = None
 ) -> dict[str, Any]:
-    """`added` is when the person added the files, for a start that finishes their import: only the person's own
-    request turns a source back on."""
+    """`added` is when the person added the files, for a start that finishes their import."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     for item in targets:
         try:
-            if added is None:
-                add_again(core, f"source.ingest.{item['run_id']}")
+            if stays_off(core, f"source.ingest.{item['run_id']}"):
+                continue
             bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
         except (WorkspaceKnowledgeError, OSError, ValueError) as exc:
             failed.append({"path": item["path"], "error": str(exc)})
@@ -147,13 +155,18 @@ def _withdraw_personal(core: Any, collection_id: str) -> None:
 
 
 def finish_withdrawals(core: Any) -> None:
-    """Withdraws what a stop, or a failure nobody repeated, left in use after its Personal choice was saved."""
+    """Withdraws what a stop, or a failure nobody repeated, left in use after its Personal choice was saved, and lists
+    the Drive files that the older 停用 in Settings hid."""
     log = logging.getLogger("sai.runtime.server")
     try:
         active = {source.id for source in core.knowledge.list_sources(scope_id=core.workspace_id)}
         core.collections.mark_still_active(core.workspace_id, active)
     except Exception:
         log.exception("files called Personal before the mark existed were not checked")
+    try:
+        list_drive_withdrawals(core.library)
+    except Exception:  # the next start tries again
+        log.exception("Drive files turned off in Settings were not put back in the Library")
     for collection_id in core.collections.leaving(core.workspace_id):
         try:
             _withdraw_personal(core, collection_id)
@@ -254,10 +267,13 @@ def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str
     return {"collection": out["collection"], "activation_error": error}
 
 
-def _with_vision_routes(core: Any, view: dict[str, Any]) -> dict[str, Any]:
-    """The collection, and every route its images could be sent to for reading, shown before anything is sent."""
+def _shown(core: Any, view: dict[str, Any]) -> dict[str, Any]:
+    """The collection, with `off` on each file whose source is turned off, and every route its images could be sent to
+    for reading, shown before anything is sent."""
     vision = getattr(core.attachments, "vision", None)
-    return {**view, "vision_routes": vision.eligible() if vision is not None else []}
+    off = core.library.off_ids() if getattr(core, "library", None) is not None else set()
+    items = [{**i, "off": True} if f"source.ingest.{i.get('run_id')}" in off else i for i in view["items"]]
+    return {**view, "items": items, "vision_routes": vision.eligible() if vision is not None else []}
 
 
 def _read_images(h: Handler, core: Any, collection_id: str, consent: Any) -> None:
@@ -273,7 +289,7 @@ def _read_images(h: Handler, core: Any, collection_id: str, consent: Any) -> Non
     with core.collections.release_lock(collection_id):
         view = core.collections.read_images(collection_id, core.workspace_id, vision.reader(approved))
     body = _on_arrival(core, collection_id, view)
-    h._json(200, {"ok": True, **body, "collection": _with_vision_routes(core, body["collection"])})
+    h._json(200, {"ok": True, **body, "collection": _shown(core, body["collection"])})
 
 
 def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any]) -> None:
@@ -286,7 +302,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
     try:
         if method == "GET" and len(parts) == 1 and parts[0]:
             view = core.collections.get(parts[0], core.workspace_id)
-            h._json(200, {"ok": True, "collection": _with_vision_routes(core, view)})
+            h._json(200, {"ok": True, "collection": _shown(core, view)})
         elif method != "POST":
             h._json(404, {"ok": False, "error": "not_found"})
         elif parts == [""]:
@@ -301,7 +317,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
             )
         elif len(parts) == 2 and parts[1] == "inventory":
             body = _on_arrival(core, parts[0], core.collections.inventory(parts[0], core.workspace_id))
-            h._json(200, {"ok": True, **body, "collection": _with_vision_routes(core, body["collection"])})
+            h._json(200, {"ok": True, **body, "collection": _shown(core, body["collection"])})
         elif len(parts) == 2 and parts[1] == "read-images":
             _read_images(h, core, parts[0], data.get("vision_consent"))
         elif len(parts) == 2 and parts[1] == "confirm":

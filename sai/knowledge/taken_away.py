@@ -14,6 +14,8 @@ from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices, instant
 DELETED, OFF = "deleted", "off"
 #: The Library reason of a source that left because the person called it Personal.
 RECLASSIFIED = "reclassified_personal"
+#: The Library reason of a Google Drive file that the person turned off in Settings when that hid it.
+_OFF_IN_SETTINGS = "drive_deactivated"
 _PREFIX = "source.ingest."
 
 
@@ -96,7 +98,7 @@ def left_out(
 
     `choices` is `library.choices` when None. Bytes the person called Knowledge after a delete are not deleted.
     `added` is when the person added these files, for a start that finishes their import: a copy turned off, or deleted
-    since then, keeps them out as well. A person who adds a file now means it."""
+    since then, keeps them out as well. A person who adds a deleted file now means it."""
     if choices is None:
         choices = library.choices(library.workspace_id)
     shelves, off = library._current_map(), library.off_ids(library._stored_rows())
@@ -109,7 +111,7 @@ def left_out(
             out[sid] = PERSONAL
         elif sid in gone and not _called_knowledge_since(choices, sha, gone[sid]):
             out[sid] = DELETED
-        elif sid in off or (added is not None and off and off.intersection(library.whole_document(sid))):
+        elif sid in off or (added is not None and document_is_off(library, sid)):
             out[sid] = OFF
         elif added is not None:
             name = drive_file(library._find_source(sid))
@@ -134,26 +136,40 @@ def _called_knowledge_since(choices: Choices, sha: str, row: dict[str, Any]) -> 
     return row.get("reason") == RECLASSIFIED or choices.at[sha] > _second(row)
 
 
-def off_copies(library: Any, source_id: str) -> set[str]:
-    """The turned-off sources with the original of this one, which the person adds again."""
+def off_in_document(library: Any, source_id: str) -> set[str]:
+    """The turned-off versions and copies of the document this source belongs to."""
     off: set[str] = library.off_ids(library._stored_rows())
-    if not off:
-        return off
-    originals = _Originals(library)
-    sha = originals.sha(source_id)
-    return {sid for sid in off if sid == source_id or (sha and originals.sha(sid) == sha)}
+    return off.intersection(library.whole_document(source_id)) if off else off
 
 
-def same_original(library: Any, source_ids: Iterable[str]) -> set[str]:
-    """The files from the computer with the original of one of these sources, also one that a lock hides now."""
-    hidden = library.hidden_rows()  # first: a lock that ends after this only adds to the visible rows
+def document_is_off(library: Any, source_id: str) -> bool:
+    """Whether a source added to this document stays off. Not when another version or copy from the same place is in
+    use: the older button in Settings took out a Drive file alone and left the copy from the computer in use."""
+    off = off_in_document(library, source_id)
+    if not off or source_id in off:
+        return bool(off)
+    in_use = library._active_ids().intersection(library._linked_ids(source_id)) - off - {source_id}
+    return not in_use
+
+
+def list_drive_withdrawals(library: Any) -> None:
+    """Puts each Drive file turned off in Settings back in the Library as turned off (ADR-138 point 6). One row does
+    it, so a start that stops here leaves the rest to the next one. Bytes the person called Personal, or deleted
+    after that, stay out."""
+    rows = library._current_map(library._stored_rows())
+    hidden = [sid for sid, row in rows.items() if row.get("withdrawn") and row.get("reason") == _OFF_IN_SETTINGS]
+    left = left_out(library, hidden) if hidden else {}
     originals = _Originals(library)
-    shas = {originals.sha(sid) for sid in source_ids} - {None}
-    return {
+    deleted = [(originals.sha(sid), _second(row)) for sid, row in rows.items() if row.get("reason") == "deleted"]
+    back = [
         sid
-        for sid, row in (library._current_map() | hidden).items()
-        if not row.get("withdrawn") and not drive_file(library._find_source(sid)) and originals.sha(sid) in shas
-    }
+        for sid in hidden
+        if left.get(sid) != PERSONAL
+        and not any(sha and sha == originals.sha(sid) and at >= _second(rows[sid]) for sha, at in deleted)
+    ]
+    if back:
+        library.set_off(back, True)
+        library._publish_archive()
 
 
 class StillInUse:

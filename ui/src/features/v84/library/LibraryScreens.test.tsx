@@ -228,7 +228,7 @@ describe('library home', () => {
     const el = await draw({}, store({ tree: { regions: [], unplaced: { count: 0, sourceIds: [], refined: { done: 0, total: 0 } } }, sources: [] }))
     expect(el.querySelector('[data-testid="v85-lib-stats"]')?.textContent).toBe('0 份來源0 個區域0 份未歸屬0 次被回答引用')
     const empty = el.querySelector('[data-testid="v85-lib-empty"]')
-    expect(empty?.textContent).toContain('按「匯入檔案」，或把檔案拖進這一頁。')
+    expect(empty?.textContent).toContain('按「匯入檔案」，或把檔案拖進這一頁。也可以從 Google Drive 挑選檔案，在「設定」連線。')
     expect(empty?.textContent).not.toContain('資料夾')
     expect(empty?.querySelector('button[data-testid="v85-lib-import"]')?.textContent).toBe('匯入檔案')
     expect(el.querySelector('[data-testid="v85-lib-region"], [data-testid="v85-lib-unplaced"], #libq, [data-n="lshelves"]')).toBeNull()
@@ -316,9 +316,9 @@ describe('importing files on the library home', () => {
     Object.defineProperty(input, 'files', { value: files, configurable: true })
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
   }
-  const settled = async (el: HTMLElement, done = (text: string) => text.startsWith('匯入完成')) => {
+  const settled = async (el: HTMLElement, done?: (text: string) => boolean) => {
     const status = () => el.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent ?? ''
-    for (let i = 0; i < 100 && !done(status()); i++) {
+    for (let i = 0; i < 100 && !(done ? done(status()) : el.querySelector('[data-testid="v85-lib-import-rows"]')); i++) {
       await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
     }
     return el.querySelector('[data-testid="v85-lib-import-report"]')!
@@ -342,11 +342,11 @@ describe('importing files on the library home', () => {
     expect(uploads.map((u) => u.path).sort()).toEqual(['again.md', 'big.pdf', 'note.txt', 'page.md', 'tool.exe'])
     expect(summary(report)).toBe('匯入完成：新增 1 份原件，更新 1 份原件，1 份已在檔案庫，2 份沒有匯入。')
     expect(new Set(rows(report).map((r) => r.join('|')))).toEqual(new Set([
-      'too_large|big.pdf 檔案太大。一份最多 20 MB。請分成較小的檔案再匯入。',
+      'too_large|big.pdf 檔案太大，一份最多 20 MB，請分成較小的檔案再匯入。',
       'added|note.txt 已放進檔案庫，在「未歸屬」。 打開',
-      'revised|page.md 內容改過，存成這份原件的新版本。舊版本還在。 打開',
-      'duplicate|again.md 已經在檔案庫。沒有再存一份。',
-      'unsupported|tool.exe 格式不支援。可以匯入 PDF、Markdown、HTML、純文字檔和 zip。',
+      'revised|page.md 內容改過，存成這份原件的新版本，舊版本還在。 打開',
+      'duplicate|again.md 已經在檔案庫，沒有再存一份。 打開',
+      'unsupported|tool.exe 格式不支援，可以匯入的是 PDF、Markdown、HTML、純文字檔和 zip。',
     ]))
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url.replace(/^.*\/v1\//, ''))).toEqual(['collections', 'collections/col_1/inventory'])
   })
@@ -357,8 +357,8 @@ describe('importing files on the library home', () => {
     let el = await draw({}, store())
     await pick(el, [file('big.pdf')])
     let report = await settled(el)
-    expect(summary(report)).toBe('匯入完成：新增 0 份原件，0 份已在檔案庫，1 份沒有匯入。')
-    expect(rows(report)).toEqual([['too_large', 'big.pdf 檔案太大。一份最多 20 MB。請分成較小的檔案再匯入。']])
+    expect(summary(report)).toBeUndefined()
+    expect(rows(report)).toEqual([['too_large', 'big.pdf 檔案太大，一份最多 20 MB，請分成較小的檔案再匯入。']])
     act(() => root?.unmount()); host?.remove()
     stub([])
     el = await draw({}, store())

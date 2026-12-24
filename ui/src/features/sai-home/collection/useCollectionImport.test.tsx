@@ -50,11 +50,23 @@ it('says when the files are stored but not active, and tries the activation agai
   const failed = { error: 'activation_failed', failed: [] }
   const host = await importOne({ '/v1/collections/col_1/inventory': [[200, { collection, activation_error: failed }], [200, { collection }]] })
   const line = () => host.querySelector('[data-testid="v85-lib-import-inactive"]')
-  expect(host.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent).toContain('新增 1 份原件')
+  expect(host.querySelector('[data-testid="v85-lib-import-rows"]')?.textContent).toContain('已放進檔案庫')
   expect(line()?.textContent).toContain('檔案已經存好，但有些沒有啟用成功。')
   await act(async () => { line()!.querySelector('button')!.click(); await new Promise((r) => setTimeout(r, 20)) })
   expect(sent.filter((p) => p.endsWith('/inventory'))).toHaveLength(2)
   expect(line()).toBeNull()
+})
+
+it('answers one file with one sentence and no counts, and leads to the copy already there', async () => {
+  const items = [{ ...collection.items[0], same_bytes_as: 'source.ingest.old' }]
+  const host = await importOne({ '/v1/collections/col_1/inventory': [[200, { collection: { ...collection, items } }]] })
+  expect(host.querySelector('[role="status"]')?.textContent).toBe('a.md 已經在檔案庫，沒有再存一份。 打開')
+  expect(host.querySelector('li [data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.old')
+})
+
+it('says once that the runtime did not answer for one file', async () => {
+  const host = await importOne({ '/v1/collections/col_1/inventory': [[500, { ok: false, error: 'boom' }]] })
+  expect(host.querySelectorAll('[role="status"] p, [data-testid="v85-lib-import-rows"] li')).toHaveLength(1)
 })
 
 it('a held file is named, and the files that were stored are not called stopped', async () => {
@@ -80,6 +92,7 @@ it.each<[string, typeof answers]>([
   const text = host.querySelector('[data-testid="v85-lib-import-report"]')?.textContent ?? ''
   expect(text).toContain('另一個程式正在使用 Sai 的匯入紀錄檔 col_0123.json，所以這次匯入先停下。關掉那個程式，或等一下再匯入一次。')
   expect(text).not.toContain('collection_busy')
+  expect(host.querySelector('[data-testid="v85-lib-import-rows"]'), 'one file, one message').toBeNull()
 })
 
 it('names every import record other programs hold, each once', async () => {

@@ -1,10 +1,11 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../../i18n'
+import { driveArrival } from './driveArrival'
 import { SettingsView } from './SettingsView'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -60,6 +61,34 @@ afterEach(() => {
   root = null
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('SettingsView opened for Google Drive', () => {
+  it('keeps the Google Drive section in view and focused while the page grows, until the person acts', async () => {
+    let grow = () => {}
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { grow = cb } observe() {} disconnect() { grow = () => {} } })
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
+    const shown: (string | null)[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { shown.push(this.getAttribute('aria-labelledby')) })
+    const open = async () => {
+      root = createRoot(document.body.appendChild(document.createElement('div')))
+      await act(async () => { root!.render(<StrictMode><SettingsView onReplayFirstRun={() => undefined} /></StrictMode>) })
+    }
+    driveArrival.open()
+    await open()
+    grow()
+    expect(document.activeElement?.id).toBe('sn-set-drive')
+    expect(new Set(shown)).toEqual(new Set(['sn-set-drive']))
+    const before = shown.length
+    window.dispatchEvent(new Event('wheel'))
+    grow()
+    expect(shown.length).toBe(before)
+
+    act(() => root!.unmount())
+    await open()
+    expect(shown.length, 'any other way in opens at the top').toBe(before)
+  })
 })
 
 describe('SettingsView model providers', () => {

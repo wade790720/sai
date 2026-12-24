@@ -269,7 +269,7 @@
   },
   "drive": {
     "title": "Google Drive",
-    "lead": "從你的 Drive 挑選檔案。Sai 只讀你挑的檔案（Google 文件、PDF、純文字）。匯入的檔案馬上加入你的知識。不想讓 Sai 用的檔案可以停用；再挑一次就會重新啟用。",
+    "lead": "連線後，在檔案庫按「從 Google Drive 挑選」。Sai 只讀你挑的檔案（Google 文件、PDF、純文字）。",
     "notConfigured": "尚未設定",
     "notConnected": "未連線",
     "connected": "已連線",
@@ -277,22 +277,8 @@
     "connect": "連線",
     "waiting": "等待 Google…",
     "disconnect": "中斷連線",
-    "pick": "挑選檔案",
     "setupHint": "Google Drive 還沒連上。這台電腦的 Sai 還沒設定 Google 登入，要請安裝 Sai 的人先設定好，這裡才能連線。",
     "pickerHint": "Google Drive 已連上，但還不能挑選檔案。挑選檔案的設定要請安裝 Sai 的人完成。",
-    "listLabel": "來自 Google Drive 的檔案",
-    "state": {
-      "active": "已啟用",
-      "off": "已停用",
-      "deleted": "已在檔案庫刪除",
-      "staged": "還沒啟用，下次開啟 Sai 時會啟用"
-    },
-    "deactivate": "停用",
-    "added_one": "已加入 {{count}} 個檔案",
-    "added_other": "已加入 {{count}} 個檔案",
-    "nothingAdded": "沒有新加入的檔案。已在知識裡或在檔案庫刪過的檔案不會再加入。",
-    "deactivated": "已停用。Sai 不再提煉它，回答也不會用它。",
-    "importFailed": "有檔案無法匯入。",
     "failed": "沒有成功，請再試一次。",
     "disconnected": "已中斷 Google Drive 連線",
     "disconnectedLocal": "本機已中斷。請也到 myaccount.google.com/permissions 移除 Sai。"
