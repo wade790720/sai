@@ -1,20 +1,25 @@
-"""Same-source wording check for claims. No model call.
+"""Which claims repeat each other. No model call.
 
 Two claims repeat each other when they cite the same set of support sources and the
 wording is the same after a light normalize, or the token sets overlap enough and the
-claim guards agree. Anything unsure stays two claims.
+claim guards agree. A model may say so of other pairs (claim_wordings.py). Anything
+unsure stays two claims.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from itertools import chain
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from sai.knowledge.claims import Claim, EvidenceRef
+    from sai.knowledge.claims import EvidenceRef
 
 JACCARD_SAME = 0.92
+ASK = 0.3
+MIN_SHARED = 2
 
 # Full-width punctuation only. Digits and letters stay, so a width change there
 # still goes through claim_text_key.
@@ -92,26 +97,46 @@ def proposal_sources(refs: Sequence[EvidenceRef], sides: Sequence[str]) -> froze
     return frozenset(ref.source_id for ref in refs if ref.source_id)
 
 
-def fold_claims(rows: list[tuple[str, str, str, frozenset[str]]]) -> dict[str, str]:
-    """Later claim id to the earliest claim it repeats. Rows are (id, at, text, sources).
+def related(texts: Sequence[str]) -> Iterator[tuple[int, int, float]]:
+    """Every ordered pair of texts that shares enough content words for a model to compare, with the shared part."""
+    from sai.runtime.support import _content
+
+    words = [_content(text) for text in texts]
+    holders: dict[str, list[int]] = {}
+    for n, own in enumerate(words):
+        for word in own:
+            holders.setdefault(word, []).append(n)
+    for n, own in enumerate(words):
+        shared = Counter(chain.from_iterable(holders[word] for word in own))
+        for m in sorted(shared):
+            near = shared[m] / min(len(own), len(words[m]))
+            if m != n and shared[m] >= MIN_SHARED and near >= ASK:
+                yield n, m, near
+
+
+def fold_claims(
+    rows: Sequence[tuple[str, str, frozenset[str]]],
+    same: Mapping[str, Collection[str]] | None = None,
+    apart: Mapping[str, Collection[str]] | None = None,
+) -> dict[str, str]:
+    """Claim id to the first claim it repeats. Rows are (id, text, sources), the claim to keep first. `same` names,
+    per claim, the claims a model read as the same, whatever their sources. `apart` names the claims the person said
+    are not the same, and wins over both rules.
 
     A claim joins only a head it matches directly. A chain does not pull in a third claim.
     """
-    heads: list[tuple[str, str, str, frozenset[str]]] = []
+    heads: dict[str, int] = {}
+    by_sources: dict[frozenset[str], list[tuple[str, str, frozenset[str]]]] = {}
     folded: dict[str, str] = {}
-    for row in sorted(rows, key=lambda item: (item[1], item[0])):
-        match = next((head for head in heads if same_claim_meaning(row[2], row[3], head[2], head[3])), None)
+    for row in rows:
+        split = (apart or {}).get(row[0], ())
+        near = by_sources.setdefault(row[2], [])
+        rule = next((h[0] for h in near if h[0] not in split and same_claim_meaning(*row[1:], *h[1:])), None)
+        judged = [other for other in (same or {}).get(row[0], ()) if other in heads and other not in split]
+        match = min([*judged, *([rule] if rule else [])], key=heads.__getitem__, default=None)
         if match is None:
-            heads.append(row)
+            heads[row[0]] = len(heads)
+            near.append(row)
         else:
-            folded[row[0]] = match[0]
+            folded[row[0]] = match
     return folded
-
-
-def fold_claim_views(claims: Sequence[Claim]) -> dict[str, str]:
-    """fold_claims for claim views. Sources are the current support evidence."""
-    rows: list[tuple[str, str, str, frozenset[str]]] = []
-    for claim in claims:
-        sources = frozenset(ev.ref.source_id for ev in claim.support if ev.current and ev.ref.source_id)
-        rows.append((claim.id, claim.at, claim.text, sources))
-    return fold_claims(rows)

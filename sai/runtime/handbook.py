@@ -613,7 +613,7 @@ class _Run:
         return {**review, "unused": {s["id"]: review["unused"].get(labels[s["id"]]) for s in unused}}
 
     def _claims(self, sources: list[dict[str, Any]]) -> int:
-        """ADR-112 point 7: candidate claims and local contradictions, by the reading and the checks of an essence.
+        """ADR-112 point 7: candidate claims, by the reading and the checks of an essence.
         No essence row is written: the region's saved essence stays as it is."""
         self.save(step="claims")
         made = 0

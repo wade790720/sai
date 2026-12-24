@@ -70,7 +70,8 @@ export async function runtimeSummaryVersions(subjectId: string, language = ''): 
 }
 
 export type ClaimStatus = 'candidate' | 'confirmed' | 'rejected' | 'retired' | 'archived'
-export type ClaimAction = 'confirm' | 'correct' | 'edit' | 'reject' | 'retire' | 'archive' | 'restore'
+/** split: this wording is not the same as the claim it is folded into. */
+export type ClaimAction = 'confirm' | 'correct' | 'reject' | 'retire' | 'archive' | 'restore' | 'split'
 export type ClaimBucket = 'support' | 'quote_only' | 'mismatch' | 'counter'
 
 export interface ClaimEvidenceView {
@@ -79,7 +80,7 @@ export interface ClaimEvidenceView {
   ref: { source_id: string; segment_id: string | null; quote: string; independence_key: string; source_rev: string | null; context?: string | null; origin: string }
   quote_check: { label?: string }
   support_label: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED'
-  /** Which check set the label: a local check name (numbers, negation, ...), model or contrast. */
+  /** Which check set the label: a local check name (numbers, condition, ...), model or contrast. */
   set_by?: string | null
   /** The model's own answer on this quote; null until a model labels it. */
   model_label?: 'ENTAILED' | 'CONTRADICTED' | 'NEUTRAL' | 'UNCHECKED' | null
@@ -111,8 +112,10 @@ export interface TopicClaim {
   mismatch_count: number
   counter_count: number
   at: string
-  /** Set when this claim repeats an earlier one from the same sources. The row stays. */
-  fold_into?: string
+  /** The listed claim that says the same (ADR-137). The row stays. */
+  fold_into?: string | null
+  /** The two evidence ids to ask the person about: a model read them, from two sources, as opposite. */
+  question?: { said: string; against: string; at: string } | null
 }
 
 export interface ClaimIntegrity { skipped_lines: number; duplicate_ops: number; invalid_ops: number }
@@ -136,7 +139,7 @@ export async function runtimeClaimVersions(id: string): Promise<ClaimVersionRow[
 
 /** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context. */
 export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string): Promise<TopicClaim> {
-  const body = action === 'correct' || action === 'edit' ? { version, text } : { version }
+  const body = action === 'correct' ? { version, text } : { version }
   const claim = (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim
   claimsChanged()
   return claim
@@ -156,11 +159,11 @@ export interface SupportCheckPreview {
   scope: string
 }
 
-/** support: the semantic check of the region's quotes. contradiction: claims and other claims' quotes that may disagree. */
+/** support: the semantic check of the region's quotes, and which related claims say the same. contradiction: claims and other claims' quotes that may disagree. */
 export type ClaimCheckKind = 'support' | 'contradiction'
 
 /** What one asked item came to: the label its claim now carries from this answer. */
-export type ClaimCheckOutcome = 'supports' | 'not_supported' | 'opposite' | 'unclear' | 'no_answer'
+export type ClaimCheckOutcome = 'supports' | 'not_supported' | 'opposite' | 'same' | 'different' | 'unclear' | 'no_answer'
 
 export interface ClaimCheckResultRow { claim_id: string; text: string; quote: string; model_label: string | null; outcome: ClaimCheckOutcome }
 
@@ -177,8 +180,10 @@ export interface ClaimCheckRecord {
   asked: number
   labelled: number
   results: ClaimCheckResultRow[]
-  /** Set when a call failed: the run stopped there; answers before it are written. */
+  /** Set when a call failed; answers before it are written. After EMPTY_ANSWER or not_json the later calls were still made, any other failure ended the run. */
   error: string | null
+  /** Items still waiting for an answer when the run ended. Rows before SAI-729 lack it. */
+  not_checked?: number
   /** The Owner cancelled it: `calls` of `planned_calls` were asked and written, the rest not sent. Rows before SAI-490 lack it. */
   cancelled?: boolean
 }

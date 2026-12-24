@@ -247,12 +247,11 @@ def _core(library=None):
 
 
 def _contradiction(tmp_path):
-    from sai.knowledge import contradictions
-    from tests.knowledge.test_contradictions import _two
+    from tests.knowledge.test_contradictions import _two, model_opposes
 
     library, store, _ids, x, y = _two(tmp_path)
     assert letter_mod._contradictions(library, "", FAR) == 0
-    assert contradictions.record_local(library)["written"] == 2
+    assert model_opposes(library, store, x.region_ids[0]) == 2
     return library, store, x, y
 
 
@@ -264,20 +263,18 @@ def test_two_claims_that_counter_each_other_are_one_contradiction_in_the_window_
 
 
 def test_a_pair_that_counters_each_other_is_one_when_a_quote_also_supports_a_third_claim(tmp_path):
-    from sai.knowledge import contradictions
-    from tests.knowledge.test_contradictions import _claim, _two
+    from tests.knowledge.test_contradictions import _claim, _two, model_opposes
 
-    library, store, ids, _x, y = _two(tmp_path)
+    library, store, ids, x, y = _two(tmp_path)
     _claim(store, ids[1], "老苔酵種的餵養時間", y.text)
-    assert contradictions.record_local(library)["written"] == 2
+    model_opposes(library, store, x.region_ids[0])
     assert letter_mod._contradictions(library, "", FAR) == 1
 
 
 def test_a_decided_contradiction_is_not_counted(tmp_path):
-    library, store, x, y = _contradiction(tmp_path)
-    store.act(x.id, "reject", x.version)
-    assert letter_mod._contradictions(library, "", FAR) == 1
-    store.act(y.id, "reject", y.version)
+    library, store, _x, _y = _contradiction(tmp_path)
+    (asked,) = [c for c in store.list() if c.question]
+    store.act(asked.id, "reject", asked.version)
     assert letter_mod._contradictions(library, "", FAR) == 0
 
 

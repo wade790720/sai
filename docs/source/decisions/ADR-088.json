@@ -29,6 +29,11 @@
       "on": "2026-12-24",
       "by": "SAI-231",
       "change": "consequences: a contradiction behind a weak cue is still left to the model, in every wording: 無糖 against 含糖, 無鹽奶油 against 加鹽奶油 and 非營利 against 營利 stay uncertain. The rules of this change (a weak cue against a plain denial such as 無糖 / 不含糖, a share against its percentage, most and the other added hedges, the 一 of 一直, 一定, 一些 and 一致) pass through one function (support._settle), and none of them creates a firm verdict: a firm local verdict is the one the rules before this change give for the same input, on a new check and on a stored row that is read again. A rule of this change can only make a firm verdict uncertain, so that a model reads the pair. Three places have none of these rules and read as before: the citation check (understand_numbers.missing), which has no model behind it; claim_guard; and two sources set against each other (contradictions.py, and the checks stored on a counter row of origin contradiction), so the same pairs are listed for a model and the same rows are written as before. Point 4: understand.extract no longer sends claims to a model (support_check: true is deleted, no product path used it since SAI-683); a model labels support only in the region check, under the consent of its own preview (ADR-085). Results saved under an older support version get their local checks again on read only where no model has answered; a stored model verdict changes only in a new check. A local check still only lowers a label."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-729 (ADR-137)",
+      "change": "In the claim store a firm local CONTRADICTED is uncertain (support.unsettled) and the model's answer stands. Understand is unchanged."
     }
   ]
 }

@@ -219,12 +219,17 @@ def test_quote_only_until_a_model_says_entailed(tmp_path):
     assert (c.support_count, c.quote_only_count) == (1, 0)
 
 
-def test_a_firm_local_contradiction_beats_a_model_entailed_and_counts_as_counter(tmp_path):
+def test_only_a_model_makes_a_quote_a_counter(tmp_path):
+    """ADR-137: a literal contradiction is a reason to ask, and the model's answer stands."""
     store = _store(tmp_path)
     c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%")], [OK])
-    assert c.support[0].support_label == "CONTRADICTED" and c.counter_count == 1 and c.support_count == 0
-    c = store.set_support(c.support[0].id, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
-    assert c.support[0].support_label == "CONTRADICTED" and c.support_count == 0 and c.counter_count == 1
+    ev = c.support[0].id
+    assert support.combine(support.local_checks("成本降低 30%", "成本增加 30%"))[0] == "CONTRADICTED"
+    assert (c.support_count, c.quote_only_count, c.counter_count) == (0, 1, 0)
+    c = store.set_support(ev, "CONTRADICTED", "prov/model", support.SUPPORT_VERSION)
+    assert (c.support[0].support_label, c.support[0].set_by, c.counter_count) == ("CONTRADICTED", "model", 1)
+    c = store.set_support(ev, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
+    assert (c.support[0].support_label, c.support_count, c.counter_count) == ("ENTAILED", 1, 0)
 
 
 def test_a_firm_neutral_is_a_mismatch_and_an_uncertain_one_is_quote_only(tmp_path):
@@ -255,7 +260,7 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
     before = store.file.read_text(encoding="utf-8")
     monkeypatch.setattr(support, "SUPPORT_VERSION", "support/999")
     again = store.get(c.id)[0]
-    assert again.support[0].support_label == "CONTRADICTED" and again.support[0].support_version == "support/7"
+    assert again.support[0].support_label == "NEUTRAL" and again.support[0].support_version == "support/7"
     assert store.file.read_text(encoding="utf-8") == before
 
 
@@ -281,7 +286,8 @@ def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_p
         pattern = support._NOT_NEGATION.pattern
         old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))
         c = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])
-        assert c.counter_count == 1 and c.support[0].support_label == "CONTRADICTED"
+        stored = json.loads(_lines(store)[-1])["claim_support"][0]["checks"]
+        assert support.combine(stored)[0] == "CONTRADICTED"
     before = store.file.read_text(encoding="utf-8")
     again = store.get(c.id)[0]
     assert again.counter_count == 0 and again.support[0].support_label != "CONTRADICTED"
@@ -346,10 +352,19 @@ def test_a_tag_question_stored_while_its_comma_did_not_end_the_question_still_ma
     assert store.file.read_text(encoding="utf-8") == before
 
 
-def test_a_counter_quote_with_other_figures_counts_as_a_counter(tmp_path):
+def _against(store: ClaimStore, c: claims_mod.Claim, ref: EvidenceRef, check: dict = OK) -> claims_mod.Claim:
+    """Counter evidence that a model read as opposite to the claim."""
+    c = store.add_evidence(c.id, "counter", ref, check)
+    return store.set_support(c.counter[-1].id, "CONTRADICTED", "prov/model", support.SUPPORT_VERSION)
+
+
+def test_a_counter_quote_with_other_figures_counts_as_a_counter_once_a_model_says_so(tmp_path):
     store = _store(tmp_path)
     c = _candidate(store)
-    c = store.add_evidence(c.id, "counter", _ref("s2", "成本增加 10%", origin="contradiction"), OK)
+    ref = _ref("s2", "成本增加 10%", origin="contradiction")
+    literal = store.add_evidence(c.id, "counter", ref, OK)
+    assert (literal.counter_count, literal.counter[0].counted) == (0, None)
+    c = _against(store, c, ref)
     assert c.counter_count == 1 and c.counter[0].support_label == "CONTRADICTED"
 
 
@@ -365,7 +380,7 @@ def test_a_material_correction_resets_the_counts_and_keeps_the_old_evidence(tmp_
     store = _store(tmp_path)
     c = _candidate(store)
     c = store.set_support(c.support[0].id, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
-    c = store.add_evidence(c.id, "counter", _ref("s2", "成本增加 10%", origin="contradiction"), OK)
+    c = _against(store, c, _ref("s2", "成本增加 10%", origin="contradiction"))
     assert (c.support_count, c.counter_count) == (1, 1)
     c = store.act(c.id, "correct", c.version, text="成本降低 20%")
     assert (c.support_count, c.quote_only_count, c.mismatch_count, c.counter_count) == (0, 0, 0, 0)
@@ -378,13 +393,13 @@ def test_disputed_is_derived_from_op_order_and_survives_archive(tmp_path):
     store = _store(tmp_path)
     c = _candidate(store)
     c = store.act(c.id, "confirm", c.version)
-    c = store.add_evidence(c.id, "counter", _ref("s2", "成本增加 10%", origin="contradiction"), OK)
+    c = _against(store, c, _ref("s2", "成本增加 10%", origin="contradiction"))
     assert c.review == "disputed" and c.status == "confirmed"
     c = store.act(c.id, "confirm", c.version)
     assert c.review == "none" and store.get(c.id)[1][-1].event == "reviewed"
     c = store.set_support(c.counter[0].id, "CONTRADICTED", "prov/model", support.SUPPORT_VERSION)
     assert c.review == "none"
-    c = store.add_evidence(c.id, "counter", _ref("s3", "成本沒有降低", "other", origin="contradiction"), OK)
+    c = _against(store, c, _ref("s3", "成本沒有降低", "other", origin="contradiction"))
     assert c.review == "disputed"
     c = store.act(c.id, "archive", c.version)
     c = store.act(c.id, "restore", c.version)
@@ -585,9 +600,9 @@ def test_counter_quote_check_locates_the_quote_and_skips_the_figure_match(tmp_pa
     missing = counter_quote_check(source, "成本增加 20%")
     assert missing["label"] == "FAILED" and missing["checks"][0]["reason"] == "the quote is not in the source"
     store = _store(tmp_path)
-    c = store.add_evidence(_candidate(store).id, "counter", _ref("s2", "成本增加 10%", origin="contradiction"), passed)
+    c = _against(store, _candidate(store), _ref("s2", "成本增加 10%", origin="contradiction"), passed)
     assert c.counter_count == 1
-    c = store.add_evidence(c.id, "counter", _ref("s1", "成本增加 50%", origin="contradiction"), framed)
+    c = _against(store, c, _ref("s1", "成本增加 50%", origin="contradiction"), framed)
     assert c.counter_count == 1 and c.counter[-1].counted is None
 
 
@@ -601,7 +616,7 @@ def test_set_support_reruns_local_checks_from_an_older_support_version(tmp_path,
     c = store.set_support(ev, "ENTAILED", "prov/model", support.SUPPORT_VERSION)
     row = json.loads(_lines(store)[-1])["claim_support"][0]
     assert row["checks"] and row["support_version"] == support.SUPPORT_VERSION
-    assert c.support[0].support_label == "CONTRADICTED" and c.support_count == 0
+    assert c.support[0].support_label == "ENTAILED" and c.support_count == 1
 
 
 def test_get_returns_the_versions_and_integrity_of_the_same_read(tmp_path):

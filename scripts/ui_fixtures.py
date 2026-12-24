@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 8
+VERSION = 9
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -484,7 +484,7 @@ def _write_letters(rng: random.Random, days: int, as_of: datetime) -> int:
 def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, str]], moments: list[datetime],
                         region_ids: dict[str, str]) -> dict[str, int]:
     from sai.knowledge.claims import MAX_TEXT, ClaimStore, EvidenceRef, counter_quote_check
-    from sai.knowledge.contradictions import record_local
+    from sai.knowledge.contradictions import writer
     from sai.runtime.support import SUPPORT_VERSION
     from sai.runtime.versions import add_version
 
@@ -513,12 +513,32 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
 
     store = ClaimStore.for_library(library)
     made = 0
+    opposite = []
     for sid, text in zip(list(shelves)[:len(CONTRADICTION)] if count >= len(CONTRADICTION) else [], CONTRADICTION):
         _Clock.at(moments[made])
         page = library.page(sid) or {}
-        made += store.propose(text, [EvidenceRef(source_id=sid, quote=text, independence_key=sid, context=text + "。",
-                                                 source_rev=page.get("content_hash"), origin="essence")],
-                              [{"label": "SUPPORTED", "basis": "fixture"}]) is not None
+        claim = store.propose(
+            text,
+            [
+                EvidenceRef(
+                    source_id=sid,
+                    quote=text,
+                    independence_key=sid,
+                    context=text + "。",
+                    source_rev=page.get("content_hash"),
+                    origin="essence",
+                )
+            ],
+            [{"label": "SUPPORTED", "basis": "fixture"}],
+        )
+        assert claim
+        store.set_support(claim.support[0].id, "ENTAILED", FIXTURE_MODEL, SUPPORT_VERSION)
+        opposite.append(claim)
+        made += 1
+    if opposite:
+        answer = writer(store, library)
+        for claim, other in (opposite, opposite[::-1]):
+            answer({"pair": (claim.id, other.support[0])}, "CONTRADICTED", FIXTURE_MODEL)
     for n in range(count - made):
         _Clock.at(moments[made])
         evidence, _text = ref(same[n % len(same)], "essence")
@@ -544,7 +564,6 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
             store.act(claim.id, "reject", claim.version)
         elif kind == 4:
             store.act(claim.id, "archive", claim.version)
-    record_local(library)
     return {"claims": made, "versions": versions}
 
 

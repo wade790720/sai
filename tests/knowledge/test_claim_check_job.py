@@ -61,7 +61,7 @@ def test_an_uncertain_check_beside_a_firm_failure_is_not_counted_as_unchecked(tm
 
 def test_the_unchecked_count_and_the_support_check_use_one_condition(tmp_path, monkeypatch):
     monkeypatch.setattr(support, "local_checks", lambda *a, **k: [dict(c) for c in UNCERTAIN])
-    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理需要細心"])
     claims = store.list(region_id=region_id)
     asked = {row["id"] for row in store.to_check(region_id)}
     assert asked == {e.id for c in claims for e in c.support if e.counted == "quote_only"}
@@ -70,7 +70,7 @@ def test_the_unchecked_count_and_the_support_check_use_one_condition(tmp_path, m
 
 def test_a_check_is_sent_in_batches_and_counts_its_calls(tmp_path, monkeypatch):
     monkeypatch.setattr(claim_check, "BATCH", 1)
-    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理需要細心"])
     router = FakeRouter(_labels("NEUTRAL"))
     view, asked = claim_check._plan(store, router, ROUTE, region_id)
     assert (view["evidence"], view["calls"]) == (2, 2)
@@ -84,7 +84,7 @@ def test_a_check_is_sent_in_batches_and_counts_its_calls(tmp_path, monkeypatch):
 
 def test_an_empty_reply_labels_nothing_and_the_next_batch_is_still_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(claim_check, "BATCH", 1)
-    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理需要細心"])
 
     class EmptyFirst(FakeRouter):
         def generate_request(self, request, task_type=None, **kw):
@@ -98,7 +98,8 @@ def test_an_empty_reply_labels_nothing_and_the_next_batch_is_still_asked(tmp_pat
     router = EmptyFirst(_labels("NEUTRAL"))
     view, asked = claim_check._plan(store, router, ROUTE, region_id)
     out = claim_check._execute(store, router, ROUTE, region_id, view, asked, "support")
-    assert (out["calls"], out["labelled"], out["error"]) == (2, 1, None)
+    assert (out["calls"], out["labelled"], out["not_checked"], out["error"]) == (2, 1, 1, "EMPTY_ANSWER")
+    assert claim_check.preview(store, router, ROUTE, region_id)["evidence"] == 1
 
 
 def test_a_finished_check_is_kept_and_read_back_after_a_reload(tmp_path):
@@ -335,7 +336,7 @@ def test_last_without_a_log_is_none_and_writes_no_index(tmp_path):
 
 def test_a_cancelled_job_keeps_the_batches_asked_and_skips_the_rest(tmp_path, monkeypatch):
     monkeypatch.setattr(claim_check, "BATCH", 1)
-    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理要評估血壓"])
+    _library, store, region_id = _region_with_claims(tmp_path, ["評估血壓很重要", "護理需要細心"])
     asking, gate = threading.Event(), threading.Event()
 
     def answer(request):

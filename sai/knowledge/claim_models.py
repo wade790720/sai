@@ -50,6 +50,15 @@ class ClaimVersion(ClaimModel):
     at: str
 
 
+class Question(ClaimModel):
+    """Two evidence ids: a model said that `said` states the claim and that `against`, from another source, says the
+    opposite. `at` is when it read the second."""
+
+    said: str
+    against: str
+    at: str
+
+
 class ClaimSupport(ClaimModel):
     evidence_id: str
     tenant_id: str

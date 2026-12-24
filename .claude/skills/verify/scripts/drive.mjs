@@ -433,23 +433,40 @@ const JOURNEYS = {
 
   ...LIBRARY_PROPOSALS,
 
-  async 'library-claims'({ page, side, goto, proof }) {
+  async 'library-claims'({ page, side, goto, proof, api }) {
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
-    await expect(page.getByRole('heading', { name: '檔案庫的主張', level: 3 })).toBeVisible()
-    const claim = page.getByText('這是第 0 份來源的第 0 段（甲）', { exact: true })
-    const row = page.locator('div, li, article').filter({ has: claim }).filter({ has: page.getByRole('button', { name: '看證據（1）' }) }).last()
-    await expect(row).toContainText('Sai 提出，你還沒表態')
-    await scrollTo(claim)
-    await proof('proposed')
-    await row.getByRole('button', { name: '確認', exact: true }).click()
-    await expect(row).toContainText('你已確認')
-    await proof('confirmed', { themes: true })
+    const list = page.getByTestId('v85-library-claims')
+    const heading = list.getByRole('heading', { name: /^檔案庫的主張（\d+ 條）$/, level: 3 })
+    await expect(heading).toBeVisible({ timeout: 20_000 })
+    const count = async () => Number((await heading.textContent()).match(/\d+/)[0])
+    const before = await count()
+    const text = '這是第 0 份來源的第 0 段（甲）'
+    const card = list.getByTestId('v85-claim').filter({ has: page.getByText(text, { exact: true }) })
+    await expect(card.getByRole('button')).toHaveText(['不對', '詳細資料'])
+    await scrollTo(card)
+    await proof('claim')
+    await card.getByRole('button', { name: '詳細資料' }).click()
+    await expect(card.getByTestId('v85-claim-details')).toContainText('Sai 從來源整理的')
+    await proof('details', { themes: true })
+    await card.getByRole('button', { name: '不對' }).click()
+    await expect(list.getByRole('status')).toHaveText(`已拿掉：「${text}」`)
+    await expect(card).toHaveCount(0)
+    expect(await count()).toBe(before - 1)
     await page.reload()
     await side.getByRole('button', { name: '檔案庫' }).click()
-    await expect(row).toContainText('你已確認', { timeout: 30_000 })
-    await scrollTo(claim)
-    await proof('after-reload')
+    await expect(heading).toBeVisible({ timeout: 30_000 })
+    await expect(card).toHaveCount(0)
+    const { claims } = (await api('/v1/claims?scope=library')).body
+    const region = claims.find((c) => c.question).region_ids[0]
+    await page.locator(`[data-testid="v85-region-name"][data-go="shelf:${region}"]`).click()
+    const question = page.getByTestId('v85-contradiction')
+    await expect(question.getByTestId('v85-contradiction-side'), 'one question with what each source says').toHaveCount(2)
+    await scrollTo(question)
+    await proof('question', { themes: true })
+    await question.getByRole('button', { name: '不對' }).click()
+    await expect(question).toHaveCount(0)
+    await proof('answered')
   },
 
   async 'library-layout'({ page, side, goto, proof, meta }) {

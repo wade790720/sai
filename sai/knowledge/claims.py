@@ -5,6 +5,9 @@ regions of its evidence sources (ADR-126, SAI-383), from one region index per ca
 (status) and the checks on evidence (labels) are kept apart. Every write is one `ClaimOp` line in
 `claim_ops.jsonl`, all or nothing. Counts are of independent sources, never a confidence.
 
+Claims that say the same are folded into one when read (`fold_into`), and `question` marks the only thing the
+person is asked: two sources that a model read as opposite (ADR-137).
+
 Reading rebuilds the state from the file under the store lock; so does every write, before it appends.
 """
 
@@ -14,7 +17,7 @@ import json
 import logging
 import os
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, Optional
@@ -24,19 +27,23 @@ from pydantic import Field
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.claim_meaning import proposal_sources, same_claim_meaning
+from sai.knowledge.claim_meaning import fold_claims, proposal_sources, same_claim_meaning
 from sai.knowledge.claim_models import (
     ClaimModel,
     ClaimStatus,
     ClaimSupport,
     ClaimTopic,
     ClaimVersion,
+    Question,
     SourceCheck,
     SupportLabel,
     claim_keys,
     sha,
 )
+from sai.knowledge.claim_questions import mark_questions
 from sai.knowledge.claim_state import ClaimState, apply_op, check_op
+from sai.knowledge.claim_wordings import FILE_NAME as WORDINGS_NAME
+from sai.knowledge.claim_wordings import Wordings
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 from sai.runtime.self_admission import ADMITTED_STATUS
@@ -184,6 +191,9 @@ class Claim(ClaimModel):
     counter_count: int
     at: str
     evidence_at: Optional[str]
+    #: Set by `read`: the listed claim that says the same, and the question this claim still asks.
+    fold_into: str | None = None
+    question: Question | None = None
 
 
 class ClaimError(Exception):
@@ -256,12 +266,13 @@ class ClaimStore:
 
     def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState) -> list[dict[str, Any]]:
         """The stored checks, or today's when an older version stored them. A row a model has answered keeps the checks it
-        was judged with: only a new check (set_support) may change its label, never a read."""
+        was judged with: only a new check (set_support) may change its label, never a read. A literal contradiction
+        is only a reason to ask the model (support.unsettled)."""
         checks = list(sup.checks) if sup else []
         unread = sup and sup.model_label in (None, support.UNCHECKED)
         if sup and unread and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
-        return checks
+        return support.unsettled(checks)
 
     def _label(
         self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState
@@ -386,16 +397,47 @@ class ClaimStore:
     def read(self, *, region_id: Optional[str] = None, status: Optional[set[str]] = None,
              review: Optional[str] = None) -> tuple[list[Claim], dict[str, int]]:
         """The listed claims and the integrity counters of the same read. `region_id` keeps the claims with
-        evidence in that region, so a claim with evidence in two regions is listed under both."""
+        evidence in that region, so a claim with evidence in two regions is listed under both. Every wording of a
+        listed claim is listed too, so a region and the Library fold the same way."""
         wanted = status if status is not None else {CANDIDATE, CONFIRMED}
         read = self._read_shelves()
         with self._lock:
             state = self._load()
-            out = [self._view(cid, state, read) for cid in state.versions]
-        out = [c for c in out if c.status in wanted and (region_id is None or region_id in c.region_ids)]
-        if review:
-            out = [c for c in out if c.review == review]
+            views, folds = self._views(state, read)
+        mark_questions(views, folds, lambda ev: self._readable(ev, read))
+        here = {folds.get(c.id, c.id) for c in views if region_id is None or region_id in c.region_ids}
+        out = [
+            c
+            for c in views
+            if c.status in wanted and folds.get(c.id, c.id) in here and (not review or c.review == review)
+        ]
+        listed = {c.id for c in out}
+        for c in out:
+            if c.fold_into not in listed:
+                c.fold_into = None
         return out, dict(state.integrity)
+
+    def _folds(self, state: ClaimState) -> dict[str, str]:
+        """{claim: the live claim it repeats}. The person's own claim is kept, then the oldest."""
+        live = [rows[-1] for rows in state.versions.values() if rows[-1].status in (CANDIDATE, CONFIRMED)]
+        live.sort(key=lambda c: (c.status != CONFIRMED, c.at))
+        same, apart = self.wordings().settled({c.id: c.text for c in live})
+        return fold_claims([(c.id, c.text, self._support_sources(state, c.id)) for c in live], same, apart)
+
+    def _views(self, state: ClaimState, read: _Shelves) -> tuple[Sequence[Claim], dict[str, str]]:
+        folds = self._folds(state)
+        views = [self._view(cid, state, read) for cid in state.versions]
+        for c in views:
+            c.fold_into = folds.get(c.id)
+        return views, folds
+
+    def wordings(self) -> Wordings:
+        return Wordings(self.file.with_name(WORDINGS_NAME), self.tenant_id)
+
+    def _readable(self, ev: EvidenceView, read: _Shelves) -> bool:
+        """False for a source the person deleted, withdrew or called Personal. Research names a web page."""
+        visible = getattr(self.library, "_visible", None)
+        return ev.ref.origin == "research" or visible is None or bool(visible(ev.ref.source_id, read.shelves))
 
     def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion], dict[str, int]]:
         """The claim, its versions and the integrity counters, all from one read."""
@@ -408,20 +450,27 @@ class ClaimStore:
         with self._lock:
             return [v.text for rows in self._load().versions.values() for v in rows]
 
-    def to_check(self, region_id: str) -> list[dict[str, Any]]:
-        """The evidence the support check asks about: on a claim of this region, current wording, counted
-        quote_only. That bucket is awaits_model, so the card's 「還沒檢查意思」 count and this list never differ."""
+    def _askable(self, state: ClaimState) -> Sequence[Claim]:
         read = self._read_shelves()
+        return [
+            c
+            for c in self._views(state, read)[0]
+            if c.status in (CANDIDATE, CONFIRMED) and all(self._readable(e, read) for e in c.support)
+        ]
+
+    def askable(self) -> Sequence[Claim]:
+        """The live claims a model may read. A claim from a source that is gone is never sent."""
+        with self._lock:
+            return self._askable(self._load())
+
+    def to_check(self, region_id: str) -> list[dict[str, Any]]:
+        """The evidence the support check asks about: on an askable claim of this region, current wording, counted
+        quote_only (awaits_model)."""
         with self._lock:
             state = self._load()
-            claims = [
-                c
-                for c in (self._view(cid, state, read) for cid in state.versions)
-                if c.status in (CANDIDATE, CONFIRMED) and region_id in c.region_ids
-            ]
-            rows = []
-            for c in claims:
-                for ev in c.support:
+            rows: Any = []
+            for c in self._askable(state):
+                for ev in c.support if region_id in c.region_ids else ():
                     if ev.counted == "quote_only" and ev.ref.quote:
                         checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state)
                         rows.append({"id": ev.id, "claim_id": c.id, "text": c.text,
@@ -444,11 +493,15 @@ class ClaimStore:
                      claim_evidence=list(evidence), claim_support=list(supports), at=_now())
         self.file.parent.mkdir(parents=True, exist_ok=True)
         append_jsonl_line(self.file, json.dumps(op.model_dump(mode="json"), ensure_ascii=False))
-        if kind != "owner_event":
-            return
-        row = claims[0]
-        record_change(CLAIM_CHANGED, subject_kind="claim", subject_id=row.id, summary=f"Claim {row.event}: {row.id}",
-                      refs=[op_id], tenant_id=self.tenant_id)
+        for row in op.claims if kind == "owner_event" else ():
+            record_change(
+                CLAIM_CHANGED,
+                subject_kind="claim",
+                subject_id=row.id,
+                summary=f"Claim {row.event}: {row.id}",
+                refs=[op_id],
+                tenant_id=self.tenant_id,
+            )
 
     @staticmethod
     def _support_sources(state: ClaimState, claim_id: str) -> frozenset[str]:
@@ -683,7 +736,8 @@ class ClaimStore:
 
     def act(self, claim_id: str, action: str, version: int, text: Optional[str] = None, *,
             by: Literal["sai", "owner"] = "owner") -> Claim:
-        """One Owner decision (§5). A resend with the same version is the same op and writes nothing."""
+        """One Owner decision (§5). A resend with the same version is the same op and writes nothing. The other
+        wordings folded into the claim go with it: rejected with it, archived when it is corrected or put away."""
         if action not in ACTIONS:
             raise ClaimError("bad_action", 400)
         new_text = _clean_text(text) if action in ("correct", "edit") else None
@@ -735,8 +789,46 @@ class ClaimStore:
             row = ClaimVersion(id=claim_id, tenant_id=self.tenant_id, version=cur.version + 1,
                                text=new_text if new_text is not None else cur.text, text_key=text_key, guard=guard,
                                guard_key=guard_key, status=status, prior_status=prior, event=event, by=by, at=_now())
-            self._commit("owner_event", op_id, claims=[row])
+            folds = {} if action in ("confirm", "restore") else self._folds(state)
+            folded = [state.versions[other][-1] for other, into in folds.items() if into == claim_id]
+            rejected = action == "reject"
+            self._commit(
+                "owner_event",
+                op_id,
+                claims=[
+                    row,
+                    *(
+                        other.model_copy(
+                            update={
+                                "version": other.version + 1,
+                                "by": by,
+                                "at": row.at,
+                                "status": REJECTED if rejected else ARCHIVED,
+                                "prior_status": None if rejected else other.status,
+                                "event": "rejected" if rejected else "archived",
+                            }
+                        )
+                        for other in folded
+                    ),
+                ],
+            )
             return self._view(claim_id, self._load(), self._read_shelves())
+
+    def split(self, claim_id: str, version: int) -> Claim:
+        """The person says this wording is not the same as the claim it is folded into. No claim row changes; the
+        answer is kept beside the models' (claim_wordings.py) and wins over them."""
+        with self._lock:
+            state = self._load()
+            cur = state.current(claim_id)
+            if cur is None:
+                raise ClaimError("not_found", 404)
+            if version != cur.version:
+                raise ClaimError("stale_version", 409, version=cur.version)
+            head = state.current(self._folds(state).get(claim_id, ""))
+            if head is None:
+                raise ClaimError("bad_transition", 409, current=cur.status)
+            self.wordings().split(cur.text, head.text)
+            return self._view(claim_id, state, self._read_shelves())
 
 
 COUNTER_BASIS = "quote_in_source"

@@ -38,7 +38,12 @@ def test_a_low_overlap_stays_separate():
 
 
 def test_fold_keeps_the_earliest_and_does_not_chain():
-    early = ("c1", "2026-01-01T00:00:00Z", _BASE, _SOURCES)
-    later = ("c2", "2026-01-02T00:00:00Z", _BASE + "並", _SOURCES)
-    other = ("c3", "2026-01-03T00:00:00Z", "客戶已經決定停用這套方案並改走另一條收費路徑", _SOURCES)
-    assert fold_claims([later, early, other]) == {"c2": "c1"}
+    early = ("c1", _BASE, _SOURCES)
+    later = ("c2", _BASE + "並", _SOURCES)
+    other = ("c3", "客戶已經決定停用這套方案並改走另一條收費路徑", _SOURCES)
+    assert fold_claims([early, later, other]) == {"c2": "c1"}
+
+
+def test_a_models_answer_folds_two_wordings_from_other_sources():
+    rows = [("c1", "先賣出去再改", frozenset({"s1"})), ("c2", "賣出去之後才改", frozenset({"s2"}))]
+    assert fold_claims(rows) == {} and fold_claims(rows, {"c2": {"c1"}}) == {"c2": "c1"}

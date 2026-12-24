@@ -28,7 +28,7 @@ from typing import Any, Callable, Iterable
 
 from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore, _moment
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.claims import CANDIDATE, ClaimStore
+from sai.knowledge.claims import ClaimStore
 from sai.knowledge.library_jobs import SUCCEEDED
 from sai.model_json import only_object
 from sai.models.call_log import call_scope
@@ -176,26 +176,7 @@ def _within(at: Any, since: str, until: str) -> bool:
 
 
 def _contradictions(library: Any, since: str, until: str) -> int:
-    claims, _integrity = ClaimStore.for_library(library).read()
-    supporters: dict[tuple[str, str], set[str]] = {}
-    for c in claims:
-        for e in c.support:
-            supporters.setdefault((e.ref.source_id, e.ref.quote), set()).add(c.id)
-
-    def holders(e: Any) -> set[str]:
-        return supporters.get((e.ref.source_id, e.ref.quote), set())
-
-    def counters(c: Any) -> list[Any]:
-        return [e for e in (*c.support, *c.counter) if e.counted == "counter"]
-
-    against = {c.id: {h for e in counters(c) for h in holders(e)} for c in claims}
-
-    def other_side(c: Any, e: Any) -> str:
-        return min({h for h in holders(e) if c.id in against[h]} or holders(e) or {e.id})
-
-    return len({frozenset({c.id, other_side(c, e)})
-                for c in claims if c.status == CANDIDATE or c.review == "disputed"
-                for e in counters(c) if _within(e.labeled_at or e.at, since, until)})
+    return sum(1 for c in ClaimStore.for_library(library).list() if c.question and _within(c.question.at, since, until))
 
 
 def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, since: str, until: str) -> int:

@@ -39,20 +39,28 @@ def _two(tmp_path, a="老苔酵種每 12 小時餵一次。", b="老苔酵種每
     return library, store, ids, x, y
 
 
-def test_the_local_pass_records_each_side_as_the_others_counter_evidence(tmp_path):
+def model_opposes(library, store: ClaimStore, region_id: str) -> int:
+    """A model reads every claim's own quote as saying it and every listed pair as opposite. Returns the pairs."""
+    for claim in store.list():
+        store.set_support(claim.support[0].id, "ENTAILED", "p/m", support.SUPPORT_VERSION)
+    asked = contradictions.to_ask(store, region_id)
+    write = contradictions.writer(store, library)
+    for row in asked:
+        write(row, "CONTRADICTED", "p/m")
+    return len(asked)
+
+
+def test_a_model_answer_records_each_side_as_the_others_counter_evidence(tmp_path):
     library, store, ids, x, y = _two(tmp_path)
-    assert contradictions.record_local(library) == {"written": 2, "time": 0, "condition": 0, "wording": 0}
+    assert model_opposes(library, store, x.region_ids[0]) == 2
     got = {c.id: c for c in store.list()}
     for claim, other in ((got[x.id], ids[1]), (got[y.id], ids[0])):
         assert claim.counter_count == 1 and claim.status == "candidate"
         counter = claim.counter[0]
         assert (counter.ref.source_id, counter.ref.origin, counter.counted) == (other, "contradiction", "counter")
         assert counter.quote_check["basis"] == "quote_in_source" and counter.support_label == "CONTRADICTED"
-        assert claim.support_count == 0 and claim.quote_only_count == 1
     assert all(c.counter == [] for c in store.list() if c.id not in (x.id, y.id))
-    lines = store.file.read_text(encoding="utf-8").splitlines()
-    assert contradictions.record_local(library)["written"] == 0
-    assert store.file.read_text(encoding="utf-8").splitlines() == lines
+    assert contradictions.to_ask(store, x.region_ids[0]) == []
 
 
 def test_sources_in_two_regions_are_compared_and_each_region_shows_the_claim(tmp_path):
@@ -66,63 +74,21 @@ def test_sources_in_two_regions_are_compared_and_each_region_shows_the_claim(tmp
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     y = _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
     assert (x.region_ids, y.region_ids) == ([ra], [rb])
-    assert contradictions.record_local(library)["written"] == 2
+    assert model_opposes(library, store, ra) == 2
     for region_id in (ra, rb):
         assert {c.id for c in store.list(region_id=region_id) if c.counter_count} == {x.id, y.id}
 
 
-@pytest.mark.parametrize("a, why", [("2020 年老苔酵種每 12 小時餵一次。", "time"),
-                                    ("如果室溫高於 28 度，老苔酵種每 12 小時餵一次。", "condition")])
-def test_another_period_or_condition_is_not_a_contradiction(tmp_path, a, why):
-    library, store, _ids, _x, _y = _two(tmp_path, a=a)
-    out = contradictions.record_local(library)
-    assert out["written"] == 0 and out[why] == 2
-    assert all(c.counter_count == 0 for c in store.list())
-
-
-@pytest.mark.parametrize("a, b", [("這套方法適合小團隊。", "這套方法不適合大團隊。"),
-                                  ("老苔酵種在冬天每 12 小時餵一次。", "老苔酵種在夏天每 24 小時餵一次。"),
-                                  ("跑步每週 3 次可以改善心肺。", "每週 5 次。")])
-def test_wordings_that_differ_beyond_a_number_or_a_negation_are_not_written(tmp_path, a, b):
-    library, store, _ids, _x, _y = _two(tmp_path, a=a, b=b)
-    assert contradictions.record_local(library)["written"] == 0
-    assert all(c.counter == [] for c in store.list())
+@pytest.mark.parametrize("a", ["2020 年老苔酵種每 12 小時餵一次。", "如果室溫高於 28 度，老苔酵種每 12 小時餵一次。"])
+def test_another_period_or_condition_is_not_asked_about(tmp_path, a):
+    _lib, store, _ids, x, _y = _two(tmp_path, a=a)
+    assert contradictions.to_ask(store, x.region_ids[0]) == []
 
 
 @pytest.mark.parametrize("a, b", [("冬天", "夏天"), ("早上", "晚上"), ("on weekdays", "on weekends"), ("週一", "週末")])
 def test_another_season_part_of_day_or_weekday_is_another_period(a, b):
     assert contradictions.differs(f"老苔酵種 {a} 要餵", f"老苔酵種 {b} 要餵") == "time"
     assert contradictions.differs(f"老苔酵種 {a} 要餵", f"老苔酵種 {a} 要餵") is None
-
-
-def test_the_local_pass_reads_once_and_writes_one_op_for_every_hit(tmp_path, monkeypatch):
-    texts = ("老苔酵種每 12 小時餵一次。", "老苔酵種每 24 小時餵一次。", "老苔酵種每 36 小時餵一次。")
-
-    def build(root):
-        library, ids = _library(root, *texts)
-        store = ClaimStore.for_library(library)
-        for sid, t in zip(ids, texts):
-            _claim(store, sid, t.rstrip("。"), t.rstrip("。"))
-        return library, store
-
-    def counters(store):
-        return sorted((c.text, e.ref.quote, e.support_label)
-                      for c in store.list() for e in c.counter)
-
-    library, store = build(tmp_path / "one")
-    before = len(store.file.read_text(encoding="utf-8").splitlines())
-    loads = []
-    real = ClaimStore._load
-    monkeypatch.setattr(ClaimStore, "_load", lambda self: loads.append(1) or real(self))
-    assert contradictions.record_local(library)["written"] == 6
-    assert len(loads) == 2
-    assert len(store.file.read_text(encoding="utf-8").splitlines()) == before + 1
-    monkeypatch.setattr(ClaimStore, "_load", real)
-
-    ref_library, ref_store = build(tmp_path / "each")
-    for _near, a, _b, ev in contradictions._pairs(ref_store.list()):
-        contradictions._add(ref_store, ref_library, a.id, ev)
-    assert counters(store) == counters(ref_store) and len(counters(store)) == 6
 
 
 def test_a_batch_counts_only_rows_it_writes(tmp_path):
@@ -139,13 +105,13 @@ def test_one_source_never_counters_a_claim_it_supports(tmp_path):
     store = ClaimStore.for_library(library)
     _claim(store, _ids[0], "老苔酵種每 12 小時餵一次", "老苔酵種每 12 小時餵一次", key="doc-1")
     _claim(store, _ids[0], "老苔酵種每 24 小時餵一次", "老苔酵種每 24 小時餵一次", key="doc-1")
-    assert contradictions.record_local(library)["written"] == 0
+    assert contradictions.to_ask(store, store.list()[0].region_ids[0]) == []
 
 
 def test_a_new_counter_disputes_a_confirmed_claim_and_the_owner_decides(tmp_path):
     library, store, _ids, x, _y = _two(tmp_path)
     store.act(x.id, "confirm", x.version)
-    contradictions.record_local(library)
+    model_opposes(library, store, x.region_ids[0])
     disputed = store.list(review="disputed")
     assert [c.id for c in disputed] == [x.id]
     after = store.act(x.id, "confirm", disputed[0].version)
@@ -153,7 +119,7 @@ def test_a_new_counter_disputes_a_confirmed_claim_and_the_owner_decides(tmp_path
     assert [v.event for v in store.get(x.id)[1]] == ["proposed", "confirmed", "reviewed"]
 
 
-def test_essence_runs_the_local_pass_after_it_writes_claims(tmp_path):
+def test_essence_writes_claims_and_no_contradiction(tmp_path):
     a, b = "老苔酵種每 12 小時餵一次。", "老苔酵種每 24 小時餵一次。"
     library, ids = _library(tmp_path, a, b)
     reply = json.dumps({"logic": [
@@ -163,7 +129,9 @@ def test_essence_runs_the_local_pass_after_it_writes_claims(tmp_path):
     router = FakeRouter(reply)
     assert essence.respond(_core(library, router), {"region_id": library.page(ids[0])["primary_region"]["id"], "language": "zh-TW"})["ok"]
     assert len(router.requests) == 1
-    assert sorted(c.counter_count for c in ClaimStore.for_library(library).list()) == [1, 1]
+    assert [(c.counter, c.counter_count, c.question) for c in ClaimStore.for_library(library).list()] == [
+        ([], 0, None)
+    ] * 2
 
 
 def _open_pair(tmp_path):
@@ -172,7 +140,6 @@ def _open_pair(tmp_path):
     store = ClaimStore.for_library(library)
     x = _claim(store, ids[0], a.rstrip("。"), a.rstrip("。"))
     _claim(store, ids[1], b.rstrip("。"), b.rstrip("。"))
-    assert contradictions.record_local(library)["written"] == 0
     return library, store, x.region_ids[0]
 
 
@@ -269,7 +236,10 @@ def test_the_pair_search_finds_what_comparing_every_two_claims_finds():
             source_id=f"s{n}", segment_id=None, quote=f"quote {n} {k}", independence_key=f"k{rng.randrange(9)}"
         )
         return SimpleNamespace(
-            ref=ref, current=rng.random() < 0.9, quote_check={"label": "SUPPORTED" if rng.random() < 0.8 else "FAILED"}
+            ref=ref,
+            current=rng.random() < 0.9,
+            model_label="NEUTRAL",
+            quote_check={"label": "SUPPORTED" if rng.random() < 0.8 else "FAILED"},
         )
 
     claims = [

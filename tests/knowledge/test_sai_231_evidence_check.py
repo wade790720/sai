@@ -95,7 +95,6 @@ SOURCES = [
 @pytest.mark.parametrize("a, b", SOURCES)
 def test_two_sources_a_weak_cue_sets_apart_are_listed_for_a_model_and_only_its_answer_counts(tmp_path, a, b):
     library, store, _ids, x, _y = _two(tmp_path, a=a, b=b)
-    assert contradictions.record_local(library) == {"written": 0, "time": 0, "condition": 0, "wording": 0}
     asked = contradictions.to_ask(store, x.region_ids[0])
     assert sorted(r["text"] for r in asked) == sorted([a.rstrip("。"), b.rstrip("。")])
     write = contradictions.writer(store, library)
@@ -179,9 +178,9 @@ def test_another_percentage_still_contradicts_beside_a_period_or_a_share_word(cl
     assert _label(claim, quote, model=ENTAILED) == (CONTRADICTED, "numbers")
 
 
-def test_a_percentage_contradiction_beside_a_period_is_still_written_as_counter_evidence(tmp_path):
-    library, *_ = _two(tmp_path, a=PERIODS[0][0], b=PERIODS[0][1])
-    assert contradictions.record_local(library)["written"] == 2
+def test_a_percentage_contradiction_beside_a_period_is_still_listed_for_a_model(tmp_path):
+    _library, store, _ids, x, _y = _two(tmp_path, a=PERIODS[0][0], b=PERIODS[0][1])
+    assert len(contradictions.to_ask(store, x.region_ids[0])) == 2
 
 
 @pytest.mark.parametrize(
@@ -484,11 +483,11 @@ def test_yi_ban_stays_a_span():
     "claim, quote, checked_again",
     [
         ("這款飲料無糖", "這款飲料含糖", (ENTAILED, 1, 0)),
-        ("成本降低 30%", "成本增加 30%", (CONTRADICTED, 0, 1)),
-        ("會員續約", "會員不續約", (CONTRADICTED, 0, 1)),
+        ("成本降低 30%", "成本增加 30%", (ENTAILED, 1, 0)),
+        ("會員續約", "會員不續約", (ENTAILED, 1, 0)),
     ],
 )
-def test_a_model_verdict_saved_by_support_6_changes_only_in_a_new_check(
+def test_a_model_verdict_saved_by_support_6_stands_on_read_and_in_a_new_check(
     tmp_path, monkeypatch, claim, quote, checked_again
 ):
     store = _store(tmp_path)

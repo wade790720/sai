@@ -3,7 +3,15 @@
 `preview` reads the claim store and the answering route and sends nothing: opening the region page or a review
 never calls a model. `run` checks the consent against a fresh preview (ADR-085 point 2: purpose, the exact
 evidence set, one provider and its model chain), then sends what ClaimStore.to_check selects in batches of
-BATCH, one support.model_check call per batch, and writes each label with ClaimStore.set_support.
+BATCH, one support.model_check call per batch, and writes each label with ClaimStore.set_support. Each batch is
+read again right before its call (`_still_asked`), so a source deleted, withdrawn or made Personal meanwhile is left out.
+
+A call that brought no label failed. Its rows stay unchecked and are not sent again in this run. After an empty or
+unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest;
+any other failure stops the run. Either way the check ends as failed and says how many items are `not_checked`.
+
+The support check also asks which related claims of the region say the same (claim_wordings.py, ADR-137), two rows a
+pair under the same consent. Its result keeps one line per pair.
 
 The contradiction check (`kind="contradictions"`) is the same flow over the pairs contradictions.to_ask selects;
 each answer is written as counter evidence and its label.
@@ -27,6 +35,8 @@ from typing import Any, Callable
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
 from sai.knowledge.claims import ClaimError, ClaimStore
+from sai.models.provider_chain import NOT_JSON
+from sai.models.schema import ProviderErrorCode
 from sai.runtime import support, understand
 
 PURPOSE = understand.PURPOSE
@@ -34,7 +44,9 @@ BATCH = 10
 FILE_NAME = "claim_checks.jsonl"
 RESULT_VERSION = 1
 SUPPORTS, NOT_SUPPORTED, OPPOSITE, UNCLEAR, NO_ANSWER = "supports", "not_supported", "opposite", "unclear", "no_answer"
+SAME, DIFFERENT = "same", "different"
 RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
+NO_LABEL = (ProviderErrorCode.EMPTY_ANSWER.value, NOT_JSON)
 
 
 def _scope(evidence_ids: list[str]) -> str:
@@ -45,22 +57,49 @@ def _batches(asked: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return [asked[i:i + BATCH] for i in range(0, len(asked), BATCH)]
 
 
+def _to_ask(store: ClaimStore, region_id: str, kind: str) -> list[dict[str, Any]]:
+    if kind == "contradictions":
+        return contradictions.to_ask(store, region_id)
+    return [*store.to_check(region_id), *store.wordings().to_ask(store.askable(), region_id)]
+
+
+def _still_asked(store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows a model may still be asked about now: read again, so what left the Library since is gone."""
+    now = {r["id"]: r for r in _to_ask(store, region_id, kind)}
+    return [now[r["id"]] for r in rows if r["id"] in now]
+
+
+def _items(rows: list[dict[str, Any]]) -> int:
+    """A quote or a pair is one item; a pair of wordings is two rows."""
+    return len({r.get("wording") or r["id"] for r in rows})
+
+
 def _plan(
     store: ClaimStore, router: Any, route: tuple[str | None, str | None], region_id: str, kind: str = "support"
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if not region_id:
         raise ClaimError("scope_required", 400)
     provider, model = route
-    asked = contradictions.to_ask(store, region_id) if kind == "contradictions" else store.to_check(region_id)
+    asked = _to_ask(store, region_id, kind)
     models = ([model] if model else understand.support_models(router, provider)) if provider else []
     error = "no_model" if not provider else ("nothing_to_check" if not asked else None)
     batches = _batches(asked)
     # Sai has no price table (ADR-085 point 7): the estimate is in tokens, one per character, an upper bound.
     tokens = sum(len(support.SUPPORT_SYSTEM) + len(support.model_prompt(b)) + support.MODEL_OUTPUT_TOKENS
                  for b in batches)
-    view = {"ok": error is None, "error": error, "purpose": PURPOSE, "region_id": region_id, "provider": provider,
-            "models": models, "evidence": len(asked), "calls": len(batches), "tokens_est": tokens,
-            "price": None, "scope": _scope([r["id"] for r in asked])}
+    view = {
+        "ok": error is None,
+        "error": error,
+        "purpose": PURPOSE,
+        "region_id": region_id,
+        "provider": provider,
+        "models": models,
+        "evidence": _items(asked),
+        "calls": len(batches),
+        "tokens_est": tokens,
+        "price": None,
+        "scope": _scope([r["id"] for r in asked]),
+    }
     return view, asked
 
 
@@ -126,17 +165,23 @@ def _execute(
     metadata = {"extra_body": {"enable_thinking": False}} if understand.thinking_off(provider, model, router) else None
     write = contradictions.writer(store, store.library) if kind == "contradictions" else None
     results: list[dict[str, Any]] = []
-    answered, error, calls, cancelled = "", None, 0, False
+    pairs: dict[frozenset[str], dict[str, Any]] = {}
+    answered, error, unread, calls, cancelled = "", None, None, 0, False
     for batch in _batches(asked):
         if stop and stop():
             cancelled = True
             break
+        batch = _still_asked(store, region_id, kind, batch)
+        if not batch:
+            continue
         if progress:
             progress(calls)
         labels, record = support.model_check(router, batch, provider=provider, models=shown["models"],
                                              purpose=PURPOSE, metadata=metadata)
         calls += 1
-        if record.get("error"):
+        if record.get("error") in NO_LABEL:
+            unread = record["error"]
+        elif record.get("error"):
             error = record["error"]
             break
         name = record.get("answered_model") or model or (shown["models"][0] if shown["models"] else "")
@@ -144,20 +189,47 @@ def _execute(
             error = "no_model_name"
             break
         answered = name
+        wordings = store.wordings()
         for row in batch:
             label = labels.get(row["id"])
+            if row.get("wording"):
+                a, b = row["text"], row["citations"][0]["quote"]
+                if label:
+                    wordings.add(a, b, label, f"{provider}/{name}")
+                same = wordings.same(a, b)
+                pairs[frozenset((a, b))] = {
+                    "claim_id": row["claim_id"],
+                    "text": a,
+                    "quote": b[:200],
+                    "model_label": label,
+                    "outcome": NO_ANSWER if same is None else SAME if same else DIFFERENT,
+                }
+                continue
             if label and write:
                 write(row, label, f"{provider}/{name}")
             elif label:
                 store.set_support(row["id"], label, f"{provider}/{name}", support.SUPPORT_VERSION)
             results.append(_result(row, label, kind))
+    results.extend(pairs.values())
     if progress:
         progress(calls)
-    row = {"v": RESULT_VERSION, "kind": kind, "region_id": region_id, "tenant_id": store.tenant_id,
-           "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "provider": provider, "model": answered,
-           "calls": calls, "planned_calls": shown["calls"], "asked": len(results),
-           "labelled": sum(1 for r in results if r["model_label"]), "results": results, "error": error,
-           "cancelled": cancelled}
+    row = {
+        "v": RESULT_VERSION,
+        "kind": kind,
+        "region_id": region_id,
+        "tenant_id": store.tenant_id,
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "provider": provider,
+        "model": answered,
+        "calls": calls,
+        "planned_calls": shown["calls"],
+        "asked": len(results),
+        "labelled": sum(1 for r in results if r["model_label"]),
+        "results": results,
+        "error": error or unread,
+        "not_checked": _items(_still_asked(store, region_id, kind, asked)),
+        "cancelled": cancelled,
+    }
     if not (cancelled and calls == 0):
         append_jsonl_line(_path(store), json.dumps(row, ensure_ascii=False))
     return row

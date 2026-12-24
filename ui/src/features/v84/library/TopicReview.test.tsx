@@ -61,7 +61,7 @@ function stub(calls: Call[], opts: StubOpts = {}) {
       const last = opts.last?.[kind] ?? (ran ? record({ kind: kind === 'support' ? 'support' : 'contradictions' }) : null)
       return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' && !ran ? opts.running ?? null : null })
     }
-    if (url.includes('/v1/claims?')) return json({ claims: opts.claims ?? [], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
+    if (url.includes('/v1/claims?')) return json({ claims: [...(opts.claims ?? [])], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
     if (url.includes('/v1/claims/') && opts.act) return opts.act(url)
     return json({ ok: false, error: 'not_found' }, 404)
   }))
@@ -93,7 +93,10 @@ const click = async (el: Element | null | undefined) => {
   await act(async () => { (el as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)) })
 }
 const title = (id: string) => ({ a: 'SPEC.yaml', b: '去年的報告.md' }[id] ?? id)
+const details = (card: Element | null | undefined) => card?.querySelector<HTMLButtonElement>('[data-action="evidence"]')
+/** Opens the claim's 詳細資料 and the menu in it. */
 const openMenu = async (card: Element | null | undefined) => {
+  if (details(card)?.getAttribute('aria-expanded') === 'false') await click(details(card))
   await click(card?.querySelector('[data-testid="v85-claim-menu"]'))
   return [...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)
 }
@@ -145,18 +148,48 @@ describe('claims', () => {
       'GET /v1/claims/contradiction-check?region_id=dom_1', 'GET /v1/claims/support-check?region_id=dom_1', 'GET /v1/claims?region_id=dom_1'])
   })
 
-  it('shows the four counts apart and never calls quote-only evidence support', async () => {
-    stub([], { claims: [claim({ support_count: 1, quote_only_count: 2, mismatch_count: 3, counter_count: 4, conditions: ['如果流程標準化'] })] })
+  it('shows a claim as one sentence, the book it is from and 不對; how it was checked stays in 詳細資料', async () => {
+    stub([], { claims: [claim({ support_count: 1, quote_only_count: 2, mismatch_count: 3, counter_count: 4, conditions: ['如果流程標準化'], support: [ev({ counted: 'mismatch', set_by: 'condition' })] })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const text = (k: string) => el.querySelector(`[data-testid="v85-claim-${k}"]`)?.textContent
+    const card = el.querySelector('[data-testid="v85-claim"]')!
+    expect(card.textContent).toBe('成本降低 30%整理自《SPEC.yaml》不對詳細資料')
+    await click(details(card))
+    const text = (k: string) => card.querySelector(`[data-testid="v85-claim-${k}"]`)?.textContent
     expect([text('support'), text('quote_only'), text('mismatch'), text('counter')]).toEqual(
       ['支持 1', '引文對得上、還沒檢查意思 2', '引文和主張不完全一致 3', '反例 4'])
-    expect(el.textContent).toContain('成立條件：如果流程標準化')
-    await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
-    const quote = el.querySelector('[data-testid="v85-claim-evidence"]')
-    expect(quote?.textContent).toContain('SPEC.yaml · 來源版本 abcdef12')
-    expect(quote?.textContent).toContain('引文對得上、還沒檢查意思')
-    expect(quote?.textContent).not.toContain('支持')
+    const shown = card.querySelector('[data-testid="v85-claim-details"]')!.textContent
+    for (const part of ['成立條件：如果流程標準化', 'SPEC.yaml · 來源版本 abcdef12', '本機比對已有結論，不會再問模型', 'Sai 從來源整理的 · 第 1 版']) expect(shown).toContain(part)
+  })
+
+  it('no claim of any kind has a confirm button, on the region page or in the Library', async () => {
+    const claims = [claim({}), claim({ id: 'clm_2', mismatch_count: 1, quote_only_count: 0 }), claim({ id: 'clm_3', counter_count: 1 }), claim({ id: 'clm_4', status: 'confirmed', review: 'disputed', counter_count: 1 })]
+    stub([], { claims })
+    const el = await draw(<><TopicClaims regionId="dom_1" title={title} /><LibraryClaims title={title} /></>)
+    const cards = [...el.querySelectorAll('[data-testid="v85-claim"]')]
+    expect(cards).toHaveLength(8)
+    for (const card of cards) {
+      expect([...card.querySelectorAll('.opts > button')].map((b) => b.textContent)).toEqual(['不對', '詳細資料'])
+      const menu = await openMenu(card)
+      expect(menu).toEqual(card.getAttribute('data-status') === 'candidate' ? ['更正', '收起'] : ['更正', '停用', '收起'])
+      await click(card.querySelector('[data-testid="v85-claim-menu"]'))
+    }
+    expect(el.querySelector('[data-action="confirm"]')).toBeNull()
+  })
+
+  it('says so when a model read the quotes and none of them says the claim', async () => {
+    stub([], { claims: [claim({ quote_only_count: 0, mismatch_count: 1, support: [ev({ counted: 'mismatch', model: 'm', model_label: 'NEUTRAL' })] }),
+      claim({ id: 'clm_2', quote_only_count: 0, mismatch_count: 1, support: [ev({ counted: 'mismatch', set_by: 'condition' })] })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect([...el.querySelectorAll('[data-testid="v85-claim"]')].map((c) => c.querySelector('[data-testid="v85-claim-not-in-quotes"]')?.textContent))
+      .toEqual(['模型讀過引文，引文沒有說到這句。', undefined])
+  })
+
+  it('names every book once and never an internal id', async () => {
+    const at = (id: string, source_id: string) => ev({ id, ref: { source_id, segment_id: null, quote: 'q', independence_key: source_id, source_rev: null, origin: 'essence' } })
+    stub([], { claims: [claim({ support: [at('1', 'source.ingest.gone'), at('2', 'a'), at('3', 'b'), at('4', 'a')] }), claim({ id: 'clm_2', support: [at('5', 'source.ingest.gone')] })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect([...el.querySelectorAll('[data-testid="v85-claim"]')].map((c) => c.querySelector('[data-testid="v85-claim-origin"]')?.textContent))
+      .toEqual(['整理自《SPEC.yaml》、《去年的報告.md》', undefined])
   })
 
   it('shows the source version hash only in developer mode', async () => {
@@ -166,23 +199,21 @@ describe('claims', () => {
     const prd = await import('./TopicReview')
     stub([], { claims: [claim({ support_count: 1 })] })
     const el = await draw(<prd.TopicClaims regionId="dom_1" title={title} />)
-    await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    await click(details(el))
     const quote = el.querySelector('[data-testid="v85-claim-evidence"]')
     expect(quote?.textContent).toContain('SPEC.yaml')
     expect(quote?.textContent).not.toContain('abcdef12')
   })
 
-  it("lists a claim's own quote counted as 反例 on the counter side with its reason, so the sides match the counts", async () => {
-    const own = ev({ id: 'e9', side: 'support', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'negation',
+  it("lists a claim's own quote counted as 反例 on the counter side, so the sides match the counts", async () => {
+    const own = ev({ id: 'e9', side: 'support', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'model',
       ref: { source_id: 'c', segment_id: null, quote: '成本沒有降低', independence_key: 'c', source_rev: null, origin: 'essence' } })
     stub([], { claims: [claim({ support: [ev({}), own], counter_count: 1, quote_only_count: 1 }),
       claim({ id: 'clm_2', text: '另一條', support: [ev({ id: 'e5' })] })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const [card, plain] = [...el.querySelectorAll('[data-testid="v85-claim"]')]
+    await click(details(card))
     expect(card.querySelector('[data-testid="v85-claim-counter"]')?.textContent).toBe('反例 1')
-    const see = [...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據'))
-    expect(see?.textContent).toBe('看證據（2）')
-    await click(see)
     const [supportSide, counterSide] = card.querySelector('.lwhy')!.textContent!.split('反例這一側')
     expect(supportSide).toContain('「成本降低 30%」')
     expect(supportSide).not.toContain('成本沒有降低')
@@ -190,20 +221,19 @@ describe('claims', () => {
     expect(counterSide).not.toContain('沒有。')
     const counterQuotes = [...card.querySelectorAll('[data-testid="v85-claim-evidence"][data-counted="counter"]')]
     expect(counterQuotes).toHaveLength(1)
-    expect(card.querySelector('[data-testid="v85-claim-counter-by"]')?.textContent).toBe('本機比對：否定')
-    await click([...plain.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    await click(details(plain))
     expect(plain.querySelector('.lwhy')!.textContent!.split('反例這一側')[1]).toContain('沒有。')
   })
 
   it('groups counted counters from one source into one row, so the rows on the counter side equal 反例 n', async () => {
     const ref = (quote: string) => ({ source_id: 'c', segment_id: null, quote, independence_key: 'c', source_rev: null, origin: 'contradiction' })
-    const one = ev({ id: 'e7', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'negation', ref: ref('成本沒有降低') })
+    const one = ev({ id: 'e7', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'model', ref: ref('成本沒有降低') })
     const two = ev({ id: 'e8', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'model', ref: ref('成本反而上升') })
     stub([], { claims: [claim({ counter: [one, two], counter_count: 1 })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const card = el.querySelector('[data-testid="v85-claim"]')!
+    await click(details(card))
     expect(card.querySelector('[data-testid="v85-claim-counter"]')?.textContent).toBe('反例 1')
-    await click([...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
     const rows = card.querySelectorAll('[data-testid="v85-claim-counter-source"]')
     expect(rows).toHaveLength(1)
     expect(rows[0].textContent).toContain('「成本沒有降低」')
@@ -227,9 +257,9 @@ describe('claims', () => {
     })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const card = el.querySelector('[data-testid="v85-claim"]')
+    await click(details(card))
     expect(card?.querySelector('[data-testid="v85-claim-support"]')?.textContent).toBe('支持 1')
     expect(card?.querySelector('[data-testid="v85-claim-quote_only"]')?.textContent).toBe('引文對得上、還沒檢查意思 2')
-    await click([...card!.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
     const marks = [...card!.querySelectorAll('[data-testid="v85-claim-freshness"]')].map((n) => n.textContent)
     expect(marks).toEqual(reasons.map(([, label]) => `待複核 · ${label}`))
   })
@@ -237,102 +267,105 @@ describe('claims', () => {
   it('shows 未知 for an empty source revision and does not call it 待複核', async () => {
     stub([], { claims: [claim({ support: [ev({ source_check: { state: 'unknown', reason: null }, ref: { source_id: 'a', segment_id: null, quote: '成本降低 30%', independence_key: 'a', source_rev: null, origin: 'essence' } })] })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    await click(details(el))
     const mark = el.querySelector('[data-testid="v85-claim-freshness"]')
     expect(mark?.textContent).toBe('未知')
     expect(el.textContent).not.toContain('待複核')
   })
 
-  it('offers the r3 actions per status, marks a disputed claim and sends the version the Owner saw', async () => {
+  it('不對 sends the version the person saw, and the sentence leaves the page with a word about it', async () => {
     const calls: Call[] = []
-    stub(calls, {
-      claims: [claim({ status: 'confirmed', review: 'disputed', version: 3, counter_count: 1 })],
-      act: () => json({ claim: claim({ status: 'confirmed', review: 'none', version: 4 }) }),
-    })
+    const claims = [claim({ version: 2 }), claim({ id: 'clm_2', text: '另一條' })]
+    stub(calls, { claims, act: () => { claims.shift(); return json({ claim: claim({ status: 'rejected', version: 3 }) }) } })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const card = el.querySelector('[data-testid="v85-claim"]')
-    expect(card?.getAttribute('data-review')).toBe('disputed')
-    expect(card?.classList.contains('red')).toBe(true)
-    expect(card?.querySelector('.d-btn-primary')).toBeNull()
-    expect(card?.querySelector('[data-testid="v85-claim-counter-hint"]')?.textContent).toContain('這條主張有反例')
-    expect(await openMenu(card)).toEqual(['仍然成立', '更正', '拒絕', '停用', '收起'])
-    await click(document.querySelector('[role="menuitem"][data-action="confirm"]'))
-    const sent = calls.find((c) => c.method === 'POST')
-    expect(sent?.url).toContain('/v1/claims/clm_1/confirm')
-    expect(sent?.body).toEqual({ version: 3 })
-    expect(el.querySelector('[data-testid="v85-claim"]')?.getAttribute('data-review')).toBe('none')
-  })
-
-  it('a candidate shows one primary 確認 and puts the other actions in a menu that sends the same request', async () => {
-    const calls: Call[] = []
-    stub(calls, { claims: [claim({ version: 2 })], act: () => json({ claim: claim({ status: 'rejected', version: 3 }) }) })
-    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const card = el.querySelector('[data-testid="v85-claim"]')
-    expect([...card!.querySelectorAll('.opts > [data-action]')].map((b) => b.textContent)).toEqual(['看證據（1）', '確認'])
-    expect(card?.querySelector('[data-action="confirm"]')?.classList.contains('d-btn-primary')).toBe(true)
-    expect(document.querySelector('[role="menu"]')).toBeNull()
-    expect(await openMenu(card)).toEqual(['改寫（仍是候選）', '更正', '拒絕', '收起'])
-    await click(document.querySelector('[role="menuitem"][data-action="reject"]'))
+    expect(el.querySelector('[data-testid="v85-claims"] h3')?.textContent).toBe('主張（2 條）')
+    await click(el.querySelector('[data-testid="v85-claim"] [data-action="reject"]'))
+    await tick()
     const sent = calls.find((c) => c.method === 'POST')
     expect(sent?.url).toContain('/v1/claims/clm_1/reject')
     expect(sent?.body).toEqual({ version: 2 })
-    expect(el.querySelector('[data-testid="v85-claim"]')?.getAttribute('data-status')).toBe('rejected')
+    expect([...el.querySelectorAll('[data-testid="v85-claim"] > p')].map((p) => p.textContent)).toEqual(['另一條'])
+    expect(el.querySelector('[data-testid="v85-claims"] h3')?.textContent).toBe('主張（1 條）')
+    expect(el.querySelector('[data-testid="v85-claims-removed"][role="status"]')?.textContent).toBe('已拿掉：「成本降低 30%」')
   })
 
-  it('a claim whose citation does not match offers evidence first and keeps confirm in the menu', async () => {
-    stub([], { claims: [claim({ mismatch_count: 2, quote_only_count: 0 })] })
-    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const card = el.querySelector('[data-testid="v85-claim"]')
-    const primary = card?.querySelector<HTMLButtonElement>('[data-action="evidence"]')
-    expect(primary?.classList.contains('d-btn-primary')).toBe(true)
-    expect(primary?.textContent).toContain('看證據')
-    expect(card?.querySelector('[data-action="confirm"]')).toBeNull()
-    expect(await openMenu(card)).toContain('確認')
-    await click(primary)
-    expect(card?.querySelector('[data-testid="v85-claim-evidence"]')).toBeTruthy()
-  })
-
-  it('shows one row for a repeated claim and opens the other wording', async () => {
+  it('shows one claim for every wording of it, names each book, and lists the wordings in 詳細資料', async () => {
+    const other = ev({ id: 'e2', ref: { source_id: 'b', segment_id: null, quote: 'q', independence_key: 'b', source_rev: null, origin: 'essence' } })
     stub([], { claims: [
       claim({ id: 'clm_1', text: '甲' }),
-      claim({ id: 'clm_2', text: '甲二', fold_into: 'clm_1', at: '2026-11-09T00:00:00Z' }),
+      claim({ id: 'clm_2', text: '甲二', fold_into: 'clm_1', at: '2026-11-09T00:00:00Z', support: [other] }),
     ] })
     const el = await draw(<LibraryClaims title={title} />)
     expect(el.querySelectorAll('[data-testid="v85-claim"]')).toHaveLength(1)
+    expect(el.querySelector('h3')?.textContent).toBe('檔案庫的主張（1 條）')
+    expect(el.querySelector('[data-testid="v85-claim-origin"]')?.textContent).toBe('整理自《SPEC.yaml》、《去年的報告.md》')
     expect(el.textContent).not.toContain('甲二')
-    await click(el.querySelector('[data-testid="v85-claim-versions"]'))
-    expect(el.querySelectorAll('[data-testid="v85-claim"]')).toHaveLength(2)
-    expect(el.textContent).toContain('甲二')
+    await click(details(el))
+    const wordings = el.querySelector('[data-testid="v85-claim-wordings"]')
+    expect(wordings?.querySelectorAll('[data-testid="v85-claim"]')).toHaveLength(1)
+    expect(wordings?.textContent).toContain('甲二')
   })
 
-  it('the Library list shows the first claims and opens the rest on 看全部, which counts every claim', async () => {
+  it('a merged claim says how many wordings it stands for, before 不對 takes them all away, also in the question', async () => {
+    const question = { said: 'e1', against: 'e1', at: '2026-11-08T00:00:00Z' }
+    stub([], { claims: [claim({ text: '甲', question }), claim({ id: 'clm_2', text: '甲二', fold_into: 'clm_1' }), claim({ id: 'clm_3', text: '乙' })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const [merged, plain] = [...el.querySelectorAll('[data-testid="v85-claim"]')]
+    expect(merged.querySelector('[data-testid="v85-claim-more-wordings"]')?.textContent).toBe('還有 1 種寫法')
+    expect(plain.querySelector('[data-testid="v85-claim-more-wordings"]')).toBeNull()
+    const label = (at: Element | null) => at?.querySelector('[data-action="reject"]')?.textContent
+    expect([merged, plain, el.querySelector('[data-testid="v85-contradiction"]')].map(label)).toEqual(['不對，2 種寫法都拿掉', '不對', '不對，2 種寫法都拿掉'])
+  })
+
+  it('不是同一個意思 on a wording splits it into its own card and moves the focus there', async () => {
+    const calls: Call[] = []
+    const claims = [claim({ text: '甲' }), claim({ id: 'clm_2', text: '甲二', version: 3, fold_into: 'clm_1' })]
+    stub(calls, { claims, act: () => { claims[1] = { ...claims[1], fold_into: null }; return json({ claim: claims[1] }) } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-action="split"]')).toBeNull()
+    await click(details(el))
+    const wording = el.querySelector('[data-testid="v85-claim-wordings"] [data-testid="v85-claim"]')
+    expect([...wording!.querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['不對', '不是同一個意思', '詳細資料'])
+    await click(wording!.querySelector('[data-action="split"]'))
+    await tick()
+    const sent = calls.find((c) => c.method === 'POST')
+    expect(sent?.url).toContain('/v1/claims/clm_2/split')
+    expect(sent?.body).toEqual({ version: 3 })
+    expect(el.querySelector('[data-testid="v85-claims"] h3')?.textContent).toBe('主張（2 條）')
+    expect(document.activeElement?.getAttribute('data-claim-id')).toBe('clm_2')
+  })
+
+  it('after 不對 the focus is on the next claim, and on the heading when none follows', async () => {
+    const claims = [claim({ text: '甲' }), claim({ id: 'clm_2', text: '乙' })]
+    stub([], { claims, act: () => json({ claim: { ...claims.shift(), status: 'rejected' } }) })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click(el.querySelector('[data-testid="v85-claim"] [data-action="reject"]'))
+    await tick()
+    expect(document.activeElement?.getAttribute('data-claim-id')).toBe('clm_2')
+    await click(el.querySelector('[data-testid="v85-claim"] [data-action="reject"]'))
+    await tick()
+    expect(document.activeElement?.textContent).toBe('主張')
+  })
+
+  it('the Library list shows the first claims and opens the rest on 看全部, with the number in the heading', async () => {
     stub([], { claims: [...['甲', '乙', '丙', '丁', '戊'].map((text, i) => claim({ id: `clm_${i}`, text })), claim({ id: 'clm_9', text: '戊二', fold_into: 'clm_4' })] })
     const el = await draw(<LibraryClaims title={title} limit={3} />)
     const texts = () => [...el.querySelectorAll('[data-testid="v85-claim"] > p')].map((p) => p.textContent)
     expect(texts()).toEqual(['甲', '乙', '丙'])
     const more = el.querySelector('[data-testid="v85-library-claims-more"]')
-    expect(more?.textContent).toBe('看全部 6 條')
+    expect(more?.textContent).toBe('看全部 5 條')
+    expect(el.querySelector('h3')?.textContent).toBe('檔案庫的主張（5 條）')
     await click(more)
     expect(texts()).toEqual(['甲', '乙', '丙', '丁', '戊'])
     expect(more?.textContent).toBe('收起')
-  })
-
-  it('a confirmed claim has no primary action, and a counter it already had shows 這條主張有反例', async () => {
-    stub([], { claims: [claim({ status: 'confirmed', review: 'none', counter_count: 1 }), claim({ id: 'clm_2', status: 'confirmed' })] })
-    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const [had, clean] = [...el.querySelectorAll('[data-testid="v85-claim"]')]
-    expect([...had.querySelectorAll('.opts > [data-action]')].map((b) => b.getAttribute('data-action'))).toEqual(['evidence'])
-    expect(had.querySelector('[data-testid="v85-claim-counter-hint"]')?.textContent).toContain('這條主張有反例')
-    expect(had.textContent).not.toContain('確認之後出現了新的反例')
-    expect(clean.querySelector('[data-testid="v85-claim-counter-hint"]')).toBeNull()
-    expect(await openMenu(had)).toEqual(['更正', '拒絕', '停用', '收起'])
-    expect(el.querySelector('[data-testid="v85-contradiction"]')).toBeNull()
   })
 
   it('the count row shows only counts above 0 and is gone when all four are 0', async () => {
     stub([], { claims: [claim({ quote_only_count: 2, counter_count: 1 }), claim({ id: 'clm_2', quote_only_count: 0 })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const [some, none] = [...el.querySelectorAll('[data-testid="v85-claim"]')]
+    await click(details(some))
+    await click(details(none))
     expect(some.querySelector('[data-testid="v85-claim-counts"]')?.textContent).toBe('引文對得上、還沒檢查意思 2反例 1')
     expect(some.querySelector('[data-testid="v85-claim-support"]')).toBeNull()
     expect(some.querySelector('[data-testid="v85-claim-mismatch"]')).toBeNull()
@@ -343,6 +376,7 @@ describe('claims', () => {
   it('the menu works by keyboard: arrows move, Escape closes and returns focus', async () => {
     stub([], { claims: [claim({})] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click(details(el))
     const trigger = el.querySelector<HTMLButtonElement>('[data-testid="v85-claim-menu"]')!
     expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
     const key = (target: Element, k: string) => act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })) })
@@ -359,20 +393,6 @@ describe('claims', () => {
     await key(items[items.length - 1], 'Escape')
     expect(document.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(trigger)
-  })
-
-  it('the archive page says candidates need no action', async () => {
-    stub([], { claims: [] })
-    const el = await draw(<LibraryClaims title={title} />)
-    expect(el.querySelector('[data-testid="v85-library-claims"]')?.textContent).toContain('候選主張不需要處理。')
-  })
-
-  it('a rejected claim with an old disputed flag shows no red mark and no new-counter line', async () => {
-    stub([], { claims: [claim({ status: 'rejected', review: 'disputed' })] })
-    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const card = el.querySelector('[data-testid="v85-claim"]')
-    expect(card?.classList.contains('red')).toBe(false)
-    expect(el.textContent).not.toContain('確認之後出現了新的反例')
   })
 
   it('keeps only the latest read: a slow earlier answer does not overwrite it', async () => {
@@ -424,7 +444,7 @@ describe('claims', () => {
     })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect(calls.filter((c) => !c.url.includes('-check'))).toHaveLength(1)
-    await click([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('看證據')))
+    await click(details(el))
     await tick()
     expect([...el.querySelectorAll('[data-testid="v85-claim-version"]')].map((p) => p.textContent)).toEqual([
       '第 1 版 · Sai 提出 · 11/7：成本降低 30%', '第 2 版 · 你更正 · 11/8：成本降低 25%'])
@@ -434,8 +454,9 @@ describe('claims', () => {
   it('names the duplicate and a bad transition in plain words', async () => {
     stub([], { claims: [claim({ status: 'archived' })], act: () => json({ ok: false, error: 'bad_transition' }, 409) })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    expect([...el.querySelectorAll('[data-action]')].map((b) => b.textContent)).toEqual(['看證據（1）', '恢復'])
-    await click(el.querySelector('[data-action="restore"]'))
+    expect([...el.querySelectorAll('[data-action]')].map((b) => b.textContent)).toEqual(['詳細資料'])
+    expect(await openMenu(el)).toEqual(['恢復'])
+    await click(document.querySelector('[role="menuitem"][data-action="restore"]'))
     expect(el.textContent).toContain('這個動作不適用於它現在的狀態')
   })
 })
@@ -457,7 +478,7 @@ describe('semantic support check', () => {
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     await click(el.querySelector('[data-testid="v85-support-ask"]'))
     const box = el.querySelector('[data-testid="v85-support-consent"]')
-    expect(box?.textContent).toContain('1 段引文')
+    expect(box?.textContent).toContain('1 項內容')
     expect(box?.textContent).toContain('qwen-a → qwen-b')
     expect(box?.textContent).toContain('2,100 token')
     expect(box?.textContent).toContain('Sai 沒有價格表')
@@ -472,7 +493,7 @@ describe('semantic support check', () => {
     expect(el.querySelector('[data-testid="v85-support-progress"]')?.textContent).toBe('第 1／1 次 · 已經過 0 秒')
     await poll()
     expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 段：支持 1。')
+    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 項：支持 1。')
   })
 })
 
@@ -486,48 +507,44 @@ it('names a local engine by its name in the check consent', async () => {
 })
 
 describe('contradictions', () => {
-  const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'numbers',
-    ref: { source_id: 'b', segment_id: null, quote: '成本增加 10%', independence_key: 'b', source_rev: null, context: '去年的報告說：成本增加 10%。', origin: 'contradiction' } })
+  const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'model', model_label: 'CONTRADICTED',
+    ref: { source_id: 'b', segment_id: null, quote: '成本增加 10%', independence_key: 'b', source_rev: null, context: null, origin: 'contradiction' } })
+  const question = { said: 'e1', against: 'e2', at: '2026-11-08T00:00:00Z' }
 
-  it('lists each undecided contradiction with both quotes, and nothing the Owner already decided', async () => {
+  it('asks only what the runtime marked as a question, with what each book says in plain words', async () => {
     stub([], { claims: [
-      claim({ counter: [counter], counter_count: 1, conditions: ['如果流程標準化'] }),
-      claim({ id: 'clm_2', status: 'confirmed', review: 'none', counter: [counter], counter_count: 1 }),
-      claim({ id: 'clm_3', counter: [ev({ id: 'e3', side: 'counter', counted: null, model: 'qwen/qwen-a', support_label: 'NEUTRAL' })] }),
+      claim({ counter: [counter], counter_count: 1 }),
+      claim({ id: 'clm_2', text: '成本會降', counter: [counter], counter_count: 1, question }),
     ] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const rows = el.querySelectorAll('[data-testid="v85-contradiction"]')
     expect(rows).toHaveLength(1)
-    expect(rows[0].textContent).toContain('成立條件：如果流程標準化')
-    const quotes = [...rows[0].querySelectorAll('[data-testid="v85-claim-evidence"]')].map((q) => q.textContent)
-    expect(quotes[0]).toContain('SPEC.yaml · 來源版本 abcdef12「成本降低 30%」')
-    expect(quotes[1]).toContain('去年的報告.md「成本增加 10%」')
-    expect(quotes[1]).toContain('反例')
-    expect(rows[0].querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：數字不同')
-    expect(rows[0].querySelector('[data-testid="v85-contradiction-context"]')?.textContent).toBe('原文：去年的報告說：成本增加 10%。')
-    expect(rows[0].textContent).toContain('我不替你選邊')
+    expect([...rows[0].querySelectorAll('[data-testid="v85-contradiction-side"]')].map((q) => q.textContent)).toEqual([
+      'SPEC.yaml說：「成本降低 30%」', '去年的報告.md說：「成本增加 10%」'])
+    expect(rows[0].textContent).toContain('「成本會降」。這句對嗎？')
+    expect([...rows[0].querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['對', '不對'])
+    expect(rows[0].textContent).not.toMatch(/本機比對|來源版本|反例/)
   })
 
-  it('a claim\u2019s own quote counted as 反例 is listed on the other side, so 反例 n lists n quotes', async () => {
-    const own = ev({ id: 'e9', side: 'support', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'negation',
-      ref: { source_id: 'c', segment_id: null, quote: '成本沒有降低', independence_key: 'c', source_rev: null, origin: 'essence' } })
-    stub([], { claims: [claim({ support: [ev({}), own], counter_count: 1, quote_only_count: 1 })] })
+  it('without a question it says when Sai will ask', async () => {
+    stub([], { claims: [claim({ counter: [counter], counter_count: 1 })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const row = el.querySelector('[data-testid="v85-contradiction"]')
-    expect(row?.textContent).toContain('反例 1')
-    const quotes = [...row!.querySelectorAll('[data-testid="v85-claim-evidence"]')].map((q) => q.textContent ?? '')
-    expect(quotes).toHaveLength(2)
-    expect(quotes[0]).toContain('「成本降低 30%」')
-    expect(quotes[1]).toContain('「成本沒有降低」')
-    expect(row?.querySelector('[data-testid="v85-contradiction-by"]')?.textContent).toBe('本機比對：否定')
+    expect(el.querySelector('[data-testid="v85-contradiction"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-contradictions"]')?.textContent).toContain('沒有要問你的。')
   })
 
-  it('an empty side of a contradiction reads as a note, not as a claim', async () => {
-    stub([], { claims: [claim({ support: [], counter: [ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED' })], counter_count: 1 })] })
+  it('shows one pair at a time and can go on without an answer', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: ['甲', '乙'].map((text, i) => claim({ id: `clm_${i}`, text, counter: [counter], counter_count: 1, question })) })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    const none = el.querySelector('[data-testid="v85-contradiction"] [data-testid="v85-contradiction-none"]')
-    expect(none?.tagName).toBe('EM')
-    expect(none?.textContent).toBe('沒有。')
+    const shown = () => [...el.querySelectorAll('[data-testid="v85-contradiction"]')].map((r) => r.getAttribute('data-claim-id'))
+    expect(shown()).toEqual(['clm_0'])
+    expect(el.textContent).toContain('第 1／2 組')
+    await click(el.querySelector('[data-testid="v85-contradiction-next"]'))
+    expect(shown()).toEqual(['clm_1'])
+    await click(el.querySelector('[data-testid="v85-contradiction-next"]'))
+    expect(shown()).toEqual(['clm_0'])
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
   it('with no claim there is no contradiction block at all', async () => {
@@ -537,20 +554,28 @@ describe('contradictions', () => {
     expect(el.querySelector('[data-testid="v85-contra-ask"]')).toBeNull()
   })
 
-  it('the Owner decides: the claim holds, the version goes with it, and the entry leaves the block', async () => {
+  it('the answer goes to the listed claim that the wording belongs to, and the claims are read again', async () => {
     const calls: Call[] = []
-    stub(calls, {
-      claims: [claim({ status: 'confirmed', review: 'disputed', version: 3, counter: [counter], counter_count: 1 })],
-      act: () => json({ claim: claim({ status: 'confirmed', review: 'none', version: 4, counter: [counter], counter_count: 1 }) }),
-    })
+    const claims = [claim({ version: 3, text: '甲' }), claim({ id: 'clm_2', text: '甲二', fold_into: 'clm_1', counter: [counter], counter_count: 1, question })]
+    stub(calls, { claims, act: () => { claims.pop(); return json({ claim: claim({ status: 'confirmed', version: 4 }) }) } })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     const row = el.querySelector('[data-testid="v85-contradiction"]')
-    expect([...row!.querySelectorAll('[data-action]')].map((b) => b.textContent)).toEqual(['主張成立', '主張不成立'])
+    expect(row?.textContent).toContain('「甲」。這句對嗎？')
     await click(row?.querySelector('[data-action="confirm"]'))
+    await tick()
+    expect(document.activeElement?.textContent).toBe('兩份來源說法相反')
     const sent = calls.find((c) => c.method === 'POST')
     expect(sent?.url).toContain('/v1/claims/clm_1/confirm')
     expect(sent?.body).toEqual({ version: 3 })
     expect(el.querySelector('[data-testid="v85-contradiction"]')).toBeNull()
+  })
+
+  it('對 goes to the wording in question when the listed claim is already confirmed, since confirming that again writes nothing', async () => {
+    const calls: Call[] = []
+    stub(calls, { claims: [claim({ status: 'confirmed', text: '甲' }), claim({ id: 'clm_2', text: '甲二', fold_into: 'clm_1', counter: [counter], counter_count: 1, question })] })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click(el.querySelector('[data-testid="v85-contradiction"] [data-action="confirm"]'))
+    expect(calls.find((c) => c.method === 'POST')?.url).toContain('/v1/claims/clm_2/confirm')
   })
 
   it('a model is asked about contradictions only after the Owner agrees to the preview', async () => {
@@ -575,10 +600,10 @@ describe('check buttons, progress and the kept result', () => {
   it('each button names its count and says what it asks the model', async () => {
     stub([], { claims: [claim({})], preview: preview({ evidence: 3 }) })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    expect(el.querySelector('[data-testid="v85-support-ask"]')?.textContent).toBe('檢查語意支持（3 段）')
-    expect(el.querySelector('[data-testid="v85-support-explain"]')?.textContent).toBe('問模型：引文的意思有沒有支持這句主張。')
+    expect(el.querySelector('[data-testid="v85-support-ask"]')?.textContent).toBe('請模型檢查主張（3 項）')
+    expect(el.querySelector('[data-testid="v85-support-explain"]')?.textContent).toBe('問模型：引文有沒有說到主張，相近的兩句是不是同一個意思。同一個意思的會合併成一條。')
     expect(el.querySelector('[data-testid="v85-contra-ask"]')?.textContent).toBe('找可能的矛盾（3 組）')
-    expect(el.querySelector('[data-testid="v85-contra-explain"]')?.textContent).toBe('問模型：另一份來源有沒有說相反的話。')
+    expect(el.querySelector('[data-testid="v85-contra-explain"]')?.textContent).toBe('問模型：另一份來源有沒有說相反的話。主張自己的引文也檢查過，才會拿來問你。')
   })
 
   it('with nothing to check the button is grey, says 都檢查過了 and opens no consent', async () => {
@@ -615,7 +640,7 @@ describe('check buttons, progress and the kept result', () => {
     const box = el.querySelector('[data-testid="v85-support-result"]')
     const at = new Date('2026-11-14T07:05:00Z')
     expect(box?.querySelector('[data-testid="v85-support-last"]')?.textContent).toBe(
-      `上次檢查：11/14 ${String(at.getHours()).padStart(2, '0')}:05。問了 3 段：支持 1、資訊不足 1、模型沒有回答 1。`)
+      `上次檢查：11/14 ${String(at.getHours()).padStart(2, '0')}:05。問了 3 項：支持 1、資訊不足 1、模型沒有回答 1。`)
     const rows = [...box!.querySelectorAll('[data-testid="v85-support-row"]')]
     expect(rows.map((r) => r.textContent)).toEqual(['支持成本降低 30%', '資訊不足流程要標準化', '模型沒有回答流程要標準化'])
     const card = el.querySelector<HTMLElement>('[data-testid="v85-claim"][data-claim-id="clm_2"]')
@@ -696,7 +721,7 @@ describe('check buttons, progress and the kept result', () => {
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual([expect.stringContaining('/v1/claims/support-check/jobs/j1/cancel')])
     expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
     expect(el.querySelector('[data-testid="v85-support-cancelled"]')?.textContent).toBe('這次檢查已取消：問了 1／3 次，結果已經寫入。其餘沒有送出。')
-    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 段：支持 1。')
+    expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 項：支持 1。')
     expect(el.querySelector('[data-testid="v85-support-box"] [role="alert"]')).toBeNull()
   })
 
@@ -715,6 +740,21 @@ describe('check buttons, progress and the kept result', () => {
     expect(alerts).toEqual(['模型沒有回答，標籤維持原樣。可以稍後再試。'])
   })
 
+  it.each(['EMPTY_ANSWER', 'not_json'])('a check with a %s answer says how many were not checked, and never that it found nothing', async (error) => {
+    const missed = { claim_id: 'clm_1', text: '成本降低 30%', quote: 'q', model_label: null, outcome: 'no_answer' } as const
+    const none = record({ kind: 'contradictions', error, labelled: 0, not_checked: 1, results: [missed] })
+    const some = record({ error, asked: 2, labelled: 1, not_checked: 1, results: [...record().results, missed] })
+    stub([], { claims: [claim({})], last: { support: some, contradiction: none } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const [support, contra] = ['support', 'contra'].map((k) => el.querySelector(`[data-testid="v85-${k}-result"]`)!)
+    expect(support.querySelector('[data-testid="v85-support-not-checked"]')?.textContent).toBe('還有 1 項沒有檢查。可以再按一次。')
+    expect(support.querySelector('[role="alert"]')).toBeNull()
+    expect(contra.querySelector('[role="alert"]')?.textContent).toBe('模型沒有回答，標籤維持原樣。可以稍後再試。')
+    expect(contra.querySelector('[data-testid="v85-contra-not-checked"]')?.textContent).toBe('還有 1 組沒有檢查。可以再按一次。')
+    expect(contra.textContent).not.toContain('沒有找到矛盾')
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-support-ask"]')?.disabled).toBe(false)
+  })
+
   it('a check that stopped on a failed call says where it stopped', async () => {
     stub([], { claims: [claim({})], last: { support: record({ error: 'provider_error', calls: 2, planned_calls: 3 }) } })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
@@ -727,7 +767,7 @@ describe('check buttons, progress and the kept result', () => {
       ev({ id: 'm2', counted: 'mismatch', support_label: 'NEUTRAL', set_by: 'negation', ref: { source_id: 'b', segment_id: null, quote: '成本沒有降低', independence_key: 'b', source_rev: null, origin: 'essence' } }),
     ] })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
-    await click([...el.querySelectorAll('[data-testid="v85-claim"] button')].find((b) => b.textContent?.startsWith('看證據')))
+    await click(details(el))
     const notes = [...el.querySelectorAll('[data-testid="v85-claim"] [data-testid="v85-claim-evidence"] em')].map((n) => n.textContent)
     expect(notes[0]).toContain('模型說資訊不足，不會再問')
     expect(notes[1]).toContain('本機比對已有結論，不會再問模型')

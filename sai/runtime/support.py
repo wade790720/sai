@@ -579,6 +579,14 @@ def combine(checks: list[dict[str, Any]], model_label: str | None = None) -> tup
     return label, by
 
 
+def unsettled(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The checks for the claim store, where only a model says that two sentences oppose each other (ADR-137). A pair
+    with a local CONTRADICTED goes to the model, so every failed check of it is an uncertain NEUTRAL until then."""
+    if not any(c.get("label") == CONTRADICTED for c in checks):
+        return checks
+    return [{**c, "label": NEUTRAL, "uncertain": True} if c.get("result") == "fail" else c for c in checks]
+
+
 def firm(checks: list[dict[str, Any]]) -> bool:
     """True when a local check failed for certain: no model label can raise the claim then."""
     return any(c.get("result") == "fail" and not c.get("uncertain") for c in checks)
@@ -693,9 +701,10 @@ def model_check(
     metadata: dict[str, Any] | None = None,
 ) -> tuple[dict[str, str], dict[str, Any]]:
     """One call with all of `claims` that a model may label, on `provider`, walking `models` (ADR-087). The caller splits
-    a long list and never makes more calls than the person agreed to. Returns ({id: label}, call record without text)."""
-    from sai.models.provider_chain import used_up, walk
-    from sai.models.schema import Capability, ModelRequest, ProviderErrorCode
+    a long list and never makes more calls than the person agreed to. Returns ({id: label}, call record without text).
+    An answer without one usable label is a failed call: the record's error is EMPTY_ANSWER or not_json."""
+    from sai.models.provider_chain import NOT_JSON, used_up, walk
+    from sai.models.schema import Capability, ModelRequest
 
     asked = to_ask(claims)
     if not asked:
@@ -710,9 +719,6 @@ def model_check(
     record: dict[str, Any] = {"phase": "support", "sent": True, "asked": len(asked), "attempts": attempts,
                               "answered_model": getattr(response, "model", None),
                               "usage": getattr(response, "usage", None)}
-    if getattr(response, "error_code", None) == ProviderErrorCode.EMPTY_ANSWER.value:
-        # No label in this batch. An error would stop the batches after it.
-        return {}, {**record, "labelled": 0}
     if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None) \
             or getattr(response, "provider", provider) != provider:
         record["error"] = "model_chain_used_up" if used_up(response, attempts) else \
@@ -720,6 +726,8 @@ def model_check(
         return {}, record
     labels = parse_labels(getattr(response, "text", ""), {c["id"] for c in asked})
     record["labelled"] = len(labels)
+    if not labels:
+        record["error"] = NOT_JSON
     return labels, record
 
 
@@ -789,4 +797,5 @@ __all__ = [
     "model_check",
     "parse_labels",
     "sentence_around",
+    "unsettled",
 ]

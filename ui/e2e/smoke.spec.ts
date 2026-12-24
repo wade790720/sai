@@ -118,19 +118,21 @@ test('匯入的來源由 Sai 放進已有區域，週回顧可以移出', async 
   expect(await placed()).not.toContain(name)
 })
 
-test('在主張審查頁確認一條主張', async ({ page }) => {
+test('在檔案庫拿掉一條不對的主張', async ({ page }) => {
   await open(page)
   await side(page).getByRole('button', { name: '檔案庫' }).click()
-  await expect(page.getByRole('heading', { name: '檔案庫的主張', level: 3 })).toBeVisible()
-  const claim = page.getByText('這是第 0 份來源的第 0 段（甲）', { exact: true })
-  const row = page.locator('div, li, article').filter({ has: claim }).filter({ has: page.getByRole('button', { name: '看證據（1）' }) }).last()
-  await expect(row).toContainText('Sai 提出，你還沒表態')
-  await row.getByRole('button', { name: '確認', exact: true }).click()
-  await expect(row).toContainText('你已確認')
-  await expect(row.getByRole('button', { name: '確認', exact: true })).toHaveCount(0)
+  const heading = page.getByRole('heading', { name: /^檔案庫的主張（\d+ 條）$/, level: 3 })
+  await expect(heading).toBeVisible()
+  const text = '這是第 0 份來源的第 0 段（甲）'
+  const card = page.getByTestId('v85-claim').filter({ has: page.getByText(text, { exact: true }) })
+  await expect(card.getByRole('button')).toHaveText(['不對', '詳細資料'])
+  await card.getByRole('button', { name: '不對' }).click()
+  await expect(page.getByTestId('v85-library-claims-removed')).toHaveText(`已拿掉：「${text}」`)
+  await expect(card).toHaveCount(0)
   await page.reload()
   await side(page).getByRole('button', { name: '檔案庫' }).click()
-  await expect(row).toContainText('你已確認', { timeout: 30_000 })
+  await expect(heading).toBeVisible({ timeout: 30_000 })
+  await expect(card).toHaveCount(0)
 })
 
 test('在設定頁儲存和移除一個金鑰', async ({ page }) => {

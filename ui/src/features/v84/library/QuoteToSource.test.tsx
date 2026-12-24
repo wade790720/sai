@@ -72,17 +72,16 @@ const review = (regionId = 'dom_1') => draw(<TopicClaims regionId={regionId} tit
 const opened = () => leavePage('src:web%3Ax%2Fy?segment.0002', '#quote')
 const back = () => { leave(); returnFrom('#quote'); return review() }
 const evidenceButton = (el: HTMLElement) => el.querySelector('[data-testid="v85-claim"] [data-action="evidence"]')
-const link = (el: Element, within = 'v85-claim') => el.querySelector<HTMLElement>(`[data-testid="${within}"] [data-testid="v85-claim-evidence"] button`)
+const link = (el: Element) => el.querySelector<HTMLElement>('[data-testid="v85-claim"] [data-testid="v85-claim-evidence"] button')
 const ctx = { lib: { tree: null, sources: null, notePage: () => undefined, refresh: () => undefined }, atlas: new Set(), onAsk: () => undefined, onOpenAnswer: () => undefined } as unknown as LibraryContext
 const source = (key: string) => draw(<SourceScreen sourceKey={key} ctx={ctx} />)
 
 describe('an evidence title', () => {
   it('opens its source at the quoted passage, from a claim card and from a contradiction card', async () => {
     const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', ref: ref({ source_id: 'b', segment_id: 'segment.0007' }) })
-    stub({ claims: [claim({ counter: [counter], counter_count: 1 })] })
+    stub({ claims: [claim({ counter: [counter], counter_count: 1, question: { said: 'e1', against: 'e2', at: '2026-11-08T00:00:00Z' } })] })
     const el = await review()
-    expect(link(el, 'v85-contradiction')?.dataset.go).toBe('src:web%3Ax%2Fy?segment.0002')
-    expect([...el.querySelectorAll<HTMLElement>('[data-testid="v85-contradiction"] [data-testid="v85-claim-evidence"] button')].map((b) => b.dataset.go))
+    expect([...el.querySelectorAll<HTMLElement>('[data-testid="v85-contradiction-side"] button')].map((b) => b.dataset.go))
       .toEqual(['src:web%3Ax%2Fy?segment.0002', 'src:b?segment.0007'])
     await press(evidenceButton(el))
     expect(link(el)?.textContent).toBe('年報.html')

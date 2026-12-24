@@ -843,10 +843,6 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
                 made += 1
         except Exception:
             _log.warning("claim proposal failed; the next sentence is still proposed", exc_info=True)
-    if made:
-        from sai.knowledge.contradictions import record_local
-
-        _quietly(record_local, library)
     return made
 
 

@@ -20,9 +20,9 @@ verdict of the working tree is the same firm verdict in the base, with no except
   citation      the literal number check (understand_numbers.missing) answers differently;
   guard         claim_guard reads the claim or the quote differently;
   base drift    the working tree's own copy of the old rules (support._checks(..., new=False)) differs from the base;
-  sources       the two texts, each the one sentence of a source of its own, get another list from
-                contradictions.to_ask or other counter rows than in the base tree (record_local, then every listed
-                pair answered NEUTRAL).
+  sources       of the two texts, each the one sentence of a source of its own, the working tree counts a counter
+                that no model called a contradiction (every listed pair is answered NEUTRAL), or its
+                contradictions.to_ask leaves out a pair that the base tree listed or wrote by itself (ADR-137).
 
 A base verdict that became uncertain is allowed: a model then reads the pair.
 """
@@ -302,8 +302,8 @@ def _library(folder: Path, texts: dict[str, str]) -> Any:
 
 def source_rows(pairs: list[list[str]]) -> list[dict[str, Any]]:
     """What the source-against-source pass of the `sai` on sys.path does with each pair of texts, each the one sentence
-    of its own source in one region: the pairs to_ask lists, what record_local returns, and the counter rows there
-    are once every pair still listed has got the answer NEUTRAL."""
+    of its own source in one region: the pairs to_ask lists, and the counter rows there are once every pair still listed
+    has got the answer NEUTRAL. The base tree also writes a literal difference by itself (record_local)."""
     from sai.knowledge import contradictions
     from sai.knowledge.claims import ClaimStore, EvidenceRef
     from sai.runtime import support
@@ -320,12 +320,13 @@ def source_rows(pairs: list[list[str]]) -> list[dict[str, Any]]:
                 ref = EvidenceRef(source_id=sid, quote=claim, independence_key=sid, context=context, origin="essence")
                 store.propose(claim, [ref], [{"label": "SUPPORTED", "basis": "differential"}])
             listed = sorted([row["text"], row["citations"][0]["quote"]] for row in contradictions.to_ask(store, "r"))
-            written = contradictions.record_local(library)
+            if hasattr(contradictions, "record_local"):
+                contradictions.record_local(library)
             write = contradictions.writer(store, library)
             for row in contradictions.to_ask(store, "r"):
                 write(row, "NEUTRAL", "differential/model")
             rows = sorted([c.text, k.ref.quote, k.support_label, k.counted] for c in store.list() for k in c.counter)
-            out.append({"listed": listed, "written": written, "rows": rows})
+            out.append({"listed": listed, "rows": rows})
     return out
 
 
@@ -395,6 +396,12 @@ def stored(pairs: list[Pair], trees: tuple[Path, Path]) -> dict[tuple[str, str, 
     return dict(zip(cases, zip(*answers)))
 
 
+def same_or_asked(was: dict[str, Any], now: dict[str, Any]) -> bool:
+    """True when the working tree asks a model about every pair the base listed or wrote, and counts none by itself."""
+    known = [*was["listed"], *(row[:2] for row in was["rows"])]
+    return all(pair in now["listed"] for pair in known) and all(row[3] != "counter" for row in now["rows"])
+
+
 def firm_row(result: dict[str, Any]) -> list[Any]:
     """The rows of a stored_rows result that hold a firm local verdict: as read, and after the model's ENTAILED."""
     firm = [n for n, row in enumerate(result["answered"]) if row[0] != "ENTAILED"]
@@ -431,7 +438,7 @@ def compare(
             found.append("guard")
         if old_rules and old_rules(claim, quote, context[1], new=False) != was:
             found.append("base drift")
-        if (claim, quote) in between and between[claim, quote][0] != between[claim, quote][1]:
+        if (claim, quote) in between and not same_or_asked(*between[claim, quote]):
             found.append("sources")
         seen["pairs"] += 1
         seen["base firm"] += bool(before)

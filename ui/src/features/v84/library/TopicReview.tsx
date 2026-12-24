@@ -1,7 +1,8 @@
 /**
- * The region page's own record: every version of its summary, and its claims for the Owner to review (ADR-112).
+ * The region page's own record: every version of its summary, and its claims (ADR-112, ADR-137).
  * Keyed by region id (SAI-383): a rename keeps both. A claim is in a region when one of its evidence sources is.
- * Reading this page never calls a model. The semantic support check runs only when the Owner sends it.
+ * No claim asks to be confirmed: the person takes a wrong one away. The only question is two sources that a model
+ * read as opposite. Reading this page never calls a model; the checks run only when the Owner sends them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +12,6 @@ import {
   type ClaimAction, type ClaimCheckJob, type ClaimCheckKind, type ClaimCheckOutcome, type ClaimCheckRecord, type ClaimCheckState, type ClaimEvidenceView, type ClaimVersionRow, type ClaimIntegrity,
   type ClaimStatus, type SummaryVersion, type TopicClaim,
 } from '../../../lib/runtimeApi'
-import { MoreHorizontal } from 'lucide-react'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
@@ -62,17 +62,15 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
   return <section className="sec" data-n="lvers" data-testid="v85-versions"><h3>{t('library.ver.heading')}</h3>{body()}</section>
 }
 
+/** What 詳細資料 offers. A live claim also has 不對 in plain sight. */
 const ACTIONS: Record<ClaimStatus, ClaimAction[]> = {
-  candidate: ['confirm', 'edit', 'correct', 'reject', 'archive'],
-  confirmed: ['correct', 'reject', 'retire', 'archive'],
+  candidate: ['correct', 'archive'],
+  confirmed: ['correct', 'retire', 'archive'],
   rejected: ['correct', 'archive'],
   retired: ['restore', 'correct', 'archive'],
   archived: ['restore'],
 }
-const actionsFor = (c: TopicClaim): ClaimAction[] =>
-  c.status === 'confirmed' && c.review === 'disputed' ? ['confirm', ...ACTIONS.confirmed] : ACTIONS[c.status]
-const MENU_STATUS: ClaimStatus[] = ['candidate', 'confirmed']
-const PRIMARY: Partial<Record<ClaimStatus, ClaimAction>> = { candidate: 'confirm' }
+const LIVE: ClaimStatus[] = ['candidate', 'confirmed']
 
 const ACT_ERRORS = ['stale_version', 'bad_transition', 'duplicate_of', 'text_empty', 'text_too_long']
 
@@ -100,9 +98,7 @@ function freshnessText(e: ClaimEvidenceView, t: TFunction): string | null {
   return reason ? `${t('library.claim.freshness.needsReview')} · ${reason}` : t('library.claim.freshness.needsReview')
 }
 
-const COUNTER_BY = new Set(['numbers', 'negation', 'direction', 'unit', 'condition', 'hedge', 'model'])
-
-const countedCounter = (c: TopicClaim) => [...c.support, ...c.counter].filter((e) => e.counted === 'counter')
+const evidenceOf = (c: TopicClaim) => [...c.support, ...c.counter]
 
 function bySource(list: ClaimEvidenceView[]): ClaimEvidenceView[][] {
   const groups = new Map<string, ClaimEvidenceView[]>()
@@ -110,10 +106,15 @@ function bySource(list: ClaimEvidenceView[]): ClaimEvidenceView[][] {
   return [...groups.values()]
 }
 
-function CounterBy({ e, testId }: { e: ClaimEvidenceView; testId: string }) {
-  const { t } = useTranslation('saiShell')
-  return e.set_by && COUNTER_BY.has(e.set_by) ? <small data-testid={testId}>{t(`library.claim.counterBy.${e.set_by}`)}</small> : null
+/** The titles of the sources the claim was read from. Research evidence names web pages, kept in 詳細資料. */
+function sourceNames(claims: TopicClaim[], title: (id: string) => string): string[] {
+  const read = claims.flatMap((c) => c.support).filter((e) => e.current && e.ref.origin !== 'research').map((e) => e.ref.source_id)
+  return [...new Set(read.filter((id) => title(id) !== id).map(title))]
 }
+
+/** True when a model read the claim's quotes and none of them says it. */
+const notInQuotes = (c: TopicClaim) => !c.support_count && !c.quote_only_count &&
+  c.support.some((e) => e.current && e.model_label && (e.counted === 'mismatch' || e.counted === 'counter'))
 
 /** Opens the source at the quoted passage. */
 function EvidenceSource({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {
@@ -160,17 +161,21 @@ function History({ id }: { id: string }) {
 interface CardProps {
   c: TopicClaim
   title: (id: string) => string
-  onDone: (next: TopicClaim) => void
+  onDone: (now: TopicClaim, action: ClaimAction) => void
   onStale: () => void
+  /** The other wordings of the same claim. */
+  wordings?: TopicClaim[]
+  /** This card is one of those other wordings. */
+  folded?: boolean
 }
 
-function useClaimAct({ c, onDone, onStale }: CardProps) {
+function useClaimAct({ c, onDone, onStale }: Pick<CardProps, 'c' | 'onDone' | 'onStale'>) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const act = async (action: ClaimAction, text?: string): Promise<boolean> => {
     setBusy(true); setError(null)
     try {
-      onDone(await runtimeClaimAct(c.id, action, c.version, action === 'correct' ? text : undefined))
+      onDone(await runtimeClaimAct(c.id, action, c.version, text), action)
       return true
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
@@ -184,73 +189,87 @@ function useClaimAct({ c, onDone, onStale }: CardProps) {
   return { busy, error, act }
 }
 
+/** 不對 takes every wording of the claim away, so the button says how many. */
+function RejectLabel({ wordings }: { wordings: number }) {
+  const { t } = useTranslation('saiShell')
+  return wordings > 1 ? t('library.claim.rejectAll', { count: wordings }) : t('library.claim.action.reject')
+}
+
+/** Moves the focus once the list is read again, because the pressed button is gone: to the first match of the selector, else to the heading. */
+function useFocusNext(read: unknown) {
+  const ref = useRef<HTMLElement>(null)
+  const next = useRef<string | null>(null)
+  useEffect(() => {
+    if (next.current === null || !ref.current) return
+    const target = ref.current.querySelector<HTMLElement>(next.current) ?? ref.current.querySelector('h3')
+    next.current = null
+    target?.focus()
+  }, [read])
+  const focusNext = useCallback((selector: string) => { next.current = selector }, [])
+  return { ref, focusNext }
+}
+
 function ClaimCard(props: CardProps) {
   const { t } = useTranslation('saiShell')
-  const { c, title } = props
+  const { c, title, wordings = [], folded = false } = props
   const [open, setOpen] = useKeptFlag(`claim:${c.id}`)
-  const [editing, setEditing] = useState<null | 'correct' | 'edit'>(null)
+  const [editing, setEditing] = useState(false)
   const [text, setText] = useState(c.text)
-  const { busy, error, act: send } = useClaimAct(props)
-  const act = async (action: ClaimAction) => { if (await send(action, text)) setEditing(null) }
-  const disputed = c.status === 'confirmed' && c.review === 'disputed'
-  const counterHint = c.status === 'confirmed' && c.counter_count > 0
-  const label = (a: ClaimAction) => a === 'confirm' && disputed ? t('library.claim.stillHolds') : t(`library.claim.action.${a}`)
-  const pick = (a: ClaimAction) => { if (a === 'correct' || a === 'edit') setEditing(a); else void act(a) }
-  const actions = actionsFor(c)
-  const inMenu = MENU_STATUS.includes(c.status)
-  const evidenceCount = c.support.length + c.counter.length
-  const evidenceFirst = c.mismatch_count > 0 && c.status === 'candidate'
-  const primary = evidenceFirst ? [] : (inMenu ? actions.filter((a) => a === PRIMARY[c.status]) : actions)
-  const rest = evidenceFirst ? actions : (inMenu ? actions.filter((a) => a !== PRIMARY[c.status]) : [])
+  const { busy, error, act } = useClaimAct(props)
+  const names = sourceNames([c, ...wordings], title)
+  const origin = c.status !== 'candidate' ? t(`library.claim.status.${c.status}`)
+    : names.length ? t('library.claim.from', { list: names.map((name) => t('library.claim.book', { name })).join(t('library.listSep')) }) : ''
   const counts = BUCKETS.filter(([field]) => c[field] > 0)
-  const counter = countedCounter(c)
-  const notCounter = [...c.support, ...c.counter].filter((e) => e.counted !== 'counter')
+  const counter = evidenceOf(c).filter((e) => e.counted === 'counter')
+  const notCounter = evidenceOf(c).filter((e) => e.counted !== 'counter')
   return (
-    <div className={`claim lclaim${disputed ? ' red' : c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-status={c.status} data-review={c.review}>
+    <div className={`claim lclaim${c.status === 'candidate' ? ' pencil' : ' ink'}`} data-testid="v85-claim" data-claim-id={c.id} data-wordings={wordings.map((w) => w.id).join(' ')} data-status={c.status} data-review={c.review} tabIndex={-1}>
       <p>{c.text}</p>
-      <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}{counterHint && <span data-testid="v85-claim-counter-hint"> · {t('library.claim.hasCounter')}</span>}</small>
-      {counts.length > 0 && <small className="lcounts" data-testid="v85-claim-counts">{counts.map(([field, key]) => (
-        <span key={key} data-testid={`v85-claim-${key}`}>{t(`library.claim.bucket.${key}`)} {c[field]}</span>))}
-      </small>}
-      {c.conditions.length > 0 && <small>{t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}</small>}
+      {origin && <small data-testid="v85-claim-origin">{origin}</small>}
+      {wordings.length > 0 && !open && <small data-testid="v85-claim-more-wordings">{t('library.claim.otherWordings', { count: wordings.length })}</small>}
+      {notInQuotes(c) && <small data-testid="v85-claim-not-in-quotes">{t('library.claim.notInQuotes')}</small>}
       {editing
         ? <div className="lconsent">
-          <label><small>{t(editing === 'edit' ? 'library.claim.editedWording' : 'library.claim.correctedWording')}</small><Textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
+          <label><small>{t('library.claim.correctedWording')}</small><Textarea data-testid="v85-claim-text" value={text} maxLength={400} rows={3} onChange={(e) => setText(e.target.value)} /></label>
           <div className="opts">
-            <Button variant="primary" disabled={busy} onClick={() => void act(editing)}>{t(editing === 'edit' ? 'library.claim.saveEdit' : 'library.claim.saveNew')}</Button>
-            <Button variant="text" onClick={() => { setEditing(null); setText(c.text) }}>{t('library.cancel')}</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void act('correct', text).then((saved) => { if (saved) setEditing(false) })}>{t('library.claim.saveNew')}</Button>
+            <Button variant="text" onClick={() => { setEditing(false); setText(c.text) }}>{t('library.cancel')}</Button>
           </div>
         </div>
         : <div className="opts">
-          <Button variant={evidenceFirst ? 'primary' : 'text'} data-action="evidence" aria-expanded={open} disabled={evidenceFirst && busy} onClick={() => setOpen(!open)}>
-            {open ? t('library.claim.hideEvidence') : t('library.claim.seeEvidence', { count: evidenceCount })}
-          </Button>
-          {primary.map((a) => (
-            <Button key={a} variant={inMenu ? 'primary' : 'secondary'} data-action={a} disabled={busy} onClick={() => pick(a)}>{label(a)}</Button>))}
-          {rest.length > 0 && <Menu icon label={t('library.claim.moreActions')} disabled={busy}
-            testId="v85-claim-menu" items={rest.map((a) => ({ key: a, label: label(a), onSelect: () => pick(a) }))}>
-            <MoreHorizontal size={16} strokeWidth={1.8} aria-hidden />
-          </Menu>}
+          {LIVE.includes(c.status) && <Button data-action="reject" disabled={busy} onClick={() => void act('reject')}><RejectLabel wordings={wordings.length + 1} /></Button>}
+          {folded && <Button data-action="split" disabled={busy} onClick={() => void act('split')}>{t('library.claim.action.split')}</Button>}
+          <Button variant="text" data-action="evidence" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'library.claim.hideDetails' : 'library.claim.details')}</Button>
         </div>}
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
-      {open && <div className="lwhy">
+      {open && <div className="lwhy" data-testid="v85-claim-details">
+        <small>{t(`library.claim.status.${c.status}`)} · {t('library.versionN', { n: c.version })}</small>
+        {counts.length > 0 && <small className="lcounts" data-testid="v85-claim-counts">{counts.map(([field, key]) => (
+          <span key={key} data-testid={`v85-claim-${key}`}>{t(`library.claim.bucket.${key}`)} {c[field]}</span>))}
+        </small>}
+        {c.conditions.length > 0 && <small>{t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}</small>}
         <small>{t('library.claim.sideSupport')}</small>
         {notCounter.length ? notCounter.map((e) => <Evidence key={e.id} e={e} title={title} />) : <em>{t('library.claim.none')}</em>}
         <small>{t('library.claim.sideCounter')}</small>
         {counter.length ? bySource(counter).map((g) => <div key={g[0].ref.independence_key} data-testid="v85-claim-counter-source">
-          {g.map((e) => <div key={e.id}>
-            <Evidence e={e} title={title} />
-            <CounterBy e={e} testId="v85-claim-counter-by" />
-          </div>)}
+          {g.map((e) => <Evidence key={e.id} e={e} title={title} />)}
         </div>) : <em>{t('library.claim.none')}</em>}
         {c.version > 1 && <History id={c.id} />}
+        {wordings.length > 0 && <div data-testid="v85-claim-wordings">
+          <small>{t('library.claim.otherWordings', { count: wordings.length })}</small>
+          {wordings.map((w) => <ClaimCard key={`${w.id}:${w.version}`} {...props} c={w} wordings={[]} folded />)}
+        </div>}
+        <div className="opts"><Menu label={t('library.claim.moreActions')} disabled={busy} testId="v85-claim-menu"
+          items={ACTIONS[c.status].map((a) => ({ key: a, label: t(`library.claim.action.${a}`), onSelect: () => { if (a === 'correct') setEditing(true); else void act(a) } }))}>
+          {t('library.claim.moreActions')}
+        </Menu></div>
       </div>}
     </div>
   )
 }
 
 const CHECK_ID: Record<ClaimCheckKind, string> = { support: 'v85-support', contradiction: 'v85-contra' }
-const OUTCOMES: ClaimCheckOutcome[] = ['supports', 'not_supported', 'opposite', 'unclear', 'no_answer']
+const OUTCOMES: ClaimCheckOutcome[] = ['supports', 'not_supported', 'opposite', 'same', 'different', 'unclear', 'no_answer']
 const POLL_MS = 1000
 
 function when(iso: string): string {
@@ -261,7 +280,7 @@ function when(iso: string): string {
 }
 
 function jumpToClaim(claimId: string): boolean {
-  const card = [...document.querySelectorAll<HTMLElement>('[data-testid="v85-claim"]')].find((el) => el.dataset.claimId === claimId)
+  const card = [...document.querySelectorAll<HTMLElement>('[data-testid="v85-claim"]')].find((el) => el.dataset.claimId === claimId || el.dataset.wordings?.split(' ').includes(claimId))
   if (!card) return false
   card.scrollIntoView?.({ block: 'center' })
   card.classList.remove('flash')
@@ -278,17 +297,19 @@ function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKin
   const list = OUTCOMES.map((o) => [o, rec.results.filter((r) => r.outcome === o).length] as const)
     .filter(([, n]) => n > 0).map(([o, n]) => t('library.check.outcomeN', { label: label(o), count: n })).join(t('library.listSep'))
   const unit = t(`library.check.${kind}.unit`, { count: rec.asked })
+  const noLabel = rec.error === 'EMPTY_ANSWER' || rec.error === 'not_json'
   return (
     <div className="lcheck" data-testid={`${id}-result`}>
       <p className="why" data-testid={`${id}-last`}>{rec.asked
         ? t('library.check.last', { when: when(rec.at), count: rec.asked, unit, list })
         : t('library.check.lastNone', { when: when(rec.at), unit })}</p>
       {rec.cancelled && <p className="why" data-testid={`${id}-cancelled`}>{t('library.check.cancelled', { n: rec.calls, total: rec.planned_calls })}</p>}
-      {kind === 'contradiction' && !rec.error && !rec.cancelled && !rec.results.some((r) => r.outcome === 'opposite') &&
+      {kind === 'contradiction' && !rec.error && !rec.cancelled && !rec.not_checked && !rec.results.some((r) => r.outcome === 'opposite') &&
         <p className="why" data-testid={`${id}-none-found`}>{t('library.check.contradiction.noneFound')}</p>}
-      {rec.error && <p className="lerr" role="alert">{rec.asked
+      {rec.error && !(rec.labelled && noLabel) && <p className="lerr" role="alert">{rec.labelled
         ? t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })
         : t('library.check.error.model_failed')}</p>}
+      {Boolean(rec.not_checked) && <p className="why" role="status" data-testid={`${id}-not-checked`}>{t('library.check.notChecked', { count: rec.not_checked, unit: t(`library.check.${kind}.unit`, { count: rec.not_checked }) })}</p>}
       {rec.results.length > 0 && <>
         <small>{t('library.check.jumpHint')}</small>
         <ul>{rec.results.map((r, i) => (
@@ -413,58 +434,73 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   )
 }
 
-const unresolved = (c: TopicClaim) => c.counter_count > 0 && (c.status === 'candidate' || c.review === 'disputed')
-
-function Contradiction(props: CardProps) {
+/** One question at a time: what each of the two sources says, and whether the claim Sai kept is right. */
+function Question({ asked, kept, wordings, title, onDone, onStale, children }: {
+  asked: TopicClaim
+  /** The listed claim that `asked` is a wording of. The answer goes to it, so every wording goes along. */
+  kept: TopicClaim
+  /** How many wordings `kept` stands for. */
+  wordings: number
+  title: (id: string) => string
+  onDone: () => void
+  onStale: () => void
+  children?: ReactNode
+}) {
   const { t } = useTranslation('saiShell')
-  const { c, title } = props
-  const { busy, error, act } = useClaimAct(props)
-  const theirs = countedCounter(c)
-  const mine = c.support.filter((e) => e.current && e.quote_check.label === 'SUPPORTED' && e.counted !== 'counter')
+  // Confirming a claim that is confirmed and not disputed writes nothing, so then the wording in question takes the answer.
+  const settled = kept.status === 'confirmed' && kept.review !== 'disputed'
+  const right = useClaimAct({ c: settled ? asked : kept, onDone, onStale })
+  const wrong = useClaimAct({ c: kept, onDone, onStale })
+  const busy = right.busy || wrong.busy
+  const error = right.error || wrong.error
+  const sides = [asked.question?.said, asked.question?.against].map((id) => evidenceOf(asked).find((e) => e.id === id))
   return (
-    <div className="claim red" data-testid="v85-contradiction" data-status={c.status}>
-      <p>{c.text}</p>
-      <small>{t(`library.claim.status.${c.status}`)} · {t('library.claim.counterN', { count: c.counter_count })}{c.conditions.length > 0 && ` · ${t('library.claim.conditions', { list: c.conditions.join(t('library.listSep')) })}`}</small>
-      <div className="lwhy">
-        <small>{t('library.claim.thisSide')}</small>
-        {mine.length ? mine.map((e) => <Evidence key={e.id} e={e} title={title} />) : <em data-testid="v85-contradiction-none">{t('library.claim.none')}</em>}
-        <small>{t('library.claim.otherSide')}</small>
-        {theirs.map((e) => <div key={e.id}>
-          <Evidence e={e} title={title} />
-          <CounterBy e={e} testId="v85-contradiction-by" />
-          {e.ref.context && e.ref.context.replace(e.ref.quote, '').replace(/[\s。．.!?！？]/g, '') && <small data-testid="v85-contradiction-context">{t('library.claim.context', { text: e.ref.context })}</small>}
-        </div>)}
-      </div>
-      <small>{t('library.claim.decideNote')}</small>
+    <div className="claim red" data-testid="v85-contradiction" data-claim-id={asked.id} tabIndex={-1}>
+      {sides.map((e) => e && <blockquote key={e.id} data-testid="v85-contradiction-side">
+        <b><EvidenceSource e={e} title={title} /></b>{t('library.claim.says', { text: e.ref.quote })}
+      </blockquote>)}
+      <small>{t('library.claim.asks', { text: kept.text })}</small>
       <div className="opts">
-        <Button data-action="confirm" disabled={busy} onClick={() => void act('confirm')}>{t('library.claim.holds')}</Button>
-        <Button data-action="reject" disabled={busy} onClick={() => void act('reject')}>{t('library.claim.doesNotHold')}</Button>
+        <Button data-action="confirm" disabled={busy} onClick={() => void right.act('confirm')}>{t('library.claim.right')}</Button>
+        <Button data-action="reject" disabled={busy} onClick={() => void wrong.act('reject')}><RejectLabel wordings={wordings} /></Button>
+        {children}
       </div>
       {error && <p className="lerr" role="alert">{t(`library.claim.error.${error}`)}</p>}
     </div>
   )
 }
 
-function Contradictions({ regionId, claims, title, onDone, onStale }: {
+function OpenQuestion({ open, claims, title, onDone, onStale }: { open: TopicClaim[]; claims: TopicClaim[]; title: (id: string) => string; onDone: () => void; onStale: () => void }) {
+  const { t } = useTranslation('saiShell')
+  const [at, setAt] = useState(0)
+  const asked = open[at % open.length]
+  const kept = claims.find((c) => c.id === asked.fold_into) ?? asked
+  return <>
+    <p className="why">{t('library.claim.contraNote')}{open.length > 1 && ` ${t('library.claim.contraPair', { n: (at % open.length) + 1, total: open.length })}`}</p>
+    <Question key={asked.id} asked={asked} kept={kept} wordings={claims.filter((c) => c.fold_into === kept.id).length + 1} title={title} onDone={onDone} onStale={onStale}>
+      {open.length > 1 && <Button variant="text" data-testid="v85-contradiction-next" onClick={() => setAt(at + 1)}>{t('library.claim.later')}</Button>}
+    </Question>
+  </>
+}
+
+function Contradictions({ regionId, claims, title, onStale }: {
   regionId: string
   claims: TopicClaim[]
   title: (id: string) => string
-  onDone: (next: TopicClaim) => void
   onStale: () => void
 }) {
   const { t } = useTranslation('saiShell')
-  const open = claims.filter(unresolved)
+  const open = claims.filter((c) => c.question)
+  const { ref, focusNext } = useFocusNext(claims)
+  const done = () => { focusNext('[data-testid="v85-contradiction"]'); onStale() }
   if (!claims.length) return null
   return (
-    <section className="sec" data-n="lcontra" data-testid="v85-contradictions">
-      <h3>{t('library.claim.contraHeading')}</h3>
+    <section className="sec" data-n="lcontra" data-testid="v85-contradictions" ref={ref}>
+      <h3 tabIndex={-1}>{t('library.claim.contraHeading')}</h3>
       {open.length
-        ? <>
-          <p className="why">{t('library.claim.contraNote')}</p>
-          {open.map((c) => <Contradiction key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
-        </>
+        ? <OpenQuestion open={open} claims={claims} title={title} onDone={done} onStale={onStale} />
         : <p className="lnone">{t('library.claim.contraNone')}</p>}
-      {claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={onStale} kind="contradiction" />}
+      <SupportCheck key={regionId} regionId={regionId} onChecked={onStale} kind="contradiction" />
     </section>
   )
 }
@@ -482,8 +518,7 @@ function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, list
   }, [fetch, all])
   useEffect(() => { load() }, [load, stamp])
   useReturnToLeft(Boolean(data))
-  const replace = useCallback((next: TopicClaim) => setData((prev) => prev && { ...prev, claims: prev.claims.map((c) => c.id === next.id ? next : c) }), [])
-  return { all, setAll, data, load, replace }
+  return { all, setAll, data, load }
 }
 
 function groupClaims(claims: TopicClaim[]): { head: TopicClaim; rest: TopicClaim[] }[] {
@@ -500,33 +535,11 @@ function groupClaims(claims: TopicClaim[]): { head: TopicClaim; rest: TopicClaim
   return claims.filter((claim) => !hidden.has(claim.id)).map((claim) => ({ head: claim, rest: restOf.get(claim.id) ?? [] }))
 }
 
-function ClaimGroup({ group, title, onDone, onStale }: {
-  group: { head: TopicClaim; rest: TopicClaim[] }
-  title: (id: string) => string
-  onDone: (c: TopicClaim) => void
-  onStale: () => void
-}) {
-  const { t } = useTranslation('saiShell')
-  const { head, rest } = group
-  const [open, setOpen] = useKeptFlag(`wordings:${head.id}`)
-  return (
-    <div data-testid="v85-claim-group">
-      <ClaimCard c={head} title={title} onDone={onDone} onStale={onStale} />
-      {rest.length > 0 && <>
-        <Button variant="text" data-testid="v85-claim-versions" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? t('library.claim.hideWordings') : t('library.claim.otherWordings', { count: rest.length })}
-        </Button>
-        {open && rest.map((c) => <ClaimCard key={`${c.id}:${c.version}`} c={c} title={title} onDone={onDone} onStale={onStale} />)}
-      </>}
-    </div>
-  )
-}
-
 function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, children }: {
   list: ReturnType<typeof useClaimList>
   n: string
   testId: string
-  heading: string
+  heading: 'library.claim.heading' | 'library.claim.libraryHeading'
   note: string
   allTestId: string
   title: (id: string) => string
@@ -535,8 +548,10 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
 }) {
   const { t } = useTranslation('saiShell')
   const [more, setMore] = useKeptFlag('more')
-  const { all, setAll, data, load, replace } = list
-  const head = <h3>{heading}</h3>
+  const [removed, setRemoved] = useState('')
+  const { all, setAll, data, load } = list
+  const { ref, focusNext } = useFocusNext(data)
+  const head = <h3>{t(heading)}</h3>
   if (data === undefined) return <section className="sec" data-n={n} data-testid={testId}>{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
   if (data === null) {
     return (
@@ -551,19 +566,26 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
   const lost = integrity.skipped_lines + integrity.invalid_ops
   const groups = groupClaims(data.claims)
   const shown = more || limit === undefined ? groups.length : limit
+  const done = (now: TopicClaim, at: number, action: ClaimAction) => {
+    setRemoved(now.status === 'rejected' ? now.text : '')
+    const to = action === 'split' ? now.id : now.id === groups[at].head.id ? groups[at + 1]?.head.id : groups[at].head.id
+    if (action === 'reject' || action === 'split') focusNext(`[data-claim-id="${to}"]`)
+    load()
+  }
   return (
-    <section className="sec" data-n={n} data-testid={testId}>
-      {head}
+    <section className="sec" data-n={n} data-testid={testId} ref={ref}>
+      <h3 tabIndex={-1}>{groups.length ? t(`${heading}N`, { count: groups.length }) : t(heading)}</h3>
       <p className="why">{note}</p>
+      <div role="status" data-testid={`${testId}-removed`}>{removed && <p className="why">{t('library.claim.removed', { text: removed })}</p>}</div>
       {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}
       {groups.length
-        ? groups.slice(0, shown).map((group) => (
-          <ClaimGroup key={group.head.id} group={group} title={title} onDone={replace} onStale={load} />
+        ? groups.slice(0, shown).map((group, at) => (
+          <ClaimCard key={`${group.head.id}:${group.head.version}`} c={group.head} wordings={group.rest} title={title} onDone={(now, action) => done(now, at, action)} onStale={load} />
         ))
         : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
         {groups.length > (limit ?? Infinity) && <Button variant="text" data-testid={`${testId}-more`} aria-expanded={more} onClick={() => setMore(!more)}>
-          {more ? t('library.claim.showFewer') : t('library.claim.showMore', { count: data.claims.length })}
+          {more ? t('library.claim.showFewer') : t('library.claim.showMore', { count: groups.length })}
         </Button>}
         <Button variant="text" data-testid={allTestId} aria-pressed={all} onClick={() => setAll(!all)}>
           {all ? t('library.claim.onlyOpen') : t('library.claim.showAll')}
@@ -578,19 +600,19 @@ export function TopicClaims({ regionId, title, stamp }: { regionId: string | nul
   const { t } = useTranslation('saiShell')
   const fetch = useMemo(() => (regionId ? (all: boolean) => runtimeRegionClaims(regionId, all) : null), [regionId])
   const list = useClaimList(fetch, regionId ?? '', stamp)
-  const { data, load, replace } = list
+  const { data, load } = list
   if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims"><h3>{t('library.claim.heading')}</h3><p className="lnone">{t('library.claim.noneYet')}</p></section>
   return (<KeptScope value={regionId}>
-    {data && <KeptScope value={`${regionId}/contradictions`}><Contradictions regionId={regionId} claims={data.claims} title={title} onDone={replace} onStale={load} /></KeptScope>}
-    <ClaimList list={list} n="lclaims" testId="v85-claims" heading={t('library.claim.heading')} note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
+    {data && <KeptScope value={`${regionId}/contradictions`}><Contradictions regionId={regionId} claims={data.claims} title={title} onStale={load} /></KeptScope>}
+    <ClaimList list={list} n="lclaims" testId="v85-claims" heading="library.claim.heading" note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
       {data && data.claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={load} />}
     </ClaimList>
   </KeptScope>)
 }
 
-/** File-library claim list so every claim, research saves included, can be confirmed or rejected (SAI-320). */
+/** File-library claim list so every claim, research saves included, can be taken away (SAI-320). */
 export function LibraryClaims({ title, stamp, limit }: { title: (id: string) => string; stamp?: string; limit?: number }) {
   const { t } = useTranslation('saiShell')
   const list = useClaimList(runtimeLibraryClaims, 'library', stamp)
-  return <ClaimList list={list} n="llibclaims" testId="v85-library-claims" heading={t('library.claim.libraryHeading')} note={t('library.claim.libraryNote')} allTestId="v85-library-claims-all" title={title} limit={limit} />
+  return <ClaimList list={list} n="llibclaims" testId="v85-library-claims" heading="library.claim.libraryHeading" note={t('library.claim.libraryNote')} allTestId="v85-library-claims-all" title={title} limit={limit} />
 }

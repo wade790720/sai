@@ -3352,8 +3352,10 @@
       "counter": [],
       "counter_count": "number",
       "evidence_at": "str",
+      "fold_into": "null",
       "id": "str",
       "mismatch_count": "number",
+      "question": "null",
       "quote_only_count": "number",
       "region_ids": [
        "str"
@@ -3418,8 +3420,10 @@
      "counter": [],
      "counter_count": "number",
      "evidence_at": "str",
+     "fold_into": "null",
      "id": "str",
      "mismatch_count": "number",
+     "question": "null",
      "quote_only_count": "number",
      "region_ids": [
       "str"

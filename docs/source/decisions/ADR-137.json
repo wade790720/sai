@@ -1,0 +1,47 @@
+{
+  "id": "ADR-137",
+  "title": "Sai judges claims by itself: no claim waits to be confirmed, only a model makes a contradiction, claims that say the same are one, and the person is asked only about two sources a model read as opposite",
+  "status": "accepted",
+  "date": "2026-12-24",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-729. The region page listed every claim with a confirm button, so the person had dozens of small decisions to make. The list of contradictions came from a literal comparison of numbers and negations, and in the Owner's library every row it showed was a false one: the claim and its own quote. The same thought stood there twice in two wordings. ADR-134 had already settled that Sai acts and the person corrects; claims still followed the older rule.",
+  "decision": "(1) No claim waits to be confirmed, and no screen offers a confirm button on a claim or counts claims to confirm. The person takes a wrong one away with 不對. The other actions stay inside 詳細資料. (2) Status keeps its meaning: a claim nobody acted on is still candidate. Leaving out the confirmation is not agreement, so Sai never words such a claim as the person's own view, and chat does not read claims. (3) Only a model says that a claim and a sentence oppose each other. In the claim store a local CONTRADICTED is a reason to ask the model, never a result, and the model's answer stands. Nothing writes a contradiction after an essence. (4) Two claims are one when the same-source rule of SAI-642 says so, or when a model said ENTAILED both ways on the two wordings, whatever their sources. No hand-written list of synonyms is added. The question goes into the support check the person starts, with its preview and consent. Folding happens when claims are read; no claim row is rewritten, and the other wordings stay in 詳細資料. The closed card says how many there are. In 詳細資料 the person can say that a wording is not the same: that splits the claim, wins over any model's answer and over the same-source rule, and the pair is not asked about again. (5) The person is asked only when a model labelled a claim's own quote ENTAILED and a quote of another source CONTRADICTED, and both sources can still be read. One pair stands on the region page at a time, with what each source says in plain words. A decision on either claim settles the pair. There is no notification and no queue. (6) An action on the listed claim carries its other wordings: 不對 rejects them and its button says how many it takes away, a correction or putting it away archives them, a confirmation leaves them. (7) How a claim was checked (counts, labels, source revision, version) is inside 詳細資料. (8) A claim from a source the person deleted, withdrew or called Personal is not sent to a model. That is read again before each call of a running check. (9) An empty or unreadable answer is a failed call: its rows stay unchecked and are not sent again by Sai, the later batches are still asked, and the check ends as failed with the number of items not checked, so the person can run it again.",
+  "consequences": [
+    "Until the person starts the support check of a region, only claims with the same sources and nearly the same words are one, and no contradiction is shown there",
+    "The support check sends more: pairs of related claims, two rows a pair. The preview counts them and says so",
+    "A real contradiction in numbers is no longer shown before a model read it",
+    "Counter rows that the old local pass wrote stay in the file and count nowhere; their pairs can be asked about again",
+    "claim_wordings.jsonl holds hashes, labels, the model's name and who answered, never text",
+    "The person's 不是同一個意思 has no undo button; two claims stay, and either can be taken away",
+    "SPEC claims, semantic_support and handbook updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-012",
+    "ADR-029",
+    "ADR-056",
+    "ADR-057",
+    "ADR-064",
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-087",
+    "ADR-088",
+    "ADR-107",
+    "ADR-110",
+    "ADR-112",
+    "ADR-124",
+    "ADR-126",
+    "ADR-132",
+    "ADR-134",
+    "ADR-135"
+  ],
+  "replaces": [
+    "ADR-112 point 3, only 'a model ENTAILED never beats a firm local CONTRADICTED': in the claim store the model's answer stands on such a pair",
+    "ADR-112 point 5, only 'two wordings are one claim only when the keys agree': claims are also folded when read by the same-source rule or by a model's answer; the keys still decide what is stored",
+    "ADR-088 as used by the claim store: a firm local CONTRADICTED is uncertain there. Understand and every other reader keep it",
+    "ADR-135 point 10, only the local contradictions: a handbook run writes candidate claims and no contradiction",
+    "ADR-134 point 11: one more question to the person, two sources that a model read as opposite, on the region page only"
+  ],
+  "acceptance_note": "Written by the executor of SAI-729 from the ticket's done conditions. Points 1, 3, 4, 5 and 7 are the ticket's. That a rejection carries the other wordings (6) and that a claim from a deleted source is not sent (8) are the executor's reading, and the Owner may revise them."
+}
