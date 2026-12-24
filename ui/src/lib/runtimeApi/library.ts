@@ -113,6 +113,17 @@ export async function runtimeLibraryPassage(id: string, segmentId: string): Prom
   return (await fetchJson<{ segments: PassageSegment[] }>(path)).segments
 }
 
+/**
+ * A source's original as text; an HTML file comes as Markdown. `cut`: a PDF past the reader's limit. `left_out`: header, footer and menu
+ * lines import dropped. `pages_without_text`: PDF pages nothing was read from, 50 at most. `kept_at_import`: the stored file is gone.
+ * `too_big_to_draw`: why Markdown or HTML comes as plain text; empty when it is drawn.
+ */
+export interface SourceText { text: string; format: 'text' | 'markdown' | 'pdf' | 'image'; left_out: number; cut: boolean; pages_without_text: number[]; kept_at_import: boolean; too_big_to_draw: '' | 'length' | 'table' }
+
+export async function runtimeLibraryText(id: string): Promise<SourceText> {
+  return fetchJson<SourceText>(`/v1/library/sources/${encodeURIComponent(id)}/text`)
+}
+
 export interface RefinePreview {
   ok: boolean
   error?: string | null
@@ -255,15 +266,15 @@ export async function runtimeLibraryRefinedDelete(id: string): Promise<{ refined
   return { refined: body.refined ?? null }
 }
 
-/** The stored upload of one library source. `inline` is false for types that must download (HTML and others). */
-export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBase()): Promise<{ blob: Blob; name: string; inline: boolean }> {
+/** The stored upload of one library source, as a file. */
+export async function runtimeLibraryOriginal(id: string, base = getRuntimeApiBase()): Promise<{ blob: Blob; name: string }> {
   const res = await fetch(`${base}/v1/library/sources/${encodeURIComponent(id)}/original`)
   if (!res.ok) throw await httpError(res)
   const disposition = res.headers.get('Content-Disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   let name = 'original'
   try { if (encoded) name = decodeURIComponent(encoded) } catch { /* keep the fallback name */ }
-  return { blob: await res.blob(), name, inline: disposition.toLowerCase().startsWith('inline') }
+  return { blob: await res.blob(), name }
 }
 
 /** Owner 2026-10-28: the Owner's own display name for a source. The original title stays. */

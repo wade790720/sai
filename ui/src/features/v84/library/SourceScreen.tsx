@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MoreHorizontal, Pencil } from 'lucide-react'
 import { Button } from '../../../components/Button'
@@ -18,7 +18,8 @@ import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
 import { type LibraryCitedBy, type LibraryPage, type RegionRef } from '../../sai-home/knowledge/library/model'
 import { EssenceProse } from './EssenceProse'
 import { OriginalBody } from './OriginalMarkdown'
-import { inPlace, kindLabel, monthDay, placeName, placeOf, regionsOf, routeId, routeSegment, stagedRunId } from './model'
+import { useOriginalText } from './originalText'
+import { inPlace, kindLabel, placeName, placeOf, regionsOf, routeId, routeSegment, sourceRoute, stagedRunId } from './model'
 import { QuotedPassage } from './QuotedPassage'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
@@ -85,6 +86,35 @@ function CitedBy({ rows, total, onOpen }: { rows: readonly LibraryCitedBy[]; tot
   )
 }
 
+/** One closed line above the original. Open, it takes the full width. */
+function More({ title, children, ...rest }: { title: string; children: ReactNode; 'data-n'?: string; 'data-testid'?: string }) {
+  return <details className="lmore" {...rest}><summary>{title}</summary>{children}</details>
+}
+
+function Details({ page, leftOut }: { page: LibraryPage; leftOut: number }) {
+  const { t, i18n } = useTranslation('saiShell')
+  const date = (iso: string | null) => {
+    const d = new Date(iso ?? '')
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(i18n.language, { dateStyle: 'medium' })
+  }
+  const rows: [string, ReactNode][] = [
+    [t('library.src.detail.kind'), kindLabel(t, page.source_kind)],
+    [t('library.src.detail.imported'), date(page.imported_at)],
+    [t('library.src.detail.originalTitle'), page.original_title !== page.title && page.original_title],
+    [t('library.src.detail.folder'), page.source_folder],
+    [t('library.src.detail.versions'), !!page.revisions?.length && page.revisions.map((r) => {
+      const name = [t('library.versionN', { n: r.revision }), date(r.imported_at)].filter(Boolean).join(' · ')
+      return <div key={r.id}>{r.current ? `${name} · ${t('library.src.detail.thisVersion')}` : <Link data-go={sourceRoute(r.id)}>{name}</Link>}</div>
+    })],
+    [t('library.src.detail.leftOut'), leftOut > 0 && t('library.src.detail.leftOutLines', { count: leftOut })],
+  ]
+  return (
+    <More title={t('library.src.details')} data-testid="v85-source-details">
+      <dl className="lfacts">{rows.filter(([, value]) => value).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </More>
+  )
+}
+
 export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null; ctx: LibraryContext }) {
   const { t, i18n } = useTranslation('saiShell')
   const { lib } = ctx
@@ -98,7 +128,6 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   const summaryKey = `${id}|${i18n.language}`
   const [saved, setSaved] = useState<{ key: string; summary: string | null } | null>(null)
   const summary = saved?.key === summaryKey ? saved.summary : null
-  const [originalFailed, setOriginalFailed] = useState(false)
   const [deleted, setDeleted] = useState<LibraryDeleteImpact | null>(null)
   const { notePage, refresh } = lib
 
@@ -118,6 +147,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
 
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
   const refine = useRefine(id, revision, reload, refresh, Boolean(page?.active))
+  const original = useOriginalText(id, page !== null && page.id === id && !page.ocr)
   const waiting = page?.auto_growth ? [page.auto_growth.growth, page.auto_growth.refine].some((s) => s.state === 'pending') : false
   useEffect(() => {
     if (!waiting) return
@@ -139,60 +169,29 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   if (!page) return <p className="lnone" role="status">{t('library.src.loading')}</p>
 
   const place = placeOf(lib.tree, page)
-  const day = monthDay(page.imported_at)
   const siblings = lib.sources ? inPlace(lib.sources, page.primary_region).filter((s) => s.id !== page.id) : []
   const refined = Boolean(refine.result && !refine.result.stale)
-  const figures = page.figures.flatMap((f) => f.src ? [f.src] : [])
-
-  const openOriginal = async () => {
-    setOriginalFailed(false)
-    if (page.original.uri) { window.open(page.original.uri, '_blank', 'noopener'); return }
-    // PDF, images and text open in a new tab; HTML and other types download, so no script in them runs here.
-    const tab = page.original.inline ? window.open('', '_blank') : null
-    try {
-      const { blob, name, inline } = await runtimeLibraryOriginal(page.id)
-      const url = URL.createObjectURL(blob)
-      if (inline && tab) tab.location.href = url
-      else {
-        tab?.close()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = name
-        link.click()
-      }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    } catch {
-      tab?.close()
-      setOriginalFailed(true)
-    }
-  }
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
       <RenameTitle page={page} onRenamed={reload} />
-      {page.original_title && page.original_title !== page.title && <div className="meta">{t('library.originalTitle', { title: page.original_title })}</div>}
       <div className="meta" data-testid="v85-source-meta">
-        {kindLabel(t, page.source_kind)}
-        {' · '}
         <span data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
           {place ? <Link data-go={`shelf:${place.key}`}>{placeName(t, place)}</Link> : placeName(t, { region: page.primary_region })}
         </span>
-        {day && ` · ${t('library.src.importedOn', { day })}`}
         {!page.active && ` · ${t('library.staged')}`}
       </div>
       <div className="libacts" data-n="lacts">
-        <Button variant="primary" data-testid="v85-open-original" disabled={!page.original.uri && !page.original.file}
-          title={!page.original.uri && !page.original.file ? t('library.src.originalLocal') : undefined} onClick={() => void openOriginal()}>{t('library.openOriginal')}</Button>
-        <Button data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>
+        <Button variant="primary" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>
         {refined
           ? <Button data-testid="v85-open-refined" data-go={`refined:${refine.result?.id}`}>{t('library.src.openRefined')}</Button>
           : <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
         <SourceMore page={page} regions={lib.tree ? regionsOf(lib.tree) : []} refine={refine} refined={refined}
           onChanged={reload} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
       </div>
-      {originalFailed && <p className="lerr" role="alert">{t('library.originalFailed')}</p>}
       <RefinePanel refine={refine} page={page} onKept={reload} />
       {!page.active && <ActivateSection page={page} onActivated={reload} />}
+      {page.active && <AutoGrowthState page={page} onRetried={reload} />}
       {segment && <QuotedPassage id={page.id} segmentId={segment} markdown={page.original.markdown} />}
       {summary && (
         <section className="sec" data-n="lsum">
@@ -200,32 +199,29 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
           <EssenceProse text={summary} />
         </section>
       )}
-      {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
-      <OriginalBody id={page.id} markdown={page.original.markdown && !page.ocr} title={t('library.originalFile')}>
-        {(page.ocr || figures.length > 0) && <>
-          {page.ocr && <OcrText ocr={page.ocr} />}
-          {figures.map((src, i) => <img key={`${src}:${i}`} className="lfig" src={src} alt="" />)}
-        </>}
-      </OriginalBody>
       {page.concepts.length > 0 && (
         <section className="sec" data-n="lgrow">
           <h3>{t('library.src.learned')}</h3>
           <ConceptLinks concepts={page.concepts} />
         </section>
       )}
-      {page.active && <AutoGrowthState page={page} onRetried={reload} />}
-      {page.citation_count > 0 && (
-        <section className="sec" data-n="lcite">
-          <h3>{t('library.src.citedBy', { count: page.citation_count })}</h3>
-          <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
-        </section>
-      )}
-      {siblings.length > 0 && (
-        <section className="sec">
-          <h3>{t('library.src.siblings')}</h3>
-          <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div>
-        </section>
-      )}
+      <div className="lmores">
+        {page.citation_count > 0 && (
+          <More title={t('library.src.citedBy', { count: page.citation_count })} data-n="lcite">
+            <CitedBy rows={page.cited_by ?? []} total={page.citation_count} onOpen={ctx.onOpenAnswer} />
+          </More>
+        )}
+        {siblings.length > 0 && (
+          <More title={t('library.src.siblings')} data-n="lsibs">
+            <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div>
+          </More>
+        )}
+        <Details page={page} leftOut={original.text?.left_out ?? 0} />
+      </div>
+      {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
+      <OriginalBody load={page.ocr ? null : original}>
+        {page.ocr && <OcrText ocr={page.ocr} />}
+      </OriginalBody>
     </div>
   )
 }
@@ -278,9 +274,21 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   const [deleteImpact, setDeleteImpact] = useState<LibraryDeleteImpact | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState<{ unreadFile: string | null } | null>(null)
+  const [originalFailed, setOriginalFailed] = useState(false)
   const deleteCancel = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
   const showDeleteError = (err: unknown) => setDeleteFailed({ unreadFile: err instanceof RuntimeHttpError ? err.file : null })
+  const downloadOriginal = async () => {
+    setOriginalFailed(false)
+    try {
+      const { blob, name } = await runtimeLibraryOriginal(page.id)
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = name
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    } catch { setOriginalFailed(true) }
+  }
   const askDelete = async () => {
     setDeleteFailed(null); setDeleteBusy(true)
     try {
@@ -296,6 +304,9 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
     } catch (err) { showDeleteError(err) } finally { setDeleteBusy(false) }
   }
   const items: MenuItem[] = []
+  const { uri, file } = page.original
+  if (uri) items.push({ key: 'original', label: t('library.openOriginal'), onSelect: () => { window.open(uri, '_blank', 'noopener') } })
+  else if (file) items.push({ key: 'original', label: t('library.downloadOriginal'), onSelect: () => void downloadOriginal() })
   if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
   if (refined) items.push({ key: 'refine', label: t('library.src.reRefine'), onSelect: refine.open, disabled: refine.busy })
   if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
@@ -305,6 +316,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
       <MoreHorizontal size={16} aria-hidden="true" />
     </Menu>
     {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
+    {originalFailed && <span className="lerr" role="alert">{t('library.originalFailed')}</span>}
     {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}{deleteFailed.unreadFile && <><br />{t('library.home.unreadFiles', { files: deleteFailed.unreadFile })}</>}</span>}
     <Dialog open={moving} onClose={() => setMoving(false)} title={t('library.move.label', { title: page.title })} closeLabel={t('library.cancel')}>
       <MoveToRegion source={page} regions={regions} onMoved={() => { setMoving(false); onChanged() }} />

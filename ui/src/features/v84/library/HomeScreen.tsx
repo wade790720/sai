@@ -92,7 +92,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
           {byFolder(unplaced).map(({ folder, sources: rows }) => (
             <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
               <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
-              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} folderShown />
+              <SourceRows list={rows.slice(0, ROWS_PER_BLOCK)} />
             </div>
           ))}
           {unplaced.length > ROWS_PER_BLOCK && <Link data-go={`shelf:${UNPLACED_KEY}`}>{t('library.home.allSources', { count: unplaced.length })}</Link>}

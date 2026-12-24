@@ -243,7 +243,6 @@ def test_the_original_file_opens_from_the_source_page(world):
     base, price = world["base"], world["ids"]["定價筆記"]
     status, detail = _call(f"{base}/v1/library/sources/{price}")
     assert status == 200 and detail["source"]["original"]["file"] is True
-    assert detail["source"]["original"]["inline"] is False
     status, headers, body = _raw(f"{base}/v1/library/sources/{price}/original")
     assert status == 200
     assert body == _html("定價筆記", SOURCES["定價筆記"][1])

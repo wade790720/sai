@@ -2816,7 +2816,6 @@
      "ocr": "null",
      "original": {
       "file": "bool",
-      "inline": "bool",
       "location": "str",
       "markdown": "bool",
       "uri": "null"
@@ -2927,6 +2926,20 @@
    },
    "request": "GET /v1/library/sources/source.contract/original",
    "status": 404
+  },
+  {
+   "body": {
+    "cut": "bool",
+    "format": "str",
+    "kept_at_import": "bool",
+    "left_out": "number",
+    "ok": "bool",
+    "pages_without_text": [],
+    "text": "str",
+    "too_big_to_draw": "str"
+   },
+   "request": "GET /v1/library/sources/source.contract/text",
+   "status": 200
   },
   {
    "body": {

@@ -67,6 +67,29 @@ def test_the_library_names_the_file_until_it_can_be_read(
     assert after["unread_files"] == [] and _sid(run) in str(after["groups"])
 
 
+def test_the_text_route_refuses_a_held_or_deleted_original(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    httpd, core, base = _serve(tmp_path)
+    try:
+        (held_id, copy), (_cid, run) = _active(core, NOTE), _active(core, NOTE)
+
+        def answer(of: str) -> tuple[int, str | None]:
+            status, body = http("GET", f"{base}/v1/library/sources/{_sid(of)}/text")
+            return status, body.get("text", body.get("error"))
+
+        before = answer(copy)
+        _forget(core)
+        with monkeypatch.context() as held:
+            _held_by_another_program(held, _path(core, held_id))
+            during = answer(copy)
+            shown = answer(run)
+            core.library.delete(_sid(run))
+        after = [answer(copy), answer(run)]
+    finally:
+        httpd.shutdown()
+    assert before == shown == (200, NOTE.decode())
+    assert [during, *after] == [(404, "not_found")] * 3
+
+
 def test_a_held_file_of_another_workspace_that_staged_nothing_stops_no_import_here(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

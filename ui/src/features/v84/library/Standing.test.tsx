@@ -20,7 +20,7 @@ const OFF: StandingState = { on: false, paused: false, problem: null, provider: 
 const CAP: StandingState = { on: true, paused: true, problem: { reason: 'token_budget', until: null }, provider: 'qwen' }
 const REGION = { id: 'dom_sys', name: '系統' }
 const source = {
-  id: 'a', title: 'a.md', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: false },
+  id: 'a', title: 'a.md', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: false },
   concepts: [], candidates: [], citation_count: 0, cited_by: [], figures: [], primary_region: REGION, also_in: [], source_folder: '',
   active: true, imported_at: '2026-11-05T00:00:00Z', aliases: [], unread_chars: 0, revisions: [],
 }
@@ -45,6 +45,7 @@ function stub(calls: Call[], standing: StandingState, stops = false, reply: Reco
       return json({ ok: true, preview: { ok: true, purpose: 'library_refine', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a'], windows: 1, calls: 1, scope: 's', sources: [], mode: 'rebuild' }, result: null })
     }
     if (path.endsWith('/v1/library/sources/a/refine')) return json({ ...refined, ok: true })
+    if (path.endsWith('/v1/library/sources/a/text')) return json({ ok: true, format: 'text', text: '', left_out: 0, cut: false })
     if (path.endsWith('/v1/library/sources/a')) return json({ source })
     if (path.endsWith('/v1/library/reorganize/preview')) {
       return json({ ok: true, purpose: 'library_reorg', provider: 'qwen', chain: ['qwen-a'], source_ids: ['a'], count: 1, head_chars: 300, scope: 's', batch_size: 8, batches: 1, retries_per_batch: 2, max_calls: 3 })

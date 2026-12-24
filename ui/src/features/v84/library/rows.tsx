@@ -13,7 +13,7 @@ import {
   RuntimeHttpError, runtimeConfirmCandidate, runtimeLibraryMoveRegion, runtimeLibraryKeepAsIs, runtimeRejectCandidate, type EssenceResult,
 } from '../../../lib/runtimeApi'
 import type { LibraryGrown, LibrarySource, RegionRef } from '../../sai-home/knowledge/library/model'
-import { ESSENCE_TAG, essenceState, routeKey, sharedMeta, sourceMeta } from './model'
+import { ESSENCE_TAG, essenceState, routeKey } from './model'
 import { useKeepAsIs } from './useKeepAsIs'
 
 export function Loading({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
@@ -47,16 +47,16 @@ export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
     : <Badge key={c.id} tone="accent">{c.title}</Badge>)
 }
 
-export function SourceRow({ s, omit }: { s: LibrarySource; omit?: ReadonlySet<string> }) {
+/** The title and at most one word: not active yet, else refined. The rest is in 詳細資料 on the source page. */
+export function SourceRow({ s }: { s: LibrarySource }) {
   const { t } = useTranslation('saiShell')
-  const meta = sourceMeta(s, t).filter(([key]) => !omit?.has(key)).map(([, text]) => text).join(' · ')
+  const refined = s.refined && !s.refined.stale && !s.refined.as_is
   return (
     <RowButton className="lrow" data-go={`src:${routeKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
-      <span className="lt">
-        <b>{s.title}</b>
-        {meta && <small>{meta}</small>}
-      </span>
-      {!s.active && <Badge dot tone="neutral" dashed>{t('library.staged')}</Badge>}
+      <span className="lt"><b>{s.title}</b></span>
+      {!s.active
+        ? <Badge dot tone="neutral" dashed>{t('library.staged')}</Badge>
+        : refined && <small>{t('library.src.refined')}</small>}
     </RowButton>
   )
 }
@@ -132,18 +132,12 @@ function RowActions({ source, regions, onMoved }: { source: LibrarySource; regio
   )
 }
 
-/** `folderShown`: the group heading above already names the folder, so the shared line leaves it out. */
-export function SourceRows({ list, regions, onMoved, folderShown }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void; folderShown?: boolean }) {
-  const { t } = useTranslation('saiShell')
-  const shared = sharedMeta(list.map((s) => sourceMeta(s, t)))
-  const omit = new Set<string>(shared.map(([key]) => key))
-  const line = shared.filter(([key]) => !(folderShown && key === 'folder')).map(([, text]) => text).join(' · ')
+export function SourceRows({ list, regions, onMoved }: { list: readonly LibrarySource[]; regions?: readonly RegionRef[]; onMoved?: () => void }) {
   return (
     <div className="lrows">
-      {line && <p className="lshared" data-testid="v85-rows-shared">{line}</p>}
       {list.map((s) => regions
-        ? <div key={s.id} className="lrow-line"><SourceRow s={s} omit={omit} /><RowActions source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
-        : <SourceRow key={s.id} s={s} omit={omit} />)}
+        ? <div key={s.id} className="lrow-line"><SourceRow s={s} /><RowActions source={s} regions={regions} onMoved={onMoved ?? (() => undefined)} /></div>
+        : <SourceRow key={s.id} s={s} />)}
     </div>
   )
 }

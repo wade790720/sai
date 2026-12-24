@@ -10,6 +10,7 @@ import { blocksOf, isRemoved, isStructure, type HandbookBlock } from './handbook
 import { keepLeft, useKeptKey, useKeptText, useReturnToLeft } from './kept'
 import { sourceRoute } from './model'
 import { OriginalMarkdown } from './OriginalMarkdown'
+import { HEADINGS_IN_SECTION } from './originalText'
 
 interface Block { at: HandbookBlock['at']; /** The id of the open passage, or ''. */ open: string; onOpen: (id: string) => void; panel: (p: HandbookPassage) => ReactNode }
 const BlockContext = createContext<Block | null>(null)
@@ -46,8 +47,8 @@ function Row({ node, children, ...rest }: ComponentProps<'tr'> & ExtraProps) {
   </>
 }
 
-/** Rows with their button, and headings below the h3 of the section. */
-const PARTS: Components = { li: Item, tr: Row, h1: 'h4', h2: 'h5', h3: 'h6', h4: 'h6', h5: 'h6' }
+/** Rows with their button. */
+const PARTS: Components = { li: Item, tr: Row, ...HEADINGS_IN_SECTION }
 
 /** `open` is the open passage when it is in this block, so opening one panel draws only the blocks that change. */
 const BlockView = memo(function BlockView({ block, open, onOpen, panel }: Omit<Block, 'at'> & { block: HandbookBlock }) {

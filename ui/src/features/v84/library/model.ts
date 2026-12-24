@@ -390,29 +390,6 @@ export function importOutcomes(
 export const kindLabel = (t: TFunction, kind: string | null) =>
   t(kind ? `library.kind.${kind}` : 'library.kind.FILE', { defaultValue: t('library.kind.FILE') })
 
-export type MetaPart = readonly [key: 'kind' | 'folder' | 'day' | 'cited' | 'refined', text: string]
-
-export function sourceMeta(s: LibrarySource, t: TFunction): MetaPart[] {
-  const day = monthDay(s.imported_at)
-  const refined = s.refined
-  const parts: MetaPart[] = [['kind', kindLabel(t, s.source_kind)]]
-  if (s.source_folder) parts.push(['folder', s.source_folder])
-  if (day) parts.push(['day', t('library.src.importedOn', { day })])
-  if (s.citation_count > 0) parts.push(['cited', t('library.src.citedTimes', { count: s.citation_count })])
-  if (refined && !refined.stale) parts.push(['refined', t(refined.as_is ? 'library.src.keptAsIs' : 'library.src.refined')])
-  return parts
-}
-
-/**
- * Meta every row of a list repeats, so it shows once above the rows instead (SAI-655). A single row keeps its own.
- * A count stays on its row: lifted, 被引用 2 次 would read as the total of the list.
- */
-export function sharedMeta(rows: readonly MetaPart[][]): MetaPart[] {
-  if (rows.length < 2) return []
-  const [first, ...rest] = rows
-  return first.filter(([key, text]) => key !== 'cited' && rest.every((row) => row.some(([k, v]) => k === key && v === text)))
-}
-
 export const placeName = (t: TFunction, place: Pick<Place, 'region'>) => place.region?.name ?? t('library.unplaced')
 
 export const regionsOf = (tree: LibraryTree) => tree.regions.map((g) => g.region)

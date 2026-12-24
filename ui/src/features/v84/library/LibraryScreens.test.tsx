@@ -93,14 +93,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     if (url.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: opts.job ?? { id: 'job_1', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_1', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null } })
     if (url.includes('/v1/library/proposals')) return json({ proposals: opts.proposals ?? [] })
     if (url.includes('/v1/library/sources?')) return json({ sources: [sources[0]], search: { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true } })
-    if (url.endsWith('/original')) {
-      return {
-        ok: true, status: 200,
-        headers: { get: (name: string) => (name.toLowerCase() === 'content-disposition' ? "inline; filename*=UTF-8''note.md" : null) },
-        blob: async () => new Blob(['# 標題\n\n**粗**']),
-        json: async () => ({}),
-      }
-    }
+    if (url.endsWith('/text')) return json({ ok: true, format: 'markdown', text: opts.markdown ? '# 標題\n\n**粗**' : '', left_out: 0, cut: false })
     if (url.endsWith('/region') && method === 'POST') return json(opts.moveFails ? { ok: false, error: 'region_not_found' } : { ok: true }, opts.moveFails ? 404 : 200)
     if (url.endsWith('/v1/library/refined/as-is') && method === 'POST') {
       const ids = ((init?.body ? JSON.parse(String(init.body)) : {}).source_ids ?? []) as string[]
@@ -140,7 +133,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
         : { ok: true, source_id: 'a', already_deleted: false, title: 'SPEC.yaml', ids: ['a0', 'a'], refined: 1, claims: 3, concepts: 1 })
     }
     if (url.includes('/v1/library/sources/')) return json({ source: {
-      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, inline: true, markdown: Boolean(opts.markdown) },
+      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, markdown: Boolean(opts.markdown) },
       concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: opts.citedBy?.count ?? 12, cited_by: opts.citedBy?.rows ?? [], figures: [],
       primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'], unread_chars: opts.unread ?? 0,
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
@@ -212,7 +205,7 @@ describe('library home', () => {
     const blocks = [...el.querySelectorAll('[data-testid="v85-lib-region"]')]
     expect(blocks.map((b) => b.getAttribute('data-region-id'))).toEqual(['dom_sys', 'dom_run'])
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => [r.getAttribute('data-go'), r.querySelector('.d-badge')?.textContent ?? null])).toEqual([['src:a', null], ['src:source.ingest.run1', '尚未啟用']])
-    expect(['[data-testid="v85-rows-shared"]', '[data-testid="v85-source-row"] small'].map((sel) => blocks[0].querySelector(sel)?.textContent), 'what both rows repeat shows once').toEqual(['檔案', 'specs · 11/5 匯入 · 被引用 12 次'])
+    expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.textContent), 'a title and at most one word').toEqual(['SPEC.yaml', '新筆記.md尚未啟用'])
     expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
     expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')
     expect(blocks[0].querySelector('.ldh [data-go^="district:"]')?.getAttribute('data-go')).toBe('district:dom_sys')
@@ -699,7 +692,7 @@ describe('source page: answers that cite it', () => {
     stub([], { citedBy: { count: 3, rows: [answer(3), answer(2, { deleted: true, title: '' }), answer(1)] } })
     const onOpenAnswer = vi.fn()
     const el = await draw({ view: 'src', source: 'a' }, store(), vi.fn(), onOpenAnswer)
-    expect(section(el).querySelector('h3')?.textContent).toBe('引用過它的回答 · 3 則')
+    expect(section(el).querySelector('summary')?.textContent).toBe('引用過它的回答 · 3 則')
     const rows = [...section(el).querySelectorAll('[data-testid="v85-cited-by"] li')]
     expect(rows).toHaveLength(3)
     expect(rows.map((li) => li.querySelector('button, .gone')?.textContent)).toEqual(['對話 3', '已刪除的對話', '對話 1'])
@@ -715,7 +708,7 @@ describe('source page: answers that cite it', () => {
     const rows = Array.from({ length: 20 }, (_, i) => answer(25 - i))
     stub([], { citedBy: { count: 25, rows } })
     const el = await draw({ view: 'src', source: 'a' }, store())
-    expect(section(el).querySelector('h3')?.textContent).toBe('引用過它的回答 · 25 則')
+    expect(section(el).querySelector('summary')?.textContent).toBe('引用過它的回答 · 25 則')
     expect(section(el).querySelectorAll('[data-testid="v85-cited-by"] li')).toHaveLength(20)
     expect(section(el).textContent).toContain('顯示最近 20 則，共 25 則')
     expect(section(el).querySelector('[data-mock], .v84r-todo')).toBeNull()
@@ -730,12 +723,11 @@ describe('source page', () => {
     const region = el.querySelector('[data-testid="v85-source-region"] [data-go]')
     expect([region?.getAttribute('data-go'), region?.textContent]).toEqual([`shelf:${KEY}`, '系統'])
     expect(el.textContent).toContain('同區域的其他來源')
-    expect(byText(el, '.sec', '同區域的其他來源')?.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')).toBe('source.ingest.run1')
-    expect(el.querySelector('[data-testid="v85-source-meta"]')?.textContent).toBe('檔案 · 系統 · 11/5 匯入')
+    const siblings = byText(el, 'details', '同區域的其他來源') as HTMLDetailsElement
+    expect([siblings.open, siblings.querySelector('[data-testid="v85-source-row"]')?.getAttribute('data-source-id')]).toEqual([false, 'source.ingest.run1'])
+    expect(el.querySelector('[data-testid="v85-source-meta"]')?.textContent).toBe('系統')
     const learned = el.querySelector('[data-testid="v85-source-concepts"] [data-go]')
     expect([learned?.getAttribute('data-go'), learned?.textContent, learned?.getAttribute('title')]).toEqual(['concept:c1', '系統邊界', '系統邊界'])
-    // Versions, folder, storage place and aliases are not shown on this page any more.
-    expect(el.querySelector('[data-n="lrev"], [data-testid="v85-source-place"], [data-testid="v85-alias-add"]')).toBeNull()
     await click(el.querySelector('[data-testid="v85-ask"]'))
     expect(onAsk).toHaveBeenCalledWith({ id: 'a', title: 'SPEC.yaml', summary: '開頭' })
     const rename = el.querySelector('[data-testid="v85-rename"]')
@@ -784,8 +776,7 @@ describe('source page', () => {
     const el = await draw({ view: 'src', source: 'a' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(el.querySelector('[data-n="lsum"]')?.textContent).toContain('Kernel 是契約。')
-    expect([el.querySelector('.lmd h1')?.textContent, el.querySelector('.lmd strong')?.textContent]).toEqual(['標題', '粗'])
-    expect(el.querySelector('[data-testid="v85-open-original"]')?.textContent).toBe('開啟原件')
+    expect([el.querySelector('.lmd h4')?.textContent, el.querySelector('.lmd strong')?.textContent]).toEqual(['標題', '粗'])
   })
 
   it('says nothing about steps that finished or were skipped', async () => {
@@ -1216,13 +1207,13 @@ describe('提煉稿 actions and the Library layout', () => {
     await act(async () => { release(); await new Promise((r) => setTimeout(r, 0)) })
   })
 
-  it('region page: a marked source reads 不需提煉 and can be undone; a fully marked region has no bulk button', async () => {
+  it('region page: 不需提煉 on a source is undone from its menu; a fully marked region has no bulk button', async () => {
     const calls: Call[] = []
     stub(calls)
     const marked = [asIs('a'), asIs('source.ingest.run1'), sources[2]]
     const el = await draw({ view: 'shelf', shelf: KEY }, store({ sources: marked }))
     expect(el.querySelector('[data-testid="v85-region-keep-as-is"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-rows-shared"]')?.textContent).toContain('不需提煉')
+    expect([...el.querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.textContent)).toEqual(marked.slice(0, 2).map((s) => s.title + (s.active ? '' : '尚未啟用')))
     await click(el.querySelector('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]'))
     const undo = document.querySelector('[role="menuitem"][data-action="keep-as-is-undo"]')
     expect(undo?.textContent).toBe('取消「不需提煉」')

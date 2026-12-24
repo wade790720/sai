@@ -45,7 +45,7 @@ export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: 
           : byFolder(list).map(({ folder, sources: rows }) => (
             <div key={folder} className="lfolder" data-testid="v85-lib-folder" data-folder={folder}>
               <p className="dom">{folder || t('library.noFolder')} <span className="n">{t('library.count.sources', { count: rows.length })}</span></p>
-              <SourceRows list={rows} regions={regions} onMoved={lib.refresh} folderShown />
+              <SourceRows list={rows} regions={regions} onMoved={lib.refresh} />
             </div>
           ))}
       </section>

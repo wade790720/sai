@@ -12,7 +12,7 @@ import type { LibraryStore } from './useLibraryData'
 
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
 const PAGE = {
-  id: 'a', title: '筆記甲', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: false },
+  id: 'a', title: '筆記甲', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: false },
   concepts: [], candidates: [], citation_count: 0, cited_by: [], figures: [], primary_region: null, also_in: [], source_folder: '',
   active: true, imported_at: '2026-11-05T00:00:00Z', aliases: [], unread_chars: 0, revisions: [],
 }
@@ -48,6 +48,7 @@ async function draw(preview: Record<string, unknown> = PREVIEW, standing: unknow
       if (state.down === (run ? 'run' : 'preview')) return json({ ok: false, error: 'boom' }, 500)
       return json(run ? { ok: true, mode: 'rebuild', id: 'ref_1', status: 'DRAFT' } : { ok: true, preview, result: null })
     }
+    if (pathname.endsWith('/sources/a/text')) return json({ ok: true, format: 'text', text: '', left_out: 0, cut: false })
     if (pathname.endsWith('/sources/a')) return json({ source: PAGE })
     if (pathname.endsWith('/v1/library/auto-growth/state')) return json({ ok: true, ...(standing as object) })
     return json({}, 404)

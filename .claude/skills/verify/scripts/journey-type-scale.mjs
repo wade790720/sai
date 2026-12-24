@@ -105,7 +105,7 @@ export const TYPE_SCALE = {
     await expect(page.getByTestId('v85-lib-region-page')).toBeVisible({ timeout: 30_000 })
     await look('區域頁')
     await open('檔案庫')
-    await page.getByRole('button', { name: /^行銷retention 0007 / }).click()
+    await page.getByRole('button', { name: /^行銷retention 0007( |$)/ }).click()
     await expect(page.getByRole('heading', { name: /^行銷retention 0007/, level: 1 })).toBeVisible()
     await look('來源頁')
     await page.getByRole('button', { name: '提煉', exact: true }).click()

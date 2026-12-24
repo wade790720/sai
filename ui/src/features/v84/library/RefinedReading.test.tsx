@@ -37,7 +37,7 @@ function stub(refined: Record<string, unknown>, providers: { id: string; label: 
     if (url.endsWith('/v1/providers')) return json({ ok: true, providers })
     if (url.includes('/v1/library/refined/')) return json({ ok: true, refined })
     if (url.includes('/v1/library/sources/')) return json({ source: {
-      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, inline: true, markdown: false },
+      id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: false },
       concepts: [], candidates: [], citation_count: 0, cited_by: [], figures: [],
       primary_region: REGION, also_in: [], source_folder: '', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: [], unread_chars: 0, revisions: [],
     } })

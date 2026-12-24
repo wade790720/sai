@@ -1,11 +1,13 @@
-import { memo, type ReactNode, useEffect, useState } from 'react'
+import { memo, type ReactNode } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import { useTranslation } from 'react-i18next'
+import { Link } from '../../../components/Link'
 import { CodeBlock } from '../../home/CodeBlock'
-import { runtimeLibraryOriginal } from '../../../lib/runtimeApi'
+import type { SourceText } from '../../../lib/runtimeApi'
+import { HEADINGS_IN_SECTION, type OriginalLoad } from './originalText'
 
 const SAFE_LINK = /^(https?:|mailto:)/i
 
@@ -58,31 +60,39 @@ export const OriginalMarkdown = memo(function OriginalMarkdown({ content, compon
   )
 })
 
-function useMarkdownOriginal(id: string, markdown: boolean): string | null | undefined {
-  const [loaded, setLoaded] = useState<{ id: string; text: string | null } | null>(null)
-  useEffect(() => {
-    if (!markdown) return
-    let live = true
-    runtimeLibraryOriginal(id).then(async ({ blob, name }) => {
-      if (!live) return
-      const text = /\.(md|markdown)$/i.test(name) ? await blob.text() : null
-      setLoaded({ id, text })
-    }, () => { if (live) setLoaded({ id, text: null }) })
-    return () => { live = false }
-  }, [id, markdown])
-  if (!markdown) return null
-  return loaded?.id === id ? loaded.text : undefined
-}
+/** A longer plain text is drawn in parts (library.css). A shorter one stays whole, because copying across a part border can add an empty line. */
+const DRAWN_WHOLE = 200_000
+/** At most 5,000 characters, cut after a line end when there is one. */
+const PARTS = /[^]{1,5000}(?<=\n)|[^]{1,5000}/gu
 
-/** The 原文 section: the stored Markdown, then whatever else the page has (OCR, figures). Nothing to show, no section. */
-export function OriginalBody({ id, markdown, title, children }: { id: string; markdown?: boolean; title: string; children?: ReactNode }) {
+const OriginalText = memo(function OriginalText({ text, format }: Pick<SourceText, 'text' | 'format'>) {
+  return (
+    <div data-testid="v85-original-text">
+      {format === 'markdown' ? <OriginalMarkdown content={text} components={HEADINGS_IN_SECTION} /> : <div className="lplain">{text.length > DRAWN_WHOLE ? text.match(PARTS)?.map((part, i) => <div key={i}>{part}</div>) : text}</div>}
+    </div>
+  )
+})
+
+/** Import records at most this many pages without text, so a list this long may not be all of them. */
+const PAGES_LISTED = 50
+
+/** The 原文 section: `load` for a source with text of its own, `children` for what was read from an image. No picture is drawn: every address in a source is another site's. Nothing to show, no section. */
+export function OriginalBody({ load, children }: { load: OriginalLoad | null; children?: ReactNode }) {
   const { t } = useTranslation('saiShell')
-  const text = useMarkdownOriginal(id, Boolean(markdown))
-  if (!text && text !== undefined && !children) return null
+  const text = load?.text
+  const pages = text?.pages_without_text ?? []
+  const empty = !load || (text !== undefined && text !== null && !text.text.trim())
+  if (empty && !children) return null
   return (
     <section className="sec" data-n="lorig">
-      <h3>{title}</h3>
-      {text === undefined ? <p role="status">{t('library.src.loading')}</p> : text && <OriginalMarkdown content={text} />}
+      <h3>{t('library.originalText')}</h3>
+      {load && text === undefined && <p className="lnone" role="status">{t('library.src.loading')}</p>}
+      {load && text === null && <p className="lerr" role="alert">{t('library.src.textFailed')} <Link onClick={load.retry}>{t('library.retry')}</Link></p>}
+      {text?.cut && <p className="why" data-testid="v85-original-cut">{t('library.src.textCut')}</p>}
+      {pages.length > 0 && <p className="why" data-testid="v85-original-no-text-pages">{pages.length < PAGES_LISTED ? t('library.src.textNoPages', { pages: pages.join(t('library.src.pageComma')) }) : t('library.src.textManyNoPages', { count: PAGES_LISTED })}</p>}
+      {text?.too_big_to_draw && <p className="why" data-testid="v85-original-plain">{t(text.too_big_to_draw === 'length' ? 'library.src.textLong' : 'library.src.textManyCells')}</p>}
+      {text?.kept_at_import && !empty && <p className="why" data-testid="v85-original-kept">{t('library.src.textKept')}</p>}
+      {text && !empty && <OriginalText text={text.text} format={text.format} />}
       {children}
     </section>
   )

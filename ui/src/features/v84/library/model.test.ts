@@ -3,7 +3,7 @@ import { i18n, setAppLocale } from '../../../i18n'
 import type { LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import {
   UNPLACED_KEY, around, importOutcomes, byFolder, crumbs, essenceCallCeiling, essenceState, findPlace, inPlace, mapSkeleton, monthDay, needs, pickConceptsForMap, REFINED_PER_REGION,
-  placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, sharedMeta, sourceMeta, stagedRunId, totals,
+  placeOf, recent, refIndex, regionSignature, routeId, routeKey, searchLine, stagedRunId, totals,
 } from './model'
 
 const t = i18n.getFixedT(null, 'saiShell')
@@ -133,22 +133,6 @@ describe('essence state and 需要你', () => {
     const conflicted = { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED' as const, basis: '', sides: [] }] }
     const list = needs({ staged: [], essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
     expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b', action: '看矛盾', essenceOf: 'dom_b' }])
-  })
-})
-
-describe('meta every row repeats', () => {
-  const metaOf = (list: LibrarySource[]) => sharedMeta(list.map((s) => sourceMeta(s, t)))
-
-  it('lifts what every row shares and keeps what differs on the row', () => {
-    const rows = [src({ id: 'a', source_folder: 'AI/Phase2', citation_count: 2 }), src({ id: 'b', source_folder: 'AI/Phase2', imported_at: '2026-11-02T08:00:00Z' })]
-    expect(metaOf(rows)).toEqual([['kind', '檔案'], ['folder', 'AI/Phase2']])
-    expect(sourceMeta(rows[0], t).map(([k]) => k)).toEqual(['kind', 'folder', 'day', 'cited'])
-  })
-
-  it('lifts nothing from a single row or from rows that all differ', () => {
-    expect(metaOf([src({ id: 'a' })])).toEqual([])
-    expect(metaOf([src({ id: 'a', citation_count: 2 }), src({ id: 'b', citation_count: 2 })]).map(([k]) => k), 'a count stays on its row').not.toContain('cited')
-    expect(metaOf([src({ id: 'a', source_kind: 'WEBSITE', imported_at: null }), src({ id: 'b', refined: { id: 'r', stale: false, as_is: true } as LibrarySource['refined'] })])).toEqual([])
   })
 })
 

@@ -150,6 +150,7 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", f"/v1/library/sources/{SOURCE_ID}/refine", None),
     ("POST", f"/v1/library/sources/{SOURCE_ID}/refine", {}),
     ("GET", f"/v1/library/sources/{SOURCE_ID}/original", None),
+    ("GET", f"/v1/library/sources/{SOURCE_ID}/text", None),
     ("POST", f"/v1/library/sources/{SOURCE_ID}/region", {}),
     ("POST", f"/v1/library/sources/{SOURCE_ID}/region", {"region_id": "{region}"}),
     ("POST", f"/v1/library/sources/{SOURCE_ID}/title", {}),

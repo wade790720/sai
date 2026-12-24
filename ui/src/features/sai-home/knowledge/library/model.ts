@@ -86,11 +86,6 @@ export interface LibraryGrown {
   relation?: { from: string; to: string; type: string }
 }
 
-export interface LibraryFigure {
-  src: string | null
-  path: string | null
-}
-
 export interface LibraryRevision {
   id: string
   revision: number
@@ -123,12 +118,11 @@ export interface LibraryPage extends SourcePlace {
   ocr?: { provider: string | null; model: string | null; egress_host: string | null; description: string; uncertain: string; text: string
     pages?: readonly { page: number; text: string }[] } | null
   summary: string
-  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; inline?: boolean; markdown?: boolean }
+  original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; markdown?: boolean }
   concepts: LibraryGrown[]
   candidates: LibraryGrown[]
   citation_count: number
   cited_by?: LibraryCitedBy[]
-  figures: LibraryFigure[]
   active: boolean
   imported_at: string | null
   aliases?: string[]

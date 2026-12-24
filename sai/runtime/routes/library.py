@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from sai.connectors.web.extract import import_text_as_markdown, whole_page
 from sai.errors import PersistenceError
+from sai.knowledge.ingestion.intake import PDF_CUT, PDF_EMPTY_PAGES
 from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
@@ -22,6 +26,9 @@ _ORIGINAL_INLINE = {
     ".markdown": "text/plain; charset=utf-8",
 }
 PASSAGE_NEIGHBOURS = 2
+#: The longest Markdown and the most table cells the source page draws (SAI-727, measured in Chromium).
+MAX_DRAWN_CHARS = 300_000
+MAX_DRAWN_CELLS = 15_000
 
 
 def _library_original_file(core: Any, source_id: str) -> Any:
@@ -79,6 +86,80 @@ def _library_passage(h: Handler, library: Any, source_id: str, segment_id: str) 
     near = ids[max(0, at - PASSAGE_NEIGHBOURS) : at + PASSAGE_NEIGHBOURS + 1]
     segments = [{"id": i, "text": rows[i]["text"], "page": rows[i].get("page")} for i in near]
     h._json(200, {"ok": True, "segments": segments})
+
+
+def _staged_json(library: Any, source_id: str, name: str) -> dict[str, Any]:
+    path = library._staged.file(source_id, name)
+    if path is None:
+        return {}
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _too_big_to_draw(markdown: str) -> str:
+    """Why the source page shows this Markdown as plain text: "length", "table" or "" for drawn.
+    A drawn table fills every row to its header's width, so a small file can hold millions of cells."""
+    if len(re.sub(r"data:image/[^\s)>]+", "", markdown)) > MAX_DRAWN_CHARS:  # a picture's data is not text to read
+        return "length"
+    cells = columns = 0
+    for line in re.split(r"\r\n?|\n", markdown):
+        if not line.strip(" \t>"):
+            columns = 0
+        elif "|" in line and "-" in line and not line.strip(" \t>:|-"):
+            columns = max(columns, len(re.findall("-+", line)))  # as many as the header above has
+        cells += columns
+    return "table" if cells > MAX_DRAWN_CELLS else ""
+
+
+def _library_text(h: Handler, core: Any, library: Any, source_id: str) -> None:
+    """GET /v1/library/sources/{id}/text: the original as text, for the allowed UI origin only; it writes nothing.
+    A text, Markdown or HTML upload comes from its stored bytes, HTML as Markdown; `kept_at_import` says those bytes
+    are gone and this is what import kept, and `too_big_to_draw` says why Markdown or HTML comes as plain text instead.
+    A PDF is always the text kept at import: `left_out` counts the header, footer, page number and menu lines import
+    dropped, `cut` says it passed the reader's limit, and `pages_without_text` lists the pages nothing was read from
+    (import records 50 at most)."""
+    if not h._ui_request_allowed():
+        h._json(403, {"ok": False, "error": "forbidden_origin"})
+        return
+    source = library._find_source(source_id) if library._visible(source_id) else None
+    if source is None:
+        h._json(404, {"ok": False, "error": "not_found"})
+        return
+    kind = str((getattr(source, "metadata", None) or {}).get("source_type") or "TEXT")
+    html, from_bytes = kind == "HTML", kind in ("TEXT", "MARKDOWN", "HTML")
+    body = {
+        "ok": True,
+        "format": "markdown" if html else kind.lower(),
+        "left_out": 0,
+        "cut": False,
+        "pages_without_text": [],
+        "kept_at_import": False,
+        "too_big_to_draw": "",
+    }
+
+    def answer(text: str, plain: str) -> None:
+        if body["format"] == "markdown" and (why := _too_big_to_draw(text)):
+            body.update(format="text", too_big_to_draw=why)
+            text = plain
+        h._json(200, {**body, "text": text})
+
+    found = _library_original_file(core, source_id) if from_bytes else None
+    if found is not None:
+        stored = found[0].read_bytes().decode("utf-8")
+        answer(*(whole_page(stored) if html else (stored, stored)))
+        return
+    path = library._staged.file(source_id, "normalized.txt")
+    text = path.read_text(encoding="utf-8") if path is not None else library._text(source_id)
+    warnings = [str(w) for w in _staged_json(library, source_id, "manifest.json").get("warnings") or []]
+    body["left_out"] = int(_staged_json(library, source_id, "boilerplate.json").get("removed_lines") or 0)
+    body["cut"] = any(w.startswith(PDF_CUT) for w in warnings)
+    empty = next((w for w in warnings if w.startswith(PDF_EMPTY_PAGES)), "")
+    body["pages_without_text"] = [int(n) for n in re.findall(r"\d+", empty)]
+    body["kept_at_import"] = from_bytes
+    answer(import_text_as_markdown(text) if html else text, text)
 
 
 def _library_archive_zip(h: Handler, export: Any) -> None:
@@ -342,6 +423,9 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
     if method == "GET" and rest.endswith("/original"):
         _library_original(h, core, library, rest[: -len("/original")].strip("/"))
         return
+    if method == "GET" and rest.endswith("/text"):
+        _library_text(h, core, library, rest[: -len("/text")].strip("/"))
+        return
     if method == "GET" and rest.endswith("/passage"):
         segment_id = (qs.get("segment_id") or [""])[0]
         _library_passage(h, library, rest[: -len("/passage")].strip("/"), segment_id)
@@ -354,7 +438,6 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         stored = _library_original_file(core, rest)
         detail["original"]["file"] = stored is not None
         ext = os.path.splitext(stored[1])[1].lower() if stored is not None else ""
-        detail["original"]["inline"] = ext in _ORIGINAL_INLINE
         detail["original"]["markdown"] = ext in {".md", ".markdown"}
         detail["aliases"] = h.srv._alias_names(core, rest)
         detail["auto_growth"] = core.auto_growth.source_view(rest)

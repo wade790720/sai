@@ -107,6 +107,7 @@ def _served(core: Any, base: str, sid: str, other: str) -> dict[str, bool]:
         "library search": any(row["id"] == sid for row in library.list_sources(q="三個原則")),
         "source page": shows("GET", f"/v1/library/sources/{sid}"),
         "passage": shows("GET", f"/v1/library/sources/{sid}/passage?segment_id={segment_id}"),
+        "text": shows("GET", f"/v1/library/sources/{sid}/text"),
         "original": library.head(sid) is not None,
         "refined document": shows("GET", f"/v1/library/refined/{refined}"),
         "refine": refine.preview(library, None, (None, None), sid)["error"] != "not_found",

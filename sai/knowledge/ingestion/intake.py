@@ -29,6 +29,10 @@ SUPPORTED_EXTENSIONS = {
 }
 
 PDF_NO_TEXT_LAYER = "pdf_no_text_layer"
+#: Opens the manifest warning of a PDF with more text than the reader takes; the source page looks for it.
+PDF_CUT = "PDF text was cut"
+#: Opens the warning that lists the pages without text, 50 at most; the source page names them.
+PDF_EMPTY_PAGES = "PDF pages without text: "
 RENDER_FAILURES = {"PDF_TIMEOUT": "pdf_render_timeout", "WORKER_FAILED": "pdf_render_failed"}
 #: An image is read only through a vision route the person approved for this import.
 VISION_CONSENT_REQUIRED = "vision_consent_required"
@@ -160,9 +164,9 @@ def _load_pdf(path: Path, ocr: OcrReader | None = None) -> LoadedSource:
         )
     warnings = []
     if snap.truncated:
-        warnings.append(f"PDF text was cut at the reader limit ({len(snap.text)} chars)")
+        warnings.append(f"{PDF_CUT} at the reader limit ({len(snap.text)} chars)")
     if snap.empty_pages:
-        warnings.append(f"PDF pages without text: {snap.empty_pages[:50]}")
+        warnings.append(f"{PDF_EMPTY_PAGES}{snap.empty_pages[:50]}")
     text, pages = _join_pages(snap.text, snap.pages)
     return LoadedSource(text, warnings=warnings, pages=pages)
 

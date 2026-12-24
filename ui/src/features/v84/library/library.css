@@ -6,7 +6,6 @@
 .v84r .libneed{margin:var(--sai-space-2) 0 var(--sai-space-8)}
 .v84r .libneed .pin{display:flex;align-items:baseline;gap:var(--sai-space-12);padding:var(--sai-space-4) 0}
 .v84r .libneed .pin p{margin:0;flex:1 1 auto}
-.v84r .lshared{margin:var(--sai-space-6) var(--sai-space-4);font-size:var(--sai-fs-12);color:var(--t3)}
 .v84r .lone{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sai-space-10);margin:var(--sai-space-22) 0 0}
 .v84r .lone>.lnone{margin:0}
 .v84r .lone>.lconsent,.v84r .lone>.why,.v84r .lone>.lerr{flex-basis:100%}
@@ -37,14 +36,28 @@
 .v84r .lmd{min-width:0}
 .v84r .lmd .sai-prose__table-scroll,.v84r .lmd .sai-code{max-width:100%}
 
-.v84r .lmd.sai-prose{max-width:720px;margin:0 auto}
-.v84r .lmd.sai-prose h1,.v84r .hbtext .lmd.sai-prose h4{font-size:var(--sai-fs-reading-title);font-weight:700}
-.v84r .lmd.sai-prose h2,.v84r .hbtext .lmd.sai-prose h5{font-size:var(--sai-fs-reading-section)}
-.v84r .lmd.sai-prose h3,.v84r .hbtext .lmd.sai-prose h6{font-size:var(--sai-fs-section);font-weight:600;color:var(--sai-text);margin:var(--sai-space-22) 0 var(--sai-space-8);padding-bottom:0;border-bottom:none}
+.v84r .lmd.sai-prose,.v84r .lplain{max-width:720px;margin:0 auto}
+/* A text file or the text of a PDF, with its own spaces and line ends. */
+.v84r [data-testid="v85-original-text"],.v84r [data-testid="v85-original-text"] .lmd{font-size:var(--sai-fs-reading)}
+.v84r [data-n=lorig]>.why{margin-bottom:var(--sai-space-14)}
+.v84r .lplain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;color:var(--t1)}
+/* A part off the screen is laid out when it comes near, so a text of several MB does not stop the app. */
+.v84r .lplain>div{content-visibility:auto;contain-intrinsic-size:auto 6000px}
+.v84r .lmores{display:flex;flex-wrap:wrap;gap:var(--sai-space-6) var(--sai-space-22);margin:var(--sai-space-18) 0 0}
+.v84r .lmore{font-size:var(--sai-fs-13);color:var(--t2)}
+.v84r .lmore[open]{flex-basis:100%}
+.v84r .lmore summary{width:fit-content;padding:var(--sai-space-4) 0;cursor:pointer}
+.v84r .lfacts{margin:var(--sai-space-4) 0 var(--sai-space-8);font-size:var(--sai-fs-14)}
+.v84r .lfacts>div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:var(--sai-space-12);padding:var(--sai-space-4) 0}
+.v84r .lfacts dt{color:var(--t3)}
+.v84r .lfacts dd{margin:0;color:var(--t1);overflow-wrap:anywhere}
+.v84r .lmd.sai-prose h1,.v84r :is(.hbtext,[data-n=lorig]) .lmd.sai-prose h4{font-size:var(--sai-fs-reading-title);font-weight:700}
+.v84r .lmd.sai-prose h2,.v84r :is(.hbtext,[data-n=lorig]) .lmd.sai-prose h5{font-size:var(--sai-fs-reading-section)}
+.v84r .lmd.sai-prose h3,.v84r :is(.hbtext,[data-n=lorig]) .lmd.sai-prose h6{font-size:var(--sai-fs-section);font-weight:600;color:var(--sai-text);margin:var(--sai-space-22) 0 var(--sai-space-8);padding-bottom:0;border-bottom:none}
 .v84r .lrows{border-top:1px solid var(--line)}
-.v84r .lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sai-space-12);min-height:52px;padding:var(--sai-space-6) var(--sai-space-4);border-bottom:1px solid var(--line)}
+.v84r .lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sai-space-12);min-height:44px;padding:var(--sai-space-6) var(--sai-space-4);border-bottom:1px solid var(--line)}
 .v84r .lrow .lt b{display:block;font-weight:500;font-size:var(--sai-fs-14);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v84r .lrow .lt small{display:block;overflow-wrap:anywhere;font-size:var(--sai-fs-12);color:var(--t3);margin-top:var(--sai-space-1)}
+.v84r .lrow>small{font-size:var(--sai-fs-12);color:var(--t3)}
 .v84r .lrow .go{color:var(--t4)}
 .v84r .libacts{display:flex;flex-wrap:wrap;gap:var(--sai-space-8);align-items:center;margin:var(--sai-space-16) 0 var(--sai-space-4)}
 .v84r .lnone{font-size:var(--sai-fs-body);color:var(--t2);margin:0 0 var(--sai-space-12)}
@@ -129,7 +142,6 @@
 .v84r .lsent2 p{margin:var(--sai-space-8) 0 0;line-height:1.8}
 .v84r .srcs [data-go] b{color:var(--accent-2)}
 .v84r .lerr{margin:var(--sai-space-6) 0 var(--sai-space-10);font-size:var(--sai-fs-14);color:var(--red)}
-.v84r .lfig{display:block;max-width:100%;margin:var(--sai-space-10) 0 0;border-radius:var(--sai-radius-8)}
 .v84r .ljob .lphase{display:inline-flex;align-items:center;gap:var(--sai-space-10)}
 .v84r .ljob .lphase>b{width:18px;height:1px;background:var(--line2)}
 .v84r .ljob .ph.wait{color:var(--t3)}
@@ -183,7 +195,7 @@
 .v84r .hbtext>*+*{margin-top:var(--sai-space-14)}
 .v84r .hbtext>*+.hbhead{margin-top:var(--sai-space-28)}
 .v84r .hbtext .lmd{font-size:var(--sai-fs-reading)}
-.v84r .hbtext .lmd :is(h4,h5){color:var(--sai-text)}
+.v84r :is(.hbtext,[data-n=lorig]) .lmd :is(h4,h5){color:var(--sai-text)}
 .v84r .hbwhy{position:absolute;right:0;color:var(--t3)}
 .v84r .hbcell .hbwhy{position:static}
 .v84r .hbtext .lmd table{width:100%;font-size:var(--sai-fs-body)}

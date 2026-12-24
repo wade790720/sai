@@ -417,7 +417,7 @@ const JOURNEYS = {
   async 'library-refine'({ page, side, goto, proof }) {
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
-    await page.getByRole('button', { name: /^行銷retention 0007 / }).click()
+    await page.getByRole('button', { name: /^行銷retention 0007( |$)/ }).click()
     await expect(page.getByRole('heading', { name: /^行銷retention 0007/, level: 1 })).toBeVisible()
     await proof('source')
     await page.getByRole('button', { name: '提煉', exact: true }).click()
