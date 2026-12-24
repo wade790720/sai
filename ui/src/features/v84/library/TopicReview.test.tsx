@@ -107,7 +107,7 @@ describe('summary versions', () => {
     stub([], { versions: [{ id: 'v1', n: 1, text: '甲乙', why: 'first', source_ids: [], at: '2026-11-01T00:00:00Z' }] })
     let el = await draw(<SummaryVersions regionId="dom_edge" language="zh-TW" />)
     expect(el.querySelector('[data-testid="v85-version-diff"]')).toBeNull()
-    expect(el.textContent).toContain('第一次萃取')
+    expect(el.textContent).toContain('第一次整理')
     act(() => root?.unmount())
     stub([], { versions: [
       { id: 'v1', n: 1, text: '甲乙', why: 'first', source_ids: [], at: '2026-11-01T00:00:00Z' },

@@ -47,10 +47,10 @@ export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
     : <Badge key={c.id} tone="accent">{c.title}</Badge>)
 }
 
-/** The title and at most one word: turned off or not in use, else refined. The rest is in 詳細資料 on the source page. */
+/** The title and at most one word: turned off or not in use, else that it has a note. The rest is in 詳細資料 on the source page. */
 export function SourceRow({ s }: { s: LibrarySource }) {
   const { t } = useTranslation('saiShell')
-  const refined = s.refined && !s.refined.stale && !s.refined.as_is
+  const refined = s.refined && !s.refined.stale
   return (
     <RowButton className="lrow" data-go={`src:${routeKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
       <span className="lt"><b>{s.title}</b></span>
@@ -96,6 +96,8 @@ export function MoveToRegion({ source, regions, onMoved }: {
 
 export type RefinedFlag = LibrarySource['refined']
 
+/** What is stored for a source: its note, or the draft that says it keeps only its original. */
+const storedOf = (s: LibrarySource): RefinedFlag => s.refined ?? s.original_only
 
 export function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refined: RefinedFlag; onDone?: () => void }) {
   const { t } = useTranslation('saiShell')
@@ -113,7 +115,7 @@ export function KeepAsIs({ sourceId, refined, onDone }: { sourceId: string; refi
 
 function RowActions({ source, regions, onMoved }: { source: LibrarySource; regions: readonly RegionRef[]; onMoved: () => void }) {
   const { t } = useTranslation('saiShell')
-  const keep = useKeepAsIs(source.id, source.refined)
+  const keep = useKeepAsIs(source.id, storedOf(source))
   const [moving, setMoving] = useState(false)
   const items: MenuItem[] = []
   if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
@@ -146,7 +148,7 @@ export function KeepPlaceAsIs({ list }: { list: readonly LibrarySource[] }) {
   const { t } = useTranslation('saiShell')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ done: number } | 'failed' | null>(null)
-  const open = list.filter((s) => !s.refined || s.refined.stale)
+  const open = list.filter((s) => storedOf(s)?.stale ?? true)
   if (!open.length && !note) return null
   const run = async () => {
     setBusy(true); setNote(null)

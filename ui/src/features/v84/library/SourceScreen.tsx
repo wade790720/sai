@@ -171,7 +171,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
 
   const place = placeOf(lib.tree, page)
   const siblings = lib.sources ? inPlace(lib.sources, page.primary_region).filter((s) => s.id !== page.id) : []
-  const refined = Boolean(refine.result && !refine.result.stale)
+  const refined = Boolean(refine.note && !refine.note.stale)
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
@@ -185,8 +185,8 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       <div className="libacts" data-n="lacts">
         {!page.off && <Button variant="primary" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>}
         {refined
-          ? <Button data-testid="v85-open-refined" data-go={`refined:${refine.result?.id}`}>{t('library.src.openRefined')}</Button>
-          : !page.off && <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
+          ? <Button data-testid="v85-open-refined" data-go={`refined:${refine.note?.id}`}>{t('library.src.openRefined')}</Button>
+          : !page.off && !refine.originalOnly && <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
         <SourceMore page={page} regions={lib.tree ? regionsOf(lib.tree) : []} refine={refine} refined={refined}
           onChanged={reload} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
       </div>
@@ -313,7 +313,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   if (uri) items.push({ key: 'original', label: t('library.openOriginal'), onSelect: () => { window.open(uri, '_blank', 'noopener') } })
   else if (file) items.push({ key: 'original', label: t('library.downloadOriginal'), onSelect: () => void downloadOriginal() })
   if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
-  if (refined && !page.off) items.push({ key: 'refine', label: t('library.src.reRefine'), onSelect: refine.open, disabled: refine.busy })
+  if ((refined || refine.originalOnly) && !page.off) items.push({ key: 'refine', label: t(refined ? 'library.src.reRefine' : 'library.src.refine'), onSelect: refine.open, disabled: refine.busy })
   if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
   if (page.active && !page.off) items.push({ key: 'off', label: t('library.src.turnOff'), onSelect: () => void turnOff() })
   items.push({ key: 'delete', label: t('library.src.delete'), onSelect: () => void askDelete(), danger: true, disabled: deleteBusy || deleteImpact !== null })
@@ -347,14 +347,14 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   </>
 }
 
-/** On an active source the standing grant, read when 提煉 is pressed, starts the run at once or shows why it is paused. */
+/** On an active source the standing grant, read when 整理成筆記 is pressed, starts the run at once or shows why it is paused. */
 function useRefine(id: string | null, revision: number, reload: () => void, refresh: () => void, active: boolean) {
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<RefinePreview | null>(null)
   const [result, setResult] = useState<RefinedDocument | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // What 提煉 had to read or send before it could show a panel failed; pressing it again is the retry.
+  // What 整理成筆記 had to read or send before it could show a panel failed; pressing it again is the retry.
   const [openFailed, setOpenFailed] = useState(false)
   const [agree, setAgree] = useState(false)
   const [override, setOverride] = useState(false)
@@ -373,6 +373,8 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
   }, [id, revision])
 
   const flag: RefinedFlag = result ? { id: result.id, stale: Boolean(result.stale), as_is: result.mode === 'as_is' } : null
+  const note = flag?.as_is ? null : result
+  const originalOnly = !note && (preview?.mode === 'skipped' || Boolean(result && !result.stale))
   const send = (withOverride = override, covered = Boolean(standing), shown = preview) => {
     if (!id || !shown) return
     setBusy(true); setError(null); setStopped(null)
@@ -429,7 +431,7 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
     if (covered && !covered.paused && shown.mode !== 'skipped') send(false, true, shown)
   }
   return {
-    isOpen: open, close: () => { setOpen(false); setOpenFailed(false) }, open: () => { void openPanel() }, openFailed, preview, result, flag, busy, error, stopped, agree, setAgree, override, standing,
+    isOpen: open, close: () => { setOpen(false); setOpenFailed(false) }, open: () => { void openPanel() }, openFailed, preview, flag, note, originalOnly, busy, error, stopped, agree, setAgree, override, standing,
     startOverride: () => {
       setOverride(true); setAgree(false); setError(null)
       if (standing && !standing.paused) send(true)
@@ -441,7 +443,7 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
 
 function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRefine>; page: LibraryPage; onKept: () => void }) {
   const { t, i18n } = useTranslation('saiShell')
-  const { preview, result, flag, override } = refine
+  const { preview, flag, note, override } = refine
   return <>
     {refine.openFailed && <Loading failed onRetry={refine.open} />}
     {refine.isOpen && preview && preview.mode === 'skipped' && !override && (
@@ -497,15 +499,15 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
         </div>
       </div>
     )}
-    {result?.stale && (
+    {note?.stale && (
       <div className="lstale" data-testid="v85-refined-stale">
         <p role="status">{t('library.src.refineStale')}</p>
         <div className="opts">
           <Button data-testid="v85-refined-again" disabled={refine.busy} onClick={refine.open}>{t('library.src.reRefine')}</Button>
-          <RemoveRefined id={result.id} onRemoved={refine.removed} />
+          <RemoveRefined id={note.id} onRemoved={refine.removed} />
         </div>
       </div>
     )}
-    {result?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
+    {note?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
   </>
 }

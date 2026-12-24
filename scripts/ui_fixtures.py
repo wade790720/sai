@@ -428,9 +428,9 @@ def _write_refined(library: Any, source_ids: list[str], moments: list[datetime])
             "error": None, "partial": False, "windows_failed": [],
             "mode": "rebuild", "key_points": [],
             "body": {"sections": [{"heading": None, "blocks": [
-                {"kind": "paragraph", "text": f"測試提煉稿 {i}：這份來源的重點。", "citations": [], "label": "ok"}]}]},
+                {"kind": "paragraph", "text": f"測試筆記 {i}：這份來源的重點。", "citations": [], "label": "ok"}]}]},
             "editor_notes": {"status": "empty"}, "references": [], "omitted": [], "counts": {"sections": 1, "units": 1}, "calls": [],
-        }
+        }  # fmt: skip
         refine._append(library, {"type": "result", "source_id": sid, "content_hash": content_hash,
                                  "pipeline": refine.PIPELINE_VERSION, "provider": None, "at": result["at"], "result": result})
         made += 1
@@ -494,8 +494,8 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
     same = [sid for sid, shelf in shelves.items() if shelf == first]
     others = [sid for sid, shelf in shelves.items() if shelf != first] or same
     core = types.SimpleNamespace(library=library, workspace_id=WS)
-    texts = ["這個區域的來源談到學習與習慣。", "這個區域的來源談到學習、習慣與閱讀，第二次萃取多了閱讀。",
-             "這個區域的來源談到學習、習慣與閱讀。新加入的來源補上寫作。", "四份來源都談到學習與習慣；閱讀與寫作各有一份。"]
+    texts = ["這個區域的來源談到學習與習慣。", "這個區域的來源談到學習、習慣與閱讀，第二次整理多了閱讀。",
+             "這個區域的來源談到學習、習慣與閱讀。新加入的來源補上寫作。", "四份來源都談到學習與習慣；閱讀與寫作各有一份。"]  # fmt: skip
     whys = ["first", "membership_changed", "source_changed", "regenerated"]
     versions = 0
     version_count = 2 if count < 10 else 4

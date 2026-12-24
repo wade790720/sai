@@ -117,7 +117,7 @@ def refine_outcome(result: dict[str, Any], guard: Any) -> tuple[str, str | None]
 
 
 def refine(auto: Any, source_id: str, *, force: bool = False, override: bool = False) -> dict[str, Any]:
-    """The source page's 提煉 under the grant. The source's queue item takes the outcome, so the page and Settings
+    """The source page's 整理成筆記 under the grant. The source's queue item takes the outcome, so the page and Settings
     show an uncertain send with its retry. A run the grant or the provider stopped before anything left writes no
     state and says why."""
     from sai.runtime import refine as refine_mod

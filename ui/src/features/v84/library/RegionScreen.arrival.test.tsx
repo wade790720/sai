@@ -24,7 +24,7 @@ const essence = (over: Partial<EssenceResult>): EssenceResult => ({
 })
 const CASES: [string, EssenceResult][] = [
   ['看矛盾', essence({ conflicts: [{ about: '能不能？', status: 'CONFLICTED', basis: '', sides: [] }] })],
-  ['去重新萃取', essence({ stale: true })],
+  ['再做一次', essence({ stale: true })],
 ]
 
 function Host({ lib, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> & { lib: Omit<LibraryStore, 'imports'>; ctx: Omit<LibraryContext, 'lib'> }) {

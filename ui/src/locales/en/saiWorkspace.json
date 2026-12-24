@@ -50,8 +50,8 @@
     "nameSep": ", ",
     "stale": "out of date",
     "alsoIn": "also in {{names}}",
-    "refinedNode": "refined document",
-    "refinedHeading": "Refined documents",
+    "refinedNode": "notes",
+    "refinedHeading": "Notes",
     "crossLinks": "Links across regions",
     "conceptLinks": "Links between concepts",
     "conceptsAll_one": "All {{count}} concept",
@@ -74,7 +74,7 @@
     "versions": "Your understanding · Versions and claims",
     "libraryLoading": "Still reading the archive. Open this page again in a moment.",
     "versionsOn": "Versions and claims are kept on these archive region pages:",
-    "noShelf": "This concept's sources have no region yet, so it has no versions or claims. Move a source to a region in the archive, then extract its essence.",
+    "noShelf": "This concept's sources have no region yet, so it has no versions or claims. Move a source to a region in the archive, then make cross-book notes.",
     "basisNote": "<b>Based on</b> ",
     "overEmpty": "Region · Concept",
     "areaEmpty": "This area has no concepts yet.",
@@ -114,7 +114,7 @@
       },
       "self": {
         "title": "About you",
-        "desc": "Two tabs. As Sai knows you: personal context claims in two layers, self and goals, each with a source. As you know yourself: a note you write, which Sai uses only as a reference"
+        "desc": "Two tabs. As Sai knows you: personal context claims in two layers, self and goals, each with a source. As you know yourself: a page you write, which Sai uses only as a reference"
       },
       "city": {
         "title": "Full star map",
@@ -247,8 +247,8 @@
     "newLetter": "Today's letter is ready",
     "job": {
       "refine": {
-        "done": "Refining is done",
-        "failed": "Refining did not finish"
+        "done": "The notes are ready",
+        "failed": "The notes were not finished"
       },
       "reorganise": {
         "done": "Organise suggestions are ready",
@@ -266,8 +266,8 @@
         "done": "New concepts are on the star map"
       },
       "handbook": {
-        "done": "A handbook is ready to read",
-        "failed": "A handbook did not finish"
+        "done": "Cross-book notes are ready",
+        "failed": "Cross-book notes failed"
       }
     }
   },
@@ -388,7 +388,7 @@
     "redConflict": "Red contradictions",
     "redWhen": "The first time two sources disagree",
     "reviewWhen": "After a full week",
-    "selfWhen": "Always in the sidebar. As Sai knows you: personal context you wrote or Sai noted. As you know yourself: a note you write",
+    "selfWhen": "Always in the sidebar. As Sai knows you: personal context you wrote or Sai noted. As you know yourself: a page you write",
     "terrainWhen": "I suggest it past 20 regions",
     "reduceMotion": "Reduce motion",
     "reduceMotionDesc": "The orb only fades, lines do not flow, and screen transitions are skipped",

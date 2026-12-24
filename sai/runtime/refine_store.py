@@ -1,4 +1,4 @@
-"""The store of refined documents (提煉稿): `refined.jsonl`, append-only, and an index of it in memory.
+"""The store of refined documents (筆記): `refined.jsonl`, append-only, and an index of it in memory.
 
 A draft row holds the whole document, so the file is megabytes long. The index keeps what the lists ask for: the draft
 each source shows, its state, and where every draft stands in the file. It is built again when the size or the

@@ -55,6 +55,7 @@
 .v84r .lmd.sai-prose h2,.v84r :is(.hbtext,[data-n=lorig]) .lmd.sai-prose h5{font-size:var(--sai-fs-reading-section)}
 .v84r .lmd.sai-prose h3,.v84r :is(.hbtext,[data-n=lorig]) .lmd.sai-prose h6{font-size:var(--sai-fs-section);font-weight:600;color:var(--sai-text);margin:var(--sai-space-22) 0 var(--sai-space-8);padding-bottom:0;border-bottom:none}
 .v84r .lrows{border-top:1px solid var(--line)}
+.v84r [data-n="lsrcs"]>h3+.lrows{border-top:0} /* the heading has its own line */
 .v84r .lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sai-space-12);min-height:44px;padding:var(--sai-space-6) var(--sai-space-4);border-bottom:1px solid var(--line)}
 .v84r .lrow .lt b{display:block;font-weight:500;font-size:var(--sai-fs-14);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v84r .lrow>small{font-size:var(--sai-fs-12);color:var(--t3)}
@@ -101,7 +102,6 @@
 .v84r .lconsent p{margin:var(--sai-space-6) 0 var(--sai-space-12)}
 .v84r .lconsent p:where(:not(.lerr,.why)){font-size:var(--sai-fs-14);line-height:1.8;color:var(--t2)}
 .v84r .lconsent .tg{margin-bottom:var(--sai-space-12)}
-.v84r .rread{margin:var(--sai-space-8) 0 var(--sai-space-16)}
 .v84r .rsec + .rsec{margin-top:var(--sai-space-20)}
 .v84r .rsec h4{margin:0 0 var(--sai-space-8);font-size:var(--sai-fs-reading-title);font-weight:600}
 .v84r .rsec h5{margin:0 0 var(--sai-space-8);font-size:var(--sai-fs-reading-section);font-weight:600;color:var(--t1)}
@@ -187,7 +187,7 @@
 /* 從這份學到的: names on one line each, cut with an ellipsis; the full name is in the title tooltip. */
 .lconcepts{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sai-space-4) var(--sai-space-16);margin:0}
 .lconcepts .lconcept{max-width:min(100%,22em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* A handbook (手冊). The button of each passage stands in a gutter beside the text, never in it. */
+/* A handbook (跨書整理, the long version). The button of each passage stands in a gutter beside the text, never in it. */
 .v84r [data-n=lbook] .lstale{margin-top:var(--sai-space-12)}
 .v84r .hb{margin-top:var(--sai-space-20)}
 .v84r .hb>[role=tabpanel]{padding-top:var(--sai-space-10)}

@@ -48,7 +48,7 @@ export function routeSegment(key: string): string | null {
   return segment ? routeId(segment) : null
 }
 
-/** A node inside a star-map region: a concept, or a refined document (提煉稿) of a source whose primary region it is. */
+/** A node inside a star-map region: a concept, or a refined document (筆記) of a source whose primary region it is. */
 export type MapNode =
   | { kind: 'concept'; id: string; label: string; /** The concept's source count. */ n: number; /** The other regions it is placed in. */ alsoIn: string[]; /** This copy is in its home region. */ home?: boolean }
   | { kind: 'refined'; id: string; label: string; stale: boolean }

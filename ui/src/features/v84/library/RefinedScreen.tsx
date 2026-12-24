@@ -4,51 +4,11 @@ import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
 import {
   runtimeLibraryRefined, runtimeLibraryRefinedDelete, runtimeLibrarySource,
-  type RefinedDocument, type RefinedParagraph, type RefinedSection,
+  type RefinedDocument, type RefinedParagraph,
 } from '../../../lib/runtimeApi'
 import { monthDay, routeKey } from './model'
-import { OriginalMarkdown } from './OriginalMarkdown'
 import { engineName } from '../../../lib/engineName'
 import { Concepts } from './rows'
-
-function withoutSelfMarks(text: string, citations: number[]): string {
-  const marks = citations.map((n) => `[${n}]`).join('')
-  return marks && text.endsWith(marks) ? text.slice(0, -marks.length).trimEnd() : text
-}
-
-function markdownList(ordered: boolean, items: RefinedParagraph[]): string {
-  return items.map((item, i) => {
-    const prefix = ordered ? `${i + 1}. ` : '- '
-    const text = withoutSelfMarks(item.text, item.citations)
-    return text.split('\n').map((line, k) => (k === 0 ? prefix + line : `${' '.repeat(prefix.length)}${line}`)).join('\n')
-  }).join('\n')
-}
-
-function markdownTable(headerRows: number, rows: { cells: string[] }[]): string {
-  if (!rows.length) return ''
-  const width = Math.max(...rows.map((r) => r.cells.length))
-  const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\n/g, ' ')
-  const line = (cells: string[]) => `| ${Array.from({ length: width }, (_, i) => cell(cells[i] ?? '')).join(' | ')} |`
-  const head = headerRows > 0 ? rows[0].cells : Array.from({ length: width }, () => '')
-  const body = rows.slice(headerRows > 0 ? headerRows : 0)
-  const sep = `| ${Array.from({ length: width }, () => '---').join(' | ')} |`
-  return [line(head), sep, ...body.map((r) => line(r.cells))].join('\n')
-}
-
-// as_is keeps the source Markdown inside the block text.
-function asIsMarkdown(sections: RefinedSection[], paragraphs: RefinedParagraph[]): string {
-  if (!sections.length) return paragraphs.map((p) => withoutSelfMarks(p.text, p.citations)).filter((t) => t.trim()).join('\n\n')
-  const chunks: string[] = []
-  for (const s of sections) {
-    if (s.heading) chunks.push(`${s.under ? '###' : '##'} ${s.heading}`)
-    for (const b of s.blocks) {
-      if (b.kind === 'list') chunks.push(markdownList(b.ordered, b.items))
-      else if (b.kind === 'table') chunks.push(markdownTable(b.header_rows, b.rows))
-      else chunks.push(withoutSelfMarks(b.text, b.citations))
-    }
-  }
-  return chunks.filter((c) => c.trim()).join('\n\n')
-}
 
 export function RemoveRefined({ id, onRemoved }: { id: string; onRemoved: (now: RefinedDocument | null) => void }) {
   const { t } = useTranslation('saiShell')
@@ -117,16 +77,24 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
   if (failed) return <p className="lnone" role="alert">{t('library.failed')}</p>
   if (!doc) return <p className="lnone" role="status">{t('library.src.refinedLoading')}</p>
 
+  const seeOriginal = sourceId && <Button variant="primary" data-testid="v85-refined-see-original" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.seeOriginal')}</Button>
+  // No screen links here for a source kept as its original; an old address still can.
+  if (doc.mode === 'as_is') return (
+    <div data-testid="v85-refined-original-only">
+      <div className="over">{t('library.paneLibrary')}</div>
+      <p className="why" role="status">{t('library.src.originalOnly')}</p>
+      <div className="opts">{seeOriginal}</div>
+    </div>
+  )
+
   const sourceTitle = titleFor?.id === sourceId && titleFor.title ? titleFor.title : null
-  const asIs = doc.mode === 'as_is'
   const sections = doc.body?.sections ?? []
-  const reading = asIs ? asIsMarkdown(sections, doc.body?.paragraphs ?? []) : ''
   const paras = doc.body?.paragraphs ?? []
   const points = doc.key_points ?? []
   const refs = doc.references ?? []
   const omitted = doc.omitted ?? []
   const cite = (n: number) => (
-    asIs ? null : <Link key={`c${n}`} data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</Link>
+    <Link key={`c${n}`} data-testid={`v85-cite-${n}`} onClick={() => setOpenRef(n)}>[{n}]</Link>
   )
   const marked = ({ text, citations }: RefinedParagraph) => {
     const marks = citations.map((n) => `[${n}]`).join('')
@@ -149,7 +117,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           doc.partial ? t('library.src.refinePartial') : '',
         ].filter(Boolean).join(' · ')}
       </div>
-      {asIs && <p className="why" data-testid="v85-refined-as-is">{t('library.src.asIsNote')}</p>}
       {doc.stale && (
         <div className="opts" data-testid="v85-refined-stale">
           {sourceId && <Button data-testid="v85-refined-again" data-go={`src:${routeKey(sourceId)}`}>{t('library.src.reRefine')}</Button>}
@@ -157,11 +124,7 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
         </div>
       )}
       <div className="libacts">
-        {sourceId && (
-          <Button variant="primary" data-testid="v85-refined-see-original" data-go={`src:${routeKey(sourceId)}`}>
-            {t('library.src.seeOriginal')}
-          </Button>
-        )}
+        {seeOriginal}
       </div>
       {points.length > 0 && (
         <section className="sec" data-testid="v85-refined-points">
@@ -169,11 +132,6 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           <ul className="rlist">{points.map(unit)}</ul>
         </section>
       )}
-      {asIs ? (
-        <div className="rread" data-testid="v85-refined-body">
-          {reading ? <OriginalMarkdown content={reading} /> : <p className="lnone">{t('library.src.refinedEmpty')}</p>}
-        </div>
-      ) : (
       <section className="sec" data-testid="v85-refined-body">
         {!sections.length && !paras.length && <p className="lnone">{t('library.src.refinedEmpty')}</p>}
         {sections.map((s, i) => (
@@ -211,14 +169,13 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
           <p key={i} className={p.label === 'INSUFFICIENT' ? 'ess insuf' : 'ess'}>{marked(p)}{insuf(p.label)}</p>
         ))}
       </section>
-      )}
       {!!doc.concepts?.length && (
         <section className="sec" data-testid="v85-refined-concepts">
           <h3>{t('library.src.grown')}</h3>
           <div className="lchips"><Concepts concepts={doc.concepts} /></div>
         </section>
       )}
-      {!asIs && refs.length > 0 && (
+      {refs.length > 0 && (
         <section className="sec" data-testid="v85-refined-refs">
           <h3>{t('library.src.references')}</h3>
           <ol className="lrev">

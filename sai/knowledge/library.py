@@ -310,7 +310,7 @@ class Library:
             "already_deleted": False,
             "title": self.display_title(source_id),
             "ids": ids,
-            "refined": sum(1 for sid in ids if refine_mod.saved(self, sid) is not None),
+            "refined": sum(1 for flag in refine_mod.source_flags(self, ids).values() if flag and not flag["as_is"]),
             "claims": sum(1 for evs in evidence_of.values() if any(e.ref.source_id in ids for e in evs)),
             "concepts": len(concepts),
         }

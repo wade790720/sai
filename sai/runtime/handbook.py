@@ -1,4 +1,4 @@
-"""One handbook (手冊) from 2 to 10 of the person's sources (ADR-135).
+"""One handbook (跨書整理, the long version) from 2 to 10 of the person's sources (ADR-135).
 
     sources ──► write ──► match ──► again ──► review ──► claims ──► stored version
                 one call   what each    quotes    questions,   the same check

@@ -39,8 +39,10 @@ export interface LibrarySource extends SourcePlace {
   off?: boolean
   citation_count: number
   refs?: string[]
-  /** SAI-353: `as_is` means the 提煉稿 is the source as it is (「不需提煉」). */
+  /** The note (筆記). `as_is`: the source as it is, which is no note; `runtimeLibrarySources` moves it to `original_only`. */
   refined?: { id: string; stale: boolean; status?: string; as_is?: boolean } | null
+  /** The draft of a source that keeps only its original (只留原文). */
+  original_only?: LibrarySource['refined']
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

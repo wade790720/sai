@@ -1,4 +1,4 @@
-"""The two files of the handbooks (手冊), append-only, beside shelves.jsonl.
+"""The two files of the handbooks (跨書整理), append-only, beside shelves.jsonl.
 
 - handbook_jobs.jsonl: small rows, the latest per job id wins. A progress poll reads only this file.
 - handbooks.jsonl: `step` (one model answer, stored before the next call), `handbook` (one version, the latest row

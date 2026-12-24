@@ -244,7 +244,7 @@ describe('the star map reads the Library regions', () => {
     const mapText = host.querySelector('#map')?.textContent ?? ''
     expect(mapText).toContain('Sai')
     expect(mapText).toContain('23 份來源')
-    expect(mapText).not.toContain('待提煉')
+    expect(mapText).not.toContain('待整理')
     expect(mapText).toContain('未歸屬')
     expect(mapText).not.toContain('檢索筆記甲')
     expect(host.textContent).not.toContain('星圖上還沒有區域')

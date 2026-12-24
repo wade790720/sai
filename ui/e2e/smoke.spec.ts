@@ -76,7 +76,7 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
   await expect(listed).toBeVisible()
 })
 
-test('自動整理開著時，提煉一份原件不問同意', async ({ page }) => {
+test('自動整理開著時，整理一份原件成筆記不問同意', async ({ page }) => {
   await open(page)
   const { api, headers } = await standingOn(page)
   // The standing grant covers active sources only; the fixture activates every other one. Source n has paragraphs
@@ -88,8 +88,8 @@ test('自動整理開著時，提煉一份原件不問同意', async ({ page }) 
   // By address: the Library home lists only the first rows of each region.
   await page.goto(`/?go=${encodeURIComponent(`src:${encodeURIComponent(id)}`)}`)
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: '提煉', exact: true }).click()
-  await page.getByRole('button', { name: '打開提煉稿' }).click({ timeout: 30_000 })
+  await page.getByRole('button', { name: '整理成筆記', exact: true }).click()
+  await page.getByRole('button', { name: '打開筆記' }).click({ timeout: 30_000 })
   await expect(page.getByRole('checkbox', { name: '我同意把上面寫的內容送給模型' })).toHaveCount(0)
   const body = page.getByTestId('v85-refined-body')
   await expect(body.getByRole('heading', { name: `這是第 ${n} 份來源的第 2 段`, level: 5 })).toBeVisible({ timeout: 30_000 })

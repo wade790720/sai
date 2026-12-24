@@ -45,7 +45,7 @@ const library: ReplicaAdapter['library'] = {
       const s = SOURCES[route.source.split('?')[0]]
       return [{ label: NAMES[s.shelf], route: `shelf:${s.shelf}` }, { label: s.title, route: `src:${route.source}` }]
     }
-    if (route.view === 'refined' && route.refined) return [{ label: '提煉稿', route: `refined:${route.refined}` }]
+    if (route.view === 'refined' && route.refined) return [{ label: '筆記', route: `refined:${route.refined}` }]
     return []
   },
   around: (route) => {
@@ -249,10 +249,10 @@ describe('一份來源', () => {
   }, 30_000)
 })
 
-describe('提煉稿', () => {
-  it('drawn on the map: − opens its source; + does nothing; the breadcrumb ends in 提煉稿', async () => {
+describe('筆記', () => {
+  it('drawn on the map: − opens its source; + does nothing; the breadcrumb ends in 筆記', async () => {
     await open('refined:rf1')
-    expect(labels()).toEqual(['檔案庫', '甲區', '第一份', '提煉稿'])
+    expect(labels()).toEqual(['檔案庫', '甲區', '第一份', '筆記'])
     expect(sideOn()).toBe('檔案庫')
     expect(composerContext()).toBe('關於：第一份')
     await plus()
@@ -268,7 +268,7 @@ describe('提煉稿', () => {
 
   it('a refined document not drawn on the map: the composer names its source, not 今天', async () => {
     await open('refined:rf9')
-    expect(labels()).toEqual(['檔案庫', '乙區', '第三份', '提煉稿'])
+    expect(labels()).toEqual(['檔案庫', '乙區', '第三份', '筆記'])
     expect(composerContext()).toBe('關於：第三份')
     await minusTo('src:s3')
   }, 30_000)

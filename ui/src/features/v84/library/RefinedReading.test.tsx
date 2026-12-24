@@ -93,48 +93,6 @@ describe('refined reading', () => {
     return el
   }
 
-  it('as_is renders the source as Markdown, without self citations or empty blocks', async () => {
-    const el = await page({
-      ...HEAVY, mode: 'as_is', provider: null, model: null, key_points: [], omitted: [], references: [
-        { n: 1, source_id: 'a', segment_id: 's1', text: '引用整段重複的原文，不該再出現一次。' },
-      ],
-      body: { sections: [
-        { heading: '做法', heading_from: 'source', blocks: [
-          { kind: 'paragraph', text: '> 這是引言，含 **粗體** 與 `程式`。 [1]', citations: [1], label: 'ok' },
-          { kind: 'paragraph', text: '```\nconst n = 1\n``` [3]', citations: [3], label: 'ok' },
-        ] },
-        { heading: '空標題', heading_from: 'source', blocks: [] },
-        { heading: '步驟', heading_from: 'source', blocks: [
-          { kind: 'list', ordered: true, items: [{ text: '一項 **重點**', citations: [2], label: 'ok' }] },
-        ] },
-        { heading: '比例', heading_from: 'source', blocks: [
-          { kind: 'table', header_rows: 1, rows: [
-            { cells: ['名', '量'], citations: [2], label: 'ok' },
-            { cells: ['粉', '15 公克'], citations: [2], label: 'ok' },
-          ] },
-        ] },
-      ] },
-    })
-    const body = el.querySelector('[data-testid="v85-refined-body"]')
-    expect(el.querySelector('[data-testid="v85-refined-title"]')?.textContent).toBe('SPEC.yaml')
-    expect(body?.querySelector('blockquote')?.textContent).toContain('這是引言')
-    expect(body?.querySelector('strong')?.textContent).toBe('粗體')
-    expect(body?.querySelector('code')?.textContent).toBe('程式')
-    expect(body?.querySelector('ol li strong')?.textContent).toBe('重點')
-    expect(body?.textContent).toContain('15 公克')
-    expect(body?.textContent).toContain('const n = 1')
-    expect(body?.textContent).not.toMatch(/\[\d+\]/)
-    expect(body?.textContent).not.toContain('>')
-    expect(body?.textContent).not.toContain('**')
-    expect(el.querySelector('[data-testid="v85-cite-1"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-refined-refs"]')).toBeNull()
-    expect(el.textContent).not.toContain('引用整段重複的原文')
-    expect(el.querySelector('[data-testid="v85-refined-notes"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-refined-omitted"]')).toBeNull()
-    expect(el.textContent).not.toContain('原文在這個標題下沒有內文')
-    expect(body?.textContent).toContain('空標題')
-  })
-
   it('a model draft keeps citations and shows the provider by its own name', async () => {
     const el = await page(
       { ...HEAVY, provider: 'codex_subscription', model: 'codex-default' },

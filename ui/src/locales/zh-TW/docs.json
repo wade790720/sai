@@ -2,7 +2,7 @@
   "title": "Sai 知識",
   "nav": {
     "overview": "總覽",
-    "handbook": "手冊",
+    "handbook": "Sai 手冊",
     "architecture": "路線圖",
     "spec": "規格",
     "development": "開發",
@@ -29,7 +29,7 @@
     "workHint": "認知迴圈、情境、知識與記憶如何連結。",
     "progressHint": "查看實作快照，保留原有狀態與驗證區別。",
     "technical": "技術原文與完整紀錄",
-    "narrativeVsSource": "手冊負責解說；SPEC 定義規格，CURRENT_STATE 記錄實作，ADR 說明決策，LOG 保留歷史。",
+    "narrativeVsSource": "Sai 手冊負責解說；SPEC 定義規格，CURRENT_STATE 記錄實作，ADR 說明決策，LOG 保留歷史。",
     "version": "權威規格 v{{version}}。入口呈現文件快照，並非即時執行狀態。",
     "chapters": "選擇章節",
     "inChapter": "本章目錄",

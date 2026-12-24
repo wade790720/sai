@@ -23,8 +23,8 @@ function essence(prompt) {
     ], same_case: 'MOCK 同一個決定', can_both_hold: false }]
     : []
   return {
-    stances: [], logic: id ? [{ support: [], source_ids: [id], text: 'MOCK 精華的一句。', kind: 'inferred' }] : [], conflicts,
-    summary: 'MOCK 精華摘要先講**第一個重點**。\n\nMOCK 第二段講**第二個重點**。',
+    stances: [], logic: id ? [{ support: [], source_ids: [id], text: 'MOCK 跨書整理的一句。', kind: 'inferred' }] : [], conflicts,
+    summary: 'MOCK 跨書整理摘要先講**第一個重點**。\n\nMOCK 第二段講**第二個重點**。',
   }
 }
 

@@ -170,6 +170,12 @@ function Host({ lib, ...rest }: Omit<Parameters<typeof LibraryHost>[0], 'ctx'> &
   return <LibraryHost {...rest} ctx={{ ...rest.ctx, lib: { ...lib, imports } }} />
 }
 
+async function openRefineFromMenu(el: HTMLElement) {
+  await click(el.querySelector('[data-testid="v85-source-more"]'))
+  await click(document.querySelector('[role="menuitem"][data-action="refine"]'))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+}
+
 async function draw(route: Partial<LibraryRoute>, lib: Omit<LibraryStore, 'imports'>, onAsk = vi.fn(), onOpenAnswer = vi.fn()) {
   const ctx: Omit<LibraryContext, 'lib'> = { atlas: new Set([REGION.id]), onAsk, onOpenAnswer }
   host = document.createElement('div')
@@ -207,7 +213,7 @@ describe('library home', () => {
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => [r.getAttribute('data-go'), r.querySelector('.d-badge')?.textContent ?? null])).toEqual([['src:a', null], ['src:source.ingest.run1', '尚未啟用']])
     expect([...blocks[0].querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.textContent), 'a title and at most one word').toEqual(['SPEC.yaml', '新筆記.md尚未啟用'])
     expect(blocks[0].querySelector('[data-testid="v85-region-name"]')?.getAttribute('data-go')).toBe(`shelf:${KEY}`)
-    expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('精華過時')
+    expect(blocks[0].querySelector('[data-testid="v85-essence-tag"]')?.textContent).toBe('跨書整理過時')
     expect(blocks[0].querySelector('.ldh [data-go^="district:"]')?.getAttribute('data-go')).toBe('district:dom_sys')
     expect(blocks[1].querySelector('.ldh [data-go^="district:"]')).toBeNull()
     expect(blocks[1].textContent).toContain('這裡沒有來源。')
@@ -218,7 +224,7 @@ describe('library home', () => {
     expect([...el.querySelectorAll('.ldom, [data-testid="v85-retrieval"], [data-testid="v85-library-claims"]')].slice(-3).map((x) => x.getAttribute('data-testid')), 'sources, then the search card and claims').toEqual(['v85-lib-unplaced', 'v85-retrieval', 'v85-library-claims'])
     expect(el.querySelector('[data-testid="v85-topic-grip"], .spines, [data-testid="v85-move-region"]')).toBeNull()
     expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => `${p.querySelector('p')?.textContent} | ${p.querySelector('[data-go]')?.textContent} ${p.querySelector('[data-go]')?.getAttribute('data-go')}`)).toEqual([
-      `「系統」的精華裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的精華過時了 | 去重新萃取 shelf:${KEY}`,
+      `「系統」的跨書整理裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的跨書整理過時了 | 再做一次 shelf:${KEY}`,
     ])
     expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
   })
@@ -527,15 +533,15 @@ describe('region essence', () => {
     stub([])
     const home = await draw({}, store({ tree: twins, sources: [], essences: new Map([['dom_a', { ...saved, stale: true }], ['dom_b', saved]]) }))
     const tags = [...home.querySelectorAll('[data-testid="v85-lib-region"]')].map((b) => b.querySelector('[data-testid="v85-essence-tag"]')?.textContent)
-    expect(tags[0]).toBe('精華過時')
-    expect(tags[1]).not.toBe('精華過時')
+    expect(tags[0]).toBe('跨書整理過時')
+    expect(tags[1]).not.toBe('跨書整理過時')
     const conflict = home.querySelectorAll('[data-testid="v85-lib-region"]')[1].querySelector('[data-testid="v85-essence-conflict-link"]')
     expect([conflict?.textContent, conflict?.getAttribute('data-go')]).toEqual(['有矛盾', `shelf:${routeKey('dom_b')}`])
     act(() => root?.unmount())
     const calls: Call[] = []
     stub(calls, { essenceFor: { dom_a: null, dom_b: saved } })
     const page = await draw({ view: 'shelf', shelf: routeKey('dom_a') }, store({ tree: twins, sources: [] }))
-    expect(page.querySelector('[data-testid="v85-essence"]')?.textContent).toEqual(expect.not.stringContaining('還沒萃取'))
+    expect(page.querySelector('[data-testid="v85-essence"]')?.textContent).toEqual(expect.not.stringContaining('還沒整理'))
     expect(calls.filter((c) => c.url.includes('/v1/essence')).every((c) => c.url.includes('region_id=dom_a'))).toBe(true)
   })
 
@@ -584,7 +590,7 @@ describe('region page', () => {
     const trigger = el.querySelector<HTMLButtonElement>('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]')!
     expect(trigger.getAttribute('aria-label')).toBe('「SPEC.yaml」的動作')
     await click(trigger)
-    expect([...document.querySelectorAll('[role="menuitem"]')].map((o) => o.textContent)).toEqual(['不需提煉', '移到區域…'])
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((o) => o.textContent)).toEqual(['只留原文', '移到區域…'])
     await click(trigger)
     const dialog = await rowAction(el, 'a', 'move')
     expect(dialog?.textContent).toContain('把「SPEC.yaml」移到區域')
@@ -792,7 +798,7 @@ describe('source page', () => {
     expect([el.querySelector('.lmd h4')?.textContent, el.querySelector('.lmd strong')?.textContent]).toEqual(['標題', '粗'])
   })
 
-  it('opens 提煉 consent listing provider and chain, then saves a refined draft', async () => {
+  it('opens the 整理成筆記 consent listing provider and chain, then saves a refined draft', async () => {
     const calls: Call[] = []
     stub(calls)
     const el = await draw({ view: 'src', source: 'a' }, store())
@@ -819,10 +825,10 @@ describe('source page', () => {
     await click(el.querySelector('[data-testid="v85-refine-send"]'))
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(el.querySelector('[data-testid="v85-open-refined"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-refine-consent"] [role="alert"]')?.textContent).toBe('提煉失敗。')
+    expect(el.querySelector('[data-testid="v85-refine-consent"] [role="alert"]')?.textContent).toBe('沒有整理成筆記。')
   })
 
-  it('skips a source with clear structure: plain reason, its outline, and 仍要提煉 with the call count', async () => {
+  it('skips a source with clear structure: plain reason, its outline, and 仍要整理成筆記 with the call count', async () => {
     const calls: Call[] = []
     stub(calls, { refinePreview: {
       mode: 'skipped', calls: 0, override_calls: 2, windows: 2,
@@ -831,9 +837,9 @@ describe('source page', () => {
     } })
     const el = await draw({ view: 'src', source: 'a' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    await click(el.querySelector('[data-testid="v85-refine-open"]'))
+    await openRefineFromMenu(el)
     const skip = el.querySelector('[data-testid="v85-refine-skip"]')
-    expect(skip?.textContent).toContain('這份來源不需要提煉')
+    expect(skip?.textContent).toContain('這份來源直接讀原文就好')
     expect(skip?.textContent).toContain('12 個標題、4 個表格')
     expect([...el.querySelectorAll('[data-testid="v85-refine-outline"] li')].map((li) => li.getAttribute('data-segment-id')))
       .toEqual(['segment.0002', 'segment.0005'])
@@ -842,7 +848,7 @@ describe('source page', () => {
     expect(kept).toHaveLength(1)
     expect((kept[0].body as { consent: Record<string, unknown> }).consent.override).toBeUndefined()
     const override = el.querySelector('[data-testid="v85-refine-override"]')
-    expect(override?.textContent).toBe('仍要提煉')
+    expect(override?.textContent).toBe('仍要整理成筆記')
     await click(override)
     expect(el.querySelector('[data-testid="v85-refine-consent"]')?.textContent).toContain('最多呼叫 2 次')
     await act(async () => { el.querySelector<HTMLInputElement>('[data-testid="v85-refine-agree"]')!.click() })
@@ -884,7 +890,7 @@ describe('deleting a source', () => {
     expect([dialog?.getAttribute('aria-modal'), dialog?.textContent?.includes('要刪除「SPEC.yaml」嗎？')]).toEqual(['true', true])
     const confirm = document.querySelector('[data-testid="v85-delete-confirm"]')
     expect(confirm?.textContent).toContain('共 2 份')
-    expect(document.querySelector('[data-testid="v85-delete-refined"]')?.textContent).toBe('1 份提煉稿不再顯示。')
+    expect(document.querySelector('[data-testid="v85-delete-refined"]')?.textContent).toBe('1 份筆記不再顯示。')
     expect(document.querySelector('[data-testid="v85-delete-claims"]')?.textContent).toContain('3 筆主張的證據改為待複核')
     expect(document.querySelector('[data-testid="v85-delete-concepts"]')?.textContent).toContain('1 個概念保留')
     expect(confirm?.textContent).toContain('原件仍留在磁碟上')
@@ -981,7 +987,7 @@ describe('refined page', () => {
 
   it('empty: says the draft has no body', async () => {
     const el = await page({ ...HEAVY, key_points: [], body: { sections: [] }, references: [], omitted: [] })
-    expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('這份提煉稿沒有正文。')
+    expect(el.querySelector('[data-testid="v85-refined-body"]')?.textContent).toContain('這份筆記沒有正文。')
   })
 
   it('an old refine/1 draft still reads its paragraphs', async () => {
@@ -1145,9 +1151,7 @@ describe('library on a language switch', () => {
   })
 })
 
-describe('提煉稿 actions and the Library layout', () => {
-  const asIs = (id: string, stale = false) => ({ ...sources.find((x) => x.id === id)!, refined: { id: `ref_${id}`, stale, as_is: true } })
-
+describe('note actions and the Library layout', () => {
   it('home: each region is a heading card whose name opens its page, rows sit under it and the arrow folds them', async () => {
     stub([])
     const el = await draw({}, store())
@@ -1163,79 +1167,38 @@ describe('提煉稿 actions and the Library layout', () => {
     expect(el.querySelector('[data-testid="v85-lib-unplaced"] [data-testid="v85-region-rows"]')).toBeTruthy()
   })
 
-  it('region page: a row offers 不需提煉, and the whole region is marked in one call without any model', async () => {
-    const calls: Call[] = []
-    stub(calls)
-    const heard = vi.fn()
-    window.addEventListener('sai:library', heard)
-    const el = await draw({ view: 'shelf', shelf: KEY }, store())
-    const bulk = el.querySelector<HTMLButtonElement>('[data-testid="v85-region-keep-as-is"]')!
-    expect(bulk.textContent).toBe('這個區域全部不需提煉（2 份）')
-    await rowAction(el, 'a', 'keep-as-is')
-    await click(bulk)
-    window.removeEventListener('sai:library', heard)
-    const posts = calls.filter((c) => c.method === 'POST')
-    expect(posts).toEqual([
-      { method: 'POST', url: expect.stringContaining('/v1/library/refined/as-is'), body: { source_ids: ['a'] } },
-      { method: 'POST', url: expect.stringContaining('/v1/library/refined/as-is'), body: { source_ids: ['a', 'source.ingest.run1'] } },
-    ])
-    expect(calls.some((c) => c.url.includes('/sources/') && c.url.includes('/refine'))).toBe(false)
-    expect(heard).toHaveBeenCalledTimes(2)
-    expect(el.textContent).toContain('已標記 2 份不需提煉。')
+  const keptByGate = { refinePreview: { mode: 'skipped', calls: 0, override_calls: 1, rule: { headings: 4, tables: 1, chars: 900 }, outline: [] } }
+  it.each([
+    ['its draft is the source as it is', { refineResult: { ...HEAVY, id: 'ref_a', mode: 'as_is', stale: false } }, '取消「只留原文」'],
+    ['its structure is clear and nothing is stored yet', keptByGate, '只留原文'],
+  ])('source page: no way to a note when %s, only the original and one menu item to make a note', async (_when, opts, mark) => {
+    stub([], opts)
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect([...el.querySelectorAll('.libacts > button')].map((b) => b.textContent)).toEqual(['問這份'])
+    expect(el.querySelector('[data-go^="refined:"]')).toBeNull()
+    expect(el.textContent?.replace('新筆記.md', '')).not.toContain('筆記')
+    await click(el.querySelector('[data-testid="v85-source-more"]'))
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((o) => o.textContent)).toEqual(['下載原檔', '移到區域…', '整理成筆記', mark, '停用', '刪除'])
   })
 
-  it('region page: while a row 不需提煉 runs, the 「⋯」 keeps the focus and only the item is disabled', async () => {
-    stub([])
-    const real = globalThis.fetch
-    let release = () => {}
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).includes('/v1/library/refined/as-is')
-        ? new Promise((done) => { release = () => done(real(input, init)) })
-        : real(input, init)))
-    const el = await draw({ view: 'shelf', shelf: KEY }, store())
-    const trigger = el.querySelector<HTMLButtonElement>('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]')!
-    await rowAction(el, 'a', 'keep-as-is')
-    expect(trigger.disabled).toBe(false)
-    expect(document.activeElement).toBe(trigger)
-    await click(trigger)
-    const item = document.querySelector<HTMLButtonElement>('[role="menuitem"][data-action="keep-as-is"]')!
-    expect(item.getAttribute('aria-disabled')).toBe('true')
-    expect(document.activeElement).toBe(item)
-    await act(async () => { release(); await new Promise((r) => setTimeout(r, 0)) })
-  })
-
-  it('region page: 不需提煉 on a source is undone from its menu; a fully marked region has no bulk button', async () => {
+  it('source page: the structure gate keeps the original by itself, next to 仍要整理成筆記, and it can be undone', async () => {
     const calls: Call[] = []
-    stub(calls)
-    const marked = [asIs('a'), asIs('source.ingest.run1'), sources[2]]
-    const el = await draw({ view: 'shelf', shelf: KEY }, store({ sources: marked }))
-    expect(el.querySelector('[data-testid="v85-region-keep-as-is"]')).toBeNull()
-    expect([...el.querySelectorAll('[data-testid="v85-source-row"]')].map((r) => r.textContent)).toEqual(marked.slice(0, 2).map((s) => s.title + (s.active ? '' : '尚未啟用')))
-    await click(el.querySelector('[data-source-id="a"] + .lacts [data-testid="v85-row-actions"]'))
-    const undo = document.querySelector('[role="menuitem"][data-action="keep-as-is-undo"]')
-    expect(undo?.textContent).toBe('取消「不需提煉」')
-    await click(undo)
-    expect(calls.filter((c) => c.method === 'DELETE')).toEqual([{ method: 'DELETE', url: expect.stringContaining('/v1/library/refined/ref_a'), body: null }])
-  })
-
-  it('source page: the structure gate keeps the source as 不需提煉 by itself, next to 仍要提煉, and it can be undone', async () => {
-    const calls: Call[] = []
-    stub(calls, { refinePreview: { mode: 'skipped', calls: 0, override_calls: 1, rule: { headings: 4, tables: 1, chars: 900 }, outline: [] } })
+    stub(calls, keptByGate)
     const lib = store()
     const el = await draw({ view: 'src', source: 'a' }, lib)
-    await click(el.querySelector('[data-testid="v85-refine-open"]'))
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    await openRefineFromMenu(el)
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual([expect.stringContaining('/sources/a/refine')])
     expect(lib.refresh).toHaveBeenCalled()
     const gate = el.querySelector('[data-testid="v85-refine-skip"]')!
-    expect([...gate.querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['仍要提煉', '取消「不需提煉」', '取消'])
+    expect([...gate.querySelectorAll('.opts button')].map((b) => b.textContent)).toEqual(['仍要整理成筆記', '取消「只留原文」', '取消'])
     expect(gate.textContent).toContain('沒有呼叫模型')
     await click(gate.querySelector('[data-testid="v85-keep-as-is-undo"]'))
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url)).toEqual([expect.stringContaining('/v1/library/refined/ref_a')])
     expect(el.querySelector('[data-testid="v85-refine-skip"]')).toBeNull()
   })
 
-  it('source page: a 過時 提煉稿 offers 重新提煉 (normal consent) and 刪除 after one confirmation', async () => {
+  it('source page: a 過時 note offers 重新整理成筆記 (normal consent) and 刪除 after one confirmation', async () => {
     const calls: Call[] = []
     stub(calls, { refineResult: { ...HEAVY, stale: true, stale_reason: 'source_changed' } })
     const lib = store()
@@ -1252,13 +1215,14 @@ describe('提煉稿 actions and the Library layout', () => {
     expect(lib.refresh).toHaveBeenCalled()
   })
 
-  it('refined page: an as-is draft says so; a 過時 refine/1 draft can be deleted and the page says it is gone', async () => {
+  it('refined page: an old link to a source kept as its original leads to it; a 過時 refine/1 draft can be deleted and the page says it is gone', async () => {
     const calls: Call[] = []
     stub(calls, { refined: { ...HEAVY, mode: 'as_is', provider: null, model: null, key_points: [] } })
     let el = await draw({ view: 'refined', refined: 'ref_1' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    expect(el.querySelector('[data-testid="v85-refined-as-is"]')?.textContent).toBe('這份提煉稿是原文原樣，沒有呼叫模型。')
-    expect(el.querySelector('[data-testid="v85-refined-stale"]')).toBeNull()
+    expect(el.querySelector('[data-testid="v85-refined-original-only"] [role="status"]')?.textContent).toBe('這份來源沒有筆記，只有原文。')
+    expect(el.querySelector('[data-testid="v85-refined-see-original"]')?.getAttribute('data-go')).toBe('src:a')
+    expect(el.querySelector('[data-testid="v85-refined-page"]')).toBeNull()
     act(() => root?.unmount())
     stub(calls, { refined: { ...HEAVY, v: 1, pipeline: 'refine/1', stale: true, body: { paragraphs: [{ text: '舊的一段。[1]', citations: [1], label: 'ok' }] } } })
     el = await draw({ view: 'refined', refined: 'ref_1' }, store())
@@ -1267,7 +1231,7 @@ describe('提煉稿 actions and the Library layout', () => {
     await click(el.querySelector('[data-testid="v85-refined-remove"]'))
     await click(el.querySelector('[data-testid="v85-refined-remove-yes"]'))
     expect(calls.filter((c) => c.method === 'DELETE').length).toBe(1)
-    expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份提煉稿已刪除。')
+    expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份筆記已刪除。')
 
     act(() => root?.unmount())
     const served = globalThis.fetch
@@ -1275,7 +1239,7 @@ describe('提煉稿 actions and the Library layout', () => {
       String(input).includes('/v1/library/refined/') ? new Response(JSON.stringify({ ok: false, error: 'not_found' }), { status: 404 }) : served(input, init)))
     el = await draw({ view: 'refined', refined: 'ref_1' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份提煉稿已刪除。')
+    expect(el.querySelector('[data-testid="v85-refined-removed"]')?.textContent).toContain('這份筆記已刪除。')
     expect(el.querySelector('[data-testid="v85-refined-removed"] [data-go]')?.getAttribute('data-go')).toBe('src:a')
   })
 })

@@ -97,7 +97,9 @@ export async function runtimeLibrarySources(
   if (query.active === false || query.active === 'shelf') params.set('active', 'shelf')
   const qs = params.toString()
   const body = await fetchJson<{ sources: LibrarySource[]; search?: LibrarySearchMeta }>(`/v1/library/sources${qs ? `?${qs}` : ''}`)
-  return { sources: body.sources.map(withPlace), search: body.search ?? null }
+  // A source kept as its original has a stored draft, which is no note: only 「只留原文」 and its undo read that draft.
+  const sources = body.sources.map((s) => withPlace(s.refined?.as_is ? { ...s, refined: null, original_only: s.refined } : s))
+  return { sources, search: body.search ?? null }
 }
 
 export async function runtimeLibrarySource(id: string): Promise<LibraryPage> {
@@ -190,8 +192,8 @@ export interface RefinedDocument {
   ok?: boolean
   error?: string | null
   partial?: boolean
-  /** skipped: no model call (clear structure); the reply carries rule, outline and the id of the 不需提煉 draft kept for it. */
-  /** as_is: 「不需提煉」, the source as it is, no model call. */
+  /** skipped: no model call (clear structure); the reply carries rule, outline and the id of the as-is draft kept for it. */
+  /** as_is: 「只留原文」, the source as it is, no model call. The person sees no note for it. */
   mode?: 'rebuild' | 'skipped' | 'as_is'
   refined_id?: string | null
   rule?: RefinePreview['rule']
@@ -215,7 +217,7 @@ export async function runtimeLibraryRefineGet(id: string): Promise<{ preview: Re
   return { preview: body.preview, result: body.result ?? null }
 }
 
-/** `override`: 「仍要提煉」 on a source the gate skipped; the consent then names the full call count. */
+/** `override`: 「仍要整理成筆記」 on a source the gate skipped; the consent then names the full call count. */
 /** `standing`: the standing grant covers this run, so no consent for this source is sent. */
 export async function runtimeLibraryRefine(id: string, preview: RefinePreview, override = false, standing = false): Promise<RefinedDocument> {
   if (standing) {
@@ -248,11 +250,11 @@ export async function runtimeLibraryRefined(id: string): Promise<RefinedDocument
 
 export interface KeepAsIsResult {
   marked: number
-  /** Per source: the as-is 提煉稿 id, or why it was not marked (has_refined, no_text, not_found). */
+  /** Per source: the as-is draft id, or why it was not marked (has_refined, no_text, not_found). */
   sources: Record<string, { ok: boolean; id: string | null; error: string | null }>
 }
 
-/** 「不需提煉」: each source becomes its own 提煉稿 as is. No model call, so no consent. */
+/** 「只留原文」: each source keeps only its original. No model call, so no consent. */
 export async function runtimeLibraryKeepAsIs(sourceIds: string[]): Promise<KeepAsIsResult> {
   return fetchJson<KeepAsIsResult>('/v1/library/refined/as-is', {
     method: 'POST',
@@ -260,7 +262,7 @@ export async function runtimeLibraryKeepAsIs(sourceIds: string[]): Promise<KeepA
   })
 }
 
-/** Hides one 提煉稿 (also the undo of 「不需提煉」). Returns the draft the source shows now, if any. */
+/** Hides one note (also the undo of 「只留原文」). Returns the one the source shows now, if any. */
 export async function runtimeLibraryRefinedDelete(id: string): Promise<{ refined: RefinedDocument | null }> {
   const body = await fetchJson<{ refined: RefinedDocument | null }>(`/v1/library/refined/${encodeURIComponent(id)}`, { method: 'DELETE' })
   return { refined: body.refined ?? null }

@@ -1,4 +1,4 @@
-"""Rearrange one source into a refined document (提煉稿).
+"""Rearrange one source into a refined document (筆記).
 
     segments ──► gate ──► windows ──► one call per window ──► key points + names for stretches of text
                   │                       │                          │
@@ -6,7 +6,7 @@
           no call, outline only   the next call               under its own headings and those names
 
 - The gate (`refine_structure.skipped`) runs before any model call. A source that already has clear
-  structure gets no call, only its own headings as an outline, and is kept as its own 不需提煉 draft. The
+  structure gets no call, only its own headings as an outline, and is kept as its own as-is draft. The
   person can still ask for a model draft (`override`); their choice wins.
 - The body is the text of the source, every segment once, in order. The model writes none of it: a reworded entry loses
   its label, its condition or a list mark that carried the meaning. Editor notes stay empty in this stage.
@@ -156,7 +156,7 @@ def _window_chars(router: Any, provider: Optional[str], models: list[str]) -> in
 def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],
             source_id: str, *, override: bool = False) -> dict[str, Any]:
     """What a refine would do. On a gate hit without override: mode skipped, calls 0, the rule and the outline;
-    `override_calls` is the call count 「仍要提煉」 would make."""
+    `override_calls` is the call count 「仍要整理成筆記」 would make."""
     page = library.head(source_id)
     if page is None:
         return {"ok": False, "error": "not_found"}
@@ -437,7 +437,7 @@ def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict
 
 
 def mark_as_is(library: Any, source_id: str) -> dict[str, Any]:
-    """「不需提煉」: the source becomes its own refined document, as it is. No model is called.
+    """「只留原文」: the source becomes its own refined document, as it is. No model is called.
 
     Refused when the source already has a valid refined document; marking an as-is source again returns the
     draft it has. The stored row has the refine/2 shape, so it reads, counts and goes stale like any draft."""
@@ -485,7 +485,7 @@ def _as_is_result(source_id: str, content_hash: Any, segments: list[Any]) -> dic
 
 
 def mark_many(library: Any, source_ids: list[str]) -> dict[str, Any]:
-    """「不需提煉」 for several sources (a whole region). A source with a valid refined document keeps it."""
+    """「只留原文」 for several sources (a whole region). A source with a valid refined document keeps it."""
     out: dict[str, Any] = {}
     for sid in dict.fromkeys(str(s) for s in source_ids if s):
         got = mark_as_is(library, sid)
@@ -497,7 +497,7 @@ def mark_many(library: Any, source_ids: list[str]) -> dict[str, Any]:
 def delete(library: Any, refined_id: str) -> dict[str, Any]:
     """Hide one refined document with an appended tombstone row. Earlier rows stay byte for byte.
 
-    Also the undo of 「不需提煉」. The tombstone hides every earlier draft of the same source too: after a delete
+    Also the undo of 「只留原文」. The tombstone hides every earlier draft of the same source too: after a delete
     the source has no refined document, never an older one back."""
     found = by_id(library, refined_id)
     if found is None:
@@ -572,7 +572,7 @@ def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
     try:
         _keep_clear_sources(library, all_ids)
     except Exception:
-        _log.exception("automatic 不需提煉 save failed; counting without it")
+        _log.exception("automatic as-is save failed; counting without it")
     flags = source_flags(library, all_ids)
     for group, group_ids in zip(groups, ids):
         done = sum(1 for sid in group_ids if flags[sid] and not flags[sid]["stale"])

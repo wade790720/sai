@@ -31,7 +31,7 @@ const samePlan = (a: HandbookPreview, b: HandbookPreview) => JSON.stringify(a) =
 const goesOn = (job: HandbookJob, preview: HandbookPreview) => job.scope === preview.scope && job.provider === preview.provider
 const lostLine = (t: TFunction, { step, reason }: { step: string; reason: string }) => t('handbook.lost', { step: stepName(t, step), why: whyName(t, reason) })
 
-/** The handbook (手冊) of one region: ask, watch, read, answer. `onMade`: a run ended, so its claims may be new. */
+/** The handbook (跨書整理, the long version) of one region: ask, watch, read, answer. `onMade`: a run ended, so its claims may be new. */
 export function Handbook({ regionId, ctx, onMade }: { regionId: string; ctx: LibraryContext; onMade: () => void }) {
   return <KeptScope key={regionId} value={`${regionId}/handbook`}><HandbookSection regionId={regionId} ctx={ctx} onMade={onMade} /></KeptScope>
 }

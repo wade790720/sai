@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { runtimeLibraryKeepAsIs, runtimeLibraryRefinedDelete } from '../../../lib/runtimeApi'
 import type { LibrarySource } from '../../sai-home/knowledge/library/model'
 
-/** 不需提煉 on one source, or its undo when the as-is 提煉稿 is current. */
+/** 只留原文 on one source, or its undo when the as-is draft is current. */
 export function useKeepAsIs(sourceId: string, refined: LibrarySource['refined'], onDone?: () => void) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)

@@ -133,7 +133,7 @@ describe('讓 Sai 自動整理新資料', () => {
       { source_id: '', step: 'essence', reason: 'uncertain', region_id: 'dom_b', region_name: '乙區' },
     ] }])
     const rows = [...document.querySelectorAll('[data-testid="auto-growth-uncertain"]')]
-    expect(rows.map((r) => r.textContent)).toEqual(['這個區域的精華送出結果不確定：甲區 到區域頁再萃取一次', '這個區域的精華送出結果不確定：乙區 到區域頁再萃取一次'])
+    expect(rows.map((r) => r.textContent)).toEqual(['這個區域的跨書整理送出結果不確定：甲區 到區域頁再做一次', '這個區域的跨書整理送出結果不確定：乙區 到區域頁再做一次'])
     expect(rows.map((r) => r.querySelector('[data-go]')?.getAttribute('data-go'))).toEqual(['dom_a', 'dom_b'].map((id) => `shelf:${routeKey(id)}`))
     expect(at('auto-growth-retry')).toBeNull()
   })

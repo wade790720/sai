@@ -1,4 +1,4 @@
-// The essence-fallback journey: a region's 精華 written by another model than the first in the order says so, and still does after a reload.
+// The essence-fallback journey: a region's 跨書整理 written by another model than the first in the order says so, and still does after a reload.
 import { expect } from './_page.mjs'
 
 export const ESSENCE_FALLBACK = {

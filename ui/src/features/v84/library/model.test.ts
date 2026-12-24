@@ -120,8 +120,8 @@ describe('essence state and 需要你', () => {
       ],
     }, t)
     expect(list).toEqual([
-      { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys', action: '看矛盾', essenceOf: 'dom_sys' },
-      { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run', action: '去重新萃取', essenceOf: 'dom_run' },
+      { tone: 'red', text: '「系統」的跨書整理裡有 1 個矛盾', go: 'shelf:dom_sys', action: '看矛盾', essenceOf: 'dom_sys' },
+      { tone: 'pen', text: '「跑步」的跨書整理過時了', go: 'shelf:dom_run', action: '再做一次', essenceOf: 'dom_run' },
     ])
     expect(needs({ essences: [] }, t)).toEqual([])
   })
@@ -129,7 +129,7 @@ describe('essence state and 需要你', () => {
   it('lists each region on its own, even when two share a name', () => {
     const conflicted = { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED' as const, basis: '', sides: [] }] }
     const list = needs({ essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
-    expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b', action: '看矛盾', essenceOf: 'dom_b' }])
+    expect(list).toEqual([{ tone: 'red', text: '「同名」的跨書整理裡有 1 個矛盾', go: 'shelf:dom_b', action: '看矛盾', essenceOf: 'dom_b' }])
   })
 })
 

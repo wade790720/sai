@@ -390,7 +390,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rescore", action="store_true", help="score DIR/runs/*.json again, no model call")
     parser.add_argument("--replay", action="store_true",
                         help="run DIR/answers through the product checks again (refine.extract), no model call")
-    parser.add_argument("--override", action="store_true", help="「仍要提煉」: refine a source the gate would skip")
+    parser.add_argument(
+        "--override", action="store_true", help="「仍要整理成筆記」: refine a source the gate would skip"
+    )
     parser.add_argument("--call-timeout", type=float, help="seconds per library call; only in the --spawn copy of config/")
     args = parser.parse_args(argv)
     if args.spawn:

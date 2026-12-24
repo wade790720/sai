@@ -431,7 +431,7 @@ describe('Library regions on the star map', () => {
     await h.go('city')
     await settle()
     expect(root.querySelector('#mapside')?.textContent).toContain('星圖上還沒有區域')
-    expect(root.textContent).not.toContain('已提煉')
+    expect(root.textContent).not.toContain('有筆記')
   })
 })
 

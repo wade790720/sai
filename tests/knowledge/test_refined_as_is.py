@@ -292,6 +292,7 @@ def test_http_mark_and_delete(monkeypatch, tmp_path: Path):
         status, body = _call(f"{base}/v1/library/refined/as-is", {"source_ids": [sid, "source.nope"]})
         assert status == 200 and body["marked"] == 1 and "source.nope" not in body["sources"], body
         rid = body["sources"][sid]["id"]
+        assert (core.library.delete_impact(sid) or {})["refined"] == 0  # the person never saw a note
         status, page = _call(f"{base}/v1/library/refined/{rid}")
         assert status == 200 and page["refined"]["mode"] == "as_is"
         flags = _call(f"{base}/v1/library/sources")[1]["sources"]
@@ -521,7 +522,7 @@ def test_a_failed_automatic_save_still_returns_counts(tmp_path: Path, monkeypatc
     library, sid = _fixture(tmp_path, "finished_guide.md")
     monkeypatch.setattr(refine, "_append", lambda lib, row: (_ for _ in ()).throw(OSError("disk full")))
     assert _counts(library, [sid]) == {"done": 0, "total": 1}
-    assert "automatic 不需提煉 save failed" in caplog.text
+    assert "automatic as-is save failed" in caplog.text
 
 
 def test_refine_anyway_after_a_skip_still_counts_as_refined(tmp_path: Path):

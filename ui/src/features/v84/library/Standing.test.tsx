@@ -26,7 +26,7 @@ const source = {
 }
 const refined = { v: 2, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/2', mode: 'rebuild', provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED' }
 
-/** `stops`: the first standing 提煉 is the one that reaches the cap, and the grant is paused after it.
+/** `stops`: the first standing 整理成筆記 is the one that reaches the cap, and the grant is paused after it.
  * `reply`: answers a POST to a path ending so before the defaults do. */
 function stub(calls: Call[], standing: StandingState, stops = false, reply: Record<string, [number, unknown]> = {}) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -53,7 +53,7 @@ function stub(calls: Call[], standing: StandingState, stops = false, reply: Reco
     if (path.endsWith('/v1/library/grants')) return json({ grant: { id: 'grant_1' } }, 201)
     if (path.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: { id: 'job_1', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_1', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null } })
     if (path.endsWith('/v1/library/jobs')) return json({ jobs: [] })
-    if (path.endsWith('/v1/essence') && method === 'POST') return json({ ok: true, summary: '精華。', logic: [{ text: '一句。', source_ids: ['a'] }], evidence: [], conflicts: [], used: ['a'] })
+    if (path.endsWith('/v1/essence') && method === 'POST') return json({ ok: true, summary: '摘要。', logic: [{ text: '一句。', source_ids: ['a'] }], evidence: [], conflicts: [], used: ['a'] })
     if (path.endsWith('/v1/essence')) return json({ essence: null })
     return json({ ok: true, claims: [], versions: [] })
   }))
@@ -91,7 +91,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('提煉 on a source page', () => {
+describe('整理成筆記 on a source page', () => {
   it('starts at once under the standing grant, with no consent box', async () => {
     const calls: Call[] = []
     stub(calls, ON)
@@ -125,7 +125,7 @@ describe('提煉 on a source page', () => {
   })
 })
 
-describe('提煉 that reaches the cap', () => {
+describe('整理成筆記 that reaches the cap', () => {
   it('shows the paused line in place of an error', async () => {
     const calls: Call[] = []
     stub(calls, ON, true)
@@ -138,7 +138,7 @@ describe('提煉 that reaches the cap', () => {
   })
 })
 
-describe('整理 and 萃取 under the standing grant', () => {
+describe('整理 and 跨書整理 under the standing grant', () => {
   it('organise has no consent tick and asks the runtime for a grant from the standing one', async () => {
     const calls: Call[] = []
     stub(calls, ON)
@@ -166,7 +166,7 @@ describe('整理 and 萃取 under the standing grant', () => {
 })
 
 describe('a grant that does not cover the run when it is sent', () => {
-  it('提煉 falls back to the consent for this run', async () => {
+  it('整理成筆記 falls back to the consent for this run', async () => {
     const calls: Call[] = []
     stub(calls, ON, false, { '/v1/library/sources/a/refine': [409, { ok: false, error: 'standing_uncovered', reason: 'source_not_active' }] })
     await show({ view: 'src', source: 'a' })
@@ -198,7 +198,7 @@ describe('a grant that does not cover the run when it is sent', () => {
     expect(agree()).toBeNull()
   })
 
-  it('萃取 falls back to the consent for this run', async () => {
+  it('跨書整理 falls back to the consent for this run', async () => {
     const calls: Call[] = []
     stub(calls, ON, false, { '/v1/essence': [200, { ok: false, error: 'standing_uncovered', reason: 'source_not_active' }] })
     await show({ view: 'shelf', shelf: routeKey(REGION.id) })
@@ -211,7 +211,7 @@ describe('a grant that does not cover the run when it is sent', () => {
     stub([], ON, false, { '/v1/essence': [200, { ok: false, error: 'uncertain' }] })
     await show({ view: 'shelf', shelf: routeKey(REGION.id) })
     await click('[data-testid="v85-essence-ask"]')
-    expect(host.querySelector('[data-testid="v85-essence-error"]')?.textContent).toBe('這次可能已經送出，結果不明，token 已經算進上限。Sai 不會自己重送，要再萃取請再按一次。')
+    expect(host.querySelector('[data-testid="v85-essence-error"]')?.textContent).toBe('這次可能已經送出，結果不明，token 已經算進上限。Sai 不會自己重送，要再整理請再按一次。')
   })
 
   it('the paused region page can be closed', async () => {

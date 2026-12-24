@@ -50,8 +50,8 @@
     "nameSep": "、",
     "stale": "過時",
     "alsoIn": "也在 {{names}}",
-    "refinedNode": "提煉稿",
-    "refinedHeading": "提煉稿",
+    "refinedNode": "筆記",
+    "refinedHeading": "筆記",
     "crossLinks": "跨區域的連結",
     "conceptLinks": "概念之間的連結",
     "conceptsAll_one": "全部 {{count}} 個概念",
@@ -74,7 +74,7 @@
     "versions": "你的理解 · 版本與主張",
     "libraryLoading": "還在讀取檔案庫。稍後再打開這一頁。",
     "versionsOn": "版本與主張記在這些檔案庫區域頁：",
-    "noShelf": "這個概念的來源還沒有區域，所以還沒有版本與主張。到檔案庫把來源移到區域，再萃取精華。",
+    "noShelf": "這個概念的來源還沒有區域，所以還沒有版本與主張。到檔案庫把來源移到區域，再做跨書整理。",
     "basisNote": "<b>根據</b> ",
     "overEmpty": "區域 · 概念",
     "areaEmpty": "這個區域還沒有概念。",
@@ -114,7 +114,7 @@
       },
       "self": {
         "title": "關於你",
-        "desc": "兩個分頁。Sai 認識的你：個人脈絡的主張，分自我與目標兩層，每句附來源。你認識的你：你自己寫的筆記，Sai 回答時只當參考"
+        "desc": "兩個分頁。Sai 認識的你：個人脈絡的主張，分自我與目標兩層，每句附來源。你認識的你：你自己寫的內容，Sai 回答時只當參考"
       },
       "city": {
         "title": "完整星圖",
@@ -247,8 +247,8 @@
     "newLetter": "今天的信寫好了",
     "job": {
       "refine": {
-        "done": "提煉完成了",
-        "failed": "提煉沒有完成"
+        "done": "筆記整理好了",
+        "failed": "筆記沒有整理好"
       },
       "reorganise": {
         "done": "整理提議好了",
@@ -266,8 +266,8 @@
         "done": "新長出的概念到星圖上了"
       },
       "handbook": {
-        "done": "手冊可以看了",
-        "failed": "手冊沒有做完"
+        "done": "跨書整理可以看了",
+        "failed": "跨書整理沒有做完"
       }
     }
   },
@@ -388,7 +388,7 @@
     "redConflict": "紅色矛盾",
     "redWhen": "第一次發現兩份來源說法相反",
     "reviewWhen": "滿一週",
-    "selfWhen": "一直都在側欄。Sai 認識的你：你寫下或 Sai 記下的個人脈絡。你認識的你：你自己寫的筆記",
+    "selfWhen": "一直都在側欄。Sai 認識的你：你寫下或 Sai 記下的個人脈絡。你認識的你：你自己寫的內容",
     "terrainWhen": "超過 20 個區域時，我會建議",
     "reduceMotion": "減少動態",
     "reduceMotionDesc": "光球只淡入淡出，線條不流動，畫面切換直接跳過",

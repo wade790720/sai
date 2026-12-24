@@ -2,7 +2,7 @@
   "title": "Sai Knowledge",
   "nav": {
     "overview": "Overview",
-    "handbook": "Handbook",
+    "handbook": "Sai Handbook",
     "architecture": "Roadmap",
     "spec": "Specification",
     "development": "Development",
@@ -29,7 +29,7 @@
     "workHint": "The cognitive loop, context, knowledge and memory.",
     "progressHint": "Recorded implementation state, with its original status distinctions.",
     "technical": "Technical sources & complete records",
-    "narrativeVsSource": "The Handbook explains. SPEC defines; CURRENT_STATE records implementation; ADR explains decisions; LOG preserves history.",
+    "narrativeVsSource": "The Sai Handbook explains. SPEC defines; CURRENT_STATE records implementation; ADR explains decisions; LOG preserves history.",
     "version": "Canonical specification v{{version}}. The portal presents snapshots, never live telemetry.",
     "chapters": "Choose a chapter",
     "inChapter": "In this chapter",

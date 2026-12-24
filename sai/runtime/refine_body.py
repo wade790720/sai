@@ -1,4 +1,4 @@
-"""The body of a refined document (提煉稿): the text of the source, every segment once and in order, as blocks.
+"""The body of a refined document (筆記): the text of the source, every segment once and in order, as blocks.
 
 The model adds only names for stretches of that text and picks sentences of it as key points. Everything here is
 deterministic: no model call and no file.

@@ -22,7 +22,7 @@ let n = 0
 const row = (kind: HandbookPassage['kind'], text: string, over: Partial<HandbookPassage> = {}): HandbookPassage =>
   ({ id: `p${++n}`, block: n, kind, text, marks: ['sai'], citations: [], ...over })
 const PASSAGES = () => [
-  row('heading', '# 開店手冊', { id: 'title' }),
+  row('heading', '# 開店指南', { id: 'title' }),
   row('text', '押金通常是兩個月。', { id: 'quoted', marks: ['quotes_source'], citations: [cite()] }),
   row('text', '我們談到一個月。', { id: 'mine', marks: ['quotes_person'], citations: [{ by: 'person', question_id: 'q1', quote: '我們談到一個月。' }] }),
   row('text', '先想清楚再簽。', { id: 'own' }),
@@ -110,7 +110,7 @@ const read = async (value: Partial<HandbookOverview> = {}) => { over = { handboo
 describe('asking for a handbook', () => {
   it('shows what goes where before anything is sent, and sends exactly the shown consent', async () => {
     await show()
-    expect(text()).toContain('做成手冊')
+    expect(text()).toContain('做跨書整理長版')
     await press(at('-make'))
     expect(sent).toEqual([])
     const plan = text('-plan')
@@ -125,8 +125,8 @@ describe('asking for a handbook', () => {
   })
 
   it.each([
-    ['too_few_sources', { count: 1 }, '做手冊至少要 2 份來源。這個區域能用的有 1 份。'],
-    ['too_many_sources', { count: 14 }, '一本手冊最多用 10 份來源。這個區域有 14 份'],
+    ['too_few_sources', { count: 1 }, '做長版至少要 2 份來源。這個區域能用的有 1 份。'],
+    ['too_many_sources', { count: 14 }, '一份長版最多用 10 份來源。這個區域有 14 份'],
     ['no_model', {}, '沒有可用的模型服務'],
   ])('says why it cannot start: %s', async (error, extra, line) => {
     over = { preview: { ...PREVIEW, ok: false, error, ...extra } }
@@ -161,7 +161,7 @@ describe('asking for a handbook', () => {
   it('says a handbook could not be read, with a way to try again', async () => {
     over = null
     await show()
-    expect(text()).toContain('讀不到手冊')
+    expect(text()).toContain('讀不到長版')
     over = {}
     await press([...host!.querySelectorAll('button')].find((b) => b.textContent === '再試一次') ?? host!.querySelector('[role="alert"] button, [role="alert"] a'))
     expect(at('-make')).not.toBeNull()
@@ -309,7 +309,7 @@ describe('a run', () => {
   it('that failed says why, warns of a request that may be charged, and tells the cost of starting over before the press', async () => {
     over = { job: job({ state: 'FAILED', error: 'TIMEOUT', resumable: true, uncertain: true }) }
     await show()
-    expect(text('-stopped')).toContain('沒有存成新的手冊')
+    expect(text('-stopped')).toContain('沒有存成新的長版')
     expect(text('-uncertain')).toBe('上次有一個請求沒有收到結果，可能已經計費。再按一次會重送。')
     expect(text('-restart-note')).toBe('重新開始會丟下上次沒做完的那一份，包括已經付費寫好的正文。正文、引用和問題都會重做，再花一次額度，最多 12 次呼叫。想省額度，請按「接著做」。')
     await press(at('-restart')); await press(at('-agree')); await press(at('-send'))
@@ -369,7 +369,7 @@ describe('what stands above the text', () => {
   it('a partial one is not a complete handbook, and says which steps and sources are missing', async () => {
     over = { handbook: book({ status: 'PARTIAL', reasons: [{ code: 'step_lost', step: 'match:0', reason: 'left_out' }, { code: 'partly_read', source_ids: ['b'] }] }) }
     await show()
-    expect(text('-partial')).toContain('這不是完整的手冊。')
+    expect(text('-partial')).toContain('這不是完整的長版。')
     expect(text('-partial')).toContain('核對引用沒有做完')
     expect(text('-partial')).toContain('只讀了一部分：裝修筆記')
   })

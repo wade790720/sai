@@ -725,6 +725,22 @@ def test_the_lock_holds_between_processes_and_ends_with_its_process(tmp_path: Pa
         pass
 
 
+def test_a_source_the_person_keeps_as_its_original_is_never_sent_for_a_note(server) -> None:
+    core, base, router = server
+    model = router.providers["qwen"]
+    [kept, other] = import_files(base, {"a.html": "甲", "b.html": "乙"})
+    post(base, "/v1/library/refined/as-is", {"source_ids": [kept]})
+    turn_on(base, backfill=True)
+    drain(core)
+    assert model.steps.count("refine") == 1 and model.steps.count("growth") == 2
+    [late] = import_files(base, {"c.html": "丙"})
+    post(base, "/v1/library/refined/as-is", {"source_ids": [late]})
+    drain(core)
+    assert model.steps.count("refine") == 1 and view(base, late)["refine"]["reason"] == "as_is"
+    modes = [(refine.saved(core.library, sid) or {})["mode"] for sid in (kept, late, other)]
+    assert modes == ["as_is", "as_is", "rebuild"]
+
+
 def test_a_source_deleted_while_it_waits_is_skipped(server) -> None:
     core, base, router = server
     turn_on(base)

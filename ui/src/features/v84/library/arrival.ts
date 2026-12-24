@@ -1,5 +1,5 @@
 /**
- * The region whose essence a 需要你 link (看矛盾, 去重新萃取) points at. The link only names a route,
+ * The region whose essence a 需要你 link (看矛盾, 再做一次) points at. The link only names a route,
  * so the region page learns here that it should open at the essence; any other way in opens at the top.
  */
 let essenceOf: string | null = null

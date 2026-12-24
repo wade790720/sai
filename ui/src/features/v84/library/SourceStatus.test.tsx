@@ -31,7 +31,7 @@ it.each([
   ['waiting for its region', auto(step('done'), step('done'), step('pending')), '整理中。', false],
   ['over the budget', auto(step('done'), step('pending', 'token_budget')), '還沒整理好。這 30 天的 token 上限用完了。 到設定', true],
   ['done', auto(), '整理好了。', false],
-  ['used as it is', auto(step('done'), step('skipped', 'as_is')), '整理好了。原文結構清楚，直接使用原文。', false],
+  ['used as it is', auto(step('done'), step('skipped', 'as_is')), '整理好了。這份只留原文。', false],
   ['not sent', auto(step(null, 'off'), step(null, 'off'), step(null)), '沒有整理。「讓 Sai 自動整理新資料」沒有開啟，所以內容沒有送出。可以在設定裡開啟。 到設定', true],
 ])('says in one line that a source is %s', (_name, auto_growth, text, settings) => {
   const el = draw({ auto_growth })

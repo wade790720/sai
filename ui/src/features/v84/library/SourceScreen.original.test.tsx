@@ -185,7 +185,7 @@ it('downloads the stored file from the ⋯ menu, and says when that fails', asyn
   const saved: string[] = []
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download) })
   const state = await draw({ format: 'text', text: '內容' })
-  expect([...host.querySelectorAll('.libacts > button')].map((b) => b.textContent)).toEqual(['問這份', '提煉'])
+  expect([...host.querySelectorAll('.libacts > button')].map((b) => b.textContent)).toEqual(['問這份', '整理成筆記'])
   const download = async () => {
     await click(host.querySelector('[data-testid="v85-source-more"]'))
     const item = document.querySelector('[role="menuitem"][data-action="original"]')

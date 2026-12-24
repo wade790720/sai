@@ -69,7 +69,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('提煉 whose preview cannot be read says so, and the retry opens the consent', async () => {
+it('整理成筆記 whose preview cannot be read says so, and the retry opens the consent', async () => {
   const state = await draw()
   expect(alerts()).toEqual([])
   await click(refineButton())
@@ -100,7 +100,9 @@ it('a source the gate skips says so when keeping it as is fails, and the retry s
   state.down = null
   await click(refineButton())
   state.down = 'run'
-  await click(refineButton())
+  expect(refineButton()).toBeNull()
+  await click(host.querySelector('[data-testid="v85-source-more"]'))
+  await click(document.querySelector('[role="menuitem"][data-action="refine"]'))
   expect(alerts()).toHaveLength(1)
   state.down = null
   const before = state.runs
