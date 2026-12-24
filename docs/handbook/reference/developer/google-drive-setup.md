@@ -94,10 +94,10 @@ GOOGLE_DRIVE_APP_ID=<第 7 步的 project number>
 
 ## 10. 挑檔案
 
-1. 按「挑選檔案」。Google Picker 會打開，只顯示 Google 文件、PDF、純文字和 Markdown。
+1. 到檔案庫，按「從 Google Drive 挑選」。Google Picker 會打開，只顯示 Google 文件、PDF、純文字和 Markdown。
 2. 選一個或多個檔案，按「Select」。
-3. 清單出現這些檔案，狀態是「已啟用」，已經成為 Knowledge。文字讀不清楚的檔案不啟用，清單寫出原因。
-4. 不想讓 Sai 用的檔案，按「停用」。狀態變成「已停用」，Sai 不再提煉它，回答也不會用它。再挑一次同一份檔案，它會重新啟用。
+3. 結果顯示在按鈕下方。放進檔案庫的檔案直接啟用，已經成為 Knowledge。沒有匯入的檔案會寫出原因。
+4. 不想讓 Sai 用的檔案，打開它的來源頁，在「⋯」選「停用」。Sai 不再提煉它，回答也不會用它。再挑一次仍是停用。要再使用，打開它的來源頁，按「重新啟用」。
 
 ## 中斷連線
 
@@ -111,9 +111,9 @@ GOOGLE_DRIVE_APP_ID=<第 7 步的 project number>
 | 現象 | 原因與處理 |
 |---|---|
 | 設定頁顯示「尚未設定」 | `GOOGLE_DRIVE_CLIENT_ID` 或 `GOOGLE_DRIVE_CLIENT_SECRET` 沒填，或填完沒重啟 runtime。 |
-| 「挑選檔案」按不下去，下方提示要設定 API key | `GOOGLE_DRIVE_API_KEY` 或 `GOOGLE_DRIVE_APP_ID` 沒填。 |
+| 已連線，但檔案庫沒有「從 Google Drive 挑選」，設定頁說還不能挑選檔案 | `GOOGLE_DRIVE_API_KEY` 或 `GOOGLE_DRIVE_APP_ID` 沒填。 |
 | Google 頁面顯示 `redirect_uri_mismatch` | 第 5 步建成了 Web application。重建一個 Desktop app client。 |
 | Picker 開成空白或顯示錯誤 | Google Picker API 沒開（第 2 步）、API key 的網站限制不含 `localhost:5173`（第 6 步），或 `GOOGLE_DRIVE_APP_ID` 填成 project ID 而不是 project number。 |
 | 大約 7 天後又變成「未連線」 | app 還在 Testing（第 4 步）。改成 In production 後重新連線。 |
-| 匯入時顯示「Sai 沒有這個檔案的權限」 | `drive.file` 只開放你在 Picker 裡挑的檔案。請從「挑選檔案」選它。 |
-| 匯入時顯示「這個 PDF 沒有文字層」 | 掃描檔沒有文字。Sai 不做 OCR。 |
+| 匯入時顯示「Google Drive 沒有讓 Sai 讀這份檔案」 | `drive.file` 只開放你在 Picker 裡挑的檔案。請從「從 Google Drive 挑選」選它，並確認你有下載權限。 |
+| 匯入 PDF 時顯示「讀不出文字」 | 檔案可能損壞、加密，或是沒有文字層的掃描檔。Sai 不替 Drive 的掃描檔做文字辨識。 |

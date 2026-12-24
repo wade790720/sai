@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 1. 匯入的資料先進 STAGING，STAGING 不會長出任何東西。
-2. 啟用後，資料才變成 Workspace Knowledge（ADR-028）。檔案庫匯入、Drive 匯入與分類為個人的檔案都在到達時啟用（ADR-134），文字讀不清楚的檔案除外。
+2. 啟用後，資料才變成 Workspace Knowledge（ADR-028）。檔案庫匯入、Drive 匯入與分類為個人的檔案都在到達時啟用（ADR-134、ADR-138）。文字有亂碼的也啟用，來源頁會說明。
 3. 每輪對話用詞彙比對檢索，不用 embeddings（SPEC `workspace_knowledge_retrieval`）。
 
 ## 成長治理（SPEC `knowledge_growth`）
@@ -59,8 +59,7 @@ flowchart LR
 
 - 每輪先分成 PERSONAL 或 WORLD，旗標 `runtime.answer_then_relate` 預設開。
 - WORLD 問題不帶 Workspace Knowledge，也不做查詢改寫。
-- 回答後，Librarian 從最多 8 筆目錄裡挑出最多 4 筆，放在「跟你有關」。
-- WORLD 題只在檢索強命中時自動判斷，其他時候回答下方有「跟我有關嗎」按鈕，按了才判斷。
+- 回答後，Librarian 從最多 8 筆目錄裡挑出最多 4 筆，放在「詳細」裡的「跟你有關」，只列回答沒引用的來源。
 
 ## 技術細節
 

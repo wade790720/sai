@@ -136,6 +136,7 @@ nodes:
       - {text: "對話、搜尋和概念頁的劃重點刪掉；從來源頁打開回答仍會標出那一則", state: done, ticket: SAI-696, version: "v2.5"}
       - {text: "回答的引用從 [1] 起，照第一次出現的順序編號；研究卡與相關列用回答的同一組號碼", state: done, ticket: SAI-670, version: "v2.5"}
       - {text: "本機連線不再被隨機重設；停止鈕會直接通知 Sai 停下", state: done, ticket: SAI-703, version: "v2.5"}
+      - {text: "回答底下只留一份來源、複製、有用／沒用、詳細和接著問；引用寫出章節或頁碼，等待時看得到進度", state: done, ticket: SAI-733, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -200,6 +201,7 @@ nodes:
       - {text: "同步游標與續傳", state: todo}
       - {text: "引導連結社群", state: done, ticket: SAI-312}
       - {text: "社群封存檔", state: done, ticket: SAI-313}
+      - {text: "從 Google Drive 挑選檔案移到檔案庫，設定只管連線；以前在設定停用的檔案會列在檔案庫", state: done, ticket: SAI-726, version: "v2.5"}
   - id: capture
     title: 擷取與瀏覽器擴充
     layer: intake
@@ -291,6 +293,8 @@ nodes:
     accepted_on: '2026-10-25'
     acceptance_note: test_model_chain_001 23 項、全套 3116；沙盒：模型 A 回 403 後同回合由 B 回答。真實金鑰試跑留給 Owner。
     horizon: v1
+    items:
+      - {text: "供應商回 5xx 就停在那裡，不換下一個模型；被跳過的模型記下原因；自動整理遇到結果不明的批次，不自動重送，其餘批次稍後接著送", state: done, ticket: SAI-229, version: "v2.5"}
   - id: core-loop
     title: 對話核心迴圈
     layer: reasoning
@@ -447,7 +451,7 @@ nodes:
     scenarios:
       - S05
     why: 所有匯入先進暫存區再啟用，Kernel 永遠不擁有你的知識內容。
-    problem: 放進來就啟用（SAI-678）：檔案庫「匯入檔案」、拖進檔案庫首頁的檔案或資料夾、Drive 匯入與 Sai 判斷是個人資料的檔案都直接啟用，不再停在確認卡，你改判個人仍會下架。常設同意之前暫存的來源與文字讀不清楚的檔案，仍在檔案庫等你啟用。等 Owner 試一次。
+    problem: 放進來就啟用（SAI-678、SAI-725）：檔案庫「匯入檔案」、拖進檔案庫首頁的檔案或資料夾、Drive 匯入與 Sai 判斷是個人資料的檔案都直接啟用，文字有亂碼也一樣。以前還在等的來源，下次開啟 Sai 時啟用。你停用、刪除或改判個人的來源，不再用於回答和整理。已知缺口有三個：建立向量索引途中才拿走的內容，仍會送去轉成向量；從拿走的來源長出的概念，名稱仍會出現在之後的成長提示；較早匯入的 Drive 檔案沒有原檔雜湊，可能對不到從電腦匯入的同一份。等 Owner 試一次。
     acceptance_note: Owner 把一個資料夾拖進檔案庫首頁，知識類與個人資料都直接啟用，說可以。
     tickets:
       - INTAKE-ONEFLOW-001
@@ -459,6 +463,8 @@ nodes:
       - {text: "改為個人的檔案重新匯入後仍然不啟用", state: done, ticket: SAI-705, version: "v2.5"}
       - {text: "檔案改為個人後就離開檔案庫，回答時不再使用", state: done, ticket: SAI-707, version: "v2.5"}
       - {text: "選「個人」的結果每個檔案都存下來，而且一定做完；正在離開的檔案不會被任何讀取用到", state: done, ticket: SAI-712, version: "v2.5"}
+      - {text: "匯入紀錄檔讀不到時，檔案庫寫出檔名；文件的副本和等待中的提煉都保留，檔案可以讀取後自己繼續", state: done, ticket: SAI-718, version: "v2.5"}
+      - {text: "加進檔案庫的檔案立刻可用，文字有亂碼也一樣；來源頁寫出整理的狀態，不要的可以停用，停用後只有你能重新啟用", state: done, ticket: SAI-725, version: "v2.5"}
   - id: semantic-extraction
     title: 語意抽取（K-003B）
     layer: knowledge
@@ -514,6 +520,7 @@ nodes:
       - {text: "本機檢索引擎只在要下載新模型時問：同意自動延長，換成這台電腦已有的模型就直接重建索引", state: done, ticket: SAI-680, version: "v2.5"}
       - {text: "檢索紀錄（search_traces）：建立這張表", state: todo}
       - {text: "只有頁面標籤的段落不再占用檢索名額", state: done, ticket: SAI-610, version: "v2.5"}
+      - {text: "重排分數都換算成機率，不再用數值大小猜；對話和主動喚回的門檻重新量過，維持不變", state: done, ticket: SAI-717, version: "v2.5"}
   - id: xlang-query-rewrite
     title: 跨語言查詢改寫
     layer: knowledge
@@ -587,7 +594,7 @@ nodes:
     state_key: systems.citation-scope
     scenarios:
       - S01
-    why: 引用標記要說清楚它證明的是「在場」還是「支持」。回答下方的來源比例與「接著問」由這一輪真的引用和回答算出（SAI-307）。
+    why: 引用標記要說清楚它證明的是「在場」還是「支持」。「詳細」裡的來源比例和回答下方的「接著問」由這一輪真的引用和回答算出（SAI-307）。
     horizon: v1
     items:
       - {text: "矛盾辨識：混合檢索 6 題過 5 題", state: half, ticket: SAI-292, version: "v1.5"}
@@ -627,13 +634,15 @@ nodes:
     decisions:
       - ADR-084
     why: 解釋力、預測力、因果支持是三個不同的問題，不該壓成一個分數。
-    problem: 只算每個假說的支持次數、反例次數與最後更新；三個問題在審查時問人，不算分數。等假說契約與預測帳本有資料，再談更多。矛盾偵測已提前到 v2：跨主題比對主張，找到的反例寫在主張上，由你決定，不算分數。
+    problem: 只算每個假說的支持次數、反例次數與最後更新；三個問題在審查時問人，不算分數。等假說契約與預測帳本有資料，再談更多。矛盾偵測已提前到 v2：由模型確認，本機比對只決定要不要問模型；模型確認兩份來源說法相反時才問你，不算分數（SAI-729）。
     horizon: v2.5
     items:
       - {text: "主張與定位的爭議、被推翻", state: done}
       - {text: "引文的支持或反對檢查（support.py）", state: done}
       - {text: "跨主題的矛盾寫成反證", state: half, ticket: SAI-200}
       - {text: "正反問句（能不能、是不是）不算否定", state: done, ticket: SAI-440}
+      - {text: "引文檢查拿不準的主張交給模型，不再有 60 條上限，沒檢查到的會標示；本機的新規則只會把判定改成不確定", state: done, ticket: SAI-231, version: "v2.5"}
+      - {text: "弱否定（無糖、非營利）和量詞由模型判斷（另開單）", state: todo, version: "v2.5"}
   - id: prediction-ledger
     title: 預測帳本
     layer: knowledge
@@ -675,6 +684,9 @@ nodes:
       - S07
     why: 個人資料永遠是 Workspace 資料、不是核心邏輯；只有你宣告或確認的才進回答。
     horizon: v1
+    items:
+      - {text: "量過個人脈絡挑選條目的準度：全部標註漏抓 16.7%，不含每題必帶的條目漏抓 34.4%，換一種說法或換語言時幾乎都漏", state: done, ticket: SAI-254, version: "v2.5"}
+      - {text: "換一種說法或換語言也挑得到個人脈絡，過敏和受傷這類限制優先（另開單）", state: todo, version: "v2.5"}
   - id: memory
     title: 記憶紀錄
     layer: self
@@ -764,7 +776,7 @@ nodes:
       - {text: "Sai 認識的你", state: done, ticket: SAI-331}
       - {text: "你認識的你（about_you_notes）：建立這張表", state: done}
       - {text: "Sai 認識的你（self_portraits）：建立這張表", state: done}
-      - {text: "匯入風格參考圖在偏好卡顯示；星圖「你」側標籤對齊卡片用詞", state: done, ticket: SAI-639, version: "v2.5"}
+      - {text: "匯入風格參考圖在偏好卡顯示", state: done, ticket: SAI-639, version: "v2.5"}
       - {text: "你自己打的第一人稱句子（五類、不敏感）直接採用：關於你顯示「已採用」與「不對」，回答會用；採用不等於你確認過，猜測仍是候選", state: done, ticket: SAI-677, version: "v2.5"}
       - {text: "短句的自我描述判斷補上漏網句型；專案可以在「關於你」更正", state: done, ticket: SAI-684, version: "v2.5"}
       - {text: "健康、政治、性傾向等敏感句子由模型判斷，不會自動採納", state: done, ticket: SAI-702, version: "v2.5"}
@@ -846,7 +858,7 @@ nodes:
       - {text: "時間軸", state: done, ticket: SAI-52}
       - {text: "書架領域與還沒提煉的主題", state: done, ticket: SAI-350}
       - {text: "區域很多時標籤不重疊", state: done, ticket: SAI-344}
-      - {text: "你這一側", state: done, ticket: SAI-337}
+      - {text: "星圖拿掉「你」這一側，區域置中", state: done, ticket: SAI-731, version: "v2.5"}
       - {text: "軌道距離", state: done, ticket: SAI-334}
       - {text: "地形畫法", state: done, ticket: SAI-336}
       - {text: "星圖上同名的主題與概念分開", state: done, ticket: SAI-376}
@@ -988,6 +1000,7 @@ nodes:
       - {text: "vite 自動啟動的測試改問 vite 啟動了哪些行程，平行執行時不再偶發失敗", state: done, ticket: SAI-714, version: "v2.5"}
       - {text: "七張小修單合併處理：重試可能再計費時先提醒、被拒絕的連結只擋被拒的方向、按量計費的同意要有上限", state: done, ticket: SAI-683, version: "v2.5"}
       - {text: "星圖在 768 與 1024 寬都能看清區域名稱，也能直接打字；矮視窗不比原本差", state: done, ticket: SAI-716, version: "v2.5"}
+      - {text: "小修單合併處理：每個被占用的匯入紀錄檔都列出、用量上限空白時說明原因、引用次數只算回答真的引用的來源、啟動器被強制結束時 vite 跟著結束", state: done, ticket: SAI-722, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1137,6 +1150,7 @@ nodes:
       - {text: "介面審查的中、低嚴重度問題：面板焦點、分頁標題、讀取失敗可重試、按鈕名稱、搜尋合併成一個並找得到來源、週回顧按鈕對齊、減少動態記得住、面板捲動", state: done, ticket: SAI-699, version: "v2.5"}
       - {text: "用 ⌘ K 開啟頁面後，按一次返回就回到原本的頁面", state: done, ticket: SAI-708, version: "v2.5"}
       - {text: "重新載入後返回再開同一個來源，網址和歷史要跟著更新", state: done, ticket: SAI-711, version: "v2.5"}
+      - {text: "切換頁面後，對話列表不再被主選單蓋住", state: done, ticket: SAI-723, version: "v2.5"}
   - id: knowledge-views
     title: 知識與個人世界視圖
     layer: surface
@@ -1171,13 +1185,14 @@ nodes:
       - {text: "從概念頁可以直接到另一個區域；沒有結束的週時，今天取代紀錄裡的週回顧（#369）", state: done, ticket: SAI-535, version: "v2"}
       - {text: "側欄時間線拿掉並留白", state: done, ticket: SAI-640, version: "v2.5"}
       - {text: "星圖下方播放列拿掉並留白", state: done, ticket: SAI-641, version: "v2.5"}
-      - {text: "星圖名稱、你的分層標題、未知區域互不重疊，側欄不橫向捲動", state: done, ticket: SAI-653, version: "v2.5"}
+      - {text: "星圖名稱、未知區域互不重疊，側欄不橫向捲動", state: done, ticket: SAI-653, version: "v2.5"}
       - {text: "區域畫面的標籤互不重疊，也不壓到側欄、縮放鈕和輸入框", state: done, ticket: SAI-662, version: "v2.5"}
       - {text: "搜尋到的提案打開它說的那個概念或連結，並能在那裡確認或拒絕", state: done, ticket: SAI-661, version: "v2.5"}
       - {text: "城市地圖上點區域名稱會打開區域，連結線不搶點擊", state: done, ticket: SAI-664, version: "v2.5"}
       - {text: "星圖第一次打開時顯示讀取中，畫完才換成地圖；讀取失敗顯示錯誤與再試一次", state: done, ticket: SAI-666, version: "v2.5"}
       - {text: "區域畫面點中央的區域名稱會留在區域，不打開名稱底下的文件或概念", state: done, ticket: SAI-668, version: "v2.5"}
       - {text: "檔案庫、來源與提煉稿頁不顯示星圖的 + / − 縮放鈕，Tab 也走不到", state: done, ticket: SAI-669, version: "v2.5"}
+      - {text: "星圖和地形連續拖曳，每一次都移動完整距離", state: done, ticket: SAI-719, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
@@ -1309,6 +1324,9 @@ nodes:
       - {text: "檔案庫首頁與區域頁先列來源，空的區塊收起", state: done, ticket: SAI-655, version: "v2.5"}
       - {text: "提煉、整理與區域萃取在常設同意下直接開始，不再逐次同意；暫停時只顯示一行「自動整理已暫停」", state: done, ticket: SAI-679, version: "v2.5"}
       - {text: "未歸屬的來源由 Sai 放進已有區域，排在你放的之後，可以移出；新區域的建議在週回顧依區域分組，一次接受", state: done, ticket: SAI-681, version: "v2.5"}
+      - {text: "加資料從檔案庫開始：匯入檔案，或從 Google Drive 挑選；對話附件寫明只用在這段對話", state: done, ticket: SAI-726, version: "v2.5"}
+      - {text: "來源清單只留標題，來源頁直接讀原文，下載和系統資訊收起來", state: done, ticket: SAI-727, version: "v2.5"}
+      - {text: "透過執行中的 Sai 移除 21 份 Sai 專案文件，重新萃取商業策略；備份放在 repo 之外，沒有改程式", state: done, ticket: SAI-724, version: "v2.5"}
   - id: essence-synthesis
     title: 本質萃取
     layer: reasoning
@@ -1344,6 +1362,7 @@ nodes:
       - {text: "提煉稿（refined_drafts）：建立這張表", state: done}
       - {text: "把同一主題的 2 到 10 份來源整理成一本好讀的手冊，點開看得到程式核對過的出處；通過 Owner 的遮名比較後取代區域頁的精華", state: half, ticket: SAI-700, version: "v2.5"}
       - {text: "區域精華寫明由哪個模型回答、為什麼換模型、為什麼來源變少", state: done, ticket: SAI-616, version: "v2.5"}
+      - {text: "試做跨書共通的道理：36 本書得到 25 條，每條出自兩本書，引文準確但內容偏薄；要不要做成產品，等 Owner 標記後決定", state: done, ticket: SAI-730, version: "v2.5"}
   - id: contextual-recall
     title: 情境喚回
     layer: self
@@ -1382,14 +1401,15 @@ nodes:
       - S08
       - S03
     why: 本人陳述的推論、經驗裡的模式、領域候選，今天是三套欄位。它們都是「候選 → 確認 → 更正」的假說，應該只學一次。
-    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。版本已有（主題摘要每版、星圖每日快照，SAI-303）。v2 的審查畫面是主題頁，已能看摘要版本、審查主張、由你啟動語意檢查；跨文件找出的矛盾與相反證據已能寫成反證（SAI-200），2026-11-08 量到的衝突分數是 0/13。
+    problem: 定一份契約（claim、scope、support、counter、version、lifecycle）與一個審查畫面；Self、PATTERN、PROCEDURE、Domain 各自儲存。支持與反例只是計數，不是信心。版本已有（主題摘要每版、星圖每日快照，SAI-303）。v2 的審查畫面是主題頁，已能看摘要版本、審查主張、由你啟動語意檢查；跨文件找出的矛盾與相反證據已能寫成反證（SAI-200），2026-11-08 量到的衝突分數是 0/13。主張的合併與矛盾改由模型判定（SAI-729），真模型在真資料上的合併品質還沒驗證：唯一一次試跑遇到訂閱額度用完和空回答，沒有得到判斷。
     items:
       - {text: "示範畫面（#86）", state: done}
       - {text: "摘要版本、主張、原始來源接上真資料", state: done, ticket: SAI-308}
       - {text: "保留相反證據", state: done, ticket: SAI-200}
       - {text: "語意支持檢查實際送過模型", state: todo}
       - {text: "反例這一側列出所有反例，筆數等於「反例 n」", state: done, ticket: SAI-439}
-      - {text: "主張卡只有一個主要動作，其他動作在選單", state: done, ticket: SAI-443}
+      - {text: "主張由 Sai 自己判斷，不再逐條確認；主張卡只有「不對」和「詳細資料」", state: done, ticket: SAI-729, version: "v2.5"}
+      - {text: "同一個意思的主張併成一條，可以分開；模型確認兩份來源說法相反時才問你，一次一組", state: done, ticket: SAI-729, version: "v2.5"}
       - {text: "主題摘要的版本（Summary Versioning）", state: done, ticket: SAI-303}
       - {text: "Claim 資料模型（knowledge/models.py）", state: done}
       - {text: "主張層級的證據評估（ADR-056）", state: done}
