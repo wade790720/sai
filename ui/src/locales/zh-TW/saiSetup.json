@@ -285,13 +285,12 @@
       "active": "已啟用",
       "off": "已停用",
       "deleted": "已在檔案庫刪除",
-      "held": "文字讀不清楚，沒有啟用",
-      "staged": "未啟用，再挑一次就會啟用"
+      "staged": "還沒啟用，下次開啟 Sai 時會啟用"
     },
     "deactivate": "停用",
     "added_one": "已加入 {{count}} 個檔案",
     "added_other": "已加入 {{count}} 個檔案",
-    "nothingAdded": "沒有新加入的檔案。已在知識裡、在檔案庫刪過或文字讀不清楚的檔案不會再加入。",
+    "nothingAdded": "沒有新加入的檔案。已在知識裡或在檔案庫刪過的檔案不會再加入。",
     "deactivated": "已停用。Sai 不再提煉它，回答也不會用它。",
     "importFailed": "有檔案無法匯入。",
     "failed": "沒有成功，請再試一次。",

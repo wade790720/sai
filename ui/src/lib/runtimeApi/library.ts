@@ -299,6 +299,11 @@ export async function runtimeLibraryDelete(id: string, confirm = false): Promise
     confirm ? { method: 'POST', body: JSON.stringify({ confirm: true }) } : undefined)
 }
 
+/** 停用: the source stays in the Library, and Sai no longer uses it. `runtimeActivateStaged` turns it on again. */
+export async function runtimeLibraryDeactivate(id: string): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/deactivate`, { method: 'POST', body: '{}' })
+}
+
 /** What one organize call would send, and to which provider (ADR-081). Sends nothing. */
 export interface ReorgPreview {
   ok: boolean

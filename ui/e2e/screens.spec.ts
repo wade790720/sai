@@ -101,10 +101,6 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       await shot(page, `index-${volume}-${theme}.png`)
       await page.keyboard.press('Escape')
 
-      await viaIndex(page, 'doc:intake')
-      await expect(crumbs(page).getByRole('button')).toHaveText(['檔案庫', '新進來源'])
-      await shot(page, `intake-${volume}-${theme}.png`)
-
       await viaIndex(page, 'doc:reorg')
       await expect(page.getByRole('heading', { name: 'Sai 的整理提議', level: 1 })).toBeVisible()
       await expect(page.getByText(/^正在確認要送出什麼/)).toHaveCount(0, { timeout: 20_000 })
@@ -113,6 +109,7 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
       await viaIndex(page, 'tour:first')
       const tour = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Sai 是什麼' }) })
       await expect(tour).toBeVisible()
+      await expect(tour.getByTestId('first-run-auto-loading')).toHaveCount(0, { timeout: 20_000 })
       await shot(page, `tour-${volume}-${theme}.png`)
       await page.keyboard.press('Escape')
       await expect(tour).toHaveCount(0)

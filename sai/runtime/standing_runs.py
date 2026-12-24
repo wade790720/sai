@@ -103,6 +103,8 @@ def refine_outcome(result: dict[str, Any], guard: Any) -> tuple[str, str | None]
         return DONE, None
     if error in ("no_text", "not_found"):
         return SKIPPED, "no_text" if error == "no_text" else "source_deleted"
+    if error == "taken_away":
+        return SKIPPED, "source_not_active"
     if error == "already_running":
         return PENDING, error
     if guard.lost:

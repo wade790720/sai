@@ -9,7 +9,7 @@ from sai.runtime.versions import add_version, ensure_today_snapshot, history, li
 def _core(tmp_path, graph=None):
     return SimpleNamespace(
         workspace_id="ws1",
-        library=SimpleNamespace(file=tmp_path / "library.jsonl"),
+        library=SimpleNamespace(file=tmp_path / "library.jsonl", taken_away=lambda _ids: set()),
         world_graph=SimpleNamespace(build=lambda: graph or {"domains": [], "placements": []}),
     )
 

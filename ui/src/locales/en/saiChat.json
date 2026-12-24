@@ -30,7 +30,7 @@
   },
   "phase": {
     "sending": "Sending…",
-    "retrieving": "Looking through your Library…",
+    "retrieving": "Looking through your Archive…",
     "preparing": "Writing the answer…",
     "preparingFound_one": "Found {{count}} passage to use. Writing the answer…",
     "preparingFound_other": "Found {{count}} passages to use. Writing the answer…",

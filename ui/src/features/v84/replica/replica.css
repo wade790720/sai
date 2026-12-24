@@ -289,7 +289,6 @@
 .v84r .dist .dsub{fill:var(--t3);font-family:var(--mono);font-size:calc(var(--sai-fs-meta)*var(--ik));letter-spacing:.04em;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik));pointer-events:none}
 .v84r .dist.forming .dsub{fill:var(--attn)}
 .v84r #map.lv-district .dist:not(.foc){opacity:calc(var(--att,1) * .28)}
-.v84r #map.lv-district .intake{display:none}
 .v84r .sats .top{opacity:0;pointer-events:none;transition:opacity .35s}
 .v84r #map.lv-district .dist.foc .sats .top,.v84r #map.lv-district .sats .top.far{opacity:1;pointer-events:auto}
 .v84r #map.lv-city .sats .top.lk{opacity:1}
@@ -314,12 +313,6 @@
 .v84r #map .top.ft .td{fill:var(--accent);stroke:none}
 .v84r .top .tlb{fill:var(--t2);font-size:calc(var(--sai-fs-13)*var(--ik));dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:calc(4px*var(--ik))}
 .v84r .top:hover .tlb{fill:var(--t1)}
-.v84r .intake{cursor:pointer}
-.v84r .ibody{fill:none;stroke:var(--attn);stroke-opacity:.7;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.v84r .inum{fill:var(--attn);font-family:var(--mono);font-weight:600;font-size:var(--sai-fs-12);text-anchor:middle;dominant-baseline:central}
-.v84r .intake .dl{fill:var(--t1);font-weight:500;font-size:var(--sai-fs-14);dominant-baseline:central}
-.v84r .intake .dsub{fill:var(--attn);font-family:var(--mono);font-size:var(--sai-fs-12);dominant-baseline:central}
-.v84r .ihit{fill:transparent}
 .v84r .ocore{transform-box:fill-box;transform-origin:center;animation:v84r-breathe2 5s ease-in-out infinite}
 .v84r.busy .ocore{animation-duration:1.5s}
 @keyframes v84r-breathe2{50%{transform:scale(1.04)}}
@@ -368,7 +361,7 @@
 .v84r #map.lv-district #frL{display:none}
 .v84r #map.trail #frL{opacity:.12}
 .v84r #map.trail .dist:not(.used){opacity:calc(var(--att,1) * .18)}
-.v84r #map.trail .bridge,.v84r #map.trail .serve,.v84r #map.trail .blab,.v84r #map.trail .slab,.v84r #map.trail .spoke,.v84r #map.trail .intake,.v84r #map.trail .orbit,.v84r #map.trail .orbl,.v84r #map.trail .cap{opacity:.1}
+.v84r #map.trail .bridge,.v84r #map.trail .serve,.v84r #map.trail .blab,.v84r #map.trail .slab,.v84r #map.trail .spoke,.v84r #map.trail .orbit,.v84r #map.trail .orbl,.v84r #map.trail .cap{opacity:.1}
 .v84r .tpath{fill:none;vector-effect:non-scaling-stroke;opacity:0;transition:opacity .6s}
 .v84r .tpath.on{opacity:.5}
 .v84r .tpath.hl{opacity:1}

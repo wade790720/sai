@@ -440,8 +440,7 @@ def test_a_file_deleted_in_the_library_is_not_shown_active_and_a_repick_does_not
     assert _drive_states(base) == {first["run_id"]: "deleted"}
 
 
-def test_a_garbled_drive_file_is_held_like_a_garbled_local_file(served, monkeypatch):
-    """S3: INGEST-CLEAN-001 holds garbled text out of activation on arrival."""
+def test_a_drive_file_whose_text_looks_broken_is_in_use_like_a_local_one(served):
     from sai.runtime import server as srv
 
     base, auth, _oauth, core = served
@@ -449,11 +448,37 @@ def test_a_garbled_drive_file_is_held_like_a_garbled_local_file(served, monkeypa
     fake = srv._gdrive_adapter(core).client
     fake.add("1GarbledFileIdAbcdefghij", adapter_mod.GOOGLE_DOC, ("\ufffd" * 40 + "abc").encode(), name="Garbled")
     body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": "1GarbledFileIdAbcdefghij"})[1]["import"]
-    assert body["active"] is False and body["activated"] is False
-    assert _drive_states(base)[body["run_id"]] == "held"
-    assert f"source.ingest.{body['run_id']}" not in {
-        s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)
-    }
+    assert body["active"] is True and body["activated"] is True
+    assert _drive_states(base)[body["run_id"]] == "active"
+    assert f"source.ingest.{body['run_id']}" in {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
+
+
+@pytest.mark.parametrize("stop", ["_activate", "_shelve_activated"])
+def test_the_next_start_finishes_a_drive_import_that_stopped(served, monkeypatch, stop):
+    from sai.runtime import server as srv
+    from sai.runtime import staged_activation
+    from sai.runtime.routes import gdrive
+
+    base, auth, _oauth, core = served
+    _signed_in(base, auth)
+    monkeypatch.setattr(staged_activation, "DriveAdapter", lambda *_a, **_kw: srv._gdrive_adapter(core))
+    with monkeypatch.context() as patch:
+        patch.setattr(gdrive, stop, lambda *_a: False)
+        run_id = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]["run_id"]
+    sid = f"source.ingest.{run_id}"
+    assert core.library._current(sid) is None
+    for _ in range(2):
+        assert staged_activation.activate_staged(core) is True
+        assert _drive_states(base) == {run_id: "active"}
+        assert [row["id"] for row in core.library.list_sources() if row["active"]] == [sid]
+
+    assert _req("POST", f"{base}/v1/library/sources/{sid}/deactivate", {})[0] == 200
+    assert staged_activation.activate_staged(core) is True and _drive_states(base) == {run_id: "off"}
+    again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
+    assert again["state"] == "active" and again["activated"] is True
+
+    assert _req("POST", f"{base}/v1/connectors/gdrive/deactivate", {"run_id": run_id})[0] == 200
+    assert staged_activation.activate_staged(core) is True and _drive_states(base) == {run_id: "off"}
 
 
 def test_a_file_can_be_turned_off_after_drive_is_disconnected(served, monkeypatch):

@@ -47,15 +47,15 @@ export function Concepts({ concepts }: { concepts: LibraryGrown[] }) {
     : <Badge key={c.id} tone="accent">{c.title}</Badge>)
 }
 
-/** The title and at most one word: not active yet, else refined. The rest is in 詳細資料 on the source page. */
+/** The title and at most one word: turned off or not in use, else refined. The rest is in 詳細資料 on the source page. */
 export function SourceRow({ s }: { s: LibrarySource }) {
   const { t } = useTranslation('saiShell')
   const refined = s.refined && !s.refined.stale && !s.refined.as_is
   return (
     <RowButton className="lrow" data-go={`src:${routeKey(s.id)}`} data-testid="v85-source-row" data-source-id={s.id}>
       <span className="lt"><b>{s.title}</b></span>
-      {!s.active
-        ? <Badge dot tone="neutral" dashed>{t('library.staged')}</Badge>
+      {s.off || !s.active
+        ? <Badge dot tone="neutral" dashed>{t(s.off ? 'library.off' : 'library.staged')}</Badge>
         : refined && <small>{t('library.src.refined')}</small>}
     </RowButton>
   )

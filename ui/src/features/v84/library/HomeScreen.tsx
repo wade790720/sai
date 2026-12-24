@@ -36,7 +36,6 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
   const sources = lib.sources
   const all = totals(tree, sources)
   const need = needs({
-    staged: sources.filter((s) => !s.active).map((s) => s.id),
     essences: tree.regions.filter((g) => lib.essences.has(g.region.id))
       .map((g) => ({ place: { key: routeKey(g.region.id), name: g.region.name }, essence: lib.essences.get(g.region.id) ?? null })),
   }, t)

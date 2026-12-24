@@ -39,6 +39,7 @@ def _core(router: ModelRouter, tmp_path) -> SimpleNamespace:
     texts = {s["id"]: s["text"] for s in SOURCES}
     library = SimpleNamespace(
         file=tmp_path / "shelves.jsonl",
+        taken_away=lambda _ids: set(),
         head=lambda sid: {"title": sid, "content_hash": "h"} if sid in texts else None,
         segments=lambda sid: [{"heading": None, "text": texts[sid]}],
         locate=lambda _sid, _quote: {},

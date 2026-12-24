@@ -193,11 +193,7 @@ class LibraryReorg:
         were not sent yet. `unasked`: leave asked sources out (the run after the refine queue drains).
         With `ids`: today's rows for those sources (a batch of a run), placed and excluded ones left out."""
         excluded = self.excluded()
-        unplaced = [
-            item
-            for item in self.library.list_sources()
-            if item["primary_region"] is None and item["id"] not in excluded
-        ]
+        unplaced = [item for item in self._listed() if item["primary_region"] is None and item["id"] not in excluded]
         if ids is None:
             waiting = {row["source_id"] for row in self.pending()}
             asked = self.asked()
@@ -214,6 +210,12 @@ class LibraryReorg:
             "head": self.library._text(item["id"]).strip()[:HEAD_CHARS],
             "region_id": (item["primary_region"] or {}).get("id"),
         } for item in items]
+
+    def _listed(self) -> list[dict[str, Any]]:
+        """The sources of the Library that a model may read."""
+        items: list[dict[str, Any]] = self.library.list_sources()
+        out = self.library.taken_away([item["id"] for item in items])
+        return [item for item in items if item["id"] not in out]
 
     def asked(self) -> set[str]:
         """Sources a model was already asked about: any suggestion row, or `_sent`."""
@@ -258,7 +260,7 @@ class LibraryReorg:
         """Short titles of every source of a run. Each batch sees them, so the names it gives fit the whole run:
         a batch that saw only its own sources spent the 8 slots on narrow names (SAI-408 measurement)."""
         wanted = set(ids)
-        return [item["title"][:RUN_TITLE_CHARS] for item in self.library.list_sources() if item["id"] in wanted]
+        return [item["title"][:RUN_TITLE_CHARS] for item in self._listed() if item["id"] in wanted]
 
     def suggested_names(self) -> dict[str, str]:
         """New region names that pending suggestions carry, normalized -> first spelling. The batches of a run
@@ -444,7 +446,7 @@ class LibraryReorg:
         written: list[dict[str, Any]] = []
         seen: set[str] = set()
         with self._lock:
-            gone = self.library.withdrawn_ids(self.library.workspace_id)
+            gone = self.library.taken_away(by_id)
             existing = self._current() if job_id else {}
             old_pending = {r["source_id"]: r for r in self.pending() if not (job_id and r.get("job_id") == job_id)}
             for item in parsed:

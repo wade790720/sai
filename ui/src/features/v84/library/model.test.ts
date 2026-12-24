@@ -111,9 +111,8 @@ describe('essence state and 需要你', () => {
     expect(essenceState({ ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] })).toBe('conflict')
   })
 
-  it('lists staged sources, conflicts and stale essences, and nothing else', () => {
+  it('lists conflicts and stale essences, and nothing else', () => {
     const list = needs({
-      staged: ['source.ingest.r1', 'source.ingest.r2', 'staged-without-run'],
       essences: [
         { place: { key: 'dom_sys', name: '系統' }, essence: { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED', basis: '', sides: [] }] } },
         { place: { key: 'dom_run', name: '跑步' }, essence: { ...base, stale: true } },
@@ -121,17 +120,15 @@ describe('essence state and 需要你', () => {
       ],
     }, t)
     expect(list).toEqual([
-      { tone: 'attn', text: '2 份新來源，等你決定要不要啟用', go: 'doc:intake', action: '去啟用' },
       { tone: 'red', text: '「系統」的精華裡有 1 個矛盾', go: 'shelf:dom_sys', action: '看矛盾', essenceOf: 'dom_sys' },
       { tone: 'pen', text: '「跑步」的精華過時了', go: 'shelf:dom_run', action: '去重新萃取', essenceOf: 'dom_run' },
     ])
-    expect(needs({ staged: [], essences: [] }, t)).toEqual([])
-    expect(needs({ staged: ['staged-without-run'], essences: [] }, t), 'the intake page cannot activate it').toEqual([])
+    expect(needs({ essences: [] }, t)).toEqual([])
   })
 
   it('lists each region on its own, even when two share a name', () => {
     const conflicted = { ...base, conflicts: [{ about: 'x', status: 'CONFLICTED' as const, basis: '', sides: [] }] }
-    const list = needs({ staged: [], essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
+    const list = needs({ essences: [{ place: { key: 'dom_a', name: '同名' }, essence: base }, { place: { key: 'dom_b', name: '同名' }, essence: conflicted }] }, t)
     expect(list).toEqual([{ tone: 'red', text: '「同名」的精華裡有 1 個矛盾', go: 'shelf:dom_b', action: '看矛盾', essenceOf: 'dom_b' }])
   })
 })
@@ -147,7 +144,7 @@ describe('search line, breadcrumb and dates', () => {
 
   it('builds the steps after 「檔案庫」 for each screen', () => {
     const source = (id: string) => (id === 'a' ? { title: 'SPEC.yaml', primary_region: SYS } : id === 'u' ? { title: '收據', primary_region: null } : undefined)
-    const at = (view: 'lib' | 'shelf' | 'src' | 'intake' | 'reorg', shelf: string | null = null, s: string | null = null) =>
+    const at = (view: 'lib' | 'shelf' | 'src' | 'reorg', shelf: string | null = null, s: string | null = null) =>
       crumbs({ view, shelf, source: s, domain: null }, { tree, source }, t)
     expect(at('lib')).toEqual([])
     expect(at('shelf', 'dom_sys')).toEqual([{ label: '系統', route: 'shelf:dom_sys' }])
@@ -156,7 +153,6 @@ describe('search line, breadcrumb and dates', () => {
     expect(at('src', null, 'a')).toEqual([{ label: '系統', route: 'shelf:dom_sys' }, { label: 'SPEC.yaml', route: 'src:a' }])
     expect(at('src', null, 'u')).toEqual([{ label: '未歸屬', route: 'shelf:unplaced' }, { label: '收據', route: 'src:u' }])
     expect(at('src', null, 'gone')).toEqual([{ label: '來源', route: 'src:gone' }])
-    expect(at('intake')).toEqual([{ label: '新進來源', route: 'doc:intake' }])
     expect(at('reorg')).toEqual([{ label: '整理提議', route: 'doc:reorg' }])
   })
 
@@ -202,14 +198,11 @@ describe('essence call ceiling', () => {
 })
 
 describe('on a language switch', () => {
-  it('words the search line, the needs and the breadcrumb in English', async () => {
+  it('words the search line and the breadcrumb in English', async () => {
     await setAppLocale('en')
     expect(searchLine(1, null, t)).toBe('Found 1 source')
     expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
       .toBe('Found 3 sources · Search widened with synonyms: Workspace → 工作區')
-    expect(needs({ staged: ['source.ingest.r1', 'source.ingest.r2'], essences: [] }, t).map((n) => n.text)).toEqual([
-      '2 new sources are waiting for you to decide whether to activate them',
-    ])
     expect(crumbs({ view: 'shelf', shelf: UNPLACED_KEY, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Unplaced', route: 'shelf:unplaced' }])
   })
 })

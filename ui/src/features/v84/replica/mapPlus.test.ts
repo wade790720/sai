@@ -48,7 +48,6 @@ const adapter = (domains: ReplicaAdapter['domains']): ReplicaAdapter => ({
   library: {
     mount: (_el, route) => { mounted = { view: route.view, shelf: route.shelf } },
     crumbs: () => [],
-    staged: () => 0,
     proposals: () => 0,
     reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }),
   },

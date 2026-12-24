@@ -3,9 +3,6 @@
     "noConcepts": "(no concepts yet)",
     "bridgeMore_one": "{{name}} and {{count}} shared",
     "bridgeMore_other": "{{name}} and {{count}} shared",
-    "intake": "New sources",
-    "intakeCount_one": "{{count}} new source",
-    "intakeCount_other": "{{count}} new sources",
     "knowledge": "Knowledge",
     "orbitNear": "Near · deep tie",
     "orbitMid": "Mid · some tie",
@@ -94,10 +91,6 @@
       "lib": {
         "title": "Archive",
         "desc": "Originals, regions, search, and what needs you. A source page lists the answers that cite it"
-      },
-      "intake": {
-        "title": "New sources",
-        "desc": "Sources not activated yet and activation consent"
       },
       "reorg": {
         "title": "Reorganize proposals",

@@ -17,7 +17,8 @@ import json
 import logging
 import os
 import threading
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, Optional
@@ -44,6 +45,7 @@ from sai.knowledge.claim_questions import mark_questions
 from sai.knowledge.claim_state import ClaimState, apply_op, check_op
 from sai.knowledge.claim_wordings import FILE_NAME as WORDINGS_NAME
 from sai.knowledge.claim_wordings import Wordings
+from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
 from sai.runtime.self_admission import ADMITTED_STATUS
@@ -404,7 +406,9 @@ class ClaimStore:
         with self._lock:
             state = self._load()
             views, folds = self._views(state, read)
-        mark_questions(views, folds, lambda ev: self._readable(ev, read))
+        with suppress(CollectionBusy):  # no question while a choice of the person cannot be read
+            if any(c.counter_count for c in views):
+                mark_questions(views, folds, self._readable(views, read))
         here = {folds.get(c.id, c.id) for c in views if region_id is None or region_id in c.region_ids}
         out = [
             c
@@ -434,10 +438,13 @@ class ClaimStore:
     def wordings(self) -> Wordings:
         return Wordings(self.file.with_name(WORDINGS_NAME), self.tenant_id)
 
-    def _readable(self, ev: EvidenceView, read: _Shelves) -> bool:
-        """False for a source the person deleted, withdrew or called Personal. Research names a web page."""
-        visible = getattr(self.library, "_visible", None)
-        return ev.ref.origin == "research" or visible is None or bool(visible(ev.ref.source_id, read.shelves))
+    def _readable(self, claims: Iterable[Claim], read: _Shelves) -> Callable[[EvidenceView], bool]:
+        """False for evidence whose source is gone or was taken away (taken_away.py). Research names a web page."""
+        if getattr(self.library, "_visible", None) is None:
+            return lambda _ev: True
+        ids = {e.ref.source_id for c in claims for e in (*c.support, *c.counter) if e.ref.origin != "research"}
+        out = {sid for sid in ids if not self.library._visible(sid, read.shelves)} | self.library.taken_away(ids)
+        return lambda ev: ev.ref.origin == "research" or ev.ref.source_id not in out
 
     def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion], dict[str, int]]:
         """The claim, its versions and the integrity counters, all from one read."""
@@ -452,14 +459,12 @@ class ClaimStore:
 
     def _askable(self, state: ClaimState) -> Sequence[Claim]:
         read = self._read_shelves()
-        return [
-            c
-            for c in self._views(state, read)[0]
-            if c.status in (CANDIDATE, CONFIRMED) and all(self._readable(e, read) for e in c.support)
-        ]
+        views = self._views(state, read)[0]
+        readable = self._readable(views, read)
+        return [c for c in views if c.status in (CANDIDATE, CONFIRMED) and all(readable(e) for e in c.support)]
 
     def askable(self) -> Sequence[Claim]:
-        """The live claims a model may read. A claim from a source that is gone is never sent."""
+        """The live claims a model may read. A claim from a source the person took away is never sent."""
         with self._lock:
             return self._askable(self._load())
 

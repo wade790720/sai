@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import type { LibraryRoute } from './model'
 import type { LibraryStore } from './useLibraryData'
 import { HomeScreen } from './HomeScreen'
-import { IntakeScreen } from './IntakeScreen'
 import { RefinedScreen } from './RefinedScreen'
 import { RegionScreen } from './RegionScreen'
 import { ReorgScreen } from './ReorgScreen'
@@ -29,7 +28,6 @@ export function LibraryHost({ host, route, ctx, onDrawn }: { host: HTMLElement; 
   const screen = route.view === 'shelf' ? <RegionScreen key={route.shelf ?? ''} placeKey={route.shelf} ctx={ctx} />
     : route.view === 'src' ? <SourceScreen key={route.source ?? ''} sourceKey={route.source} ctx={ctx} />
     : route.view === 'refined' ? <RefinedScreen key={route.refined ?? ''} refinedId={route.refined ?? null} />
-    : route.view === 'intake' ? <IntakeScreen ctx={ctx} />
     : route.view === 'reorg' ? <ReorgScreen ctx={ctx} />
     : <HomeScreen ctx={ctx} domain={route.domain} />
   return createPortal(screen, host)

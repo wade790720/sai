@@ -6,12 +6,14 @@ from urllib.parse import parse_qs, urlparse
 
 from sai.cognition.candidates import ALLOWED_TRANSITIONS, RevisionConflict
 from sai.errors import PersistenceError
+from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.primary_region import region_one_tap_rejectable
+from sai.knowledge.taken_away import DELETED
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.core import SaiCore
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
-from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated
+from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated, turn_on
 from sai.vocabulary import REJECTED_STATUS
 
 
@@ -267,7 +269,16 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             h._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
             return
         try:
+            left = core.collections.kept_out(core.workspace_id, [run_id]).get(run_id)
+            if left in (DELETED, PERSONAL):
+                h._json(409, {"ok": False, "error": "taken_away", "reason": left})
+                return
+            if scope.id == core.workspace_id:  # first: when an old copy cannot be read, nothing is in use yet
+                turn_on(core, f"source.ingest.{run_id}")
             bundle = _promote(core, run_id, scope)
+        except CollectionError as exc:
+            h._json(exc.status, exc.payload())
+            return
         except WorkspaceKnowledgeError as exc:
             h._json(400, {"ok": False, "error": str(exc)})
             return

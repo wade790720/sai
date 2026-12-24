@@ -26,6 +26,7 @@ from typing import Any, Callable, Optional
 
 from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
+from sai.knowledge.taken_away import StillInUse
 from sai.model_json import first_object
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import essence, understand
@@ -215,6 +216,9 @@ def _new_id(source_id: str, content_hash: Any) -> str:
 def extract(library: Any, router: Any, source_id: str, *, provider: str,
             models: list[str], force: bool = False, override: bool = False,
             window_chars: Optional[int] = None, extra_calls: int = MAX_EXTRA_CALLS_PER_RUN) -> dict[str, Any]:
+    if library.taken_away([source_id]):
+        return {"ok": False, "error": "taken_away", "source_id": source_id}
+    router = StillInUse(router, library, [source_id])
     if not override:
         page = library.head(source_id)
         if page is None:

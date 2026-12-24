@@ -101,6 +101,9 @@ class _Shelf:
 
     head = page
 
+    def taken_away(self, _source_ids):
+        return set()
+
     def list_sources(self, *, region_id: str = "", q: str = ""):
         return [{"id": sid, "title": f"標題{sid}", "source_folder": "血壓"} for sid in self.texts]
 

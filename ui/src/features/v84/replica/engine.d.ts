@@ -13,7 +13,7 @@ export interface ReplicaConcept {
   shelves: { label: string; go: string }[] | null
 }
 
-export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg' | 'refined'
+export type LibraryView = 'lib' | 'shelf' | 'src' | 'reorg' | 'refined'
 
 /** Where the library is. `shelf` and `source` are URL-safe keys (see features/v84/library/model.ts). */
 export interface LibraryRoute {
@@ -36,7 +36,6 @@ export interface ReplicaLibrary {
   /** For − and +: the region page key a source or refined document sits in, a region page's first source key, a source's refined document id, a refined document's source key. Null while unknown. */
   around(route: LibraryRoute): { shelf: string | null; first: string | null; refined: string | null; source?: string | null; /** False until the Library has loaded. */ ready: boolean }
   /** Sources that are not activated yet. */
-  staged(): number
   /** Reorganise suggestions waiting in 「需要你」. While any wait, 未歸屬 does not offer 整理檔案庫 again. */
   proposals(): number
   /** The Library's 「整理檔案庫」 label. */
@@ -124,7 +123,7 @@ export interface ReplicaHandle {
   /** A library screen finished drawing: redraw the breadcrumb and the margin notes. */
   libraryDrawn(): void
   relabel(): void
-  /** The library's sources or suggestions changed: redraw the star map's 新進來源 and the side panel. */
+  /** The library's sources or suggestions changed: redraw the side panel. */
   redrawTimeline(): void
   destroy(): ReplicaTrail
 }

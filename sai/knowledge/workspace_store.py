@@ -82,19 +82,31 @@ def _same_file(new: Path, live: Path) -> bool:
     return live.is_file() and live.read_bytes() == new.read_bytes()
 
 
-def _keep_live_merges(promoted: KnowledgeBundle, live_path: Path) -> KnowledgeBundle:
+def _keep_live_concepts(promoted: KnowledgeBundle, live_path: Path, staged_path: Path) -> KnowledgeBundle:
+    """Activating a run again, or after 停用 archived it, loses no merge. It loses no concept added since either, unless
+    the source was read again after that: then the new reading decides.
+
+    shortcut: file times say which is newer, so a data folder copied without its times can keep the wrong side; store
+    the time of each reading in its bundle if that happens."""
     rows, _stats = read_jsonl_safe(live_path.parent / "merges.jsonl")
     named = {str(i) for row in rows if isinstance(row, dict) for i in [row.get("keep"), *(row.get("drop") or [])]}
-    if not live_path.is_file() or not named & {concept.id for concept in promoted.concepts}:
+    staged = {concept.id for concept in promoted.concepts}
+    if not live_path.is_file():
+        live_path = live_path.with_name(live_path.name + ".archived")
+    if not live_path.is_file():
         return promoted
     try:
         live = {concept.id: concept for concept in load_knowledge_bundle(live_path, validate=False).concepts}
     except (OSError, KnowledgeLoadError) as exc:
+        if not named & staged:
+            return promoted
         raise WorkspaceKnowledgeError(
             f"{live_path.name} holds merged concepts and could not be read, so activating it again "
             f"would lose the merge: {exc}"
         ) from exc
     concepts = [live.get(c.id, c) if c.id in named else c for c in promoted.concepts]
+    if staged_path.stat().st_mtime_ns < live_path.stat().st_mtime_ns:
+        concepts += [concept for cid, concept in live.items() if cid not in staged]
     return promoted.model_copy(update={"concepts": concepts})
 
 
@@ -157,7 +169,7 @@ def promote_bundle(
 
     with _BUNDLE_LOCK:
         bundle_out = scope_dir / f"{promoted.id}.yaml"
-        promoted = _keep_live_merges(promoted, bundle_out)
+        promoted = _keep_live_concepts(promoted, bundle_out, bundle_path)
         segments_out = _segments_path_for(bundle_out)
         segments_in = stage_dir / "segments.jsonl"
 

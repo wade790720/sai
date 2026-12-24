@@ -285,13 +285,12 @@
       "active": "Active",
       "off": "Off",
       "deleted": "Deleted in the Archive",
-      "held": "Text unreadable, not turned on",
-      "staged": "Not on; pick it again to turn it on"
+      "staged": "Not active yet. It is activated the next time Sai starts"
     },
     "deactivate": "Turn off",
     "added_one": "{{count}} file added",
     "added_other": "{{count}} files added",
-    "nothingAdded": "No file was added. Files already in your knowledge, deleted in the Archive or with unreadable text are not added again.",
+    "nothingAdded": "No file was added. Files already in your knowledge or deleted in the Archive are not added again.",
     "deactivated": "Turned off. Sai no longer refines it or uses it in answers.",
     "importFailed": "A file could not be imported.",
     "failed": "That did not work. Try again.",

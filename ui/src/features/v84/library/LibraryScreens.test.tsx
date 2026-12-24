@@ -218,7 +218,7 @@ describe('library home', () => {
     expect([...el.querySelectorAll('.ldom, [data-testid="v85-retrieval"], [data-testid="v85-library-claims"]')].slice(-3).map((x) => x.getAttribute('data-testid')), 'sources, then the search card and claims').toEqual(['v85-lib-unplaced', 'v85-retrieval', 'v85-library-claims'])
     expect(el.querySelector('[data-testid="v85-topic-grip"], .spines, [data-testid="v85-move-region"]')).toBeNull()
     expect([...el.querySelectorAll('[data-testid="v85-lib-need"] .pin')].map((p) => `${p.querySelector('p')?.textContent} | ${p.querySelector('[data-go]')?.textContent} ${p.querySelector('[data-go]')?.getAttribute('data-go')}`)).toEqual([
-      '1 份新來源，等你決定要不要啟用 | 去啟用 doc:intake', `「系統」的精華裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的精華過時了 | 去重新萃取 shelf:${KEY}`,
+      `「系統」的精華裡有 1 個矛盾 | 看矛盾 shelf:${KEY}`, `「系統」的精華過時了 | 去重新萃取 shelf:${KEY}`,
     ])
     expect(el.querySelector('[data-testid="v85-retrieval"]')?.getAttribute('data-state')).toBe('missing')
   })
@@ -744,7 +744,7 @@ describe('source page', () => {
     else expect(note).toBeNull()
   })
 
-  it('lists at most 8 concepts with no confirm buttons, shows only the stuck steps, and sends one again only on 再試一次', async () => {
+  it('lists at most 8 concepts with no confirm buttons, says why Sai did not finish, and sends it again only on 再試一次', async () => {
     const calls: Call[] = []
     stub(calls, { page: {
       concepts: Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, title: `概念 ${i}`, kind: 'CONCEPT', status: i ? 'CANDIDATE' : 'CONFIRMED' })),
@@ -754,11 +754,24 @@ describe('source page', () => {
     expect(el.querySelectorAll('[data-testid="v85-source-concepts"] [data-go]')).toHaveLength(8)
     expect(el.querySelector('[data-testid="v85-source-concepts"]')?.textContent).toContain('還有 2 個')
     expect(el.querySelector('[data-testid="v85-concept-unconfirmed"]')).toBeNull()
-    expect(el.querySelector('[data-testid="v85-auto"]')?.textContent).toContain('不確定有沒有完成。')
-    expect(el.querySelector('[data-testid="v85-auto-refine"]')?.textContent).toBe('提煉：排隊中。 這 30 天的 token 上限用完了。')
+    expect(el.querySelector('[data-testid="v85-auto"]')?.textContent).toMatch(/^整理沒有完成。./)
     expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry'))).toEqual([])
     await click(el.querySelector('[data-testid="v85-auto-retry"]'))
     expect(calls.filter((c) => c.url.endsWith('/auto-growth/retry')).map((c) => c.body)).toEqual([{ source_id: 'a' }])
+  })
+
+  it('turns a source off from the menu, and offers 重新啟用 for one that is off', async () => {
+    const calls: Call[] = []
+    stub(calls)
+    const el = await draw({ view: 'src', source: 'a' }, store())
+    await click(el.querySelector('[data-testid="v85-source-more"]'))
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((x) => x.textContent === '停用') ?? null)
+    expect(calls.filter((c) => c.url.endsWith('/v1/library/sources/a/deactivate')).map((c) => c.method)).toEqual(['POST'])
+    act(() => root?.unmount())
+    stub(calls, { page: { id: 'source.ingest.run1', active: false, off: true } })
+    const off = await draw({ view: 'src', source: 'source.ingest.run1' }, store())
+    expect(off.querySelector('[data-testid="v85-source-meta"]')?.textContent).toContain('已停用')
+    expect(off.querySelector('[data-testid="v85-activate-open"]')?.textContent?.trim()).toBe('重新啟用')
   })
 
   it('activates a staged source with one press and no grant', async () => {
@@ -777,11 +790,6 @@ describe('source page', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(el.querySelector('[data-n="lsum"]')?.textContent).toContain('Kernel 是契約。')
     expect([el.querySelector('.lmd h4')?.textContent, el.querySelector('.lmd strong')?.textContent]).toEqual(['標題', '粗'])
-  })
-
-  it('says nothing about steps that finished or were skipped', async () => {
-    stub([], { page: { auto_growth: { growth: { state: 'done', reason: null, until: null }, refine: { state: 'skipped', reason: 'short', until: null } } } })
-    expect((await draw({ view: 'src', source: 'a' }, store())).querySelector('[data-testid="v85-auto"]')).toBeNull()
   })
 
   it('opens 提煉 consent listing provider and chain, then saves a refined draft', async () => {
@@ -1082,17 +1090,6 @@ describe('asking again for a skipped source', () => {
   })
 })
 
-describe('intake', () => {
-  it('lists the sources not yet activated and has no placement suggestions', async () => {
-    stub([])
-    const el = await draw({ view: 'intake' }, store())
-    expect(el.querySelector('.greet')?.textContent).toBe('1 份新來源，等你看一眼')
-    expect(el.querySelectorAll('[data-testid="v85-source-row"]')).toHaveLength(1)
-    expect(el.querySelector('[data-testid="v85-intake-consent"]')?.textContent).toMatch(/「讓 Sai 自動整理新資料」開啟時.*全部啟用$/)
-    expect(el.querySelector('[data-testid="v85-intake-mock"], [data-mock]')).toBeNull()
-  })
-})
-
 describe('library on a language switch', () => {
   afterEach(async () => { await setAppLocale('zh-TW') })
 
@@ -1105,7 +1102,7 @@ describe('library on a language switch', () => {
     expect(el.querySelector('[data-testid="v85-lib-stats"]')).toBe(stats)
     expect(stats?.textContent).toBe('3 sources2 regions1 unplaced12 citations in answers')
     expect(el.querySelector('.greet')?.textContent).toBe('Your originals are all here.')
-    expect(el.querySelector('[data-testid="v85-lib-need"]')?.textContent).toContain('1 new source is waiting')
+    expect(el.querySelector('[data-testid="v85-lib-need"]')).toBeNull()
   })
 
   it('shows a source that loads after a failed load and a language round trip', async () => {

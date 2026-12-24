@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -325,6 +326,8 @@ class ContextAssembler:
         self.personal_context = personal_context
         self.knowledge_retriever = knowledge_retriever
         self.hybrid_retriever: Any | None = None
+        #: The sources among these that no model may read (Library.taken_away).
+        self.taken_away: Callable[[list[str]], set[str]] = lambda _source_ids: set()
         self.retrieval_budget: Any | None = None
         # FOUNDATION-CORR-001 §1: one runtime, one active workspace, and every
         # scoped read passes it explicitly.
@@ -361,7 +364,7 @@ class ContextAssembler:
         )
 
     def _format_selected(self, selected: SelectedContext | None) -> str:
-        if selected is None:
+        if selected is None or (selected.type == "source" and self.taken_away([selected.id])):
             return ""
         about = f"label={selected.label}" + (f"\nSummary: {selected.summary}" if selected.summary else "")
         return f"[SelectedContext type={selected.type} id={selected.id}] {FENCE_RULE}\n{fence('SELECTED', about)}"

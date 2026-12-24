@@ -88,10 +88,11 @@ def sha_of(item: dict[str, Any], files: dict[str, Any]) -> str | None:
 
 class Choices(NamedTuple):
     """A choice belongs to the bytes: `routes` is the latest route the person chose for a SHA-256, in any collection
-    of the Workspace, and `held` is the SHA-256 of each stored run."""
+    of the Workspace, `held` is the SHA-256 of each stored run, and `at` is when each route was chosen."""
 
     routes: dict[str, str]
     held: dict[str, str]
+    at: dict[str, datetime]
 
     def route(self, run_id: str) -> str | None:
         return self.routes.get(self.held.get(run_id, ""))
@@ -104,23 +105,28 @@ class Kept(NamedTuple):
     chosen: list[tuple[datetime, bool, str]]
     held: dict[str, str]
     leaving: list[tuple[str, list[str]]]
+    told: set[str]
 
 
 def kept_of(state: dict[str, Any]) -> Kept:
-    """`leaving` pairs the SHA-256 of each marked file with the runs that leave with it."""
+    """`leaving` pairs the SHA-256 of each marked file with the runs that leave with it. `told` holds the bytes that
+    were Personal already when this collection was read."""
     chosen: list[tuple[datetime, bool, str]] = []
     held: dict[str, str] = {}
     leaving: list[tuple[str, list[str]]] = []
+    told: set[str] = set()
     marks = state.get("leaving") or {}
     for item in state.get("items") or []:
         if not isinstance(item, dict) or not (sha := sha_of(item, state.get("files") or {})):
             continue
         held.update(dict.fromkeys(_runs(item), sha))
+        if item.get("kept_personal"):
+            told.add(sha)
         if state.get("status") == CONFIRMED and _person_chose(item):
             chosen.append((instant(state.get("confirmed_at")), item.get("route") == PERSONAL, sha))
         if item.get("path") in marks:
             leaving.append((sha, marks[item["path"]]))
-    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving)
+    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving, told)
 
 
 def choices_in(kept: Iterable[Kept]) -> Choices:
@@ -130,7 +136,9 @@ def choices_in(kept: Iterable[Kept]) -> Choices:
     for one in kept:
         chosen.extend(one.chosen)
         held.update(one.held)
-    return Choices({sha: PERSONAL if personal else KNOWLEDGE for _at, personal, sha in sorted(chosen)}, held)
+    chosen.sort()
+    routes = {sha: PERSONAL if personal else KNOWLEDGE for _at, personal, sha in chosen}
+    return Choices(routes, held, {sha: at for at, _personal, sha in chosen})
 
 
 def read_leaving(root: Path, workspace_id: str) -> dict[str, dict[str, list[str]]]:
@@ -252,6 +260,14 @@ class KeptFiles:
                 except (OSError, ValueError, KeyError, TypeError):
                     continue
         return found
+
+    def known(self, workspace_id: str) -> Choices:
+        """The person's choices from memory. A copy that was told its bytes are Personal still says so while the file
+        with that choice cannot be read."""
+        kept = self.of(workspace_id)[0]
+        choices = choices_in(kept)
+        told = dict.fromkeys((sha for one in kept for sha in one.told), PERSONAL)
+        return choices._replace(routes=told | choices.routes)
 
     def choices(self, workspace_id: str) -> Choices:
         """The choices on disk now. A file that cannot be read counts with what memory has of it. One that another

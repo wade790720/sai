@@ -46,7 +46,6 @@ const library: ReplicaAdapter['library'] = {
       return [{ label: NAMES[s.shelf], route: `shelf:${s.shelf}` }, { label: s.title, route: `src:${route.source}` }]
     }
     if (route.view === 'refined' && route.refined) return [{ label: '提煉稿', route: `refined:${route.refined}` }]
-    if (route.view === 'intake') return [{ label: '新進來源', route: 'doc:intake' }]
     return []
   },
   around: (route) => {
@@ -62,7 +61,6 @@ const library: ReplicaAdapter['library'] = {
     }
     return { shelf: null, first: null, refined: null, ready: loaded }
   },
-  staged: () => 0,
   proposals: () => 0,
   reorgLabel: () => '整理檔案庫',
 }
@@ -314,12 +312,6 @@ describe('檔案庫 and other pages', () => {
     expect(mapRoot.querySelector('#zout')?.getAttribute('aria-disabled')).toBe('true')
     await minus()
     expect(here()).toBe('doc:lib')
-  }, 30_000)
-
-  it('新進來源 sits under the Library: − opens the Library home', async () => {
-    await open('doc:intake')
-    expect(labels()).toEqual(['檔案庫', '新進來源'])
-    await minusTo('doc:lib')
   }, 30_000)
 })
 

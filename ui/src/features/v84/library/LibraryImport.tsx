@@ -142,7 +142,7 @@ export function ImportReport() {
         {dropNote && (dropNote !== 'busy' || busy) && <p className="lerr" data-testid="v85-lib-import-drop-note">{t(`library.import.${dropNote}`)}</p>}
         {finished && imp.inactive && (
           <p className="lerr" data-testid="v85-lib-import-inactive">
-            {t('library.import.inactive')} <Button onClick={imp.retryActivation}>{t('library.retry')}</Button> <Link data-go="doc:intake">{t('library.import.toIntake')}</Link>
+            {t('library.import.inactive')} <Button onClick={imp.retryActivation}>{t('library.retry')}</Button>
           </p>
         )}
         {rows.length > 0 && (

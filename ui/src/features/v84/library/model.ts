@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { EssenceResult, LibrarySearchMeta } from '../../../lib/runtimeApi'
-import type { EvidenceLabel, LibraryGroup, LibrarySource, LibraryTree, RegionRef, SourcePlace } from '../../sai-home/knowledge/library/model'
+import type { EvidenceLabel, LibraryGroup, LibraryPage, LibrarySource, LibraryTree, RegionRef, SourcePlace } from '../../sai-home/knowledge/library/model'
 import { UNPLACED } from '../../sai-home/knowledge/model'
 import type { CollectionItem } from '../../sai-home/collection/model'
 
-export type LibraryView = 'lib' | 'shelf' | 'src' | 'intake' | 'reorg' | 'refined'
+export type LibraryView = 'lib' | 'shelf' | 'src' | 'reorg' | 'refined'
 
 export interface LibraryRoute {
   view: LibraryView
@@ -21,6 +21,10 @@ const STAGED_PREFIX = 'source.ingest.'
 
 /** The 未歸屬 page key. A region id starts with `dom_`, so no region has this key. */
 export const UNPLACED_KEY = 'unplaced'
+
+/** Whether Sai still works on this source: the page asks again until it ends. */
+export const isWorking = (page: LibraryPage | null) =>
+  Boolean(page?.active && page.auto_growth && Object.values(page.auto_growth).some((s) => s.state === 'pending'))
 
 /** Ids are opaque; encodeURIComponent leaves no ':' or '/' in them. */
 export function routeKey(id: string): string {
@@ -234,13 +238,9 @@ export interface Need { tone: NeedTone; text: string; go: string; action: string
 
 /** 「需要你」: what waits for the Owner in the Library, and only that. */
 export function needs(input: {
-  /** Ids of sources not yet active; only those the intake page can activate count. */
-  staged: readonly string[]
   essences: { place: { key: string; name: string }; essence: EssenceResult | null }[]
 }, t: TFunction): Need[] {
   const out: Need[] = []
-  const staged = input.staged.filter((id) => stagedRunId(id) !== null).length
-  if (staged > 0) out.push({ tone: 'attn', text: t('library.need.staged', { count: staged }), go: 'doc:intake', action: t('library.need.act.staged') })
   for (const { place, essence } of input.essences) {
     const n = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED').length
     if (n > 0) out.push({ tone: 'red', text: t('library.need.conflicts', { name: place.name, count: n }), go: `shelf:${place.key}`, action: t('library.need.act.conflicts'), essenceOf: place.key })
@@ -265,7 +265,6 @@ export function crumbs(route: LibraryRoute, ctx: {
   source: (id: string) => ({ title: string } & Pick<SourcePlace, 'primary_region'>) | undefined
 }, t: TFunction): { label: string; route: string }[] {
   const name = (place: Place) => place.region?.name ?? t('library.unplaced')
-  if (route.view === 'intake') return [{ label: t('library.crumb.intake'), route: 'doc:intake' }]
   if (route.view === 'reorg') return [{ label: t('library.crumb.reorg'), route: 'doc:reorg' }]
   if (route.view === 'shelf') {
     const place = findPlace(ctx.tree, route.shelf)

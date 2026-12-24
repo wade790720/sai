@@ -552,6 +552,7 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
   const { all, setAll, data, load } = list
   const { ref, focusNext } = useFocusNext(data)
   const head = <h3>{t(heading)}</h3>
+  const counted = heading === 'library.claim.heading' ? 'library.claim.headingN' : 'library.claim.libraryHeadingN'
   if (data === undefined) return <section className="sec" data-n={n} data-testid={testId}>{head}<p className="lnone" role="status">{t('library.claim.loading')}</p></section>
   if (data === null) {
     return (
@@ -574,7 +575,7 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
   }
   return (
     <section className="sec" data-n={n} data-testid={testId} ref={ref}>
-      <h3 tabIndex={-1}>{groups.length ? t(`${heading}N`, { count: groups.length }) : t(heading)}</h3>
+      <h3 tabIndex={-1}>{groups.length ? t(counted, { count: groups.length }) : t(heading)}</h3>
       <p className="why">{note}</p>
       <div role="status" data-testid={`${testId}-removed`}>{removed && <p className="why">{t('library.claim.removed', { text: removed })}</p>}</div>
       {lost > 0 && <p className="lerr" role="status">{t('library.claim.lost', { count: lost })}</p>}

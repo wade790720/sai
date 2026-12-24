@@ -289,7 +289,9 @@ def wire(
     cast(Any, core.collections).library = core.library
     core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
     core.library.unread, core.library.held = core.collections.unread, core.collections.held
+    core.library.choices = core.collections.known
     core.library.aliases = core.source_aliases
+    core.assembler.taken_away = core.library.taken_away
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
         cast(Any, core.assembler.knowledge_retriever).withdrawn = core.library.withdrawn_refs
     from sai.knowledge.archive_export import ArchiveExport
@@ -351,8 +353,10 @@ def wire(
     from sai.knowledge.auto_growth import AutoGrowth
 
     core.auto_growth = core.library_jobs.auto_growth = AutoGrowth(core)
-    # Growth writes the stores a world reset replaces, so both workers pause around one.
-    core.workers = core.world_reset.worker = Workers(core.cognition_worker, core.auto_growth)
+    from sai.runtime.staged_activation import StagedActivation
+
+    # Growth writes the stores a world reset replaces, so the workers pause around one.
+    core.workers = core.world_reset.worker = Workers(core.cognition_worker, core.auto_growth, StagedActivation(core))
     try:
         core.library_jobs.recover()
     except Exception:

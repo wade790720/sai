@@ -46,6 +46,7 @@ from sai.knowledge.auto_growth_guard import Stopped, _Guard
 from sai.knowledge.auto_growth_queue import DONE, FAILED, PENDING, SENT, SKIPPED, UNCERTAIN, _Queue
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.library_reorg import ReorgError
+from sai.knowledge.taken_away import RowsInUse, TakenAway
 from sai.models.provider_chain import CHAIN_SWITCH
 
 PURPOSE = "library_auto_growth"
@@ -137,6 +138,8 @@ class AutoGrowth:
         self._grown: str | None = None
         #: An organise run is due the next time the queue is empty: after start, each other item and a lost organise run.
         self._organize_due = True
+        #: A stop can come between an answer and the placing of its sources, so the first round places what waits.
+        self._place_due = True
 
     def queue(self) -> _Queue:
         try:
@@ -277,6 +280,7 @@ class AutoGrowth:
     def _source_check(self) -> Any:
         library = self.library
         active, withdrawn = library._active_ids(), library.withdrawn_ids(library.workspace_id)
+        out = library.taken_away(active)
         chains = library._lineage_index()["chains"]
 
         def check(source_id: str) -> str | None:
@@ -286,7 +290,7 @@ class AutoGrowth:
             chain = chains.get(str(meta.get("lineage") or source_id)) or [{"id": source_id}]
             if chain[-1]["id"] != source_id and chain[-1]["id"] in active:
                 return "source_replaced"
-            if source_id not in active:
+            if source_id not in active or source_id in out:
                 return "source_not_active"
             first = meta.get("same_bytes_as")
             return "same_content" if first and first in active and first not in withdrawn else None
@@ -576,7 +580,8 @@ class AutoGrowth:
         return self.source_view(source_id)
 
     def source_view(self, source_id: str) -> dict[str, Any]:
-        """{growth, refine: {state, reason, until}} for the source page. State None: never queued."""
+        """{growth, refine, region: {state, reason, until}} for the source page. State None: never queued, or for the
+        region placed already, not asked and not going to be."""
         from sai.runtime import refine
 
         items, problem = self.queue().items, self.problem()
@@ -595,7 +600,21 @@ class AutoGrowth:
                 out[step] = {"state": PENDING, "reason": None, "until": None, **(problem or {})}
             else:
                 out[step] = {"state": item["state"], "reason": item["reason"], "until": None}
-        return out
+        return {**out, ORGANIZE: self._region_view(source_id, problem)}
+
+    def _region_view(self, source_id: str, problem: dict[str, Any] | None) -> dict[str, Any]:
+        """pending: an organise run will ask about this source. done: it was asked, and it is still under 未歸屬.
+        `new_region` is the reason when the answer was a region that waits for the weekly review."""
+        reorg, grant = self.core.library_reorg, self.grant()
+        state = reason = None
+        if source_id not in self.library.region_index().primary:
+            if source_id in reorg.asked():
+                state = DONE
+                reason = "new_region" if any(p["source_id"] == source_id for p in reorg.pending()) else None
+            elif grant is not None and not grant.get("revoked_at") and self._source_check()(source_id) is None:
+                came = self._came(grant)
+                state = PENDING if came is None or source_id in came else None
+        return {"state": state, "reason": reason, "until": None, **((problem or {}) if state == PENDING else {})}
 
     def reserve(
         self,
@@ -722,6 +741,9 @@ class AutoGrowth:
         """Work on the first item. False when there is nothing to do now."""
         if not self.file.exists() or not self._take_queue():
             return False
+        if self._place_due:
+            self.core.library_reorg.place_unplaced()
+            self._place_due = False
         grant = self.grant()
         # An item whose collection file cannot be read waits here, so it starts by itself once the file is readable.
         unread = self.library.unread(self.library.workspace_id)
@@ -784,14 +806,18 @@ class AutoGrowth:
             for row in self.core.library_reorg.catalogue(unasked=True)
             if row["id"] not in busy and check(row["id"]) is None
         ]
+        came = self._came(grant)
+        return rows if came is None else [row for row in rows if row["id"] in came]
+
+    def _came(self, grant: dict[str, Any]) -> set[str] | None:
+        """The sources that came under this grant; None: every source."""
         if grant["include"] == ALL:
-            return rows
+            return None
         queue, given = self.queue(), str((grant.get("authorization") or {}).get("at") or grant.get("at") or "")
         mine = queue.sent_under.get(grant["id"], set())
         after = {key for key, at in queue.queued_at.items() if given and at >= given}
         ours = [queue.items[key] for key in queue.items if key in mine | after]
-        came = {item["source_id"] for item in ours if item["step"] != ORGANIZE}
-        return [row for row in rows if row["id"] in came]
+        return {item["source_id"] for item in ours if item["step"] != ORGANIZE}
 
     def _organize(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
         """One organise run under the standing grant, then Sai places what fits an existing region.
@@ -812,8 +838,13 @@ class AutoGrowth:
         from sai.models.provider_chain import walk_json
 
         rows = self._organize_rows(guard.grant)
-        titles = [row["title"] for row in rows]
         by_id = {row["id"]: row for row in rows}
+
+        def build(asked: list[dict[str, Any]]) -> Any:
+            if not guard.answered:  # after an unusable answer the batch still names each source that was sent
+                guard.batch = [row["id"] for row in asked]
+            return reorg.build_request(asked, reorg.run_titles(list(by_id)))
+
         provider = guard.grant["provider"]
         models = route(self.core.router, prefer_mock=self.core.prefer_mock)[1][REFINE] or guard.grant["chains"][REFINE]
         for planned in reorg.batches(list(by_id)):
@@ -825,11 +856,11 @@ class AutoGrowth:
                 continue
             batch = [by_id[sid] for sid in ids]
             guard.answered = False
-            guard.batch = ids
+            asking = RowsInUse(guard, self.library, batch, build)
             try:
                 response, _attempts, _stop, parsed = walk_json(
-                    guard,
-                    reorg.build_request(batch, titles),
+                    asking,
+                    reorg.build_request(batch),
                     provider=provider,
                     models=list(models),
                     task_type=REORG,
@@ -837,6 +868,10 @@ class AutoGrowth:
                 )
             except Stopped:
                 return PENDING, guard.stopped
+            except TakenAway:
+                if guard.answered:
+                    reorg.mark_asked(guard.batch)
+                continue
             except Exception:
                 if guard.lost:
                     return UNCERTAIN, guard.lost
@@ -848,15 +883,15 @@ class AutoGrowth:
             if parsed is not None:
                 written = reorg._write(
                     parsed,
-                    batch,
+                    asking.rows,
                     model=getattr(response, "model", None) or "",
                     provider=provider,
                     scope=f"standing:{guard.grant['id']}",
                 )
                 got = {p["source_id"] for p in written["proposals"]}
-                reorg.mark_asked([sid for sid in ids if sid not in got])
+                reorg.mark_asked([sid for sid in guard.batch if sid not in got])
             else:
-                reorg.mark_asked(ids)
+                reorg.mark_asked(guard.batch)
         return DONE, None
 
     def _tell_grown(self, item: dict[str, Any], state: str) -> None:

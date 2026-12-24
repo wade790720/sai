@@ -1,12 +1,12 @@
 {
   "id": "ADR-089",
-  "title": "Knowledge sources activate after import; Personal sources still wait for the Owner",
+  "title": "Knowledge sources activate after import; only what the person called Personal stays out",
   "status": "accepted",
   "date": "2026-10-31",
   "spec_version": "0.21",
   "area": "knowledge",
   "context": "knowledge-intake stayed in progress because activation after a drop was still a separate click. INTAKE-COLLECTION-001 inventories, then the Owner confirms the split, then the Owner activates. The Owner's roadmap problem is that this second step should be one line: drop a folder and Knowledge is on the shelf. Personal plans, preferences and methods are still the Owner's to accept. Fable approved the SPEC change on ticket INTAKE-ONEFLOW-001 on 2026-10-31. AUDIT-004 is on main, so an interrupted inventory already reuses its staged folders.",
-  "decision": "After inventory, a file triaged as Knowledge is confirmed and activated with no second click and no new settings switch. A file triaged as Personal (GOAL, PREFERENCE, PROJECT) stays on the confirmation card, which says why, until the Owner decides. Activation does not call a model. Growth stays on ADR-064. Library organize still needs a grant.",
+  "decision": "After inventory, a file triaged as Knowledge is confirmed and activated with no second click and no new settings switch. A file Sai triaged as Personal (GOAL, PREFERENCE, PROJECT) is activated the same way (ADR-134 point 10), and one that waited since an older import is activated at the next start (ADR-138 point 2). Only bytes the person called Personal stay out. Activation does not call a model. Growth stays on ADR-064. Library organize still needs a grant.",
   "consequences": "Automatic activation uses the same path as a manual activate: the same independence key, the same shelf write, the same events. Activation stays reversible through the existing world-reset snapshot and the existing source-archive path; those paths are unchanged. 'Reversible' describes today's behaviour. The Owner decided on 2026-11-06 that a person has two actions: 收起來 (put away; it can be undone) and 刪除 (the original, what was derived from it and its index entries are really removed). The design has its own ticket and ADR. When the Owner moves a file that was already shelved to Personal on the confirmation card, that file leaves the library and the promoted bundle is parked outside the live *.yaml set (the same aside step promote uses), then the store reloads, so retrieval cannot cite it. A mistaken Knowledge file is not left on the shelf or in retrieval.",
   "acceptance_note": "Proposed 2026-10-31 for INTAKE-ONEFLOW-001. Fable approved the SPEC change on the ticket; the ADR stays proposed until the Owner accepts it.",
   "amended": [
@@ -24,6 +24,11 @@
       "on": "2026-12-19",
       "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
       "change": "The Personal-file card is removed: a file triaged as Personal activates on arrival (ADR-134 point 10)."
+    },
+    {
+      "on": "2026-12-24",
+      "by": "SAI-725 (ADR-138)",
+      "change": "The title and the decision no longer say that Personal files wait on a card: the card went with ADR-134, and files left waiting by older imports are activated at the next start. Why: two ADRs in effect said different things about the same file."
     }
   ]
 }

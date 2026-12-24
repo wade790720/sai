@@ -15,6 +15,7 @@ from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.routes._handler import Body, Handler, Qs
+from sai.runtime.routes.collections import turn_off
 from sai.runtime.routes.library_handbook import _library_handbook_route
 from sai.runtime.routes.library_jobs import _library_reorg_route
 
@@ -330,6 +331,14 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             return
         h._json(200, {"ok": True, **result})
         return
+    if method == "POST" and rest.endswith("/deactivate"):
+        source_id = rest[: -len("/deactivate")].strip("/")
+        if library.head(source_id) is None:
+            h._json(404, {"ok": False, "error": "not_found"})
+            return
+        turn_off(core, source_id)
+        h._json(200, {"ok": True, "source_id": source_id, "off": True})
+        return
     if method == "POST" and rest.endswith("/region"):
         source_id = rest[: -len("/region")].strip("/")
         if not source_id or "/" in source_id or "\\" in source_id:
@@ -414,6 +423,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             "standing_off": 409,
             "standing_stopped": 409,
             "standing_uncovered": 409,
+            "taken_away": 409,
             "no_model": 400,
             "no_text": 400,
             "not_found": 404,

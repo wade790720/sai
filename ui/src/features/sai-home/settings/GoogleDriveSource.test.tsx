@@ -64,7 +64,7 @@ describe('GoogleDriveSource: an import is active on arrival', () => {
     expect(document.body.textContent).toContain('Sai 不再提煉它，回答也不會用它。')
   })
 
-  it.each([['deleted', '已在檔案庫刪除'], ['held', '文字讀不清楚，沒有啟用'], ['staged', '未啟用，再挑一次就會啟用']])(
+  it.each([['deleted', '已在檔案庫刪除'], ['staged', '還沒啟用，下次開啟 Sai 時會啟用']])(
     'a %s file says so and offers no button', async (state, label) => {
       await mount(state)
       await vi.waitFor(() => expect(row().textContent).toContain(label))

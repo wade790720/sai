@@ -27,8 +27,8 @@
     "search": "搜尋標題與全文",
     "failed": "檔案庫載入失敗。",
     "retry": "再試一次",
-    "active": "已啟用",
     "staged": "尚未啟用",
+    "off": "已停用",
     "summary": "摘要",
     "openOriginal": "開啟原件",
     "originalFailed": "原檔沒有下載成功。請再試一次。",
@@ -288,9 +288,13 @@
         "leftOutLines_one": "{{count}} 行頁首、頁尾、頁碼或選單文字",
         "leftOutLines_other": "{{count}} 行頁首、頁尾、頁碼或選單文字"
       },
-      "activate": "啟用",
-      "stagedNote": "這份已經暫存，但我還不會在回答裡用它。啟用之後才會用。",
+      "stagedNote": "這份匯入後沒有啟用成功，所以 Sai 還不會在回答裡用它。",
       "activateThis": "啟用這份",
+      "offNote": "你停用了這份。Sai 不會在回答裡用它，也不會整理它。",
+      "turnOn": "重新啟用",
+      "turnOff": "停用",
+      "turnOffFailed": "沒有停用成功，請再試一次。",
+      "garbled": "這份的文字看起來有亂碼，回答和提煉可能不準。換一份文字清楚的檔案再匯入會比較好。",
       "grown": "從這份長出的",
       "citedBy_one": "引用過它的回答 · {{count}} 則",
       "citedBy_other": "引用過它的回答 · {{count}} 則",
@@ -352,7 +356,6 @@
       "refineRunning": "正在提煉。"
     },
     "crumb": {
-      "intake": "新進來源",
       "reorg": "整理提議",
       "source": "來源",
       "refined": "提煉稿",
@@ -388,13 +391,10 @@
       "conflictUnconfirmed": "模型說這兩份來源矛盾，但至少一方的引文沒有通過檢查。我不替你選邊。"
     },
     "need": {
-      "staged_one": "{{count}} 份新來源，等你決定要不要啟用",
-      "staged_other": "{{count}} 份新來源，等你決定要不要啟用",
       "conflicts_one": "「{{name}}」的精華裡有 {{count}} 個矛盾",
       "conflicts_other": "「{{name}}」的精華裡有 {{count}} 個矛盾",
       "stale": "「{{name}}」的精華過時了",
       "act": {
-        "staged": "去啟用",
         "conflicts": "看矛盾",
         "stale": "去重新萃取"
       }
@@ -434,25 +434,6 @@
       "allSources_one": "全部 {{count}} 份 →",
       "allSources_other": "全部 {{count}} 份 →",
       "unplacedNote": "這些來源還沒有區域，依來源資料夾分組。可以在來源頁移到區域。"
-    },
-    "intake": {
-      "title_one": "{{count}} 份新來源，等你看一眼",
-      "title_other": "{{count}} 份新來源，等你看一眼",
-      "allSet": "都放好了。",
-      "sub": "這些來源已經讀過、暫存在檔案庫，還沒啟用。啟用之前，我不會在回答裡用它們。",
-      "subNone": "目前沒有尚未啟用的來源。",
-      "statStaged": "尚未啟用",
-      "statHere": "可以在這裡啟用",
-      "statUnit_one": "份",
-      "statUnit_other": "份",
-      "localOnly": "只在這台電腦上讀",
-      "failedSome_one": "有 {{count}} 份沒有啟用成功。",
-      "failedSome_other": "有 {{count}} 份沒有啟用成功。",
-      "ask_one": "Sai 想問你 · {{count}} 份來源",
-      "ask_other": "Sai 想問你 · {{count}} 份來源",
-      "done": "啟用了。「讓 Sai 自動整理新資料」開啟時，Sai 會自己整理這些來源。",
-      "askLead": "啟用不會把內容送出這台電腦。「讓 Sai 自動整理新資料」開啟時，才會依你在設定裡的同意送給模型。",
-      "activate": "全部啟用"
     },
     "rp": {
       "title": "Sai 的整理提議",
@@ -689,8 +670,7 @@
       "held": "沒有匯入的檔案：{{files}}。另一個程式正在使用 Sai 的匯入紀錄檔 {{record}}。關掉那個程式，再匯入這些檔案。其他檔案的結果在下面，不用重新匯入。",
       "batchFailed": "匯入沒有完成（{{code}}）。請再匯入一次。",
       "busy": "上一批還在匯入。等它完成，再把檔案拖進來。",
-      "inactive": "檔案已經存好，但有些還沒啟用。再試一次，或到匯入畫面啟用。",
-      "toIntake": "到匯入畫面",
+      "inactive": "檔案已經存好，但有些沒有啟用成功。",
       "dropUnreadable": "讀不到拖進來的檔案。請改按「匯入檔案」選擇檔案。",
       "open": "打開",
       "images": {
@@ -729,7 +709,7 @@
   },
   "autoGrowth": {
     "title": "讓 Sai 自動整理新資料",
-    "lead": "開啟後，Sai 會把你啟用的來源全文送給這一行寫的服務，從中找出概念，也做成提煉稿。不對的概念可以按「不對」拿掉。關閉後不再送出。",
+    "lead": "開啟後，Sai 會把你加入檔案庫的來源全文送給這一行寫的服務，從中找出概念，也做成提煉稿。不對的概念可以按「不對」拿掉。關閉後不再送出。",
     "route": "{{provider}}（{{host}}）· 每 30 天上限 {{cap}} token",
     "unread": "讀不到這個設定。",
     "askTitle": "開啟自動整理",
@@ -740,9 +720,9 @@
     "uncertainRegion": "這個區域的精華送出結果不確定：{{name}}",
     "toRegion": "到區域頁再萃取一次",
     "terms": "有效 {{days}} 天，隨時可以關閉。每次送出前都會再檢查一次。",
-    "newOnly": "只處理之後啟用的來源",
-    "waiting_one": "繼續排隊中的 {{count}} 份來源，也處理之後啟用的（最多 {{calls}} 次呼叫，估計最多 {{tokens}} token）",
-    "waiting_other": "繼續排隊中的 {{count}} 份來源，也處理之後啟用的（最多 {{calls}} 次呼叫，估計最多 {{tokens}} token）",
+    "newOnly": "只處理之後加入的來源",
+    "waiting_one": "繼續排隊中的 {{count}} 份來源，也處理之後加入的（最多 {{calls}} 次呼叫，估計最多 {{tokens}} token）",
+    "waiting_other": "繼續排隊中的 {{count}} 份來源，也處理之後加入的（最多 {{calls}} 次呼叫，估計最多 {{tokens}} token）",
     "backfill_one": "也處理現有的 {{count}} 份來源（最多 {{calls}} 次呼叫，估計最多 {{tokens}} token）",
     "backfill_other": "也處理現有的 {{count}} 份來源（最多 {{calls}} 次呼叫，估計最多 {{tokens}} token）",
     "limit": "token 上限",
@@ -755,23 +735,21 @@
     "counts": "排隊中 {{pending}} · 完成 {{done}} · 略過 {{skipped}} · 沒有完成 {{stuck}}",
     "changed": "預覽之後內容變了，所以沒有開啟。請看過新的內容再按一次。",
     "failed": "這個設定沒有改成功。請再試一次。",
-    "step": {
-      "growth": "成長：",
-      "refine": "提煉："
-    },
-    "state": {
-      "pending": "排隊中。",
-      "done": "完成。",
-      "skipped": "略過。",
-      "uncertain": "不確定有沒有完成。",
-      "failed": "沒有完成。",
-      "none": "沒有排入。"
+    "page": {
+      "working": "整理中。",
+      "waiting": "還沒整理好。",
+      "done": "整理好了。",
+      "stuck": "整理沒有完成。",
+      "not": "沒有整理。",
+      "unplaced": "Sai 分不出這份屬於哪個區域，所以放在「未歸屬」。",
+      "newRegion": "Sai 建議為它開一個新區域，會放在週回顧。現在先放在「未歸屬」。",
+      "toSettings": "到設定"
     },
     "retry": "再試一次",
     "retryFailed": "沒有排入成功。請再試一次。",
     "until": "{{time}} 再試。",
     "reason": {
-      "off": "「讓 Sai 自動整理新資料」沒有開啟。可以在設定裡開啟。",
+      "off": "「讓 Sai 自動整理新資料」沒有開啟，所以內容沒有送出。可以在設定裡開啟。",
       "grant_expired": "同意已到期。",
       "token_budget": "這 30 天的 token 上限用完了。",
       "cost_budget": "金額上限用完了。",
@@ -794,7 +772,7 @@
       "TIMEOUT": "模型服務沒有在時間內回應。",
       "NETWORK": "連不到模型服務。",
       "already_running": "這份來源正在提煉。",
-      "before_switch": "開啟時選了只處理之後啟用的來源。",
+      "before_switch": "開啟時選了只處理之後加入的來源。",
       "source_deleted": "來源已刪除。",
       "source_replaced": "有較新的版本。",
       "source_not_active": "來源還沒啟用。",

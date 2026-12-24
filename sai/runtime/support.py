@@ -699,10 +699,12 @@ def model_check(
     models: list[str],
     purpose: str,
     metadata: dict[str, Any] | None = None,
+    before: Callable[[str | None], str | None] | None = None,
 ) -> tuple[dict[str, str], dict[str, Any]]:
     """One call with all of `claims` that a model may label, on `provider`, walking `models` (ADR-087). The caller splits
     a long list and never makes more calls than the person agreed to. Returns ({id: label}, call record without text).
-    An answer without one usable label is a failed call: the record's error is EMPTY_ANSWER or not_json."""
+    An answer without one usable label is a failed call: the record's error is EMPTY_ANSWER or not_json.
+    `before` is walk's; the reason it gives is the record's error."""
     from sai.models.provider_chain import NOT_JSON, used_up, walk
     from sai.models.schema import Capability, ModelRequest
 
@@ -713,12 +715,16 @@ def model_check(
                            temperature=0, max_tokens=MODEL_OUTPUT_TOKENS,
                            metadata={"purpose": purpose, **(metadata or {})})
     try:
-        response, attempts, _stop = walk(router, request, provider=provider, models=models, task_type=purpose)
+        response, attempts, stop = walk(
+            router, request, provider=provider, models=models, task_type=purpose, before=before
+        )
     except Exception as exc:
         return {}, {"phase": "support", "sent": True, "asked": len(asked), "error": type(exc).__name__}
     record: dict[str, Any] = {"phase": "support", "sent": True, "asked": len(asked), "attempts": attempts,
                               "answered_model": getattr(response, "model", None),
                               "usage": getattr(response, "usage", None)}
+    if stop:
+        return {}, {**record, "error": stop}
     if getattr(response, "status", "ok") != "ok" or getattr(response, "error", None) \
             or getattr(response, "provider", provider) != provider:
         record["error"] = "model_chain_used_up" if used_up(response, attempts) else \

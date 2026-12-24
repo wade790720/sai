@@ -5,13 +5,13 @@ import type { ReplicaAdapter, ReplicaHandle } from './engine'
 import { startReplica } from './engine'
 import { MARKUP } from './markup'
 
-const adapter = (domains: ReplicaAdapter['domains'], unknowns: ReplicaAdapter['unknowns'] = [], staged = () => 0): ReplicaAdapter => ({
+const adapter = (domains: ReplicaAdapter['domains'], unknowns: ReplicaAdapter['unknowns'] = []): ReplicaAdapter => ({
   dev: true, text: zhText, dateline: '', greeting: '', todayHTML: '', letter: () => ({ props: '', html: '' }),
   domains, links: [], unknowns, districts: null,
   concept: () => undefined, openChat: () => undefined, newChat: () => undefined, send: () => undefined, search: () => undefined,
   startTour: () => undefined, onView: () => undefined, onTheme: () => undefined,
   weekly: { load: () => Promise.reject(new Error('not used')), write: () => Promise.reject(new Error('not used')) },
-  library: { mount: () => undefined, crumbs: () => [], staged, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
+  library: { mount: () => undefined, crumbs: () => [], proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
   timeline: { resolve: () => [] },
   together: null,
@@ -72,13 +72,13 @@ afterEach(() => {
   root?.remove()
 })
 
-async function start(n: number, unknowns: ReplicaAdapter['unknowns'] = [], staged?: () => number) {
+async function start(n: number, unknowns: ReplicaAdapter['unknowns'] = []) {
   root = document.createElement('div')
   root.innerHTML = MARKUP
   Object.defineProperty(root.querySelector('#map')!, 'clientWidth', { configurable: true, get: () => (visible ? width : 0) })
   Object.defineProperty(root.querySelector('#map')!, 'clientHeight', { configurable: true, get: () => height })
   document.body.append(root)
-  handle = startReplica(root, adapter(domains(n), unknowns, staged))
+  handle = startReplica(root, adapter(domains(n), unknowns))
   await new Promise((r) => setTimeout(r, 30))
 }
 
@@ -291,32 +291,6 @@ describe('星圖區域名稱', () => {
       })
     })
     expect(under.map((t) => t.textContent)).toEqual([])
-  })
-
-  it.each(['is there from the start', 'arrives later'])('shows no name or caption on 新進來源 when it %s', async (when) => {
-    width = 500
-    height = 583
-    const later = when === 'arrives later'
-    let staged = later ? 0 : 12
-    await start(25, ask(3), () => staged)
-    if (later) {
-      expect(root.querySelector('#map .intake')).toBeNull()
-      staged = 12
-      handle!.redrawTimeline()
-    }
-    const { k } = camera()
-    const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(root.querySelector('#map .intake')!.getAttribute('transform')!)!.map(Number)
-    const hit = root.querySelector('#map .intake .ihit')!
-    const [dx, dy, w, h] = ['x', 'y', 'width', 'height'].map((name) => +hit.getAttribute(name)!)
-    const mark = new DOMRect(x * k + dx, y * k + dy, w, h)
-    const names = regions().filter((a) => a.shown)
-    const captions = Array.from(root.querySelectorAll<SVGGraphicsElement>('#map .orbl, #map .cap')).filter((t) => !t.classList.contains('lhide')).map((t) => {
-      const b = t.getBBox()
-      return { name: t.textContent, l: b.left * k, t: b.top * k, r: b.right * k, b: b.bottom * k }
-    })
-    expect(names.length).toBeGreaterThan(0)
-    expect(captions.length).toBeGreaterThan(0)
-    expect([...names, ...captions].filter((a) => hits(mark, a)).map((a) => a.name)).toEqual([])
   })
 
   it.each([[25, 1], [25, 3], [60, 3]])('keeps every unknown whole inside a 420px map with %i regions and %i unknowns', async (n, u) => {

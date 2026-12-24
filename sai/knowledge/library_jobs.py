@@ -58,6 +58,7 @@ from sai.knowledge.library_reorg import (
     consented_models,
     parse,
 )
+from sai.knowledge.taken_away import RowsInUse, TakenAway
 from sai.models.provider_chain import (
     CHAIN_USED_UP,
     NOT_JSON,
@@ -739,9 +740,15 @@ class LibraryJobs:
         clock = time.perf_counter()
         try:
             response, attempts, stop = walk(
-                self.reorg.router, request, provider=grant["provider"], models=grant_models(grant),
+                RowsInUse(self.reorg.router, self.library, rows, self.reorg.naming_request),
+                request,
+                provider=grant["provider"],
+                models=grant_models(grant),
                 task_type=NAMING_PURPOSE,
-                before=lambda _model: self.grant_problem(self.get_grant(job["grant_id"]), paid=True))
+                before=lambda _model: self.grant_problem(self.get_grant(job["grant_id"]), paid=True),
+            )
+        except TakenAway:
+            return end(reason="not_needed")
         except Exception as exc:
             return end(reason=f"request_outcome_unknown: {type(exc).__name__}")
         seen = {"seconds": round(time.perf_counter() - clock, 1), "attempts": attempts,
@@ -787,8 +794,12 @@ class LibraryJobs:
             if naming.get("names") and self.reorg.names_changed(naming["known"], naming["names"]):
                 naming = {**naming, "status": BATCH_FAILED, "reason": "names_changed", "names": None}
                 job = self._save(job, naming=naming)
-            request = self.reorg.build_request(rows, self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]]),
-                                               naming.get("names"))
+            run, names = [s["id"] for s in job["inputs"]["sources"]], naming.get("names")
+
+            def build(asked: list[dict[str, Any]]) -> Any:
+                return self.reorg.build_request(asked, self.reorg.run_titles(run), names)
+
+            request = build(rows)
             tokens = estimate_tokens(request)
             problem = self._budget_problem(grant, tokens)
             if problem:
@@ -821,16 +832,37 @@ class LibraryJobs:
         # is never resent (JOB-RETRY-TIMEOUT-001).
         models = order_models_for_library_walk(router, provider, models) or models
         clock = time.perf_counter()
+        asking = RowsInUse(router, self.library, rows, build)
         try:
             response, attempts, stop, parsed = walk_json(
-                router, request, provider=provider, models=models, task_type=PURPOSE,
-                parse_fn=parse, before=before, charge=charge,
+                asking,
+                request,
+                provider=provider,
+                models=models,
+                task_type=PURPOSE,
+                parse_fn=parse,
+                before=before,
+                charge=charge,
             )
+        except TakenAway:
+            skipped = [*skipped, *(r["id"] for r in rows)]
+            return self._batch(
+                job, i, status=BATCH_DONE, skipped=skipped, proposals=0, missing=[], calls=calls[0]
+            ), None
         except Exception as exc:
             job = self._save(job, batches=self._ambiguous(job, i))
-            return job, self._save(job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent")
-        seen = {"calls": calls[0], "seconds": round(time.perf_counter() - clock, 1), "attempts": attempts,
-                "model": getattr(response, "model", None)}
+            return job, self._save(
+                job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent"
+            )
+        skipped = [*skipped, *(r["id"] for r in rows if r not in asking.rows)]
+        rows = asking.rows
+        seen = {
+            "calls": calls[0],
+            "seconds": round(time.perf_counter() - clock, 1),
+            "attempts": attempts,
+            "model": getattr(response, "model", None),
+            "skipped": skipped,
+        }
         if stop == NOT_JSON:
             return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON, **seen), None
         if stop:

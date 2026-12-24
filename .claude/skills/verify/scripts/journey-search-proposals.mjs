@@ -46,8 +46,11 @@ export const SEARCH_PROPOSALS = {
         await expect(search).toBeVisible({ timeout: 2_000 })
       }).toPass({ timeout: 30_000 })
       await read
+      const searched = page.waitForResponse((r) => r.url().includes(`/v1/knowledge/search?q=${encodeURIComponent(text)}`))
       await search.fill(text)
-      await expect(results.getByRole('option').first()).toBeVisible({ timeout: 10_000 })
+      await searched
+      // A decided name may match nothing: the empty line is a row of the list too.
+      await expect(results.locator('li').first()).toBeVisible({ timeout: 10_000 })
     }
     const pick = async (name) => {
       const option = results.getByRole('option').filter({ has: page.getByRole('button', { name: `提案 · ${name}`, exact: true }) })

@@ -58,7 +58,8 @@ def test_an_import_whose_activation_breaks_keeps_its_files_and_says_so(
     with monkeypatch.context() as patch:
         patch.setattr(routes, "_promote", broken)
         status, body = post(base, f"/v1/collections/{cid}/inventory", {})
-    assert status == 200 and body["activation_error"] == {"error": "activation_failed", "failed": []}, body
+    assert status == 200 and body["activation_error"]["error"] == "activation_failed", body
+    assert body["activation_error"]["failed"] == [{"path": "定價.txt", "error": "disk full"}]
     item = by_path(body["collection"])["定價.txt"]
     assert item["status"] == "STAGED" and not item.get("activated")
 
@@ -147,8 +148,7 @@ def test_a_busy_record_that_no_read_got_through_since_the_upgrade_stops_every_wo
     assert refused.value.code == "collection_busy"
 
 
-def test_only_a_file_held_before_adr_134_or_a_garbled_one_waits_for_a_decision(server: Any) -> None:
-    """The Library's `active` is what the screen counts as 「N 份新來源，等你決定要不要啟用」."""
+def test_only_a_collection_that_is_not_a_library_import_waits_for_its_release(server: Any) -> None:
     core, base = server
     arrived = _uploaded(base, {"定價.txt": NOTE, "我的計畫.txt": GOAL, "亂碼.txt": ("�" * 400 + "\n").encode()})
     assert post(base, f"/v1/collections/{arrived}/inventory", {})[0] == 200
@@ -156,4 +156,4 @@ def test_only_a_file_held_before_adr_134_or_a_garbled_one_waits_for_a_decision(s
     assert put(base, older, "其他.txt", OTHER)[0] == 201
     assert post(base, f"/v1/collections/{older}/inventory", {})[0] == 200
     waits = {row["title"] for row in core.library.list_sources() if not row["active"]}
-    assert waits == {"亂碼", "其他"}
+    assert waits == {"其他"}

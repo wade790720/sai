@@ -1,7 +1,7 @@
 import { fetchJson } from './http'
 
-/** active; off: the person turned it off; deleted: deleted in the Library; held: garbled text; staged: imported before files were active on arrival. */
-export type DriveState = 'active' | 'off' | 'deleted' | 'held' | 'staged'
+/** active; off: the person turned it off; deleted: deleted in the Library; staged: the import stopped before it was in use; the next start finishes it. */
+export type DriveState = 'active' | 'off' | 'deleted' | 'staged'
 export type DriveImport = { external_id: string; title: string; mime_type: string; run_id: string; staged_at: string | null; state: DriveState; active: boolean }
 export type DriveStatus = { configured: boolean; picker_configured: boolean; connected: boolean; imports: DriveImport[] }
 export type DrivePickerSession = { oauth_token: string; developer_key: string; app_id: string }
@@ -35,7 +35,7 @@ export async function runtimeDriveDisconnect(): Promise<{ revoked: boolean }> {
   return fetchJson<{ revoked: boolean }>('/v1/connectors/gdrive/connection', { method: 'DELETE' })
 }
 
-/** The person's Activate: a staged run becomes Workspace Knowledge (MVP-003 route). */
+/** Puts one source in use: one the person turned off, or one that was not taken into use when it arrived. */
 export async function runtimeActivateStaged(runId: string): Promise<void> {
   await fetchJson(`/v1/knowledge/${encodeURIComponent(runId)}/activate`, { method: 'POST', body: '{}' })
 }

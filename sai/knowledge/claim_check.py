@@ -4,7 +4,8 @@
 never calls a model. `run` checks the consent against a fresh preview (ADR-085 point 2: purpose, the exact
 evidence set, one provider and its model chain), then sends what ClaimStore.to_check selects in batches of
 BATCH, one support.model_check call per batch, and writes each label with ClaimStore.set_support. Each batch is
-read again right before its call (`_still_asked`), so a source deleted, withdrawn or made Personal meanwhile is left out.
+read again right before its call and before the next model of the chain (`_still_asked`), so a source the person took
+away meanwhile (taken_away.py) is left out.
 
 A call that brought no label failed. Its rows stay unchecked and are not sent again in this run. After an empty or
 unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest;
@@ -46,6 +47,7 @@ RESULT_VERSION = 1
 SUPPORTS, NOT_SUPPORTED, OPPOSITE, UNCLEAR, NO_ANSWER = "supports", "not_supported", "opposite", "unclear", "no_answer"
 SAME, DIFFERENT = "same", "different"
 RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
+CHANGED = "changed"
 NO_LABEL = (ProviderErrorCode.EMPTY_ANSWER.value, NOT_JSON)
 
 
@@ -67,6 +69,13 @@ def _still_asked(store: ClaimStore, region_id: str, kind: str, rows: list[dict[s
     """The rows a model may still be asked about now: read again, so what left the Library since is gone."""
     now = {r["id"]: r for r in _to_ask(store, region_id, kind)}
     return [now[r["id"]] for r in rows if r["id"] in now]
+
+
+def _unless_changed(
+    store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]]
+) -> Callable[[str | None], str | None]:
+    """Stops the walk before a model when one of these rows may not be asked any more."""
+    return lambda _model: None if len(_still_asked(store, region_id, kind, rows)) == len(rows) else CHANGED
 
 
 def _items(rows: list[dict[str, Any]]) -> int:
@@ -176,8 +185,19 @@ def _execute(
             continue
         if progress:
             progress(calls)
-        labels, record = support.model_check(router, batch, provider=provider, models=shown["models"],
-                                             purpose=PURPOSE, metadata=metadata)
+        while True:
+            labels, record = support.model_check(
+                router,
+                batch,
+                provider=provider,
+                models=shown["models"],
+                purpose=PURPOSE,
+                metadata=metadata,
+                before=_unless_changed(store, region_id, kind, batch),
+            )
+            if record.get("error") != CHANGED:
+                break
+            batch = _still_asked(store, region_id, kind, batch)
         calls += 1
         if record.get("error") in NO_LABEL:
             unread = record["error"]

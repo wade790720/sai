@@ -157,7 +157,8 @@ def _target(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     else:
         raw = body["source_ids"].split(",") if isinstance(body["source_ids"], str) else body["source_ids"]
         asked = list(dict.fromkeys(str(sid or "").strip() for sid in raw if str(sid or "").strip()))
-        missing = [sid for sid in asked if library.head(sid) is None]
+        out = library.taken_away(asked)
+        missing = [sid for sid in asked if sid in out or library.head(sid) is None]
         if missing and not any(h["key"] == key for h in store.handbooks(library).values()):
             return _error("source_not_found", source_ids=missing, **named)
         # A handbook made before one of its sources was deleted can be made again from the others, under the same key.
@@ -404,7 +405,8 @@ class _Run:
         self.job = store.append(self.library, store.JOBS, {**self.job, **changes, "at": store.now()})
 
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> Any:
-        if any(self.library.head(sid) is None for sid in self.job["source_ids"]):
+        ids = self.job["source_ids"]
+        if self.library.taken_away(ids) or any(self.library.head(sid) is None for sid in ids):
             self.why = "source_deleted"
             raise Stopped(self.why)
         self.save(sent=self.job["step"])

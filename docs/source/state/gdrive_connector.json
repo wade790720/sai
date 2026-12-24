@@ -5,5 +5,5 @@
   "ui": "Settings > Google Drive (ui/src/features/sai-home/settings/GoogleDriveSource.tsx)",
   "tests": "tests/test_gdrive_connector.py",
   "owner_real_run": "2026-10-24: own GCP project, consent screen in Testing with the Owner as test user (403 access_denied before that), drive.file granted, one PDF picked -> staged -> activated as Knowledge. Refresh token expires after 7 days while Testing.",
-  "activation": "SAI-678 (2026-12-19, ADR-134 point 10): an import is active on arrival through the local-import promote path, garbled text held. Settings shows each file's state (已啟用, 已停用, 已在檔案庫刪除, 文字讀不清楚, 未啟用) and 停用 for an active one (POST /v1/connectors/gdrive/deactivate), which takes only what Drive brought in out of the Library, retrieval and the refine queue. A re-pick restores exactly that; a Library delete stays. No Activate button."
+  "activation": "SAI-678 (2026-12-19, ADR-134 point 10): an import is active on arrival through the local-import promote path, garbled text too since SAI-725 (ADR-138). Settings shows each file's state (已啟用, 已停用, 已在檔案庫刪除, 還沒啟用) and 停用 for an active one (POST /v1/connectors/gdrive/deactivate), which takes only what Drive brought in out of the Library, retrieval and the refine queue. A re-pick restores exactly that; a Library delete stays. No Activate button."
 }

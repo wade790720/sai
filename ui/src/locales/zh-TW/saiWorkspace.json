@@ -3,9 +3,6 @@
     "noConcepts": "（還沒有概念）",
     "bridgeMore_one": "{{name}} 等 {{count}} 個",
     "bridgeMore_other": "{{name}} 等 {{count}} 個",
-    "intake": "新進來源",
-    "intakeCount_one": "{{count}} 份新來源",
-    "intakeCount_other": "{{count}} 份新來源",
     "knowledge": "知識",
     "orbitNear": "近 · 關係深",
     "orbitMid": "中 · 有往來",
@@ -94,10 +91,6 @@
       "lib": {
         "title": "檔案庫",
         "desc": "原件、區域、搜尋與需要你的事；來源頁列出引用過它的回答"
-      },
-      "intake": {
-        "title": "新進來源",
-        "desc": "尚未啟用的來源與啟用同意"
       },
       "reorg": {
         "title": "整理提議",

@@ -1,6 +1,6 @@
 """Garbled-text check for one source (INGEST-CLEAN-001). Deterministic, no model.
 
-A low-quality source is flagged, never repaired or dropped: the Owner decides.
+A low-quality source is flagged on its page, never repaired, dropped or held back (ADR-138).
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-QUALITY_VERSION = "quality.v3"
+QUALITY_VERSION = "quality.v4"
 
 # UTF-8 bytes read as Big5/CP950 turn common words into these rare characters
 # (measured: 我們 / 現金流 / 學習 ... decoded wrongly). Common characters that also
@@ -22,6 +22,8 @@ _CONTROL = re.compile(r"[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")
 _SPACED_CJK = re.compile(r"(?:[一-鿿] ){3,}[一-鿿]")
 # S&P, U.S., it's, A/B and Q1 are one word each. A broken PDF puts spaces between letters, so its letters stay single.
 _WORD = re.compile(r"[A-Za-z0-9]+(?:(?: ?& ?|['’./-])[A-Za-z0-9]+)*")
+# (a), （b）, c) and d. name the points of a list. They are not letters of a broken word.
+_POINT = re.compile(r"[(（][A-Za-z][)）]|(?<![A-Za-z0-9])[A-Za-z](?:[)）]|[.．、](?![A-Za-z0-9]))")
 
 LIMITS = {
     "replacement_ratio": 0.005,
@@ -42,7 +44,7 @@ def text_quality(text: str) -> dict[str, Any]:
     body = re.sub(r"\s", "", text)
     n = len(body) or 1
     cjk = len(_CJK.findall(text))
-    words = [w for w in _WORD.findall(text) if re.search("[A-Za-z]", w)]
+    words = [w for w in _WORD.findall(_POINT.sub(" ", text)) if re.search("[A-Za-z]", w)]
     big5 = sum(1 for ch in text if ch in _BIG5_MOJIBAKE)
     spaced = sum(len(_CJK.findall(m.group(0))) for m in _SPACED_CJK.finditer(text))
     metrics = {

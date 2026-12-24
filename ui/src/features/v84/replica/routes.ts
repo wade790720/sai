@@ -24,7 +24,7 @@ export interface RouteWorld {
   focus(): { d: string | null; t: string | null; selected: string | null }
 }
 
-export const LIBDOCS: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
+export const LIBDOCS: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'reorg', 'refined'])
 
 /** Splits `kind:id` at the first colon; an id may hold colons. */
 export const part = (route: string): [string, string] => {
@@ -57,7 +57,7 @@ interface RouteDef {
 
 /** The address of each page that takes no id. */
 const DOC_URL: Record<string, string> = {
-  letter: '#/today', chats: '#/conversations', review: '#/review', lib: '#/library', intake: '#/library/intake', reorg: '#/library/reorg', self: '#/self', settings: '#/settings',
+  letter: '#/today', chats: '#/conversations', review: '#/review', lib: '#/library', reorg: '#/library/reorg', self: '#/self', settings: '#/settings',
 }
 const PAGE_AT = new Map(Object.entries(DOC_URL).map(([doc, url]) => [url.slice(1), doc]))
 
@@ -94,7 +94,7 @@ const ROUTES: Record<string, RouteDef> = {
   },
   doc: {
     url: (id) => (Object.hasOwn(DOC_URL, id) ? DOC_URL[id] : '#/today'),
-    parent: (id) => (id === 'intake' || id === 'reorg' ? 'doc:lib' : null),
+    parent: (id) => (id === 'reorg' ? 'doc:lib' : null),
     label: (id, w) => (id === 'lib' ? w.text('docName.lib') : LIBDOCS.has(id) ? libraryLabel(w, id, id) : w.text('docName.' + id, { defaultValue: w.text('docName.today') })),
   },
   shelf: {
@@ -177,6 +177,8 @@ export function createRoutes(w: RouteWorld): Routes {
     if (s.kind === 'city') return { ...s, d: w.focus().d, selected: (s.selected && w.mapId[s.selected]) || null }
     if (s.kind === 'district') return w.mapId[s.d] ? { ...s, d: w.mapId[s.d] } : null
     if (s.kind === 'topic') { const t = [s.t, String(s.t).split('~')[0]].find((k) => w.topics[k]); return t ? { ...s, t } : null }
+    // A tab may still list a page that an update of Sai removed.
+    if (!LIBDOCS.has(s.doc) && !Object.hasOwn(DOC_URL, s.doc)) return null
     return LIBDOCS.has(s.doc) && w.library.gone?.({ view: s.doc, shelf: s.lt, source: s.ls, domain: null, refined: s.lr } as LibraryRoute) ? null : s
   }
 

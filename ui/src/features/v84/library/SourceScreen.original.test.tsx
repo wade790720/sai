@@ -204,3 +204,16 @@ it('text read from an image shows as before and asks for no second copy', async 
   expect(host.querySelector('[data-testid="v85-source-ocr"]')?.textContent).toContain('總額')
   expect(state.calls.some((c) => c.endsWith('/text'))).toBe(false)
 })
+
+it('a turned-off source offers 重新啟用 as its main button, and no action that would send it', async () => {
+  const buttons = () => [...host.querySelectorAll('[data-testid="v85-ask"], [data-testid="v85-refine-open"], .d-btn-primary')].map((b) => b.textContent)
+  await draw({ format: 'text', text: '清點' }, { id: 'source.ingest.a', off: true, active: false })
+  expect(buttons()).toEqual(['重新啟用'])
+  expect(host.querySelector('[data-testid="v85-source-more"]')).toBeTruthy()
+})
+
+it('a source in use keeps 問這份 as its main button', async () => {
+  await draw({ format: 'text', text: '清點' })
+  expect(host.querySelector('.d-btn-primary')?.getAttribute('data-testid')).toBe('v85-ask')
+  expect(host.querySelector('[data-testid="v85-refine-open"]')).toBeTruthy()
+})

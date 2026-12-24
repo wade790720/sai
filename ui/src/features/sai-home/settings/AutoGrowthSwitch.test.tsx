@@ -112,7 +112,7 @@ describe('讓 Sai 自動整理新資料', () => {
     expect(at('auto-growth-paused')?.textContent).toBe('自動整理已暫停')
     expect(toggle().getAttribute('aria-checked')).toBe('true')
     await click(at('auto-growth-resume'))
-    expect(at('auto-growth-ask')?.textContent).toContain('繼續排隊中的 3 份來源，也處理之後啟用的（最多 5 次呼叫，估計最多 90,000 token）')
+    expect(at('auto-growth-ask')?.textContent).toContain('繼續排隊中的 3 份來源，也處理之後加入的（最多 5 次呼叫，估計最多 90,000 token）')
     await click(at('auto-growth-send'))
     await click(at('auto-growth-resume'))
     await click(document.querySelector<HTMLInputElement>('input[data-testid="auto-growth-new"], [data-testid="auto-growth-new"] input'))

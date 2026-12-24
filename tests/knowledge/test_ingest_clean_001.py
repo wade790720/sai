@@ -221,25 +221,6 @@ def test_mojibake_is_flagged_and_clean_text_is_not() -> None:
     assert "spaced_cjk_ratio" in text_quality(" ".join("現金流是企業的血液應收帳款要每週追蹤") + "。")["flags"]
 
 
-def test_bulk_activation_holds_a_garbled_source() -> None:
-    from types import SimpleNamespace
-
-    from sai.runtime.server import _activate_collection
-
-    marked: list[list[str]] = []
-    core = SimpleNamespace(
-        workspace_id=WS,
-        knowledge=SimpleNamespace(root=None, reload=lambda: None),
-        collections=SimpleNamespace(mark_activated=lambda cid, ws, runs: marked.append(runs) or {}),
-    )
-    garbled = {"path": "a.txt", "run_id": "c-0001",
-               "text_quality": {"low_quality": True, "flags": ["big5_mojibake_ratio"]}}
-    out = _activate_collection(core, "c", [garbled])
-    assert out["activated"] == [] and marked == [[]]
-    assert out["held"] == [{"path": "a.txt", "run_id": "c-0001", "reason": "low_text_quality",
-                            "flags": ["big5_mojibake_ratio"]}]
-
-
 def test_garbled_source_is_flagged_in_the_run(tmp_path: Path) -> None:
     src = tmp_path / "garbled.txt"
     src.write_text(CLEAN.encode("utf-8").decode("cp950", errors="ignore"), encoding="utf-8")
@@ -252,7 +233,7 @@ def test_garbled_source_is_flagged_in_the_run(tmp_path: Path) -> None:
     assert any("garbled" in w for w in run.warnings)
 
 
-def test_joined_single_letters_are_one_word_and_a_broken_pdf_is_still_held():
+def test_joined_single_letters_are_one_word_and_a_broken_pdf_is_still_flagged():
     clean = "長期持有 S&P 500 與 S & P 400，比較 U.S. 市場 Q1 到 Q4，A/B 兩組都看 R&D 支出。" * 5
     assert text_quality(clean)["low_quality"] is False
     broken = "T h i s  p a g e  l o s t  i t s  w o r d s , a n d  S & P  5 0 0  t o o . " * 3

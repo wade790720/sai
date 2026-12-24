@@ -33,6 +33,9 @@ class _Library:
 
     head = page
 
+    def taken_away(self, _source_ids):
+        return set()
+
     def list_sources(self, *, region_id: str = "", q: str = ""):
         return [p for p in self.pages.values() if not region_id or p.get("region_id") == region_id]
 

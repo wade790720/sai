@@ -10,7 +10,7 @@ import { Link } from '../../../components/Link'
 import { Menu, type MenuItem } from '../../../components/Menu'
 import { Tooltip } from '../../../components/Tooltip'
 import {
-  RuntimeHttpError, runtimeActivateStaged, runtimeStanding, runtimeAutoGrowthRetry, runtimeEssenceSaved, runtimeLibraryDelete,
+  RuntimeHttpError, runtimeStanding, runtimeEssenceSaved, runtimeLibraryDeactivate, runtimeLibraryDelete,
   runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
   type LibraryDeleteImpact, type RefinePreview, type RefinedDocument, type StandingState,
 } from '../../../lib/runtimeApi'
@@ -19,10 +19,11 @@ import { type LibraryCitedBy, type LibraryPage, type RegionRef } from '../../sai
 import { EssenceProse } from './EssenceProse'
 import { OriginalBody } from './OriginalMarkdown'
 import { useOriginalText } from './originalText'
-import { inPlace, kindLabel, placeName, placeOf, regionsOf, routeId, routeSegment, sourceRoute, stagedRunId } from './model'
+import { isWorking, inPlace, kindLabel, placeName, placeOf, regionsOf, routeId, routeSegment, sourceRoute } from './model'
 import { QuotedPassage } from './QuotedPassage'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
+import { SourceStatus } from './SourceStatus'
 import { StandingPaused } from './Standing'
 import { KeepAsIs, Loading, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 import { useKeepAsIs } from './useKeepAsIs'
@@ -148,7 +149,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
   const reload = useCallback(() => { setRevision((n) => n + 1); refresh() }, [refresh])
   const refine = useRefine(id, revision, reload, refresh, Boolean(page?.active))
   const original = useOriginalText(id, page !== null && page.id === id && !page.ocr)
-  const waiting = page?.auto_growth ? [page.auto_growth.growth, page.auto_growth.refine].some((s) => s.state === 'pending') : false
+  const waiting = isWorking(page)
   useEffect(() => {
     if (!waiting) return
     const timer = window.setInterval(() => setRevision((n) => n + 1), 10_000)
@@ -179,19 +180,18 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
         <span data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
           {place ? <Link data-go={`shelf:${place.key}`}>{placeName(t, place)}</Link> : placeName(t, { region: page.primary_region })}
         </span>
-        {!page.active && ` · ${t('library.staged')}`}
+        {(page.off || !page.active) && ` · ${t(page.off ? 'library.off' : 'library.staged')}`}
       </div>
       <div className="libacts" data-n="lacts">
-        <Button variant="primary" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>
+        {!page.off && <Button variant="primary" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>}
         {refined
           ? <Button data-testid="v85-open-refined" data-go={`refined:${refine.result?.id}`}>{t('library.src.openRefined')}</Button>
-          : <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
+          : !page.off && <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
         <SourceMore page={page} regions={lib.tree ? regionsOf(lib.tree) : []} refine={refine} refined={refined}
           onChanged={reload} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
       </div>
       <RefinePanel refine={refine} page={page} onKept={reload} />
-      {!page.active && <ActivateSection page={page} onActivated={reload} />}
-      {page.active && <AutoGrowthState page={page} onRetried={reload} />}
+      <SourceStatus page={page} onChanged={reload} />
       {segment && <QuotedPassage id={page.id} segmentId={segment} markdown={page.original.markdown} />}
       {summary && (
         <section className="sec" data-n="lsum">
@@ -275,6 +275,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState<{ unreadFile: string | null } | null>(null)
   const [originalFailed, setOriginalFailed] = useState(false)
+  const [offFailed, setOffFailed] = useState(false)
   const deleteCancel = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
   const showDeleteError = (err: unknown) => setDeleteFailed({ unreadFile: err instanceof RuntimeHttpError ? err.file : null })
@@ -288,6 +289,10 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
     } catch { setOriginalFailed(true) }
+  }
+  const turnOff = async () => {
+    setOffFailed(false)
+    try { await runtimeLibraryDeactivate(page.id); onChanged() } catch { setOffFailed(true) }
   }
   const askDelete = async () => {
     setDeleteFailed(null); setDeleteBusy(true)
@@ -308,8 +313,9 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   if (uri) items.push({ key: 'original', label: t('library.openOriginal'), onSelect: () => { window.open(uri, '_blank', 'noopener') } })
   else if (file) items.push({ key: 'original', label: t('library.downloadOriginal'), onSelect: () => void downloadOriginal() })
   if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
-  if (refined) items.push({ key: 'refine', label: t('library.src.reRefine'), onSelect: refine.open, disabled: refine.busy })
+  if (refined && !page.off) items.push({ key: 'refine', label: t('library.src.reRefine'), onSelect: refine.open, disabled: refine.busy })
   if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
+  if (page.active && !page.off) items.push({ key: 'off', label: t('library.src.turnOff'), onSelect: () => void turnOff() })
   items.push({ key: 'delete', label: t('library.src.delete'), onSelect: () => void askDelete(), danger: true, disabled: deleteBusy || deleteImpact !== null })
   return <>
     <Menu icon label={t('library.src.more')} items={items} testId="v85-source-more">
@@ -317,6 +323,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
     </Menu>
     {keep.error && <span className="lerr" role="alert">{t(keep.error)}</span>}
     {originalFailed && <span className="lerr" role="alert">{t('library.originalFailed')}</span>}
+    {offFailed && <span className="lerr" role="alert">{t('library.src.turnOffFailed')}</span>}
     {deleteFailed && <span className="lerr" role="alert">{t('library.src.deleteFailed')}{deleteFailed.unreadFile && <><br />{t('library.home.unreadFiles', { files: deleteFailed.unreadFile })}</>}</span>}
     <Dialog open={moving} onClose={() => setMoving(false)} title={t('library.move.label', { title: page.title })} closeLabel={t('library.cancel')}>
       <MoveToRegion source={page} regions={regions} onMoved={() => { setMoving(false); onChanged() }} />
@@ -501,55 +508,4 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
     )}
     {result?.partial && <p className="why" role="status">{t('library.src.refinePartial')}</p>}
   </>
-}
-
-function ActivateSection({ page, onActivated }: { page: LibraryPage; onActivated: () => void }) {
-  const { t } = useTranslation('saiShell')
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const run = stagedRunId(page.id)
-  if (!run) return null
-  const activate = async () => {
-    setBusy(true); setFailed(false)
-    try { await runtimeActivateStaged(run); onActivated() } catch { setFailed(true) } finally { setBusy(false) }
-  }
-  return (
-    <section className="sec" data-testid="v85-activate">
-      <h3>{t('library.src.activate')}</h3>
-      <p className="lnone">{t('library.src.stagedNote')}</p>
-      <div className="opts"><Button data-testid="v85-activate-open" disabled={busy} onClick={() => void activate()}>{t('library.src.activateThis')}</Button></div>
-      {failed && <p className="lerr" role="alert">{t('library.src.activateFailed')}</p>}
-    </section>
-  )
-}
-
-function AutoGrowthState({ page, onRetried }: { page: LibraryPage; onRetried: () => void }) {
-  const { t, i18n } = useTranslation('saiShell')
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const auto = page.auto_growth
-  if (!auto) return null
-  const retry = async () => {
-    setBusy(true); setFailed(false)
-    try { await runtimeAutoGrowthRetry(page.id); onRetried() } catch { setFailed(true) } finally { setBusy(false) }
-  }
-  const stuck = [auto.growth, auto.refine].some((s) => s.state === 'uncertain' || s.state === 'failed')
-  // Done, skipped or never queued needs nothing from the reader; only a running or stuck step is shown.
-  const shown = (['growth', 'refine'] as const).filter((step) => ['pending', 'uncertain', 'failed'].includes(auto[step].state ?? ''))
-  if (!shown.length) return null
-  return (
-    <div data-testid="v85-auto">
-      {shown.map((step) => {
-        const { state, reason, until } = auto[step]
-        return (
-          <p key={step} className="why" data-testid={`v85-auto-${step}`} data-state={state ?? 'none'} data-reason={reason ?? ''}>
-            {t(`autoGrowth.step.${step}`)}{t(`autoGrowth.state.${state ?? 'none'}`)}
-            {reason && ` ${autoGrowthReason(t, i18n.language, { reason, until })}`}
-          </p>
-        )
-      })}
-      {stuck && <div className="opts"><Button data-testid="v85-auto-retry" disabled={busy} onClick={() => void retry()}>{t('autoGrowth.retry')}</Button></div>}
-      {failed && <p className="lerr" role="alert">{t('autoGrowth.retryFailed')}</p>}
-    </div>
-  )
 }

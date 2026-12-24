@@ -51,7 +51,6 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   library: {
     mount: (_el, route) => { mounted = route.view === 'refined' ? { view: route.view, shelf: route.shelf, refined: route.refined } : { view: route.view, shelf: route.shelf } },
     crumbs: () => [],
-    staged: () => 0,
     proposals: () => 0,
     reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }),
   },

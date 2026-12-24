@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote
 
-from sai.knowledge.ingestion.quality import is_low_quality
+from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.taken_away import RECLASSIFIED, off_copies
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
 from sai.runtime import http_input
 from sai.runtime.core import SaiCore
@@ -48,42 +49,83 @@ def _shelve_activated(core: Any, *bundles: Any) -> None:
         core.auto_growth.on_activated(added)
 
 
-def _activate_collection(core: Any, collection_id: str, targets: list[dict[str, Any]]) -> dict[str, Any]:
+def turn_off(core: Any, source_id: str) -> None:
+    """停用 (ADR-138): every version and copy of the document leaves answers, growth and refining, and stays in the
+    Library. The marks come first: a stop before the archive is finished at the next start."""
+    core.library.set_off(core.library.whole_document(source_id), True)
+    archive_off(core)
+
+
+def archive_off(core: Any) -> None:
+    """Archives each turned-off source that is still in Knowledge."""
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    with _PROMOTE_LOCK:
+        live = core.library.off_ids(core.library._stored_rows()) & core.library._active_ids()
+        for sid in live:
+            archive_promoted_bundle(
+                sid.removeprefix("source.ingest."), destination_scope=scope, workspace_root=core.knowledge.root
+            )
+        if live:
+            core.knowledge.reload()
+
+
+def turn_on(core: Any, source_id: str) -> None:
+    """Takes back what 停用 took out of this document. The marks go last, so a stop leaves the document off."""
+    off = core.library.off_ids(core.library._stored_rows())
+    ids = sorted(off.intersection(core.library.whole_document(source_id))) if off else []
+    if not ids:
+        return
+    left = core.collections.kept_out(core.workspace_id, [sid.removeprefix("source.ingest.") for sid in ids])
+    ids = [sid for sid in ids if left.get(sid.removeprefix("source.ingest.")) != PERSONAL]
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    live = core.library._active_ids()
+    runs = [sid.removeprefix("source.ingest.") for sid in ids if sid not in live]
+    bundles = [(run, _promote(core, run, scope)) for run in runs]
+    core.library.set_off(ids, False)
+    with _PROMOTE_LOCK:
+        bundles = still_wanted(core, bundles)
+    _shelve_activated(core, *(bundle for _run, bundle in bundles))
+
+
+def add_again(core: Any, source_id: str) -> None:
+    """The person adds a file whose bytes they had turned off: that document is in use again."""
+    if off_copies(core.library, source_id):
+        turn_on(core, source_id)
+
+
+def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = None) -> list[tuple[str, Any]]:
+    """Archives what the person took away while it was promoted, and reads Knowledge again. Such a choice has either
+    saved, and is read here, or waits for `_PROMOTE_LOCK`, which the caller holds."""
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    out = core.collections.kept_out(core.workspace_id, [r for r, _ in bundles], added) if bundles else {}
+    for run_id in out:
+        archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
+    core.knowledge.reload()
+    return [(run_id, bundle) for run_id, bundle in bundles if run_id not in out]
+
+
+def _activate_collection(
+    core: Any, collection_id: str, targets: list[dict[str, Any]], added: str | None = None
+) -> dict[str, Any]:
+    """`added` is when the person added the files, for a start that finishes their import: only the person's own
+    request turns a source back on."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
-    # INGEST-CLEAN-001: garbled text is not activated in bulk. The Owner can still
-    # activate one run on purpose (POST /v1/knowledge/{run_id}/activate).
-    held = [
-        {
-            "path": i["path"],
-            "run_id": i["run_id"],
-            "reason": "low_text_quality",
-            "flags": (i.get("text_quality") or {}).get("flags", []),
-        }
-        for i in targets
-        if is_low_quality(i.get("text_quality"))
-    ]
-    targets = [i for i in targets if not is_low_quality(i.get("text_quality"))]
     for item in targets:
         try:
+            if added is None:
+                add_again(core, f"source.ingest.{item['run_id']}")
             bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
-        except WorkspaceKnowledgeError as exc:
+        except (WorkspaceKnowledgeError, OSError, ValueError) as exc:
             failed.append({"path": item["path"], "error": str(exc)})
-    # A Personal choice made during the loop has either saved, and is read here, or waits for this lock to withdraw.
     with _PROMOTE_LOCK:
-        out = core.collections.kept_out(core.workspace_id, [r for r, _ in bundles]) if bundles else set()
-        for run_id in out:
-            archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
-        bundles = [(run_id, bundle) for run_id, bundle in bundles if run_id not in out]
-        core.knowledge.reload()
+        bundles = still_wanted(core, bundles, added)
         if getattr(core, "library", None) is not None:
             for run_id, _bundle in bundles:
-                core.library.restore(
-                    f"source.ingest.{run_id}", withdrawn_for="reclassified_personal", reason="knowledge_chosen"
-                )
+                core.library.restore(f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason="knowledge_chosen")
         _shelve_activated(core, *(bundle for _run, bundle in bundles))
         collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
-    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed, "held": held}
+    return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed}
 
 
 def _withdraw_personal(core: Any, collection_id: str) -> None:
@@ -95,7 +137,7 @@ def _withdraw_personal(core: Any, collection_id: str) -> None:
         # All leave the Library first, so an archive that fails leaves none of them in use.
         for run_id in leaving:
             if getattr(core, "library", None) is not None:
-                core.library.withdraw(f"source.ingest.{run_id}", reason="reclassified_personal")
+                core.library.withdraw(f"source.ingest.{run_id}", reason=RECLASSIFIED)
         for run_id in leaving:
             archive_promoted_bundle(run_id, destination_scope=scope, workspace_root=core.knowledge.root)
         if leaving:
@@ -187,7 +229,7 @@ def _upload_collection_file(h: Handler, core: Any) -> None:
 
 
 def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str, Any]:
-    """ADR-134 point 10: a Library import is active on arrival, through the release path and its holds. The files are
+    """ADR-134 point 10: a Library import is active on arrival, through the release path. The files are
     stored by then, so an activation that fails is `activation_error` beside the collection, not a failed request;
     the next inventory of the collection tries it again."""
     from sai.knowledge.ingestion.collection import CollectionError

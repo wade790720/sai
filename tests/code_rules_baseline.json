@@ -152,7 +152,6 @@
   "mypy:exit-return tests/test_retrieval_hybrid_001.py": 1,
   "mypy:func-returns-value tests/knowledge/test_archive_export.py": 4,
   "mypy:func-returns-value tests/knowledge/test_auto_growth.py": 1,
-  "mypy:func-returns-value tests/knowledge/test_ingest_clean_001.py": 1,
   "mypy:func-returns-value tests/knowledge/test_lib_ideal_002_r3_independent.py": 3,
   "mypy:func-returns-value tests/knowledge/test_library_delete.py": 1,
   "mypy:func-returns-value tests/knowledge/test_refined_as_is.py": 2,

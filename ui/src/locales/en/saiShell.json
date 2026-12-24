@@ -27,8 +27,8 @@
     "search": "Search titles and text",
     "failed": "The archive could not be loaded.",
     "retry": "Try again",
-    "active": "Active",
     "staged": "Not active yet",
+    "off": "Off",
     "summary": "Summary",
     "openOriginal": "Open original",
     "originalFailed": "The original file could not be downloaded. Try again.",
@@ -288,9 +288,13 @@
         "leftOutLines_one": "{{count}} line of header, footer, page number or menu text",
         "leftOutLines_other": "{{count}} lines of header, footer, page number or menu text"
       },
-      "activate": "Activate",
-      "stagedNote": "This source is stored, but I do not use it in answers yet. I will use it after you activate it.",
+      "stagedNote": "This source was imported but could not be activated, so Sai does not use it in answers yet.",
       "activateThis": "Activate this",
+      "offNote": "You turned this source off. Sai does not use it in answers and does not organize it.",
+      "turnOn": "Turn on again",
+      "turnOff": "Turn off",
+      "turnOffFailed": "It was not turned off. Try again.",
+      "garbled": "The text of this source looks garbled, so answers and refining may be wrong. Importing a file with clear text works better.",
       "grown": "Grown from this source",
       "citedBy_one": "Answers that cite it · {{count}}",
       "citedBy_other": "Answers that cite it · {{count}}",
@@ -352,7 +356,6 @@
       "refineRunning": "Refining."
     },
     "crumb": {
-      "intake": "New sources",
       "reorg": "Suggestions",
       "source": "Source",
       "refined": "Refined draft",
@@ -388,13 +391,10 @@
       "conflictUnconfirmed": "The model says these sources disagree, but at least one side's quote did not pass the check. I will not pick a side for you."
     },
     "need": {
-      "staged_one": "{{count}} new source is waiting for you to decide whether to activate it",
-      "staged_other": "{{count}} new sources are waiting for you to decide whether to activate them",
       "conflicts_one": "The essence of \"{{name}}\" has {{count}} conflict",
       "conflicts_other": "The essence of \"{{name}}\" has {{count}} conflicts",
       "stale": "The essence of \"{{name}}\" is out of date",
       "act": {
-        "staged": "Activate",
         "conflicts": "See conflicts",
         "stale": "Extract again"
       }
@@ -434,25 +434,6 @@
       "allSources_one": "All {{count}} source →",
       "allSources_other": "All {{count}} sources →",
       "unplacedNote": "These sources have no region yet. They are grouped by source folder. You can move one to a region on its page."
-    },
-    "intake": {
-      "title_one": "{{count}} new source is waiting for a look",
-      "title_other": "{{count}} new sources are waiting for a look",
-      "allSet": "Everything is in place.",
-      "sub": "I have read these sources and stored them in the archive, but they are not active. I will not use them in answers until you activate them.",
-      "subNone": "No source is waiting to be activated.",
-      "statStaged": "Not active:",
-      "statHere": "Can be activated here:",
-      "statUnit_one": "source",
-      "statUnit_other": "sources",
-      "localOnly": "Read on this computer only",
-      "failedSome_one": "{{count}} source was not activated.",
-      "failedSome_other": "{{count}} sources were not activated.",
-      "ask_one": "Sai asks you · {{count}} source",
-      "ask_other": "Sai asks you · {{count}} sources",
-      "done": "Activated. When \"Let Sai organize new material automatically\" is on, Sai organizes these sources by itself.",
-      "askLead": "Activating sends nothing off this computer. Only when \"Let Sai organize new material automatically\" is on does Sai send the text to the model, as you agreed in Settings.",
-      "activate": "Activate all"
     },
     "rp": {
       "title": "Sai's organizing suggestions",
@@ -689,8 +670,7 @@
       "held": "Not imported: {{files}}. Another program is using Sai's import record {{record}}. Close that program, then import these files again. The other files are listed below and do not need another import.",
       "batchFailed": "The import did not finish ({{code}}). Import again.",
       "busy": "The last batch is still importing. Wait until it finishes, then drop the files again.",
-      "inactive": "The files are stored, but some are not active yet. Try again, or activate them on the import screen.",
-      "toIntake": "Go to the import screen",
+      "inactive": "The files are stored, but some could not be activated.",
       "dropUnreadable": "Sai could not read the dropped files. Use Import files to pick them.",
       "open": "Open",
       "images": {
@@ -729,7 +709,7 @@
   },
   "autoGrowth": {
     "title": "Let Sai organize new material automatically",
-    "lead": "When this is on, Sai sends the full text of the sources you activate to the service named on this line, finds concepts in them and makes refined documents. Press Wrong on a concept to remove it. Off: nothing is sent.",
+    "lead": "When this is on, Sai sends the full text of the sources you add to the Archive to the service named on this line, finds concepts in them and makes refined documents. Press Wrong on a concept to remove it. Off: nothing is sent.",
     "route": "{{provider}} ({{host}}) · limit {{cap}} tokens per 30 days",
     "unread": "Couldn't read this setting.",
     "askTitle": "Turn on automatic organizing",
@@ -740,9 +720,9 @@
     "uncertainRegion": "The send result of this region's essence is unknown: {{name}}",
     "toRegion": "Extract again on the region page",
     "terms": "Valid for {{days}} days. You can turn it off at any time. Sai checks again before every send.",
-    "newOnly": "Only sources I activate from now on",
-    "waiting_one": "Go on with the {{count}} source in the queue, and sources I activate from now on (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
-    "waiting_other": "Go on with the {{count}} sources in the queue, and sources I activate from now on (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
+    "newOnly": "Only sources I add from now on",
+    "waiting_one": "Go on with the {{count}} source in the queue, and sources I add from now on (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
+    "waiting_other": "Go on with the {{count}} sources in the queue, and sources I add from now on (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
     "backfill_one": "Also the {{count}} source already here (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
     "backfill_other": "Also the {{count}} sources already here (at most {{calls}} calls, at most {{tokens}} tokens by estimate)",
     "limit": "Token limit",
@@ -755,23 +735,21 @@
     "counts": "Queued {{pending}} · done {{done}} · skipped {{skipped}} · not finished {{stuck}}",
     "changed": "The details changed after the preview, so it was not turned on. Read the new details and try again.",
     "failed": "Couldn't change this setting. Try again.",
-    "step": {
-      "growth": "Growth: ",
-      "refine": "Refining: "
-    },
-    "state": {
-      "pending": "queued.",
-      "done": "done.",
-      "skipped": "skipped.",
-      "uncertain": "may not have finished.",
-      "failed": "not finished.",
-      "none": "not queued."
+    "page": {
+      "working": "Organizing.",
+      "waiting": "Not organized yet. ",
+      "done": "Organized. ",
+      "stuck": "Organizing did not finish. ",
+      "not": "Not organized. ",
+      "unplaced": "Sai could not tell which region it belongs to, so it is in Unplaced.",
+      "newRegion": "Sai suggests a new region for it in the weekly review. For now it is in Unplaced.",
+      "toSettings": "Open settings"
     },
     "retry": "Try again",
     "retryFailed": "Couldn't queue it. Try again.",
     "until": " Sai tries again at {{time}}.",
     "reason": {
-      "off": "Automatic organizing is off. You can turn it on in Settings.",
+      "off": "Automatic organizing is off, so nothing was sent. You can turn it on in Settings.",
       "grant_expired": "Your consent has expired.",
       "token_budget": "The token limit for these 30 days is used up.",
       "cost_budget": "The money limit is used up.",
@@ -794,7 +772,7 @@
       "TIMEOUT": "The model service did not answer in time.",
       "NETWORK": "Couldn't reach the model service.",
       "already_running": "This source is being refined.",
-      "before_switch": "You chose only sources activated from then on.",
+      "before_switch": "You chose only sources added from then on.",
       "source_deleted": "The source was deleted.",
       "source_replaced": "There is a newer version.",
       "source_not_active": "The source is not active.",

@@ -48,9 +48,9 @@ const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:
 const shellT = i18n.getFixedT(null, 'saiShell')
 const TOPICS_PER_DOMAIN = 6
 const SEEN_AFTER_MS = 1000
-const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined', 'self', 'chats', 'settings'])
+const REACT_PAGES = new Set(['lib', 'shelf', 'src', 'reorg', 'refined', 'self', 'chats', 'settings'])
 const KNOWLEDGE_JOBS = new Set<JobEnded['job']>(['grow', 'import', 'reorganise', 'handbook'])
-const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'intake', 'reorg', 'refined'])
+const LIBRARY_PAGES: ReadonlySet<string> = new Set(['lib', 'shelf', 'src', 'reorg', 'refined'])
 
 type Loaded = {
   ix: KnowledgeIndex | null
@@ -535,7 +535,6 @@ function Frame() {
         crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
         gone: (route) => gone(route, libRef.current),
         around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources, failed: libRef.current.failed }),
-        staged: () => (libRef.current.sources ?? []).filter((x) => !x.active).length,
         proposals: () => libRef.current.proposals.length,
         reorgLabel: () => shellT('library.reorg'),
       },

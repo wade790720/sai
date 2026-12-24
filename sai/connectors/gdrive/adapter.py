@@ -3,9 +3,8 @@
     Drive file ──► DriveAdapter ──► SourceEnvelope ──► IngestionRequest ──► K-003A ──► STAGING
 
 As in the Notion connector (LIVING-002A), everything Drive-shaped stops here,
-provider detail lives in `metadata`, and an import grows no Knowledge. Only
-the person's own Activate (`POST /v1/knowledge/<run>/activate`) turns a
-staged run into Workspace Knowledge.
+provider detail lives in `metadata`, and the adapter grows no Knowledge. The
+import route activates the staged run (ADR-138).
 
 Reads Google Docs (exported as Markdown), PDF (text via pypdf, no OCR), plain
 text and Markdown. Any other type fails with an error that names it.
@@ -13,6 +12,7 @@ text and Markdown. Any other type fails with an error that names it.
 
 from __future__ import annotations
 
+import hashlib
 import io
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,6 +39,7 @@ class FetchedFile:
     meta: dict[str, Any]
     text: str
     warnings: list[str] = field(default_factory=list)
+    sha256: str = ""
 
     @property
     def title(self) -> str:
@@ -103,9 +104,11 @@ class DriveAdapter:
             )
         warnings: list[str] = []
         if mime == GOOGLE_DOC:
-            text = self.client.export(file_id, "text/markdown").decode("utf-8", errors="replace")
+            raw = self.client.export(file_id, "text/markdown")
+            text = raw.decode("utf-8", errors="replace")
         elif mime == PDF:
-            text = pdf_text(self.client.download(file_id))
+            raw = self.client.download(file_id)
+            text = pdf_text(raw)
         else:
             raw = self.client.download(file_id)
             text = raw.decode("utf-8-sig", errors="replace")
@@ -113,7 +116,7 @@ class DriveAdapter:
                 warnings.append("some bytes were not UTF-8 and were replaced")
         if not text.strip():
             raise DriveError("empty", "this file has no text")
-        return FetchedFile(file_id=file_id, meta=meta, text=text, warnings=warnings)
+        return FetchedFile(file_id, meta, text, warnings, hashlib.sha256(raw).hexdigest())
 
     def to_envelope(self, fetched: FetchedFile) -> SourceEnvelope:
         meta = fetched.meta
@@ -135,6 +138,8 @@ class DriveAdapter:
                 "gdrive_mime_type": fetched.mime_type,
                 "gdrive_modified_time": meta.get("modifiedTime"),
                 "gdrive_size": meta.get("size"),
+                # The person's choice about a file is about its bytes, wherever a copy came from.
+                "original_sha256": fetched.sha256,
             },
         )
 

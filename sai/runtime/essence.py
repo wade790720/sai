@@ -18,6 +18,7 @@ from typing import Any
 
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
+from sai.knowledge.taken_away import StillInUse
 from sai.model_json import first_object
 from sai.models.provider_chain import Refusals
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
@@ -732,8 +733,11 @@ def _full_text(core: Any, source_id: str) -> str | None:
 
 
 def region_members(library: Any, region_id: str) -> list[str]:
-    """The sources a region target reads: those whose primary region it is (the Library's own list)."""
-    return [str(item["id"]) for item in library.list_sources(region_id=region_id)]
+    """The sources a region target reads: those whose primary region it is (the Library's own list), without what
+    the person took away."""
+    ids = [str(item["id"]) for item in library.list_sources(region_id=region_id)]
+    out = library.taken_away(ids)
+    return [sid for sid in ids if sid not in out]
 
 
 def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] | None = None) -> dict[str, Any]:
@@ -765,8 +769,9 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
     name = library.region_index().names.get(region_id, "") if library is not None and region_id and not has_ids else ""
     sources: list[dict[str, Any]] = []
     not_read: list[dict[str, str]] = []
+    out = library.taken_away(wanted) if library is not None else set()
     for sid in wanted:
-        page = library.head(sid) if library is not None else None
+        page = library.head(sid) if library is not None and sid not in out else None
         if page is None:
             continue
         full = _full_text(core, sid)
@@ -775,7 +780,7 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
             not_read.append(_unread(source, "not_read" if full is None else "not_active"))
             continue
         sources.append({**source, "text": full, "chars_total": len(full)})
-    router = router or getattr(core, "router", None)
+    router = StillInUse(router or getattr(core, "router", None), library, [source["id"] for source in sources])
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question, body.get("language"), region_name=name)
         result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES

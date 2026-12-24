@@ -90,6 +90,7 @@ from sai.knowledge.ingestion.stored import (
 )
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.taken_away import left_out, original_shas
 
 _log = logging.getLogger(__name__)
 
@@ -160,7 +161,7 @@ class CollectionService:
         self._releases: dict[str, threading.Lock] = {}
         self.library = None
         self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
-        self.unread, self.held = self._kept.unread, self._kept.held
+        self.unread, self.held, self.known = self._kept.unread, self._kept.held, self._kept.known
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     def _readable(self) -> None:
@@ -642,11 +643,22 @@ class CollectionService:
             self._shelve(run.run_id, scope.id)
         route, category, signals = triage_document(path, text)
         headings = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")][:3]
-        return {"status": STAGED, "run_id": run.run_id, "title": title, "headings": headings, **same,
-                "independence_key": key, "figures": len(figs), "route_proposed": route, "route": route,
-                "category": category, "signals": signals, "warnings": run.warnings,
-                # INGEST-CLEAN-001: a garbled source is held out of bulk activation.
-                "text_quality": run.text_quality}
+        return {
+            "status": STAGED,
+            "run_id": run.run_id,
+            "title": title,
+            "headings": headings,
+            **same,
+            "independence_key": key,
+            "figures": len(figs),
+            "route_proposed": route,
+            "route": route,
+            "category": category,
+            "signals": signals,
+            "warnings": run.warnings,
+            # INGEST-CLEAN-001: the source page says when the text looks garbled.
+            "text_quality": run.text_quality,
+        }
 
     def _shelve(self, run_id: str, workspace_id: str) -> None:
         if self.library is None:
@@ -670,7 +682,11 @@ class CollectionService:
                 raise CollectionError(409, "inventory_required", "build the inventory first")
             files, root = _layout(state)
             scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=workspace_id)
-            gone = self.library.withdrawn_ids(workspace_id) if self.library is not None else set()
+            gone = (
+                self.library.taken_away([f"source.ingest.{i.get('run_id')}" for i in state["items"]])
+                if self.library is not None
+                else set()
+            )
             done, failed = [], []
             for n, item in enumerate(state["items"]):
                 if item.get("kept_personal"):
@@ -722,13 +738,15 @@ class CollectionService:
         """A Library 匯入檔案 collection (loose_is_new): what it stages is activated with no release call."""
         return bool(self._load(collection_id, workspace_id).get("loose_is_new"))
 
-    def knowledge_targets(self, collection_id: str, workspace_id: str) -> list[dict[str, Any]]:
+    def knowledge_targets(
+        self, collection_id: str, workspace_id: str, *, added: str | None = None
+    ) -> list[dict[str, Any]]:
         """Staged documents not yet activated, Personal ones too (ADR-134 point 10), except those
         in `kept_out`. Inventory first."""
         state = self._load(collection_id, workspace_id)
         if state["status"] == OPEN:
             raise CollectionError(409, "inventory_required", "build the inventory first")
-        return self._targets(state)
+        return self._targets(state, added)
 
     def _marks(self, state: dict[str, Any], paths: Iterable[str]) -> dict[str, list[str]]:
         """The collection's `leaving` mark with these paths added: for each file called Personal, every stored run with
@@ -788,6 +806,8 @@ class CollectionService:
         """Marks each file called Personal whose run is `active`: its withdrawal stopped before the mark existed."""
         with self._lock:
             choices = choices_in(self._kept.of(workspace_id)[0])
+            if self.library is not None:  # a Drive copy has its original's SHA-256 too
+                choices = choices._replace(held=original_shas(self.library, active))
             for state, paths in list(personal_among(self.root, workspace_id, choices, active)):
                 self._save(state | {"leaving": self._marks(state, paths)})
 
@@ -865,6 +885,11 @@ class CollectionService:
             self._save(state)
             return self.view(state)
 
+    def unfinished(self, workspace_id: str) -> list[str]:
+        """The collections with a staged document that is not active, one whose inventory a stop cut off included. With
+        no file staged yet the person may still be uploading."""
+        return [s["id"] for s in stored_collections(self.root, workspace_id) if any(map(_activates, s["items"]))]
+
     def activation_targets(self, collection_id: str, workspace_id: str, folder: str | None) -> list[dict[str, Any]]:
         state = self._load(collection_id, workspace_id)
         if state["status"] != CONFIRMED:
@@ -873,21 +898,19 @@ class CollectionService:
             raise CollectionError(400, "folder_not_found", "no such folder in this collection")
         return [i for i in self._targets(state) if folder is None or i["folder"] == folder]
 
-    def _targets(self, state: dict[str, Any]) -> list[dict[str, Any]]:
+    def _targets(self, state: dict[str, Any], added: str | None = None) -> list[dict[str, Any]]:
         items = [i for i in state["items"] if _activates(i)]
-        out = self.kept_out(state["workspace_id"], [i["run_id"] for i in items])
+        out = self.kept_out(state["workspace_id"], [i["run_id"] for i in items], added)
         return [i for i in items if i["run_id"] not in out]
 
-    def kept_out(self, workspace_id: str, run_ids: list[str]) -> set[str]:
-        """Runs that may not be active now: Personal bytes, and a withdrawn run unless the person called its bytes
-        Knowledge. It reads the choices on every call, because the person may have made one since the inventory."""
+    def kept_out(self, workspace_id: str, run_ids: Iterable[str], added: str | None = None) -> dict[str, str]:
+        """The runs that may not be active now, and why (`left_out`). It reads the choices on every call, because the
+        person may have made one since the inventory."""
         choices = self._kept.choices(workspace_id)
-        gone: set[str] = self.library.withdrawn_ids(workspace_id) if self.library is not None else set()
-        return {
-            run
-            for run in run_ids
-            if choices.route(run) == PERSONAL or (choices.route(run) != KNOWLEDGE and f"source.ingest.{run}" in gone)
-        }
+        if self.library is None:
+            return {run: PERSONAL for run in run_ids if choices.route(run) == PERSONAL}
+        out = left_out(self.library, [f"source.ingest.{run}" for run in run_ids], choices, added)
+        return {sid.removeprefix("source.ingest."): why for sid, why in out.items()}
 
     def mark_activated(self, collection_id: str, workspace_id: str, run_ids: list[str]) -> dict[str, Any]:
         with self._lock:

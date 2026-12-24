@@ -1,7 +1,7 @@
 """Workspace library: the imported originals of one Workspace.
 
 `shelves.jsonl` is append-only. It records that a source is in the library, the Owner's display
-name and `withdrawn`. It stores no classification: a source's region (主區域) is derived at read
+name, `withdrawn` and `off`. It stores no classification: a source's region (主區域) is derived at read
 time from the regions and placements (`sai.knowledge.primary_region`). Owner rows stay current
 no matter what `by: sai` writes afterwards. Originals are not modified.
 """
@@ -12,7 +12,7 @@ import json
 import posixpath
 import threading
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -21,11 +21,13 @@ from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
-from sai.knowledge.ingestion.stored import CollectionBusy, Unread
+from sai.knowledge.ingestion.quality import text_quality
+from sai.knowledge.ingestion.stored import Choices, CollectionBusy, Unread
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
+from sai.knowledge.taken_away import left_out, with_drive_copies
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.text_fold import fold_script
 from sai.vocabulary import REJECTED_STATUS
@@ -144,6 +146,8 @@ class Library:
         self.unread: Callable[[str], Unread] = lambda _workspace_id: Unread([], set())
         #: The SHA-256 of the original of each run a collection staged, one whose file cannot be read included.
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
+        #: The route the person chose for each SHA-256, knowledge or personal, and when.
+        self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
         self.archive_export: Any = None
 
     def _publish_archive(self) -> None:
@@ -216,6 +220,17 @@ class Library:
         self._publish_archive()
         return row
 
+    def off_ids(self, rows: list[dict[str, Any]] | None = None) -> set[str]:
+        """The sources the person turned off (ADR-138): still in the Library, not in use."""
+        rows = [r for r in (self._rows() if rows is None else rows) if "off" in r or r.get("withdrawn")]
+        last = {str(row["source_id"]): bool(row.get("off")) for row in rows}
+        return {sid for sid, off in last.items() if off}
+
+    def set_off(self, source_ids: list[str], off: bool) -> None:
+        with self._lock:
+            for sid in source_ids:
+                self._append(sid, by="owner", reason="turned_off" if off else "turned_on", off=off)
+
     def document_ids(self, source_id: str) -> list[str]:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()
@@ -240,7 +255,17 @@ class Library:
         rows = self._current_map(self._stored_rows()) if unread.ids else {}
         return {sid: row for sid, row in rows.items() if unread.hides(sid) and not row.get("withdrawn")}
 
+    def taken_away(self, source_ids: Iterable[str]) -> set[str]:
+        """Those of these sources that no model may read: the person turned them off, deleted them, withdrew them or
+        called their bytes Personal."""
+        return set(left_out(self, source_ids))
+
     def whole_document(self, source_id: str) -> list[str]:
+        """Every id that leaves when the person takes this document away: `_linked_ids`, and what Google Drive brought
+        in of the same original or the same Drive file."""
+        return with_drive_copies(self, self._linked_ids(source_id), self._linked_ids)
+
+    def _linked_ids(self, source_id: str) -> list[str]:
         """`document_ids` as it is with every collection file readable: also the versions and same-bytes copies in
         `hidden_rows`, and a visible copy that only a hidden version links. What the person takes away asks this, so
         nothing of it comes back when the file can be read."""
@@ -312,7 +337,7 @@ class Library:
         return {sid for sid, row in self._current_map().items() if row.get("withdrawn")}
 
     def withdrawn_refs(self, workspace_id: str) -> set[str]:
-        """Withdrawn ids plus every key (independence key, stored folder key) that only withdrawn sources carry.
+        """Withdrawn and turned-off ids plus every key (independence key, stored folder key) only they carry.
 
         Chat retrieval leaves out a source with one of these ids, and a Knowledge object whose
         source_refs are all in this set. A key a visible source still carries is not in it, except the id of a
@@ -320,8 +345,9 @@ class Library:
         """
         if workspace_id != self.workspace_id:
             return set()
-        rows = self._current_map()
-        if not any(row.get("withdrawn") for row in rows.values()):
+        stored = self._rows()
+        rows, off = self._current_map(stored), self.off_ids(stored)
+        if not off and not any(row.get("withdrawn") for row in rows.values()):
             return set()
         gone: set[str] = set()
         kept: set[str] = set()
@@ -331,7 +357,7 @@ class Library:
             return {k for k in (sid, source_independence_key(meta, sid), str(meta.get("independence_key") or "")) if k}
 
         for sid, row in rows.items():
-            (gone if row.get("withdrawn") else kept).update(keys(sid, self._find_source(sid)))
+            (gone if row.get("withdrawn") or sid in off else kept).update(keys(sid, self._find_source(sid)))
         if self.knowledge is not None:
             for source in self.knowledge.list_sources(scope_id=self.workspace_id):
                 if source.id not in rows:
@@ -600,8 +626,9 @@ class Library:
             **_regions(regions, source_id),
             "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),
+            "off": source_id in self.off_ids(),
             "imported_at": imported_at(source, row),
-            "text_quality": _text_quality(source),
+            "text_quality": _text_quality(source, text),
             "unread_chars": int(meta.get("unread_chars") or 0),
         }
 
@@ -879,7 +906,14 @@ class Library:
         return latest
 
     def _append(
-        self, source_id: str, *, by: str, reason: str, title: str | None = None, withdrawn: bool = False
+        self,
+        source_id: str,
+        *,
+        by: str,
+        reason: str,
+        title: str | None = None,
+        withdrawn: bool = False,
+        off: bool | None = None,
     ) -> dict[str, Any]:
         row = {
             "v": SHELF_VERSION,
@@ -889,6 +923,7 @@ class Library:
             "reason": " ".join(str(reason or "").split()),
             **({"title": title} if title else {}),
             **({"withdrawn": True} if withdrawn else {}),
+            **({"off": off} if off is not None else {}),
         }
         line = json.dumps(row, ensure_ascii=False)
         with self._lock:
@@ -897,7 +932,7 @@ class Library:
         return row
 
     def _list_context(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
-        return {"titles": self._owner_titles(rows), "citations": self._citation_counts()}
+        return {"titles": self._owner_titles(rows), "citations": self._citation_counts(), "off": self.off_ids(rows)}
 
     def _list_item(
         self, source_id: str, row: dict[str, Any], source: Source | None, active: set[str], shared: dict[str, Any]
@@ -910,6 +945,7 @@ class Library:
             "source_kind": _kind_value(source),
             "imported_at": imported_at(source, row),
             "active": source_id in active,
+            "off": source_id in shared["off"],
             "citation_count": shared["citations"][source_id],
             **_regions(shared["regions"], source_id),
             "source_folder": source_folder(source),
@@ -923,10 +959,16 @@ def _regions(index: RegionIndex, source_id: str) -> dict[str, Any]:
             "also_in": [{"id": d, "name": index.names[d]} for d in index.others.get(source_id, ())]}
 
 
-def _text_quality(source: Any) -> dict[str, Any] | None:
-    """INGEST-CLEAN-001: {low_quality, flags} from intake; None for a source staged before the check."""
+def _text_quality(source: Any, text: str | None = None) -> dict[str, Any] | None:
+    """INGEST-CLEAN-001: {low_quality, flags} from intake; None for a source staged before the check. With `text`,
+    a flag is checked again, because an older check took lettered points for a broken text."""
     value = ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("text_quality")
-    return value if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return None
+    if text and value.get("low_quality"):
+        now = text_quality(text)
+        return {"low_quality": now["low_quality"], "flags": now["flags"]}
+    return value
 
 
 def _kind_value(source: Any) -> str | None:

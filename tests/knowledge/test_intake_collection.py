@@ -401,7 +401,7 @@ def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monk
 
 def test_a_library_import_is_active_on_arrival_personal_files_too(server):
     """SAI-678 (ADR-134 point 10): 檔案庫「匯入檔案」 creates a loose_is_new collection and inventories it.
-    Every readable file is active when the inventory answers; garbled text stays held."""
+    Every readable file is active when the inventory answers, one whose text looks broken too (ADR-138)."""
     _core, base = server
     status, body = post(base, "/v1/collections", {"name": "", "loose_is_new": True})
     cid = body["collection"]["id"]
@@ -420,12 +420,12 @@ def test_a_library_import_is_active_on_arrival_personal_files_too(server):
     items = by_path(body["collection"])
     assert items["我的目標.txt"]["route"] == "personal" and items["我的目標.txt"]["activated"] is True
     assert items["筆記.txt"]["activated"] is True
-    assert not items["亂碼.txt"].get("activated")
+    assert items["亂碼.txt"]["activated"] is True
     status, listed = http("GET", f"{base}/v1/library/sources")
     active = {row["id"]: row["active"] for row in listed["sources"]}
     assert active[f"source.ingest.{items['我的目標.txt']['run_id']}"] is True
     assert active[f"source.ingest.{items['筆記.txt']['run_id']}"] is True
-    assert active[f"source.ingest.{items['亂碼.txt']['run_id']}"] is False
+    assert active[f"source.ingest.{items['亂碼.txt']['run_id']}"] is True
 
 
 def test_a_collection_that_is_not_a_library_import_still_waits_for_release(server):

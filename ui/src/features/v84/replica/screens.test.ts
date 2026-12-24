@@ -40,7 +40,7 @@ const adapter = (over: Partial<ReplicaAdapter> = {}): ReplicaAdapter => ({
   onView: () => undefined,
   onTheme: () => undefined,
   weekly: { load: () => Promise.resolve(emptyWeek), write: () => Promise.reject(new Error('runtime HTTP 502')) },
-  library: { mount: () => undefined, crumbs: () => [], staged: () => 0, proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
+  library: { mount: () => undefined, crumbs: () => [], proposals: () => 0, reorgLabel: () => '整理檔案庫', around: () => ({ shelf: null, first: null, refined: null, ready: true }) },
   self: { mount: () => undefined },
   timeline: { resolve: () => [] },
   together: null,
@@ -117,7 +117,7 @@ describe('empty SAI_ROOT', () => {
   it('has no help notes, first-visit card, keyboard hint row or concept mini map', async () => {
     const h = start()
     await settle()
-    for (const route of ['doc:lib', 'doc:intake', 'doc:reorg', 'topic:rc_c1']) {
+    for (const route of ['doc:lib', 'doc:reorg', 'topic:rc_c1']) {
       await h.go(route)
       await settle()
       expect(root.querySelector('#margin .note'), route).toBeNull()
@@ -815,7 +815,7 @@ describe('週回顧 appears after a finished week', () => {
     expect(entries().side.querySelector<HTMLElement>('.v84r-newchip')!.hidden).toBe(false)
   })
 
-  it('leaves the page alone when R or the map intake is used while the week is hidden', async () => {
+  it('leaves the page alone when R is pressed while the week is hidden', async () => {
     history.replaceState(null, '', '/?weekly=locked')
     start({ dev: true, weekly: loads(ended) })
     await settle()

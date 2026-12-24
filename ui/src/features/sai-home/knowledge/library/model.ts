@@ -35,6 +35,8 @@ export interface LibrarySource extends SourcePlace {
   source_kind: string | null
   imported_at: string | null
   active: boolean
+  /** The person turned it off: still in the Library, not used. */
+  off?: boolean
   citation_count: number
   refs?: string[]
   /** SAI-353: `as_is` means the 提煉稿 is the source as it is (「不需提煉」). */
@@ -105,7 +107,7 @@ export interface AutoGrowthStep {
 
 export interface LibraryPage extends SourcePlace {
   id: string
-  auto_growth?: { growth: AutoGrowthStep; refine: AutoGrowthStep }
+  auto_growth?: { growth: AutoGrowthStep; refine: AutoGrowthStep; organize?: AutoGrowthStep }
   title: string
   original_title?: string
   same_bytes_as?: string | null
@@ -124,6 +126,8 @@ export interface LibraryPage extends SourcePlace {
   citation_count: number
   cited_by?: LibraryCitedBy[]
   active: boolean
+  off?: boolean
+  text_quality?: { low_quality: boolean } | null
   imported_at: string | null
   aliases?: string[]
 }

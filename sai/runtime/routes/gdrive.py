@@ -4,11 +4,19 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from sai.knowledge.ingestion.quality import is_low_quality
+from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.taken_away import DELETED, drive_file, left_out, same_original
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, safe_scope_dir
 from sai.runtime.routes._handler import Handler
-from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated
+from sai.runtime.routes.collections import (
+    _PROMOTE_LOCK,
+    _promote,
+    _shelve_activated,
+    add_again,
+    archive_off,
+    still_wanted,
+)
 
 #: The Library reason of a source the person turned off on the Drive card; only these come back on a re-pick.
 OFF = "drive_deactivated"
@@ -19,59 +27,71 @@ def _live(core: Any, sid: str) -> bool:
     return (safe_scope_dir(core.knowledge.root, core.workspace_id) / f"bundle.workspace.{run_id}.yaml").is_file()
 
 
-def _state(core: Any, run_id: str) -> str:
-    """active, off (the person turned it off), deleted (the Owner deleted it in the Library), held (garbled text,
-    INGEST-CLEAN-001) or staged (never activated: imported before ADR-134)."""
+def _state(core: Any, run_id: str, added: str | None = None) -> str:
+    """active, off (the person turned it off, or called its bytes Personal), deleted (the Owner deleted it in the
+    Library) or staged (an import that stopped before it was activated; the next start finishes it). `added` as in
+    `left_out`."""
     sid = f"source.ingest.{run_id}"
     library = getattr(core, "library", None)
     row = library._current(sid) if library is not None else None
     if row is not None and row.get("withdrawn"):
         return "off" if row.get("reason") == OFF else "deleted"
+    if library is not None and sid in library.off_ids():
+        return "off"
     if _live(core, sid):
         return "active"
-    source = library._find_source(sid) if library is not None else None
-    return "held" if is_low_quality((getattr(source, "metadata", None) or {}).get("text_quality")) else "staged"
+    left = left_out(library, [sid], added=added).get(sid) if library is not None else None
+    return "staged" if left is None else "deleted" if left == DELETED else "off"
 
 
 def _drive_ids(core: Any, external_id: str) -> list[str]:
     """Every source the Drive import of this file brought in, any version. A local copy of the same text is not one."""
     library = core.library
     ids = set(library._current_map()) | {s.id for s in core.knowledge.list_sources(scope_id=core.workspace_id)}
-    out = []
-    for sid in sorted(ids):
-        envelope = (getattr(library._find_source(sid), "metadata", None) or {}).get("source_envelope") or {}
-        if envelope.get("provider") == "GOOGLE_DRIVE" and envelope.get("external_id") == external_id:
-            out.append(sid)
-    return out
+    return [sid for sid in sorted(ids) if external_id and drive_file(library._find_source(sid)) == external_id]
 
 
-def _activate(core: Any, run_id: str, external_id: str) -> bool:
+def _activate(core: Any, run_id: str, external_id: str, added: str | None = None) -> bool:
     """ADR-134 point 10: a Drive import is active on arrival, through the same promote path as a local import.
-    A re-pick brings back exactly what 停用 took out. Garbled text is held, and a source the Owner deleted stays
-    deleted. True when this call turned something on."""
+    A re-pick brings back exactly what 停用 took out. A source the Owner deleted stays deleted, and bytes called
+    Personal stay out. A start that finishes the import passes `added` (`left_out`) and brings nothing back.
+    True when this call turned something on."""
     if not run_id or not core.staging_run_visible(run_id):
         return False
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
-    bundles = []
-    for sid in _drive_ids(core, external_id):
-        if core.library.restore(sid, withdrawn_for=OFF, reason="drive_reactivated") is not None and not _live(
-            core, sid
-        ):
-            bundles.append(_promote(core, sid.removeprefix("source.ingest."), scope))
-    if _state(core, run_id) == "staged":
-        bundles.append(_promote(core, run_id, scope))
-    if not bundles:
+    left = core.collections.kept_out(core.workspace_id, [run_id], added).get(run_id)
+    if left == PERSONAL or (left and added is not None):
         return False
+    runs = []
+    was_off = _state(core, run_id) == "off"
+    if added is None:
+        add_again(core, f"source.ingest.{run_id}")
+        others = [sid.removeprefix("source.ingest.") for sid in _drive_ids(core, external_id)]
+        out = core.collections.kept_out(core.workspace_id, others)
+        for run in others:
+            sid = f"source.ingest.{run}"
+            if out.get(run) == PERSONAL:
+                continue
+            if core.library.restore(sid, withdrawn_for=OFF, reason="drive_reactivated") and not _live(core, sid):
+                runs.append(run)
+    if _state(core, run_id) == "staged":
+        runs.append(run_id)
+    if not runs:
+        return was_off and _state(core, run_id) == "active"
+    bundles = [(run, _promote(core, run, scope)) for run in runs]
     with _PROMOTE_LOCK:
-        core.knowledge.reload()
-    _shelve_activated(core, *bundles)
-    return True
+        bundles = still_wanted(core, bundles, added)
+    _shelve_activated(core, *(bundle for _run, bundle in bundles))
+    return bool(bundles)
 
 
 def _deactivate(core: Any, external_id: str) -> None:
     """The person turns a Drive file off: each of its active versions leaves the Library, retrieval and the refine
-    queue. A version the Owner deleted keeps its delete, and the bytes stay on disk."""
+    queue. A version the Owner deleted keeps its delete, and the bytes stay on disk. The same file from the computer
+    goes off with it and stays in the Library, marked 已停用."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    for sid in same_original(core.library, _drive_ids(core, external_id)):
+        core.library.set_off([i for i in core.library.whole_document(sid) if not _is_drive(core, i)], True)
     with _PROMOTE_LOCK:
         for sid in _drive_ids(core, external_id):
             if _live(core, sid) and core.library._visible(sid):
@@ -80,6 +100,11 @@ def _deactivate(core: Any, external_id: str) -> None:
                     sid.removeprefix("source.ingest."), destination_scope=scope, workspace_root=core.knowledge.root
                 )
         core.knowledge.reload()
+    archive_off(core)
+
+
+def _is_drive(core: Any, sid: str) -> bool:
+    return bool(drive_file(core.library._find_source(sid)))
 
 
 def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], data: dict[str, Any]) -> None:
@@ -95,7 +120,11 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         if method == "GET" and sub == "status":
             adapter = h.srv._gdrive_adapter(core)
             imports = [
-                {**r, "state": (state := _state(core, r["run_id"])), "active": state == "active"}
+                {
+                    **r,
+                    "state": (state := _state(core, r["run_id"], str(r.get("staged_at") or ""))),
+                    "active": state == "active",
+                }
                 for r in adapter.imports()
                 if r.get("run_id")
             ]
@@ -140,6 +169,8 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         h._json(exc.status, exc.to_dict())
     except IngestionError as exc:
         h._json(400, {"ok": False, "error": "ingestion_failed", "message": str(exc)})
+    except CollectionError as exc:
+        h._json(exc.status, exc.payload())
     except WorkspaceKnowledgeError as exc:
         h._json(400, {"ok": False, "error": str(exc)})
 
