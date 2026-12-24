@@ -642,7 +642,7 @@ nodes:
       - {text: "跨主題的矛盾寫成反證", state: half, ticket: SAI-200}
       - {text: "正反問句（能不能、是不是）不算否定", state: done, ticket: SAI-440}
       - {text: "引文檢查拿不準的主張交給模型，不再有 60 條上限，沒檢查到的會標示；本機的新規則只會把判定改成不確定", state: done, ticket: SAI-231, version: "v2.5"}
-      - {text: "弱否定（無糖、非營利）和量詞由模型判斷（另開單）", state: todo, version: "v2.5"}
+      - {text: "弱否定（無糖、非營利）和量詞由模型判斷", state: todo, ticket: SAI-734, version: "v2.5"}
   - id: prediction-ledger
     title: 預測帳本
     layer: knowledge
@@ -686,7 +686,7 @@ nodes:
     horizon: v1
     items:
       - {text: "量過個人脈絡挑選條目的準度：全部標註漏抓 16.7%，不含每題必帶的條目漏抓 34.4%，換一種說法或換語言時幾乎都漏", state: done, ticket: SAI-254, version: "v2.5"}
-      - {text: "換一種說法或換語言也挑得到個人脈絡，過敏和受傷這類限制優先（另開單）", state: todo, version: "v2.5"}
+      - {text: "換一種說法或換語言也挑得到個人脈絡，過敏和受傷這類限制優先", state: todo, ticket: SAI-735, version: "v2.5"}
   - id: memory
     title: 記憶紀錄
     layer: self
