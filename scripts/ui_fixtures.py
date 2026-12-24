@@ -190,13 +190,14 @@ def _domain_plan(total: int, domains: int) -> list[int]:
 
 def _write_sources(rng: random.Random, spec: dict[str, int], moments: list[datetime], stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
     from sai.knowledge.ingestion import collection as col_mod
+    from sai.knowledge.ingestion import stored as stored_mod
 
     real_secrets = col_mod.secrets
-    col_mod.secrets = types.SimpleNamespace(token_hex=lambda n: rng.randbytes(n).hex())
+    col_mod.secrets = stored_mod.secrets = types.SimpleNamespace(token_hex=lambda n: rng.randbytes(n).hex())
     try:
         return _stage_all(rng, spec, moments, stores)
     finally:
-        col_mod.secrets = real_secrets
+        col_mod.secrets = stored_mod.secrets = real_secrets
 
 
 def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime], stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
