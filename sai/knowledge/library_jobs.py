@@ -604,6 +604,11 @@ class LibraryJobs(_JobLoop):
                               state=CANCELLED, reason="cancelled")
         return None
 
+    def _wait_unattended(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
+        """Back to PENDING, unless a person cancelled while the run was busy."""
+        with self._lock:
+            return self._stop_if_cancelled(job) or self._save(job, state=PENDING, reason=reason)
+
     def _wait(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
         return self._save(job, state=WAITING_APPROVAL, reason=reason)
 
@@ -648,7 +653,7 @@ class LibraryJobs(_JobLoop):
             if problem := self.grant_problem(self.get_grant(job["grant_id"])):
                 return self._wait(job, problem)
             self._unattended.add(job["id"])
-            return self._save(job, state=PENDING, reason=FILE_UNREADABLE)
+            return self._wait_unattended(job, FILE_UNREADABLE)
         return self._finish(job)
 
     def _place(self) -> int | None:
@@ -782,7 +787,7 @@ class LibraryJobs(_JobLoop):
         router = self.reorg.router
         with self._lock:
             if job["id"] in self._unattended and self._no_model_yet(job):
-                return job, self._save(job, state=PENDING, reason=NO_MODEL_YET)
+                return job, self._wait_unattended(job, NO_MODEL_YET)
             grant, problem = self._usable_grant(job)
             if problem:
                 return job, self._wait(job, problem)

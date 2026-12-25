@@ -55,6 +55,14 @@ class _JobLoop:
         self._model_waits[job["id"]] = (looks + 1, time.monotonic() + min(MODEL_WAIT_S * 2**looks, MODEL_WAIT_CAP_S))
         return True
 
+    def _still_waits(self, job: dict[str, Any]) -> bool:
+        """`_waits`, where a look that failed (a file another program holds) counts as waiting, so the thread lives on."""
+        try:
+            return self._waits(job)
+        except Exception:
+            _log.exception("library job %s: the look at whether it still waits failed", job["id"])
+            return True
+
     def _no_model_yet(self, job: dict[str, Any]) -> bool:
         """Whether only a provider or models that cannot answer now keep this job from sending."""
         grant, problem = self._usable_grant(job)
@@ -77,7 +85,7 @@ class _JobLoop:
             # Cleared before the read, so a start() after the read is still seen.
             self._wake.clear()
             waiting = [j for j in self._jobs() if j["state"] == PENDING]
-            pending = [j for j in waiting if not self._waits(j)]
+            pending = [j for j in waiting if not self._still_waits(j)]
             if not pending:
                 if self._wake.wait(5) or waiting:
                     continue

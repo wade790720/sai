@@ -193,7 +193,7 @@
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again.",
         "read_failed": "A file on this computer could not be read or written, so nothing was sent.",
         "file_unreadable": "The file of some sources cannot be read now, so they were not sent. Sai continues by itself once it can read the file.",
-        "waits_for_model": "No model can answer now, so nothing was sent yet. Sai continues by itself once one can."
+        "waits_for_model": "No model can answer now, so the remaining sources were not sent yet. Sai continues by itself once one can."
       },
       "callLimit": "Limit of billed calls (at most {{max}})",
       "retry": "Retry",

@@ -6,6 +6,7 @@ Synthetic providers on the real router. No network, no keys, no paid calls.
 from __future__ import annotations
 
 import time
+from contextlib import nullcontext
 from itertools import pairwise
 from typing import Any
 
@@ -14,6 +15,7 @@ import pytest
 from sai.knowledge import job_loop, library_reorg
 from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.knowledge.library_jobs import (
+    CANCELLED,
     FILE_UNREADABLE,
     NO_MODEL_YET,
     PENDING,
@@ -73,6 +75,51 @@ def test_a_job_a_stop_interrupted_waits_for_a_model_and_then_goes_on_once(
     assert _until(lambda: state()[0] == SUCCEEDED)
     ag.drain(core)
     assert asked == [sid] and _unplaced(core) == []
+
+
+def test_a_look_that_fails_does_not_end_the_wait(server: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    core, router, region, [sid] = _refined(server, monkeypatch, "甲")
+    core.auto_growth._queue_organize = lambda: None
+    monkeypatch.setattr(job_loop, "MODEL_WAIT_S", 0.05)
+    asked = _answer_organize(router, _placed_by(region))
+    jobs, job = core.library_jobs, _interrupted(core)
+    real = jobs._waits
+    failed: list[str] = []
+
+    def held_once(row: dict[str, Any]) -> bool:
+        if row.get("reason") == NO_MODEL_YET and not failed:
+            failed.append(row["id"])
+            raise PermissionError("another program holds grants.jsonl")
+        return bool(real(row))
+
+    monkeypatch.setattr(jobs, "_waits", held_once)
+    with monkeypatch.context() as patch:
+        _no_model(router, patch, "provider")
+        jobs.start()
+        assert _until(lambda: jobs._wake.set() or bool(failed))
+    assert _until(lambda: jobs._wake.set() or jobs.get(job["id"])["state"] == SUCCEEDED)
+    assert asked == [sid]
+
+
+@pytest.mark.parametrize("waits_for", [FILE_UNREADABLE, NO_MODEL_YET])
+def test_a_cancel_that_arrives_as_the_wait_begins_is_carried_out(
+    server: Any, monkeypatch: pytest.MonkeyPatch, waits_for: str
+) -> None:
+    core, router, _region, [sid] = _refined(server, monkeypatch, "甲")
+    jobs, job = core.library_jobs, _interrupted(core)
+    if waits_for == NO_MODEL_YET:
+        _no_model(router, monkeypatch, "provider")
+    name = "_no_model_yet" if waits_for == NO_MODEL_YET else "_place"
+    real = getattr(jobs, name)
+
+    def cancelled_meanwhile(*args: Any) -> Any:
+        jobs.cancel(job["id"])
+        return real(*args)
+
+    monkeypatch.setattr(jobs, name, cancelled_meanwhile)
+    with _unreadable(core, sid) if waits_for == FILE_UNREADABLE else nullcontext():
+        done = jobs.process(job["id"])
+    assert (done["state"], jobs.get(job["id"])["state"]) == (CANCELLED, CANCELLED) and jobs.job_sources() == set()
 
 
 def _until_for(seconds: float, done: Any) -> bool:
