@@ -26,8 +26,7 @@ from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
-from sai.runtime.lexical_bridge import detect_category_hints, expand_tokens
-from sai.runtime.lexical_bridge import tokenize as _tokenize
+from sai.runtime.lexical_bridge import content_tokens, detect_category_hints, expand_tokens, fold_script
 from sai.runtime.self_admission import ADMITTED_STATUS, SENSITIVE_KEYS, sentence_key, shapes_answers
 from sai.vocabulary import (
     CANDIDATE_STATUS,
@@ -636,6 +635,30 @@ _CATEGORY_PRIORITY_WEIGHT = {
 _CATEGORY_HINT_BONUS = 4.0
 _GLOBAL_PRIORITY_FLAG = "global_priority"
 
+#: Ahead of every other item but global_priority.
+_BODY_LIMIT_SCORE = 100.0
+
+#: A limit on the body. An answer that forgets one can hurt, so with no service it comes with every question.
+_BODY_LIMIT = re.compile(
+    fold_script(
+        "過敏|[糖質醇]不耐|不耐症|[受拉扭燙燒骨]傷|受過傷|舊傷|骨折|手術|開刀|懷孕|孕婦|哺乳|氣喘|糖尿病|[高低]血壓|心臟病|癲癇|椎間盤"
+        "|關節炎|疾病|慢性病|病史|服藥|吃藥|用藥|忌口|身心障礙"
+    )
+    + r"|\b(?:allerg|intoleran|injur|pregnan|breastfe|asthma|diabet|epilep|arthritis|hypertension|surger|medication"
+    r"|disease|disabilit|celiac|coeliac)",
+    re.IGNORECASE,
+)
+
+#: A LANGUAGE item nearly always names a language, so that name alone does not make it fit the question.
+_LANGUAGE_NAME = re.compile(
+    fold_script(
+        "[中英日韓法德俄泰台][文語]|[國華粵客]語|[繁簡]體(?:中文)?|普通話|廣東話|閩南語|客家話|西班牙[文語]|越南[文語]|印尼[文語]"
+    )
+    + r"|\b(?:english|chinese|mandarin|cantonese|taiwanese|japanese|korean|french|german|spanish|russian|thai"
+    r"|vietnamese|indonesian|portuguese|italian)\b",
+    re.IGNORECASE,
+)
+
 
 DEFAULT_SELECTION_LIMIT = 8
 DEFAULT_CHAR_BUDGET = 1200
@@ -666,8 +689,29 @@ def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tupl
 
 def overlap_scorer(request_text: str) -> Callable[[str], int]:
     """Counts the request's tokens, with their bridged forms, that a text shares."""
-    tokens = expand_tokens(_tokenize(request_text), request_text or "")
-    return lambda text: len(tokens & _tokenize(text))
+    tokens = expand_tokens(content_tokens(request_text or ""), request_text or "")
+    return lambda text: len(tokens & content_tokens(text))
+
+
+def _always_included(item: PersonalContextItem) -> bool:
+    return item.category == PersonalContextCategory.CONSTRAINT.value and bool(item.metadata.get(_GLOBAL_PRIORITY_FLAG))
+
+
+def limits_the_body(item: PersonalContextItem) -> bool:
+    """An allergy, an injury, an illness: a limit whose neglect can hurt."""
+    return item.category == PersonalContextCategory.CONSTRAINT.value and bool(
+        _BODY_LIMIT.search(fold_script(f"{item.title} {item.content}"))
+    )
+
+
+def _without_language_names(text: str) -> str:
+    return _LANGUAGE_NAME.sub(" ", fold_script(text))
+
+
+def items_to_rank(items: list[PersonalContextItem]) -> list[PersonalContextItem]:
+    """The items whose bearing on a question is worth asking. Guesses are not among them, and neither are the items
+    that come with every question."""
+    return [i for i in items if shapes_answers(i) and not _always_included(i)]
 
 
 def select_relevant_context(
@@ -677,19 +721,23 @@ def select_relevant_context(
     limit: int = DEFAULT_SELECTION_LIMIT,
     char_budget: int = DEFAULT_CHAR_BUDGET,
     include_inferred: bool = False,
+    bearing: dict[str, float] | None = None,
 ) -> list[PersonalContextItem]:
-    """Deterministic keyword and category scoring, with no embeddings and no
-    model call.
+    """Chooses by meaning when `bearing` is given (HybridRetriever.bearing:
+    the items that bear on the question), else by shared words. This
+    function calls no model.
 
     Invariants (FOUNDATION-CORR-001):
       - origin: by default CONFIRMED items that still hold, and ADMITTED
         items, are eligible. Other INFERRED items need include_inferred=True.
         ADMITTED is never CONFIRMED.
-      - LANGUAGE: the best eligible LANGUAGE item, if any, takes the first
-        slot, and CONSTRAINT items cannot push it out.
-      - CONSTRAINT: gets a category weight like PROJECT or GOAL. It is
-        always included only when metadata["global_priority"] is True; an
-        unrelated constraint scores 0 and is dropped.
+      - LANGUAGE: the eligible LANGUAGE item that shares the most words with
+        the question, the name of a language aside, takes the first slot, and
+        else the newest. CONSTRAINT items cannot push it out.
+      - CONSTRAINT: always included when metadata["global_priority"] is True.
+        A limit on the body (an allergy, an injury) ranks before the rest,
+        and with no `bearing` it is always included. Any other constraint
+        that has nothing to do with the question is dropped.
       - category hints: when the request names a category in Chinese or
         English (目標/goal, 限制/constraint, 專案/project, see
         sai.runtime.lexical_bridge), items of that category get a bonus even
@@ -706,40 +754,31 @@ def select_relevant_context(
     category_hints = detect_category_hints(request_text)
 
     def _score(item: PersonalContextItem) -> float:
-        s = 0.0
-        if item.category in category_hints:
-            s += _CATEGORY_HINT_BONUS
-        s += overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
-        return s
+        s = _CATEGORY_HINT_BONUS if item.category in category_hints else 0.0
+        if limits_the_body(item) and (bearing is None or item.id in bearing):
+            s += _BODY_LIMIT_SCORE
+        if bearing is not None:
+            return s + bearing.get(item.id, 0.0)
+        return s + overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
 
     scored: list[tuple[float, str, PersonalContextItem]] = []
     for item in eligible:
-        is_global = item.category == PersonalContextCategory.CONSTRAINT.value and bool(
-            item.metadata.get(_GLOBAL_PRIORITY_FLAG)
-        )
+        is_global = _always_included(item)
         s = _score(item)
         if is_global or s > 0:
             scored.append((s if not is_global else max(s, 999.0), item.updated_at, item))
 
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
-    language_reserved: PersonalContextItem | None = None
-    rest: list[tuple[float, str, PersonalContextItem]] = []
-    for s, u, item in scored:
-        if language_reserved is None and item.category == PersonalContextCategory.LANGUAGE.value:
-            language_reserved = item
-        else:
-            rest.append((s, u, item))
-    if language_reserved is None:
-        language_candidates = sorted(
-            (i for i in eligible if i.category == PersonalContextCategory.LANGUAGE.value),
-            key=lambda i: i.updated_at,
-            reverse=True,
-        )
-        if language_candidates:
-            language_reserved = language_candidates[0]
-
-    ordered = ([language_reserved] if language_reserved else []) + [item for _, __, item in rest]
+    fits = overlap_scorer(_without_language_names(request_text))
+    language_reserved = max(
+        (i for i in eligible if i.category == PersonalContextCategory.LANGUAGE.value),
+        key=lambda i: (fits(_without_language_names(f"{i.title} {i.content}")), i.updated_at),
+        default=None,
+    )
+    ordered = ([language_reserved] if language_reserved else []) + [
+        item for _, __, item in scored if item is not language_reserved
+    ]
 
     selected: list[PersonalContextItem] = []
     used_chars = 0

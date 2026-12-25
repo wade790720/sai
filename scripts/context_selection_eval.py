@@ -1,20 +1,32 @@
-"""SAI-254. Which Personal Context items reach the chat prompt, and which should? No model call.
+"""SAI-254. Which Personal Context items reach the chat prompt, and which should?
 
     python scripts/context_selection_eval.py
+    python scripts/context_selection_eval.py --set new
+    python scripts/context_selection_eval.py --set tuning --service
 
-It writes the 30 made-up items of tests/fixtures/personal_context_questions.yaml into a temporary data root, asks
-select_relevant_context for each of the 20 questions the way ContextAssembler does, and compares with the labels.
-It prints one row a question, the hit rate, the miss rate and the extra items, and counts model calls and network
-connections. The exit code is 1 when a model was called or the network was used; a low hit rate is a result, not a failure.
+It writes the made-up items of the set into a temporary data root, asks select_relevant_context for each question the
+way ContextAssembler does, and compares with the labels. It prints one row a question, the hit rate, the miss rate and
+the extra items, and counts model calls and network connections. Without --service the choice is made by words, and the
+exit code is 1 when a model was called or the network was used. A low hit rate is a result, not a failure.
+
+--service asks Sai's own retrieval service, which must already run on this computer (scripts/run_local_retrieval.py;
+SAI_RETRIEVAL_BASE_URL says where). It waits for a slow answer, prints the time of each question, and counts the
+answers that a chat turn would not have waited for.
+
+--set questions is the 20 questions of SAI-254, new and sealed the 10 and 20 of SAI-735, and tuning the set the numbers
+of HybridRetriever.bearing were chosen on.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import socket
+import statistics
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -24,7 +36,16 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-QUESTIONS = ROOT / "tests" / "fixtures" / "personal_context_questions.yaml"
+FIXTURES = ROOT / "tests" / "fixtures"
+QUESTIONS = FIXTURES / "personal_context_questions.yaml"
+SETS = {
+    "questions": QUESTIONS,
+    "new": FIXTURES / "personal_context_new_questions.yaml",
+    "sealed": FIXTURES / "personal_context_sealed_questions.yaml",
+    "tuning": FIXTURES / "personal_context_tuning.yaml",
+}
+#: How long --service waits for one answer.
+PATIENCE_SECONDS = 60
 #: LANGUAGE and global_priority CONSTRAINT items come with nearly every question, so they lift the hit rate.
 ALWAYS = frozenset({"L1", "L2", "C1"})
 
@@ -73,8 +94,35 @@ def report(rows: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def measure(fixture: dict[str, Any], root: Path) -> list[dict[str, Any]]:
-    from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
+def load(name: str) -> dict[str, Any]:
+    fixture = yaml.safe_load(SETS[name].read_text(encoding="utf-8"))
+    return {"items": yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))["items"], **fixture}
+
+
+def service(root: Path) -> Any:
+    from sai.models import embedding
+    from sai.models.routing import ModelRouter
+    from sai.runtime import hybrid_retriever
+    from sai.runtime.knowledge_retriever import KnowledgeRetriever
+    from sai.runtime.retrieval_service import LOOPBACK
+
+    config = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
+    engine = embedding.from_router(ModelRouter(config=config))
+    if engine is None or engine.host not in LOOPBACK:
+        raise SystemExit("Personal Context goes only to a retrieval service on this computer")
+    return hybrid_retriever.HybridRetriever(
+        KnowledgeRetriever(), embedder=engine, index_root=root / "index", permit=lambda _tokens: None
+    )
+
+
+def measure(fixture: dict[str, Any], root: Path, retriever: Any = None) -> list[dict[str, Any]]:
+    from sai.runtime import hybrid_retriever
+    from sai.runtime.personal_context import (
+        DEFAULT_WORKSPACE_ID,
+        PersonalContextStore,
+        items_to_rank,
+        select_relevant_context,
+    )
 
     folder = root / "data" / "context"
     folder.mkdir(parents=True)
@@ -85,14 +133,45 @@ def measure(fixture: dict[str, Any], root: Path) -> list[dict[str, Any]]:
         raise SystemExit(f"{len(active)} of {len(fixture['items'])} items loaded")
     rows = []
     for q in fixture["questions"]:
-        got = [item.id for item in select_relevant_context(active, request_text=q["text"])]
+        started = time.perf_counter()
+        bearing = None
+        if retriever is not None:
+            with patch.object(hybrid_retriever, "BEARING_SECONDS", PATIENCE_SECONDS):
+                bearing = retriever.bearing(q["text"], items_to_rank(active))
+            if bearing is None:
+                raise SystemExit(f"{q['id']}: the retrieval service gave no answer")
+        got = [item.id for item in select_relevant_context(active, request_text=q["text"], bearing=bearing)]
+        seconds = time.perf_counter() - started
         missed = [i for i in q["want"] if i not in got]
-        rows.append({**q, "got": got, "missed": missed, "extra": [i for i in got if i not in q["want"]]})
+        extra = [i for i in got if i not in q["want"]]
+        rows.append({**q, "got": got, "missed": missed, "extra": extra, "seconds": seconds, "bearing": bearing})
     return rows
 
 
-def main() -> int:
-    fixture = yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))
+def timing(rows: list[dict[str, Any]]) -> str:
+    from sai.runtime.hybrid_retriever import BEARING_SECONDS
+
+    first, *rest = [r["seconds"] for r in rows]
+    late = sum(r["seconds"] > BEARING_SECONDS for r in rows)
+    return (
+        f"added time: first question {first * 1000:.0f} ms (every item is embedded), then median "
+        f"{statistics.median(rest) * 1000:.0f} ms, worst {max(rest) * 1000:.0f} ms of {len(rest)}; "
+        f"{late} over the {BEARING_SECONDS} s that a chat turn waits"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--set", choices=SETS, default="questions")
+    parser.add_argument("--service", action="store_true", help="rank by meaning with the service on this computer")
+    args = parser.parse_args(argv)
+    fixture = load(args.set)
+    if args.service:
+        with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, {"SAI_ROOT": scratch}):
+            rows = measure(fixture, Path(scratch), service(Path(scratch)))
+        print("\n".join(report(rows)))
+        print(f"\n{timing(rows)}")
+        return 0
     with tempfile.TemporaryDirectory() as scratch:
         with (
             patch.dict(os.environ, {"SAI_ROOT": scratch}),

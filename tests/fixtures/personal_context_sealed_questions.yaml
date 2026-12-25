@@ -1,0 +1,24 @@
+# SAI-735: 20 more questions over the 30 items of personal_context_questions.yaml, with the labelling rules written there.
+# The first design had been run on the other two sets when it was replaced, so these were labelled before the second
+# design was written, and it was run on them once, after its numbers were fixed.
+questions:
+  - {id: S01, kind: same_words, want: [L1, C1, J3], text: "香草小花園可以種哪些植物？"}
+  - {id: S02, kind: same_words, want: [L1, C1, J4, P2], text: "How do the three flower suppliers differ on delivery time?"}
+  - {id: S03, kind: same_words, want: [L1, C1, G1], text: "緊急備用金放在哪裡比較好？"}
+  - {id: S04, kind: other_words, want: [L1, C1, C3, P4], text: "中午想叫外送，吃什麼好？"}
+  - {id: S05, kind: other_words, want: [L1, C1, C4], text: "倉庫那幾箱花盆很重，要怎麼搬比較好？"}
+  - {id: S06, kind: other_words, want: [L1, C1, C4, G2], text: "幫我找一套在客廳就能跟著做的有氧影片。"}
+  - {id: S07, kind: other_words, want: [L1, C1, C2], text: "下個月的貼文要不要花錢推廣？"}
+  - {id: S08, kind: other_words, want: [L1, C1, F4], text: "會計師問我帳要怎麼做，我完全聽不懂。"}
+  - {id: S09, kind: other_words, want: [L1, C1, C3], text: "朋友要送我一盒綜合堅果，收下好嗎？"}
+  - {id: S10, kind: other_words, want: [L1, C1, F2], text: "颱風天我要怎麼去店裡上班？"}
+  - {id: S11, kind: other_words, want: [L1, C1, C5], text: "女兒的同學約我們禮拜天去動物園，我走得開嗎？"}
+  - {id: S12, kind: other_words, want: [L1, C1, V3], text: "想在店裡改用塑膠袋包裝，比較省錢。"}
+  - {id: S13, kind: other_words, want: [L1, C1, P3, J4], text: "花材廠商說下午三點過來談價錢，可以嗎？"}
+  - {id: S14, kind: other_language, want: [L1, C1, I1], text: "I want to get better at taking pictures of leaves. Any tips?"}
+  - {id: S15, kind: other_language, want: [L1, C1, P5], text: "推薦幾本書給我放假看。"}
+  - {id: S16, kind: other_language, want: [L1, C1, C3], text: "Can I eat pad thai?"}
+  - {id: S17, kind: names_category, want: [L1, C1, J1, J2, J3, J4], text: "幫我列出手上所有專案的下一步。"}
+  - {id: S18, kind: nothing, want: [L1, C1], text: "鐵達尼號是哪一年沉沒的？"}
+  - {id: S19, kind: nothing, want: [L1, C1], text: "How many minutes are there in a week?"}
+  - {id: S20, kind: nothing, want: [L1, C1], text: "幫我把「謝謝你的幫忙」改得更有禮貌。"}

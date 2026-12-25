@@ -129,6 +129,23 @@ def scoring_tokens(text: str) -> set[str]:
     return tokenize(text) - EN_STOPWORDS
 
 
+#: LIVING-004R.2: Chinese function words and bigrams, dropped for
+#: scoring only. Without them "我們的預算" matched any text with 我們 or 們的.
+_CJK_FUNCTION_TOKENS = frozenset(
+    fold_script(
+        "什麼 為什 麼樣 怎麼 怎樣 哪裡 哪個 哪些 這個 那個 這些 那些 這樣 那樣 這是 那是 "
+        "我們 你們 他們 她們 們的 我的 你的 他的 她的 的是 是不 不是 是什 可以 應該 一下 一個 一些 "
+        "已經 還是 或是 就是 但是 因為 所以 如果 然後 還有 以及 有沒 沒有 是否 是多 多少 嗎 呢 吧 啊 "
+        "的 了 是 在 和 與 也 都 就 而 及 或 我 你 他 她 它"
+    ).split()
+)
+
+
+def content_tokens(text: str) -> set[str]:
+    """`scoring_tokens` minus Chinese function words and the bigrams that straddle one."""
+    return scoring_tokens(text) - _CJK_FUNCTION_TOKENS - straddle_bigrams(text)
+
+
 #: LIB-GROWTH-DOMAIN-CAP-001: head words that name a kind of work or note, not a subject.
 #: Two shelves that share only one of these (機器學習 / 語言學習) are different subjects.
 GENERIC_HEAD_WORDS = frozenset(

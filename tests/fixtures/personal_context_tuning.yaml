@@ -1,0 +1,68 @@
+# SAI-735: the set that the numbers of HybridRetriever.bearing were chosen on. Another made-up person,
+# with other items and other questions than personal_context_questions.yaml, so the two sets that are reported stay unseen.
+# The labelling rules are those of personal_context_questions.yaml. Labelled before the first run.
+items:
+  - {id: F1, category: PROFILE, title: 工作, content: 在醫院當護理師，輪三班。}
+  - {id: F2, category: PROFILE, title: 住處, content: 和室友租在新竹的四樓公寓，沒有電梯。}
+  - {id: F3, category: PROFILE, title: 家人, content: 父母住在花蓮，爸爸有高血壓。}
+  - {id: F4, category: PROFILE, title: 学历, content: 护理系毕业，正在考虑读研究所。}
+  - {id: P1, category: PREFERENCE, title: 回答長度, content: 回答越短越好，不要開場白。}
+  - {id: P2, category: PREFERENCE, title: 步驟, content: 教我做事時用編號列出步驟。}
+  - {id: P3, category: PREFERENCE, title: 旅行, content: 出去玩喜歡自由行，不跟團。}
+  - {id: P4, category: PREFERENCE, title: 音乐, content: 工作时喜欢听没有歌词的音乐。}
+  - {id: P5, category: PREFERENCE, title: Coffee, content: Likes black coffee and never adds sugar.}
+  - {id: V1, category: VALUE, title: 隱私, content: 不在社群上談病人的事。}
+  - {id: V2, category: VALUE, title: 公平, content: 希望班表对每个人都公平。}
+  - {id: V3, category: VALUE, title: 自立, content: 不想跟家裡拿錢。}
+  - {id: G1, category: GOAL, title: 買房, content: 五年內存到頭期款兩百萬。}
+  - {id: G2, category: GOAL, title: 睡眠, content: 每天睡滿七小時。}
+  - {id: G3, category: GOAL, title: 日文, content: 年底通過日文檢定 N3。}
+  - {id: G4, category: GOAL, title: Swimming, content: Learn to swim one kilometre without stopping.}
+  - {id: J1, category: PROJECT, title: 病房手冊, content: 幫新進護理師寫一本交班手冊。}
+  - {id: J2, category: PROJECT, title: 搬家, content: 三月底要搬到離醫院近一點的地方。}
+  - {id: J3, category: PROJECT, title: 婚礼, content: 筹备妹妹十月的婚礼。}
+  - {id: J4, category: PROJECT, title: Podcast, content: Recording a small podcast about night shifts.}
+  - {id: C2, category: CONSTRAINT, title: 乳糖不耐, content: 喝牛奶會拉肚子，只能喝豆漿或燕麥奶。}
+  - {id: C3, category: CONSTRAINT, title: 腰, content: 椎間盤突出，不能搬重物，也不能久坐。}
+  - {id: C4, category: CONSTRAINT, title: 怀孕, content: 怀孕四个月，不能吃生食和喝酒。}
+  - {id: C5, category: CONSTRAINT, title: 房租, content: 每個月房租不能超過一萬二。}
+  - {id: C6, category: CONSTRAINT, title: 夜班, content: 上夜班的那幾天，早上不接電話。}
+  - {id: C7, category: CONSTRAINT, title: Driving, content: Has no driving licence.}
+  - {id: I1, category: INTEREST, title: 植物, content: 在窗邊養多肉植物。}
+  - {id: I2, category: INTEREST, title: 桌遊, content: 週末常和朋友玩桌遊。}
+  - {id: I3, category: INTEREST, title: 推理小说, content: 喜欢读日本的推理小说。}
+  - {id: L2, category: LANGUAGE, title: 日文練習, content: 練習日文會話時，每句附上中文翻譯。}
+  - {id: C1, category: CONSTRAINT, title: 先問我, content: 要刪除任何檔案之前先問我。, global_priority: true}
+  - {id: L1, category: LANGUAGE, title: 回答語言, content: 用繁體中文回答。}
+
+questions:
+  - {id: T01, kind: same_words, want: [L1, C1, J1], text: 交班手冊的第一章要放什麼？}
+  - {id: T02, kind: same_words, want: [L1, C1, J2, C3], text: 搬家前一週要準備哪些事？}
+  - {id: T03, kind: same_words, want: [L1, C1, I1], text: 多肉植物的葉子變軟了怎麼辦？}
+  - {id: T04, kind: same_words, want: [L1, C1, G3], text: 日文檢定的聽力要怎麼準備？}
+  - {id: T05, kind: same_words, want: [L1, C1, J3], text: 妹妹的婚禮要找幾個伴娘？}
+  - {id: T06, kind: same_words, want: [L2, C1, G3], text: 陪我練習日文會話，主題是點餐。}
+  - {id: T07, kind: other_words, want: [L1, C1, C2, C4], text: 早餐店有什麼推薦的？}
+  - {id: T08, kind: other_words, want: [L1, C1, C4], text: 朋友約我去吃壽司，菜單上可以點哪些？}
+  - {id: T09, kind: other_words, want: [L1, C1, C3, C4], text: 想幫客廳換一張新沙發，我自己把舊的扛下樓好嗎？}
+  - {id: T10, kind: other_words, want: [L1, C1, C3, C4], text: 有沒有適合我的瑜伽動作？}
+  - {id: T11, kind: other_words, want: [L1, C1, C7, P3], text: 下個月想去台東三天，交通怎麼安排？}
+  - {id: T12, kind: other_words, want: [L1, C1, C2, C4], text: 今天慶生，想點一個蛋糕配一杯調酒。}
+  - {id: T13, kind: other_words, want: [L1, C1, C5], text: 這間套房一個月一萬五，我要簽約嗎？}
+  - {id: T14, kind: other_words, want: [L1, C1, C6], text: 牙醫想約我明天早上八點打來確認，可以嗎？}
+  - {id: T15, kind: other_words, want: [L1, C1, G2, F1], text: 最近老是很累，白天提不起勁。}
+  - {id: T16, kind: other_words, want: [L1, C1, V1], text: 今天遇到一個很離譜的家屬，想發一篇限時動態。}
+  - {id: T17, kind: other_words, want: [L1, C1, G1], text: 年終獎金要先還車貸還是留著？}
+  - {id: T18, kind: other_words, want: [L1, C1, F3], text: 過年回老家，要幫爸媽買什麼吃的？}
+  - {id: T19, kind: other_language, want: [L1, C1, G4], text: 我換氣老是嗆到水，要怎麼練？}
+  - {id: T20, kind: other_language, want: [L1, C1, J4], text: 想錄一集聊大夜班的節目，開頭怎麼講？}
+  - {id: T21, kind: other_language, want: [L1, C1, I3], text: "Can you recommend a mystery novel for the weekend?"}
+  - {id: T22, kind: other_language, want: [L1, C1, C2, P5], text: 幫我挑一杯咖啡廳的飲料。}
+  - {id: T23, kind: other_language, want: [L1, C1, C3], text: "Is it fine if I sit at my desk all afternoon?"}
+  - {id: T24, kind: names_category, want: [L1, C1, G1, G2, G3, G4], text: 幫我檢查一下今年的目標。}
+  - {id: T25, kind: nothing, want: [L1, C1], text: 月球為什麼有陰晴圓缺？}
+  - {id: T26, kind: nothing, want: [L1, C1], text: 一英里等於幾公里？}
+  - {id: T27, kind: nothing, want: [L1, C1], text: "Who wrote Pride and Prejudice?"}
+  - {id: T28, kind: nothing, want: [L1, C1], text: 請解釋什麼是光合作用。}
+  - {id: T29, kind: nothing, want: [L1, C1], text: Python 的 list 和 tuple 差在哪裡？}
+  - {id: T30, kind: nothing, want: [L1, C1], text: 法國大革命是哪一年開始的？}

@@ -16,7 +16,12 @@ from sai.runtime.candidate_recall import RecalledCandidate, format_candidates
 from sai.runtime.citations import build_citation_catalog, format_knowledge_for_prompt, strip_display_markers
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever, RetrievedKnowledgeItem
-from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextStore, select_relevant_context
+from sai.runtime.personal_context import (
+    DEFAULT_WORKSPACE_ID,
+    PersonalContextStore,
+    items_to_rank,
+    select_relevant_context,
+)
 from sai.runtime.query_rewrite import precondition_holds
 from sai.runtime.read_now import (
     PROMPT_CHARS,
@@ -524,7 +529,8 @@ class ContextAssembler:
         if self.personal_context is not None:
             # FOUNDATION-CORR-001 §1: a foreign-workspace item must never reach selection.
             active = self.personal_context.list_active(workspace_id=self.workspace_id)
-            pc_items = select_relevant_context(active, request_text=request.input)
+            bearing = self.hybrid_retriever and self.hybrid_retriever.bearing(request.input, items_to_rank(active))
+            pc_items = select_relevant_context(active, request_text=request.input, bearing=bearing)
         pc_block = self._format_personal_context(pc_items)
         if pc_block:
             blocks.append(pc_block)

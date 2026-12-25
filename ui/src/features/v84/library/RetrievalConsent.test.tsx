@@ -70,7 +70,8 @@ describe('用語意找資料', () => {
     expect(q(el, 'sent')?.textContent).toContain('673 段')
     expect(q(el, 'sent')?.textContent).toContain('Qwen/Qwen3-Reranker-0.6B')
     expect(el.textContent).toContain('最多 20 個候選段落')
-    expect(el.textContent).toContain('不會送出：回答、個人脈絡、對話紀錄。')
+    expect(q(el, 'not-sent')?.textContent).toContain('「關於你」裡會影響回答的條目也會送去比對')
+    expect(q(el, 'not-sent')?.textContent).toContain('不會送出：回答、對話紀錄。')
     expect(q(el, 'index')?.textContent).toBe('索引已建 0 筆，還有 673 筆沒建。')
     expect(q(el, 'open')?.hasAttribute('disabled')).toBe(true)
     expect(el.querySelector('label.tg')?.textContent).toContain('我同意')
@@ -94,6 +95,7 @@ describe('用語意找資料', () => {
     expect(sent).toContain('Sai 自己的檢索服務（retrieval.sai.example）')
     expect(sent).toContain('不會送到其他公司')
     expect(sent).not.toContain('這台電腦')
+    expect(q(el, 'not-sent')?.textContent).toBe('不會送出：回答、個人脈絡、對話紀錄。')
   })
 
   it("on this computer says the text stays here, never the engine's config name", async () => {

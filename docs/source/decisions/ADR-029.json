@@ -23,6 +23,11 @@
       "on": "2026-11-06",
       "by": "RETRIEVAL-HYBRID-001 (ADR-108)",
       "change": "the sentence on hybrid retrieval now names its ADR (ADR-108)."
+    },
+    {
+      "on": "2026-12-26",
+      "by": "SAI-735 (ADR-139)",
+      "change": "A CONSTRAINT is no longer included always by global_priority alone: a limit on the body (an allergy, an injury) is, too, when words decide. With the retrieval service on this computer, items are picked by meaning (ADR-139). The caps, the LANGUAGE place and the Workspace filter are unchanged."
     }
   ]
 }

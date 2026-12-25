@@ -1,0 +1,13 @@
+# SAI-735: 10 more questions over the 30 items of personal_context_questions.yaml, with the labelling rules written
+# there. They were written and labelled before select_relevant_context changed, and no label was edited afterwards.
+questions:
+  - {id: N01, kind: same_words, want: [L1, C1, G3], text: 花藝設計師二級檢定的術科要怎麼準備？}
+  - {id: N02, kind: same_words, want: [L1, C1, G1], text: 我想存到三十萬，每個月要留下多少錢？}
+  - {id: N03, kind: other_words, want: [L1, C1, C3, P4, F3], text: 下週要帶小孩去露營，幫我列一下要準備哪些吃的。}
+  - {id: N04, kind: other_words, want: [L1, C1, C4], text: 朋友找我一起去上羽球課，適合我嗎？}
+  - {id: N05, kind: other_words, want: [L1, C1, V1], text: 有人嫌這批玫瑰看起來不新鮮，我要怎麼跟他說？}
+  - {id: N06, kind: other_words, want: [L1, C1, C5], text: 這個星期天我想休息一天，店要怎麼顧？}
+  - {id: N07, kind: other_language, want: [L1, C1, C3, F3], text: "Can you suggest some snacks for my daughter's birthday party?"}
+  - {id: N08, kind: other_language, want: [L1, C1, I3, P5], text: 想多認識日本的庭園，可以看哪些資料？}
+  - {id: N09, kind: names_category, want: [L1, C1, G1, G2, G3, G4], text: "What goals did I set for myself?"}
+  - {id: N10, kind: nothing, want: [L1, C1], text: 為什麼在高山上煮開水，溫度會比較低？}

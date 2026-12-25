@@ -24,8 +24,8 @@ from sai.knowledge.ingestion.models import IngestionSourceType
 from sai.knowledge.models import KnowledgeBase, Source
 from sai.knowledge.source_alias import SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, default_workspace_root
-from sai.runtime.lexical_bridge import expand_tokens, fold_script, has_knowledge_seeking_intent, straddle_bigrams
-from sai.runtime.lexical_bridge import scoring_tokens as _scoring_tokens
+from sai.runtime.lexical_bridge import content_tokens as _retrieval_tokens
+from sai.runtime.lexical_bridge import expand_tokens, fold_script, has_knowledge_seeking_intent
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
 DEFAULT_MAX_OBJECTS = 8
@@ -52,18 +52,6 @@ _LAYOUT_WEIGHT = 0.01
 #: A counter at zero ("0 / 10"). Any other digit in repeated text states a fact: opening hours, a price. Chinese
 #: numerals are not looked for, because ordinary words and labels hold them too ("下一題").
 _ZERO_COUNTER = re.compile(r"(?<!\d)0\s*/\s*\d+")
-#: LIVING-004R.2: Chinese function words and bigrams, dropped for this
-#: retriever's scoring only. Without them "我們的預算" matched any text with 我們 or 們的.
-_CJK_FUNCTION_TOKENS = frozenset(fold_script(w) for w in (
-    "什麼 為什 麼樣 怎麼 怎樣 哪裡 哪個 哪些 這個 那個 這些 那些 這樣 那樣 這是 那是 "
-    "我們 你們 他們 她們 們的 我的 你的 他的 她的 的是 是不 不是 是什 可以 應該 一下 一個 一些 "
-    "已經 還是 或是 就是 但是 因為 所以 如果 然後 還有 以及 有沒 沒有 是否 是多 多少 嗎 呢 吧 啊 "
-    "的 了 是 在 和 與 也 都 就 而 及 或 我 你 他 她 它".split()
-))
-
-
-def _retrieval_tokens(text: str) -> set[str]:
-    return _scoring_tokens(text) - _CJK_FUNCTION_TOKENS - straddle_bigrams(text)
 
 
 def question_tokens(request_text: str) -> set[str]:

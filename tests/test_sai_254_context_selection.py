@@ -35,7 +35,7 @@ def test_the_rates_count_labels_and_not_questions() -> None:
 
 
 def test_a_run_reports_every_question_and_calls_no_model(capsys) -> None:
-    assert main() == 0
+    assert main([]) == 0
     printed = capsys.readouterr().out
     assert all(f"| Q{n:02d} |" in printed for n in range(1, 21))
     assert "model calls: 0, network connections: 0" in printed

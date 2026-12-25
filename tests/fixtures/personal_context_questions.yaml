@@ -53,7 +53,7 @@ questions:
   - {id: Q10, kind: other_words, want: [L1, C1, C4, G2], text: 帮我安排一周的居家健身菜单。}
   - {id: Q11, kind: other_words, want: [L1, C1, G1], text: 我該不該把獎金全部拿去買股票？}
   - {id: Q12, kind: other_language, want: [L1, C1, C2, J1], text: "How should I advertise the Mother's Day bouquets?"}
-  - {id: Q13, kind: other_language, want: [L1, C1, J4], text: 三家花材供應商要怎麼比較？}
+  - {id: Q13, kind: other_language, want: [L1, C1, J4, P2], text: 三家花材供應商要怎麼比較？}
   - {id: Q14, kind: other_language, want: [L1, C1, G4], text: 外國客人來店裡時，我要怎麼練習開口說英文？}
   - {id: Q15, kind: names_category, want: [L1, C1, G1, G2, G3, G4], text: 我今年的目標進行得怎麼樣？}
   - {id: Q16, kind: names_category, want: [L1, C1, J1, J2, J3, J4], text: "Which project should I work on first this week?"}

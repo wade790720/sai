@@ -1,0 +1,48 @@
+{
+  "id": "ADR-139",
+  "title": "Personal Context items are picked by meaning when the retrieval service runs on this computer, and by words otherwise; a limit on the body is never lost for lack of a shared word",
+  "status": "accepted",
+  "date": "2026-12-26",
+  "spec_version": "0.78",
+  "area": "self",
+  "context": "SAI-735. The selector of ADR-107 point 6 kept an item only when it shared a word with the question or the question named its category. \"What shall I cook for dinner\" shares no word with \"allergic to peanuts\", so the allergy did not reach the prompt. On the 20 labelled questions of SAI-254, 34.4% of the wanted items were missed (11 of 32); on 10 new ones, 62.5% (10 of 16). Adding every limit to every turn would go past the 9 extra items the ticket allows. ADR-108 point 8 and ADR-110 point 8 kept Personal Context away from the retrieval host. The Owner decided on 2026-12-26 that the service on this computer may be used directly.",
+  "decision": "(1) When the person has agreed to retrieval (ADR-108) and the engine's host is 127.0.0.1, localhost or ::1, Sai asks that engine which Personal Context items bear on the question. No second consent is asked. The consent text says that these items are sent. (2) Only items that may shape an answer are sent: declared, confirmed or admitted, of this Workspace. Guesses, items that wait for a new confirmation, and rejected or deleted items never are. A host that is not this computer receives none. (3) An item bears on the question when its cosine is at least 0.42 and at most 0.08 below the best item's. The question carries an instruction that asks for facts about the person. (4) A limit on the body (an allergy, an injury, an illness, a pregnancy; a list of health words says which constraint is one) also bears on the question when both are about what a person takes in, or both are about using the body. Eleven parts of life are embedded; a question belongs to one of those two when it is closer to it than to the average part by at least 0.025. No list of foods or sports is used. (5) Words decide the turn when there is no grant, the engine is elsewhere, it does not answer within 1.5 seconds, or it failed in the last 60 seconds. Then an item needs a word in common that is not a function word, and a limit on the body comes with every question. (6) The vectors stay in memory. Nothing is stored. The sends count in the use of the retrieval grant, and a revoke stops the next request. (7) The place of the LANGUAGE item goes to the one that shares most words with the question, the names of languages aside, else to the newest. (8) Unchanged: 8 items, 1,200 characters, global_priority, the category names, and which items may shape an answer (ADR-107 point 5).",
+  "consequences": [
+    "Measured on 2026-12-26 with Qwen3-Embedding-0.6B, made-up items, without the items that come every time: 20 questions 6.2% missed (2 of 32) with 6 extra; the 10 new ones 18.8% (3 of 16) with 4 extra; 20 questions sealed before this design and run once 25.0% (6 of 24) with 8 extra. The last figure is the fairest estimate for a new question. On the first two sets an earlier design had been tried and dropped, so they are not unseen",
+    "By words only: 28.1% missed with 43 extra on the 20 questions, 43.8% with 20 extra on the 10. Nearly all the extra items are the limits on the body, which then come with every question. That is the price of not losing an allergy",
+    "Scores were chosen on a separate set of another made-up person (tests/fixtures/personal_context_tuning.yaml) and hold for this embedding model only. Measure again with scripts/context_selection_eval.py before another model is configured",
+    "A turn waits about 0.3 seconds more. The first turn after a start embeds every item and can be over the 1.5 seconds, so words decide it",
+    "A constraint written with no health word (\"cannot lift heavy things\") is an ordinary constraint: it needs its own cosine or a shared word",
+    "A grant made before this change covers it: the Owner decided so because the text does not leave the computer. The consent text the person ticked then said that Personal Context is not sent",
+    "Known limit (hybrid_retrieval known_limits e): another program that answers at the server's port on this computer would receive these items too",
+    "SPEC hybrid_retrieval and answer_then_relate updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-015",
+    "ADR-028",
+    "ADR-029",
+    "ADR-063",
+    "ADR-068",
+    "ADR-071",
+    "ADR-085",
+    "ADR-087",
+    "ADR-103",
+    "ADR-104",
+    "ADR-107",
+    "ADR-108",
+    "ADR-110",
+    "ADR-111",
+    "ADR-118",
+    "ADR-119",
+    "ADR-120",
+    "ADR-134",
+    "ADR-136"
+  ],
+  "replaces": [
+    "ADR-107 point 6, 'no model call' and 'every other item needs words in common'",
+    "ADR-108 point 8, 'no Personal Context', for a provider on this computer only",
+    "ADR-110 points 1 and 8, the word in common and 'never receives Personal Context', for a host on this computer only",
+    "ADR-029, global_priority as the only way a CONSTRAINT is always included"
+  ],
+  "acceptance_note": "Owner decision 2026-12-26 on the question whether the retrieval service may read 「關於你」: 本機服務直接可用. The executor's choices, for Owner review: the numbers in points 3 and 4, the wait of 1.5 seconds, and the list of health words."
+}

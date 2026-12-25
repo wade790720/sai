@@ -115,7 +115,7 @@ export function RetrievalConsent() {
               embed: preview.models[0], rerank: preview.models[1],
             })}
           </p>
-          <p>{t('library.retrieval.notSent')}</p>
+          <p data-testid="v85-retrieval-not-sent">{t(LOOPBACK.includes(preview.egress_host) ? 'library.retrieval.notSentLocal' : 'library.retrieval.notSent')}</p>
           {!on && LOOPBACK.includes(preview.egress_host) && <p data-testid="v85-retrieval-download">{t('library.retrieval.download')}</p>}
           <p data-testid="v85-retrieval-index">{t('library.retrieval.index', { rows: n(preview.index.rows), pending: n(preview.index.pending) })}</p>
           {on && <p className="why">{t('library.retrieval.onNote')}</p>}
