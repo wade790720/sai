@@ -12,6 +12,7 @@ from sai.knowledge.ingestion import stored
 from sai.knowledge.ingestion.collection import CollectionError
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.routes import collections as routes
+from tests.knowledge.test_instagram_import import make_zip
 from tests.knowledge.test_intake_collection import by_path, feed, post, put
 from tests.knowledge.test_sai_705_personal_reimport import GOAL, NOTE, OTHER
 from tests.knowledge.test_sai_712_personal_always_leaves import _active, _start
@@ -121,6 +122,34 @@ def test_every_busy_import_record_is_named(monkeypatch: pytest.MonkeyPatch) -> N
         _active(_start(), GOAL)
     assert refused.value.code == "collection_busy"
     assert refused.value.payload().get("files") == [f"{cid}.json" for cid in cids]
+
+
+@pytest.mark.parametrize("own_known", [True, False], ids=["own-read-before", "own-never-read"])
+def test_a_held_import_names_its_own_record_and_the_others(monkeypatch: pytest.MonkeyPatch, own_known: bool) -> None:
+    core = _start()
+    others = sorted(_active(core, note)[0] for note in (NOTE, OTHER))
+    foreign = _brought(core, ELSEWHERE, "目標.txt", GOAL)
+    ws = core.workspace_id
+    own = str(core.collections.create(ws, "", loose_is_new=True)["id"])
+    core.collections.add_file(own, ws, "目標.txt", feed(GOAL))
+    record = core.collections._state_path
+    _held_by_another_program(monkeypatch, *map(record, (*others, foreign)))
+    if own_known:
+        core = _start()
+    _held_by_another_program(monkeypatch, record(own))
+    if not own_known:
+        core = _start()
+    for step in (
+        lambda: core.collections.add_file(own, ws, "instagram.zip", feed(make_zip()), source="instagram"),
+        lambda: core.collections.add_file(own, ws, "其他.txt", feed(OTHER)),
+        lambda: core.collections.inventory(own, ws),
+    ):
+        with pytest.raises(CollectionError) as refused:
+            step()
+        assert refused.value.payload().get("files") == [f"{cid}.json" for cid in (own, *others)]
+    with pytest.raises(CollectionError) as read:
+        core.collections.get(own, ws)
+    assert read.value.payload().get("files") == [f"{own}.json"]
 
 
 def _brought(core: Any, workspace: str, path: str, data: bytes) -> str:

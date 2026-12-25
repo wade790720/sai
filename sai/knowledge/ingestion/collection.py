@@ -192,6 +192,13 @@ class CollectionService:
             raise CollectionError(404, "collection_not_found", "no such collection")
         return state
 
+    def _load_to_import(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
+        """The other held records stop this import too, so the answer names them with its own."""
+        try:
+            return self._load(collection_id, workspace_id)
+        except CollectionBusy as own:
+            raise CollectionBusy(*dict.fromkeys((*own.files, *self._kept.on_disk(workspace_id)[1]))) from own
+
     def _read_only(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         try:
             st = self._state_path(collection_id).stat()
@@ -271,7 +278,7 @@ class CollectionService:
         if source:
             raise CollectionError(400, "source_unsupported", "this import source is not supported")
         with self._lock:
-            state = self._load(collection_id, workspace_id)
+            state = self._load_to_import(collection_id, workspace_id)
             if state["status"] != OPEN:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
             if len(state["files"]) >= MAX_FILES:
@@ -296,7 +303,7 @@ class CollectionService:
         if _ext(path) != ZIP_EXT:
             raise CollectionError(400, "archive_invalid", "an Instagram export is a .zip file")
         with self._lock:
-            state = self._load(collection_id, workspace_id)
+            state = self._load_to_import(collection_id, workspace_id)
             if state["status"] != OPEN:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
         sha, _size = self._store(stream, ZIP_BYTES)
@@ -328,7 +335,7 @@ class CollectionService:
 
     def _record(self, collection_id: str, workspace_id: str, entries: dict[str, dict[str, Any]]) -> dict[str, Any]:
         with self._lock:
-            state = self._load(collection_id, workspace_id)
+            state = self._load_to_import(collection_id, workspace_id)
             if state["status"] != OPEN:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
             state["files"].update(entries)
@@ -368,7 +375,7 @@ class CollectionService:
         from sai.connectors.web.extract import extract_page
 
         with self._lock:
-            state = self._load(collection_id, workspace_id)
+            state = self._load_to_import(collection_id, workspace_id)
             if state["status"] != OPEN:
                 return self.view(state)
             if not state["files"]:

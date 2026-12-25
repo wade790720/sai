@@ -269,13 +269,12 @@ class KeptFiles:
         told = dict.fromkeys((sha for one in kept for sha in one.told), PERSONAL)
         return choices._replace(routes=told | choices.routes)
 
-    def choices(self, workspace_id: str) -> Choices:
-        """The choices on disk now. A file that cannot be read counts with what memory has of it. One that another
-        program holds before any read got through is CollectionBusy, because a choice in it would be missed, unless
-        it is known to belong to another Workspace. CollectionBusy names every such file."""
+    def on_disk(self, workspace_id: str) -> tuple[list[Kept], dict[str, OSError]]:
+        """What the files say now, and the error of each file that stops an import, by file name. A file that cannot
+        be read counts with what memory has of it. One that another program holds before any read got through stops
+        the import, because a choice in it would be missed, unless it is known to belong to another Workspace."""
         found = []
-        busy: list[OSError] = []
-        names: list[str] = []
+        busy: dict[str, OSError] = {}
         for path in sorted(self._folder.glob("*.json")):
             try:
                 state = json.loads(path.read_text(encoding="utf-8"))
@@ -284,16 +283,20 @@ class KeptFiles:
             except (OSError, ValueError) as exc:
                 if path.stem not in self._kept:
                     if isinstance(exc, OSError) and not self.elsewhere(path.stem, workspace_id):
-                        busy.append(exc)
-                        names.append(path.name)
+                        busy[path.name] = exc
                     continue
                 one = self._kept[path.stem]
             else:
                 one = self._learn(path.stem, state)
             found.append(one)
+        return [one for one in found if one.workspace_id == workspace_id], busy
+
+    def choices(self, workspace_id: str) -> Choices:
+        """The choices on disk now, or CollectionBusy with the name of every file that stops an import."""
+        found, busy = self.on_disk(workspace_id)
         if busy:
-            raise CollectionBusy(*names) from busy[0]
-        return choices_in(one for one in found if one.workspace_id == workspace_id)
+            raise CollectionBusy(*busy) from next(iter(busy.values()))
+        return choices_in(found)
 
     def elsewhere(self, collection_id: str, workspace_id: str) -> bool:
         """Whether this collection is known to belong to another Workspace: from its file, else from its id, else
