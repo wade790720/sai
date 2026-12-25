@@ -29,6 +29,7 @@ GRANT = {"granted": True, "provider": "mock-search", "egress_host": "search.mock
 QUESTION = "日本腦炎怎麼傳播？JEV Culex"
 PRIVATE = ["Personal goal: Kaohsiung marathon training", "memory: Wade prefers Heronfield clinic",
            "我的病歷在台大醫院", "Knowledge: Project Nightjar roadmap"]
+DENIED = private_terms(PRIVATE, QUESTION, PRIVATE)
 
 
 def _consent(**over):
@@ -39,8 +40,9 @@ def _consent(**over):
 def _session(tmp_path: Path, consent="default", **kw) -> SearchSession:
     budget = kw.pop("budget", None) or SearchBudget(tmp_path / "budget.jsonl", monthly_limit=5.0,
                                                     cost_per_search=0.005)
-    return SearchSession(consent=_consent() if consent == "default" else consent, budget=budget,
-                         denied_terms=private_terms(PRIVATE, QUESTION), **kw)
+    return SearchSession(
+        consent=_consent() if consent == "default" else consent, budget=budget, denied_terms=DENIED, **kw
+    )
 
 
 @pytest.mark.parametrize("raw", [None, {}, {**GRANT, "granted": False}, {**GRANT, "granted": "yes"},
@@ -67,9 +69,6 @@ def test_no_consent_wrong_route_or_no_preflight_means_zero_adapter_calls(tmp_pat
     managed.exact_query_preflight = False
     assert _session(tmp_path).search(managed, "JEV") == ([], "PREFLIGHT_UNAVAILABLE")
     assert adapter.queries == other.queries == managed.queries == []
-
-
-DENIED = private_terms(PRIVATE, QUESTION)
 
 
 @pytest.mark.parametrize("query,origin", [
@@ -103,7 +102,20 @@ def test_gateway_rejects_the_exact_outbound_text(query: str, origin, reason: str
 
 def test_a_private_word_the_person_used_now_is_theirs_to_search() -> None:
     q = "Kaohsiung 日本腦炎 病例"
-    assert check_query(q, "USER_ORIGIN", denied_terms=private_terms(PRIVATE, q)) == (q, None)
+    assert check_query(q, "USER_ORIGIN", denied_terms=private_terms(PRIVATE, q, [q])) == (q, None)
+
+
+@pytest.mark.parametrize(
+    "private,query,denied",
+    [
+        ("台灣醫院", "JEV 台湾", {"台湾"}),
+        ("KAOHSIUNG trip", "Kaohsiung Culex", {"kaohsiung"}),
+        ("ΟΔΟΣ.Α", "ΟΔΟΣ JEV", {"οδος"}),
+        ("the prices rose", "rice price", set()),
+    ],
+)
+def test_a_private_word_is_found_whole_in_any_script_or_case(private: str, query: str, denied: set[str]) -> None:
+    assert private_terms(["unrelated", private], QUESTION, [query]) == denied
 
 
 def test_refused_query_never_reaches_the_adapter_or_the_budget_and_is_not_kept(tmp_path: Path) -> None:

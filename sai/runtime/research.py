@@ -253,15 +253,12 @@ class ResearchStore:
         self._persist = persist
         self._dir = persist_dir
         self._by_id: dict[str, dict[str, Any]] = {}
-        self._order: list[str] = []
         if persist:
             rows, _ = read_jsonl_safe(self._file())
             for row in rows:
                 rid = row.get("research_run_id")
                 if not rid:
                     continue
-                if rid not in self._by_id:
-                    self._order.append(rid)
                 self._by_id[rid] = row
 
     def _file(self) -> Path:
@@ -285,8 +282,6 @@ class ResearchStore:
                 except OSError as exc:
                     raise PersistenceError(subsystem="research_store", operation="append",
                                            path_category="research", cause=exc) from exc
-            if rid not in self._by_id:
-                self._order.append(rid)
             self._by_id[rid] = row
             return dict(row)
 
@@ -297,14 +292,18 @@ class ResearchStore:
 
     def list(self, *, workspace_id: str, limit: int = 50) -> list[dict[str, Any]]:
         with self._lock:
-            rows = [self._by_id[i] for i in reversed(self._order) if self._by_id[i].get("workspace_id") == workspace_id]
+            rows = [r for r in reversed(self._by_id.values()) if r.get("workspace_id") == workspace_id]
         return [json.loads(json.dumps(r)) for r in rows[:limit]]
 
+    def requests(self, *, workspace_id: str, except_turn: str | None) -> set[str]:
+        """The request text of every run in the Workspace except one turn's own, without a copy of each run."""
+        with self._lock:
+            rows = [r for r in self._by_id.values() if r.get("workspace_id") == workspace_id]
+        return {str(r.get("request") or "") for r in rows if r.get("client_turn_id") != except_turn}
+
     def by_turn(self, *, workspace_id: str, client_turn_id: str) -> dict[str, Any] | None:
-        for row in self.list(workspace_id=workspace_id, limit=100_000):
-            if row.get("client_turn_id") == client_turn_id:
-                return row
-        return None
+        rows = self.list(workspace_id=workspace_id, limit=100_000)
+        return next((r for r in rows if r.get("client_turn_id") == client_turn_id), None)
 
     def request_cancel(self, research_run_id: str) -> dict[str, Any] | None:
         """Idempotent: the first request's timestamp stands; a terminal run is left exactly as it is."""

@@ -343,7 +343,9 @@ class ResearchService:
         read: searching without its terms on the block list could leak them."""
         texts: list[str] = []
         try:
-            active = self.core.personal_context.list_active(workspace_id=self.core.workspace_id, strict=True)
+            active = self.core.personal_context.list_active(
+                workspace_id=self.core.workspace_id, limit=sys.maxsize, strict=True
+            )
             texts += [f"{i.title} {i.content}" for i in active]
         except Exception as exc:
             _log.warning("personal context unreadable; no web search this run: %s", type(exc).__name__)
@@ -382,8 +384,13 @@ class ResearchService:
         except Exception as exc:
             _log.warning("claim store unreadable; no web search this run: %s", type(exc).__name__)
             return None
-        texts += [str(r.get("request") or "") for r in self.core.research.store.list(workspace_id=self.core.workspace_id, limit=500)
-                  if r.get("client_turn_id") != (request.metadata or {}).get("_client_turn_id")]
+        try:
+            texts += self.core.research.store.requests(
+                workspace_id=self.core.workspace_id, except_turn=(request.metadata or {}).get("_client_turn_id")
+            )
+        except Exception as exc:
+            _log.warning("research requests unreadable; no web search this run: %s", type(exc).__name__)
+            return None
         for fr in file_reads:
             snap = getattr(fr, "snapshot", None)
             if snap is not None:
@@ -418,7 +425,7 @@ class ResearchService:
                                 reason="PRIVATE_TERMS_UNAVAILABLE")
             coord.save()
             return []
-        denied = search_mod.private_terms(texts, request.input or "")
+        denied = search_mod.private_terms(texts, request.input or "", [q for q, _ in coord.planned_queries])
         session = search_mod.SearchSession(consent=consent, budget=self.core.search_budget, stop=stop, invoke=invoke,
                                            audit=s["audit"], denied_terms=denied)
         candidates = []

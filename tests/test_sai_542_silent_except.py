@@ -220,7 +220,7 @@ def test_a_private_store_that_cannot_be_read_is_logged_and_gives_no_terms(caplog
         knowledge=SimpleNamespace(list_bundles=ok),
         growth=SimpleNamespace(candidates=SimpleNamespace(list=broken), ref="u"),
         library=None,
-        research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
+        research=SimpleNamespace(store=SimpleNamespace(requests=lambda **_k: [])),
     )
     with caplog.at_level(logging.WARNING, logger="sai.runtime.research_service"):
         assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) is None
@@ -239,7 +239,7 @@ def test_missing_private_store_files_are_no_data_not_a_refusal(tmp_path):
         library=SimpleNamespace(
             file=str(tmp_path / "absent" / "library.jsonl"), workspace_id="workspace.local-default"
         ),
-        research=SimpleNamespace(store=SimpleNamespace(list=lambda **_k: [])),
+        research=SimpleNamespace(store=SimpleNamespace(requests=lambda **_k: [])),
     )
     assert ResearchService(core)._private_search_texts(SimpleNamespace(metadata={}), []) == ["kept memo"]
 

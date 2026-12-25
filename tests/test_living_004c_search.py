@@ -476,6 +476,59 @@ def test_9h_a_strict_bundle_list_reads_the_count_and_bundles_in_one_snapshot(tmp
     assert len(result) == 1 and isinstance(result[0], OSError)
 
 
+def _asks_for_an_old_word(tmp_path: Path) -> tuple[SaiCore, FakeBrave]:
+    brave = FakeBrave({Q1["query"]: [LEAD_A]})
+    plan = _plan({"query": "JEV Zqoldest", "origin": "RESEARCH_DERIVED"}, Q1)
+    return _core(tmp_path, brave=brave, router=Scripted(plan=plan)), brave
+
+
+def test_9i_a_word_of_a_request_older_than_500_newer_ones_stays_out_of_the_search(tmp_path: Path) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+    for n in range(501):
+        core.research.store.save(
+            {
+                "research_run_id": f"rr_{n:012x}",
+                "workspace_id": WS,
+                "state": "COMPLETED",
+                "client_turn_id": f"k-old-{n}",
+                "request": "about Zqoldest" if n == 0 else "rice",
+            }
+        )
+    _turn(core, "k-srch-old-request")
+    assert brave.queries == [Q1["query"]]
+
+
+def test_9j_a_word_of_a_personal_item_older_than_200_newer_ones_stays_out_of_the_search(
+    tmp_path: Path, monkeypatch
+) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+    for n in range(201):
+        monkeypatch.setattr(
+            "sai.runtime.personal_context._utcnow", lambda n=n: f"2026-01-01T00:{n // 60:02d}:{n % 60:02d}+00:00"
+        )
+        core.personal_context.create(
+            category="GOAL",
+            title=f"goal {n}",
+            content="Zqoldest" if n == 0 else f"plan {n}",
+            origin="DECLARED",
+            workspace_id=WS,
+        )
+    _turn(core, "k-srch-old-item")
+    assert brave.queries == [Q1["query"]]
+
+
+def test_9k_research_requests_that_cannot_be_read_send_no_search(tmp_path: Path, monkeypatch, caplog) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+
+    def broken(**_k):
+        raise PermissionError(13, "Permission denied secret-body")
+
+    monkeypatch.setattr(core.research.store, "requests", broken)
+    run = _turn(core, "k-srch-runs-locked")
+    assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+    assert "research requests" in caplog.text and "secret-body" not in caplog.text
+
+
 def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:
     brave, fetcher = FakeBrave({Q1["query"]: [LEAD_A]}), FakeFetcher(PAGES)
     core = _core(tmp_path, brave=brave, fetcher=fetcher, reading=False)

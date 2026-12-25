@@ -147,14 +147,24 @@ def _terms(text: str) -> set[str]:
     return {t for t in scoring_tokens(text or "") if (len(t) >= 4 if t.isascii() else len(t) >= 2)}
 
 
-def private_terms(private_texts: Iterable[str], question: str) -> set[str]:
-    """Terms that appear in the Workspace's private material but NOT in what the
-    person asked now. A query carrying one is refused: that is how a Personal
-    Context / Memory / Knowledge / history / attachment word would leak."""
+def private_terms(private_texts: Iterable[str], question: str, queries: Iterable[str]) -> set[str]:
+    """Terms of these queries that appear in the Workspace's private material but NOT
+    in what the person asked now. A query carrying one is refused: that is how a
+    Personal Context / Memory / Knowledge / history / attachment word would leak.
+    The result covers these queries only; another query needs its own call."""
+    from sai.text_fold import fold_script
+
+    open_terms = {t: t.casefold() for q in queries for t in _terms(q) - _terms(question)}
     denied: set[str] = set()
     for text in private_texts:
-        denied |= _terms(text)
-    return denied - _terms(question)
+        # Splitting every text into terms takes most of the time, so only a text that holds the letters is split.
+        folded = fold_script(text).casefold()
+        if any(letters in folded for letters in open_terms.values()):
+            found = open_terms.keys() & _terms(text)
+            denied |= found
+            for term in found:
+                del open_terms[term]
+    return denied
 
 
 def check_query(
