@@ -884,6 +884,7 @@
     "againNote": "Make it again also makes a new version, and does not use the text written last time. At most {{calls}} calls.",
     "restartNote": "Starting over leaves the unfinished long version behind, including any text already written and paid for. The text, quotes and questions are made again and use your quota again, at most {{calls}} calls. To save quota, choose Continue.",
     "startError": {
+      "consent_required": "This page is out of date, so nothing started. Reload the page and press again.",
       "consent_mismatch": "The service, the sources, the answers or the number of calls changed, so nothing started. Read the new content and press again.",
       "no_contact": "Sai did not answer, so it is not certain whether the run started.",
       "no_model": "No model service is available.",

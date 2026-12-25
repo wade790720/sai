@@ -56,6 +56,7 @@ class Writer(Fake):
         self.errors: dict[str, str] = {}
         self.wait: Callable[[], Any] | None = None
         self.window: int | None = None
+        self.base_url: str | None = None
 
     def context_window(self, _model: str) -> int | None:
         return self.window
@@ -136,9 +137,13 @@ def overview(base: str, sids: list[str], **more: str) -> dict[str, Any]:
     return body
 
 
+def agreed(shown: dict[str, Any]) -> dict[str, Any]:
+    """The consent the page sends for the plan it showed."""
+    return {k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "calls")}
+
+
 def press(base: str, sids: list[str], **more: Any) -> tuple[int, dict[str, Any]]:
-    shown = overview(base, sids)["preview"]
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = agreed(overview(base, sids)["preview"])
     return post(base, HANDBOOK, {"source_ids": sids, "consent": consent, **more})
 
 
@@ -407,7 +412,7 @@ def test_what_a_run_refuses_before_it_sends(shop) -> None:
     assert post(base, HANDBOOK, {"region_id": "dom_nope"})[0] == 404
     assert http("GET", f"{base}{HANDBOOK}?region_id=dom_nope")[0] == 404
     shown = overview(base, sids)["preview"]
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = agreed(shown)
     changed = post(base, HANDBOOK, {"source_ids": sids, "consent": {**consent, "scope": "0"}})
     assert changed[0] == 409 and changed[1]["reason"] == "scope_changed"
     assert post(base, HANDBOOK, {"source_ids": sids, "standing": True}) == (409, {"ok": False, "error": "standing_off"})
@@ -461,7 +466,7 @@ def test_the_reading_size_is_part_of_the_consent(server) -> None:
     sids = grown(base)
     shown = overview(base, sids)["preview"]
     assert {s["shown"] for s in shown["sources"]} == {"whole"}
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = agreed(shown)
     writer.window = None
     refused = post(base, HANDBOOK, {"source_ids": sids, "consent": consent})
     assert refused[0] == 409 and refused[1]["reason"] == "scope_changed" and writer.seen == []
@@ -535,7 +540,7 @@ def test_the_claims_are_paid_for_once_while_the_sources_are_the_same(shop) -> No
     assert (second["version"], second["claims"], writer.steps) == (2, 1, ["write", "match", "review"])
     writer.seen = []
     shown = overview(base, sids, subject="rent")["preview"]
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = agreed(shown)
     wait(base, post(base, HANDBOOK, {"source_ids": sids, "subject": "rent", "consent": consent}))
     assert "claims" in writer.steps, "the subject is part of what the claims are made from"
 
@@ -610,7 +615,7 @@ def test_a_standing_run_that_differs_from_the_shown_plan_is_refused(server) -> N
     writer.window = 400_000
     sids = grown(base)
     shown = overview(base, sids)["preview"]
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = agreed(shown)
     writer.window = None
 
     refused = post(base, HANDBOOK, {"source_ids": sids, "standing": True, "consent": consent})
@@ -759,7 +764,7 @@ def test_sources_that_changed_before_the_first_request_stop_the_run(shop, monkey
 
     _core, base, writer, sids = shop
     shown = overview(base, sids)["preview"]
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = agreed(shown)
     real, reads = handbook._read, []
 
     def changed(*args: Any) -> list[dict[str, Any]]:

@@ -51,10 +51,10 @@ const book = (over: Partial<HandbookDocument> = {}): HandbookDocument => ({
 const job = (over: Partial<HandbookJob> = {}): HandbookJob =>
   ({ id: 'hbj_1', state: 'RUNNING', step: 'write', done: 0, total: null, error: null, status: null, resumable: false, uncertain: false, lost: [], provider: 'qwen', scope: 'sha', ...over })
 const PREVIEW = {
-  ok: true, count: 2, min: 2, max: 10, purpose: 'handbook', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12, answers: 0, local: false,
+  ok: true, count: 2, min: 2, max: 10, purpose: 'handbook', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12, answers: 0, egress_host: 'models.example.com', local: false,
   sources: [{ id: 'web:x/y', title: '租約筆記', chars_total: 900, chars_read: 900, shown: 'whole' as const }, { id: 'b', title: '裝修筆記', chars_total: 5000, chars_read: 1200, shown: 'opening' as const }],
 }
-const CONSENT = { purpose: 'handbook', provider: 'qwen', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12 }
+const CONSENT = { purpose: 'handbook', provider: 'qwen', egress_host: 'models.example.com', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12 }
 
 let over: Partial<HandbookOverview> | null = {}
 let standing: HandbookOverview['standing'] = null
@@ -151,6 +151,7 @@ describe('asking for a handbook', () => {
 
   it.each([
     ['the plan changed', () => json({ error: 'consent_mismatch' }, 409), '所以沒有開始'],
+    ['the page is older than Sai', () => json({ error: 'consent_required' }, 400), '請重新整理頁面'],
     ['no answer came', () => Promise.reject(new TypeError('offline')), '不確定有沒有開始'],
   ])('says what is known when %s', async (_case, answer, line) => {
     start = answer

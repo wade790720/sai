@@ -49,7 +49,9 @@ export interface HandbookPreview {
   purpose?: string
   provider?: string | null
   model?: string | null
-  /** The text stays on this computer. The runtime knows it from the host of the service. */
+  /** The host the text goes to. */
+  egress_host?: string | null
+  /** The text stays on this computer. The runtime knows it from that host. */
   local?: boolean
   chain?: string[]
   scope?: string
@@ -95,12 +97,12 @@ export async function runtimeHandbook(regionId: string, language: string): Promi
 /** The consent is exactly what the preview showed, and the runtime refuses a run that differs from it.
  *  `standing`: the standing grant gives the permission. */
 export async function runtimeHandbookStart(regionId: string, language: string, preview: HandbookPreview, { standing, restart }: { standing: boolean; restart: boolean }): Promise<HandbookJob> {
-  const { purpose, provider, chain, scope, calls } = preview
+  const { purpose, provider, egress_host, chain, scope, calls } = preview
   const body = await fetchJson<{ job: HandbookJob }>('/v1/library/handbook', {
     method: 'POST',
     body: JSON.stringify({
       region_id: regionId, language, ...(restart ? { restart: true } : {}),
-      ...(standing ? { standing: true } : {}), consent: { purpose, provider, chain, scope, calls },
+      ...(standing ? { standing: true } : {}), consent: { purpose, provider, egress_host, chain, scope, calls },
     }),
   })
   return body.job

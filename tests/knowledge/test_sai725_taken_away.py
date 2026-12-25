@@ -141,7 +141,7 @@ def _handbook(_core: Any, base: str, sids: list[str]) -> None:
     shown = body.get("preview") or {}
     if status != 200 or not shown.get("ok"):
         return
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = {k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "calls")}
     status, body = post(base, "/v1/library/handbook", {"source_ids": sids, "consent": consent})
     if status != 202:
         return

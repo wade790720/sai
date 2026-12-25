@@ -34,7 +34,7 @@ from uuid import uuid4
 
 from sai.cognition.grounding import MATERIAL_BUDGET_CHARS
 from sai.knowledge.auto_growth_guard import REFUSED, Stopped
-from sai.knowledge.library_jobs import stays_here
+from sai.knowledge.library_jobs import egress_host, stays_here
 from sai.knowledge.library_reorg import consented_models
 from sai.model_json import first_object, without_reasoning
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json
@@ -232,6 +232,7 @@ def _plan(
         "language": language,
         "provider": provider,
         "model": model,
+        "egress_host": egress_host(router, provider) if provider else None,
         "local": stays_here(router, provider),
         "chain": chain,
         "sources": [{k: s[k] for k in ("id", "title", "chars_total", "chars_read", "shown")} for s in sources],
@@ -259,9 +260,10 @@ def _offered(
 
 
 def _consent_problem(consent: Any, shown: dict[str, Any]) -> dict[str, Any] | None:
-    if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
+    # A page opened before the plan named its host sends none. Its plan never said where the text goes.
+    if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE or "egress_host" not in consent:
         return _error("consent_required")
-    for field in ("provider", "scope", "calls"):
+    for field in ("provider", "egress_host", "scope", "calls"):
         if consent.get(field) != shown[field]:
             return _error("consent_mismatch", reason=f"{field}_changed")
     if consented_models(consent, shown["model"], shown["chain"]) is None:

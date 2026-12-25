@@ -100,7 +100,7 @@ def run(folder: Path, out: Path, subject: str, language: str, plain_too: bool) -
         return 1
     shown = shown["preview"]
     print(f"provider {shown['provider']} {shown['chain']}, at most {shown['calls']} calls, plus 1 for the plain answer")
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    consent = {k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "calls")}
     job = handbook.start(core, route, {**body, "consent": consent})["job"]
     last = None
     while job["state"] == "RUNNING":
