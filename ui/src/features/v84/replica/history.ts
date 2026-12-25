@@ -58,6 +58,13 @@ export function createTrail({ url, known, portable }: Pick<Routes, 'url' | 'know
     } catch { /* a browser may refuse to show its history; no page ahead is kept then */ }
     items = items.filter((x) => x.at <= at || held[here + x.at - at]?.url === new URL(url(x.s), location.href).href)
   }
+  /** `s` becomes the page after the current one; the pages ahead of it are dropped. */
+  const append = (s: Snapshot) => {
+    const old = items[index]
+    items = [...items.slice(0, index + 1), { s, at: old.at + 1 }]
+    index++
+    recent = uniq([old.s, ...recent]).slice(0, 8)
+  }
   const save = (): SavedTrail => ({ eng, at: items[index].at, nativeHistory: native, items: items.map((x) => ({ ...x, s: portable(x.s) })), recent: recent.map(portable) })
 
   return {
@@ -86,12 +93,8 @@ export function createTrail({ url, known, portable }: Pick<Routes, 'url' | 'know
     recentBut: (s: Snapshot) => recent.filter((x) => !onePage(x, s)).slice(0, 3),
     /** True when `is` holds for a page in the history or in 最近造訪. */
     lists: (is: (s: Snapshot) => boolean) => items.some((x) => is(x.s)) || recent.some(is),
-    /** A new page after the current one; the pages ahead of it are dropped. */
     push(s: Snapshot) {
-      const old = items[index]
-      items = [...items.slice(0, index + 1), { s, at: old.at + 1 }]
-      index++
-      recent = uniq([old.s, ...recent]).slice(0, 8)
+      append(s)
       leavePage('src:' + (s.kind === 'doc' ? s.ls : undefined), url(s))
       try { history.pushState(state(), '', url(s)); native = true } catch { native = false }
     },
@@ -120,16 +123,17 @@ export function createTrail({ url, known, portable }: Pick<Routes, 'url' | 'know
       replaceUrl(items[i].s)
       return items[i].s
     },
-    /** The page a popstate lands on: the entry its state names, else the page of the address. */
-    popped(state: EntryState | null, fromUrl: () => Snapshot | null): Snapshot | null {
+    /** The page a popstate lands on: the entry its state names, else the page of the address. `showing` is the page on the screen. */
+    popped(state: EntryState | null, fromUrl: () => Snapshot | null, showing: Snapshot): Snapshot | null {
       const own = state?.saiV84 ? state : null
       const listed = own?.eng === eng ? items.find((x) => x.at === own.at) : undefined
       const s = listed?.s ?? fromUrl()
       // An entry without a state is new: the person typed an address, which drops the pages ahead.
       if (!own) items = items.slice(0, index + 1)
       if (!s) {
-        // The address names no page. The browser leaves that entry, so each later Back is one page.
-        if (!own) history.back()
+        // The address names no page, so the browser leaves its entry and each later Back is one page. A page opened just before has no entry yet, and takes this one.
+        if (!own && samePage(showing, items[index].s)) history.back()
+        else if (!own) { append(showing); native = true; replaceUrl(showing) }
         return null
       }
       if (own && own.eng !== eng) { eng = own.eng; items = [] }

@@ -230,7 +230,7 @@ export async function runtimeDetachPlacement(id: string, reason = ''): Promise<D
   return data.placement
 }
 
-/** One lexical match from the Workspace's Knowledge (`GET /v1/knowledge/search`). */
+/** One lexical match from the Workspace's Knowledge (`GET /v1/knowledge/search`). With `type`, only items of that type. */
 export type KnowledgeSearchItem = {
   scope_id: string
   bundle_id: string | null
@@ -243,11 +243,11 @@ export type KnowledgeSearchItem = {
   score: number
 }
 
-export async function runtimeKnowledgeSearch(q: string, limit = 20): Promise<KnowledgeSearchItem[]> {
+export async function runtimeKnowledgeSearch(q: string, type: string): Promise<KnowledgeSearchItem[]> {
   const data = await fetchJson<{ ok: boolean; items: KnowledgeSearchItem[] }>(
-    `/v1/knowledge/search?q=${encodeURIComponent(q)}`,
+    `/v1/knowledge/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}`,
   )
-  return (data.items || []).slice(0, limit)
+  return data.items || []
 }
 
 /** An Outcome as GET /v1/runs/{id}/outcome returns it. Rows of the deleted Daily Review carry DAILY_REVIEW and no run. */

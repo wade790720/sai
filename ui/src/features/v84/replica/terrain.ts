@@ -84,7 +84,11 @@ export function contourPath({ F, nx, ny }: TerrainField, L: number): string {
   return d
 }
 
-/* Region names first, then Sai and 你, then the fog of unknowns, then the stock lines. A fog moves away from Sai until its circle clears every peak's text or would leave the drawing; its glow and label go while the glow reaches one. */
+/** Where a region name may stand, as an offset from its place above the peak, from near to far. */
+const NAME_PLACES = [[0, 0]]
+for (let far = 6; far <= 36; far += 6) for (const [x, y] of [[0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) NAME_PLACES.push([x * far, y * far])
+
+/* A region name takes the nearest clear place around its own: opening a region brings its peak nearer to Sai, so any two peaks can come close. Region names first, then Sai, then the fog of unknowns, then the stock lines. A fog moves away from Sai until its circle clears every peak's text or would leave the drawing; its glow and label go while the glow reaches one. */
 export function declutterTerrain(svg: SVGSVGElement): void {
   const W = Number(svg.getAttribute('width')), H = Number(svg.getAttribute('height')), shown: Box[] = [], names: Box[] = []
   const box = (t: SVGGraphicsElement): Box | null => {
@@ -97,7 +101,17 @@ export function declutterTerrain(svg: SVGSVGElement): void {
     if (on && b) shown.push(b)
     return on
   }
-  for (const t of svg.querySelectorAll<SVGGraphicsElement>('.tpk')) { const b = box(t); if (keep(t, b, true) && b) names.push(b) }
+  for (const t of svg.querySelectorAll<SVGGraphicsElement>('.tpk')) {
+    const peak = t.parentElement!.querySelector('circle')!, stand = ([dx, dy]: number[]) => { t.setAttribute('x', String(Number(peak.getAttribute('cx')) + dx)); t.setAttribute('y', String(Number(peak.getAttribute('cy')) - 7 + dy)) }
+    stand([0, 0])
+    let b = box(t)
+    if (b) {
+      const [l, u, r, d] = b, moved = ([dx, dy]: number[]): Box => [l + dx, u + dy, r + dx, d + dy]
+      const place = NAME_PLACES.find((p) => { const m = moved(p); return !shown.some((s) => hit(m, s)) && (!p[0] && !p[1] || m[0] >= 0 && m[1] >= 0 && m[2] <= W && m[3] <= H) })
+      if (place) { stand(place); b = moved(place) }
+    }
+    if (keep(t, b, true) && b) names.push(b)
+  }
   for (const t of svg.querySelectorAll<SVGGraphicsElement>(':scope>.tps')) keep(t, box(t), true)
   const sai = svg.querySelector('.tsai')!, sx = Number(sai.getAttribute('cx')), sy = Number(sai.getAttribute('cy')),
     peaks = names.concat([...svg.querySelectorAll<SVGGraphicsElement>('.tpeak .tps')].map(box).filter((b): b is Box => b !== null))

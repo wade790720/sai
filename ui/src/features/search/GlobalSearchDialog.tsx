@@ -28,8 +28,6 @@ function openLink(href: string) {
   a.remove()
 }
 
-const KNOWLEDGE_KINDS: Record<string, Kind> = { CONCEPT: 'concept' }
-
 export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation('common')
   const kindLabel = (kind: Kind) => t(`search.${kind}`)
@@ -68,17 +66,14 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     if (trimmed.length < 2) return
     let current = true
     const timer = window.setTimeout(() => {
-      void runtimeKnowledgeSearch(trimmed, 8).then((items) => {
+      void runtimeKnowledgeSearch(trimmed, 'CONCEPT').then((items) => {
         if (!current) return
-        setKnowledge({ q: trimmed, hits: items.flatMap((item) => {
-          const kind = KNOWLEDGE_KINDS[item.type]
-          return kind ? [{
-            key: `${kind}:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
-            label: item.title,
-            kind,
-            path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`concept:${item.object_id}`)}`,
-          }] : []
-        }) })
+        setKnowledge({ q: trimmed, hits: items.map((item) => ({
+          key: `concept:${item.scope_id}:${item.bundle_id}:${item.object_id}`,
+          label: item.title,
+          kind: 'concept',
+          path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`concept:${item.object_id}`)}`,
+        })) })
       }).catch(() => { if (current) setKnowledge({ q: trimmed, hits: [] }) })
     }, 200)
     return () => { current = false; window.clearTimeout(timer) }
@@ -130,8 +125,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       ...regionHits.filter(matches).slice(0, 6),
       ...sourceHits.filter(matches).slice(0, 6),
       ...threadHits.filter(matches).slice(0, 6),
-      ...found.filter((hit) => hit.kind === 'concept'),
-      ...found.filter((hit) => hit.kind === 'claim'),
+      ...found,
       ...candidateHits.filter(matches).slice(0, 6),
     ]
   }, [trimmed, candidates, regions, sources, threads, knowledge, docs, i18n.language, t])

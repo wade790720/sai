@@ -86,6 +86,11 @@ for (const [view, root, layer, start] of [['star', '#map', '#world', 0.1], ['ter
   const top = (across: number) => ({ x: Math.round(map.x + map.width * across), y: Math.round(map.y + map.height * 0.1) })
   const end = { x: Math.round(above.x + above.width / 2), y: Math.round(above.y + above.height / 2) }
   await drag('first', top(start), end)
+  // The text cannot be selected at all: dragstart is cancelled too, so the drags below work even with names selected.
+  expect(await page.locator(root).evaluate((svg) => {
+    const sel = getSelection()!
+    return sel.isCollapsed ? [] : [...svg.querySelectorAll('text')].filter((t) => t.textContent!.trim() && sel.containsNode(t, true)).map((t) => t.textContent)
+  }), 'names selected by the first drag').toEqual([])
   // The second press lands on a name, a selected one if there is any.
   const name = await page.locator(root).evaluate((svg) => {
     const sel = getSelection()!

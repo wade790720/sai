@@ -343,20 +343,41 @@ describe('星圖區域名稱', () => {
     expect(overlaps()).toEqual([])
   })
 
-  it('shows no terrain label on top of another, and no fog glow on a region name', async () => {
-    await start(25, ask(3))
+  async function openTerrain(w: number, h: number) {
     await handle!.go('city')
     const terrain = root.querySelector<HTMLElement>('#terrain')!
-    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: 1100 })
-    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: 800 })
-    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-      putImageData() {},
-      drawImage() {},
-    } as unknown as CanvasRenderingContext2D)
+    Object.defineProperty(terrain, 'clientWidth', { configurable: true, value: w })
+    Object.defineProperty(terrain, 'clientHeight', { configurable: true, value: h })
+    root.querySelector<HTMLElement>('[data-vm="terrain"]')!.click()
+    await new Promise((r) => setTimeout(r, 30))
+    return terrain
+  }
+  const fakeCanvas = () => vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {},
+    drawImage() {},
+  } as unknown as CanvasRenderingContext2D)
+
+  // A region that was opened comes nearer to Sai, and its peak then stands close to a neighbour's.
+  it.each([0, 1, 2, 3, 4, 5, 6, 7])('names every region on the terrain, none on top of another, after region %i was opened', async (opened) => {
+    localStorage.setItem('sai.star.depth.v1', JSON.stringify([{ domainId: `d${opened}`, kind: 'openDistrict', at: new Date().toISOString() }]))
+    await start(8)
+    const canvas = fakeCanvas()
     try {
-      root.querySelector<HTMLElement>('[data-vm="terrain"]')!.click()
-      await new Promise((r) => setTimeout(r, 30))
+      const names = Array.from((await openTerrain(500, 583)).querySelectorAll<SVGGraphicsElement>('.tpk'))
+      expect(names.filter((t) => t.matches('.lhide')).map((t) => t.textContent)).toEqual([])
+      const boxes = names.map((t) => t.getBBox())
+      expect(boxes.flatMap((a, i) => boxes.slice(i + 1).filter((c) => a.x < c.right && c.x < a.right && a.y < c.bottom && c.y < a.bottom))).toEqual([])
+    } finally {
+      canvas.mockRestore()
+    }
+  })
+
+  it('shows no terrain label on top of another, and no fog glow on a region name', async () => {
+    await start(25, ask(3))
+    const canvas = fakeCanvas()
+    try {
+      const terrain = await openTerrain(1100, 800)
       const shown = (t: Element) => !t.closest('.lhide') && !t.closest('svg.dense .tpeak .tps')
       const boxes = Array.from(terrain.querySelectorAll<SVGGraphicsElement>('svg text')).filter(shown).map((t) => {
         const b = t.getBBox()

@@ -266,7 +266,7 @@ function declutter(force){const key=`${cam.k} ${LV} ${FD}`;if(!force&&key===DCK)
  DCK=key}
 /* What the margins leave of a map side, and never under a quarter of it: a scale of zero or less draws the map as a dot or mirrored. */
 const fitRoom=(side,margin)=>Math.max(side-margin,side/4);
-/* The city view centres Sai and every region together. Left of Sai it keeps 170px, 45 of them from the margin: the orbit captions stand there at the same screen size at every zoom. With no region yet it frames the orbits. */
+/* The city view centres Sai and every region together. Left of Sai it keeps 170px, 45 of them from the margin. Only the orbit captions need it: they keep their screen size at every zoom, and the widest, 「Near · deep tie」, reaches 135px left of Sai (「近 · 關係深」 82px), so 35px stay clear at the map's edge. With no region yet it frames the orbits. */
 function camCity(){const W=SV.clientWidth||1000,H=SV.clientHeight||700;const left=125,far=ORBITS[2][0];let [y0,x1,y1]=DIST.length?[-470,200,300]:[-far*.92,far,far*.92];
  for(const d of DIST){const lw=24+Math.min(9,nameW(d.l))*15;x1=Math.max(x1,d.x+d.r+lw);y0=Math.min(y0,d.y-d.r-20);y1=Math.max(y1,d.y+d.r+20)}
  for(const f of FRONTIER){if(f.state==='hidden')continue;const p=fpos(f);x1=Math.max(x1,p.x+190);y0=Math.min(y0,p.y-70);y1=Math.max(y1,p.y+70)}
@@ -386,7 +386,7 @@ SV.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-w
  if(e.deltaY>0)zoomOut();else if(LV==='city'&&hd){setFD(hd.dataset.id);NAV.go('district')}
  else if(LV==='district'&&!onCentreName(e)){const hit=ht&&TOP[ht.dataset.t]&&TOP[ht.dataset.t].d===FD?ht.dataset.t:null;if(hit)openMapped(hit);else zoomIn()}},{passive:false});
 $('#stage').addEventListener('wheel',e=>{if(!e.ctrlKey||LV==='city'||LV==='district')return;e.preventDefault();const now=Date.now();if(now-wheelT<700)return;wheelT=now;if(e.deltaY>0)zoomOut();else zoomIn()},{passive:false});
-SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});[SV,$('#terrain')].forEach(v=>v.addEventListener('dragstart',e=>e.preventDefault()));
+SV.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};dragMoved=false});SV.addEventListener('dragstart',e=>e.preventDefault());
 __on(window,'mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)dragMoved=true;if(dragMoved){cam.x=drag.cx-dx/cam.k;cam.y=drag.cy-dy/cam.k;applyCam()}});
 __on(window,'mouseup',()=>{if(drag&&dragMoved)declutter(true);drag=null;setTimeout(()=>dragMoved=false,0)});
 /* Region names ignore the pointer (replica.css). On the city map a click inside a shown name opens that region. In a region view a click inside the centre name stays, even when a document or concept hit circle sits on the name. */
@@ -502,7 +502,7 @@ let TZ={x:0,y:0,k:1},tDrag=null,tMoved=false;
 function applyTZ(){const t=$('#terrain .tin');if(t){t.style.transform=`translate(${TZ.x}px,${TZ.y}px) scale(${TZ.k})`;t.style.setProperty("--tki",1/TZ.k)}}
 function terrainZoom(f,cx,cy){const k=Math.max(.6,Math.min(4,TZ.k*f)),r=k/TZ.k;TZ.x=cx-(cx-TZ.x)*r;TZ.y=cy-(cy-TZ.y)*r;TZ.k=k;applyTZ()}
 $('#terrain').addEventListener('wheel',e=>{e.preventDefault();const r=$('#terrain').getBoundingClientRect();terrainZoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
-$('#terrain').addEventListener('mousedown',e=>{tDrag={x:e.clientX,y:e.clientY,tx:TZ.x,ty:TZ.y};tMoved=false});
+$('#terrain').addEventListener('mousedown',e=>{tDrag={x:e.clientX,y:e.clientY,tx:TZ.x,ty:TZ.y};tMoved=false});$('#terrain').addEventListener('dragstart',e=>e.preventDefault());
 __on(window,'mousemove',e=>{if(!tDrag)return;const dx=e.clientX-tDrag.x,dy=e.clientY-tDrag.y;if(Math.abs(dx)+Math.abs(dy)>4)tMoved=true;if(tMoved){TZ.x=tDrag.tx+dx;TZ.y=tDrag.ty+dy;applyTZ()}});
 __on(window,'mouseup',()=>{tDrag=null;setTimeout(()=>tMoved=false,0)});
 $('#terrain').addEventListener('dblclick',e=>{const p=e.target.closest('[data-dist]');if(p){CSEL=null;setFD(p.dataset.dist);NAV.go('district')}});
@@ -543,7 +543,7 @@ __on(window,'resize',()=>{applyCam();renderNotes()});
 $('#bTour').onclick=()=>{toggleHelp(false);ADAPT.startTour()};
 
 
-const V84={ready:false,restoring:false,queue:null};
+const V84={ready:false,restoring:false,queue:null,typed:false};
 const TR=createTrail(ROUTES,TRAIL);__on(window,'pagehide',TR.store);
 __on(window,'pageshow',e=>{if(e.persisted&&V84.ready){TR.shownAgain();$('#v84forward').disabled=!TR.canForward()}});
 function v84Snapshot(){
@@ -584,7 +584,7 @@ function v84RenderNav(){
  v84Arrive(s);
 }
 function v84QueueSync(){if(__dead||!V84.ready||V84.restoring)return;clearTimeout(V84.queue);$('#v84recent').dataset.syncPending='true';V84.queue=setTimeout(()=>{V84.queue=null;if(__dead)return;if(NAV.busy()){v84QueueSync();return}v84Commit()},280)}
-function v84Commit(){if(!V84.ready||V84.restoring||NAV.busy())return;const s=v84Snapshot();
+function v84Commit(){if(!V84.ready||V84.restoring||V84.typed||NAV.busy())return;const s=v84Snapshot();
  if(!samePage(s,TR.current()))TR.push(s);
  v84RenderNav();
 }
@@ -657,7 +657,11 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(e.altKey&&e.key==='ArrowLeft'){e.stopImmediatePropagation();e.preventDefault();v84Back();return}
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
-__on(window,'popstate',e=>{returnFrom(ROUTES.url(v84Snapshot()));const s=TR.popped(e.state,()=>ROUTES.fromUrl(location.hash));if(s)v84Restore(s)});
+__on(window,'popstate',e=>{returnFrom(ROUTES.url(v84Snapshot()));const named=()=>ROUTES.fromUrl(location.hash);
+ const land=()=>{const s=TR.popped(e.state,named,V84.restoring?TR.current():v84Snapshot());if(s)v84Restore(s);else v84RenderNav()};
+ if(e.state||named()){land();return}
+ /* An address that names no page waits for a level change to end: only then does the snapshot say which page the person opened. That page gets no entry of its own meanwhile, or it would stand after this address. */
+ V84.typed=true;NAV.idle().then(()=>{V84.typed=false;if(!__dead&&!named())land()})});
 
 function applyIcons(){$$('[data-icon]').forEach(x=>{x.outerHTML=ICON[x.dataset.icon]})}
 function applyText(){for(const a of ['title','placeholder','aria-label'])$$(`[data-i18n-${a}]`).forEach(x=>x.setAttribute(a,T(x.getAttribute('data-i18n-'+a))));

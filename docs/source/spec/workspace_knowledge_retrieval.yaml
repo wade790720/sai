@@ -116,6 +116,12 @@ workspace_knowledge_retrieval:
     digits, so the same hours or prices written that way are marked. When the question shares only the heading,
     the other matches can use up the prompt limits (5 sources, 8 objects, the character budget), and then this
     text is missing from the prompt, not only lower in it.
+  one_type: >
+    SAI-746. GET /v1/knowledge/search?type=CONCEPT lists matches of that object type only. Quick search uses it.
+    They are chosen before the limits, so the number of matching sources does not change the list. It holds at
+    most 8, without the limit of 5 sources, which is for a prompt, and with 8,000 characters. A question that
+    matches nothing gets an empty list, not the newest bundle's first items. Without type the answer is the short
+    list a prompt gets, as MCP search_knowledge reads it. rank and select are unchanged.
   chat_budget: >
     SAI-444 (Owner 2026-11-13: the window size comes from the model's capability). A chat turn's
     character limit is 2 % of the expected answering model's window (tokens, counted as characters),

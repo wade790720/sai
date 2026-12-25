@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED + ENGINEERING VERIFIED 2026-12-26 (SAI-746)",
+  "what": "Quick search asks GET /v1/knowledge/search for type=CONCEPT, so the concepts it lists do not depend on how many sources match. 地形 shows every 區域 name after a 區域 was opened: opening one brings its peak nearer to Sai, and the name that then collided was hidden; now it moves to the nearest clear place. An address that names no page, typed right after a page was opened, comes back to that page instead of the one before. The dragstart listener of 地形 stands with its other mouse listeners, and camCity() in engine.js says why 170px stay free left of Sai.",
+  "evidence": ".audit/sai-735-752/evidence/sai-746/ (new tests failing on 77b8ffeb and passing after; pictures at 768, 1024 and 1440 wide before and after; 60 random sets of opened 區域 before and after)."
+}

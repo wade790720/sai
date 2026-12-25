@@ -12,6 +12,7 @@ from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.knowledge.taken_away import DELETED
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.core import SaiCore
+from sai.runtime.knowledge_retriever import DEFAULT_MAX_OBJECTS, MAX_CHAR_BUDGET
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
 from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated, turn_on
 from sai.vocabulary import REJECTED_STATUS
@@ -97,7 +98,16 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
 
     if path == "/v1/knowledge/search":
         q = (qs.get("q") or [""])[0]
-        items = h.srv._knowledge_retriever(core).retrieve(request_text=q, workspace_id=core.workspace_id)
+        retriever = h.srv._knowledge_retriever(core)
+        kind = (qs.get("type") or [""])[0]
+        if kind:
+            # A list of one type for a person: chosen before the limits, so other matches take none of its places.
+            # The prompt's source limit does not apply. Score 0 is the fallback for a question that matched nothing.
+            ranked = retriever.rank(request_text=q, workspace_id=core.workspace_id)
+            matches = [r for r in ranked if r.candidate.type == kind and r.score > 0]
+            items = retriever.select(matches, max_sources=DEFAULT_MAX_OBJECTS, char_budget=MAX_CHAR_BUDGET)
+        else:
+            items = retriever.retrieve(request_text=q, workspace_id=core.workspace_id)
         h._json(
             200,
             {

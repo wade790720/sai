@@ -637,6 +637,24 @@ describe('a restart with other regions and sources', () => {
     expect(location.hash).toBe(TODAY)
   }, 30_000)
 
+  it.each<[string, string]>([['doc:lib', '#/library'], ['city', '#/atlas']])('an address that names no page, typed just after 設定 opened from %s, comes back to 設定', async (from, hash) => {
+    await open(from)
+    mapRoot.querySelector<HTMLElement>('#bSettings')?.click()
+    location.hash = '#/nowhere'
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    // A click writes the page showing into the history at once. An entry after the wrong address would leave → on that address.
+    const added = vi.spyOn(history, 'pushState'), clicks = setInterval(() => document.body.click(), 1)
+    await until(() => location.hash === '#/settings')
+    await settle()
+    clearInterval(clicks)
+    expect(added).not.toHaveBeenCalled()
+    added.mockRestore()
+    expect(here()).toBe('doc:settings')
+    expect(location.hash).toBe('#/settings')
+    await press('#v84back', from)
+    expect(location.hash).toBe(hash)
+  }, 30_000)
+
   it('pages ahead that the browser dropped are gone when it shows the page again without a load', async () => {
     await twoAhead()
     browserHolds([TODAY, S1], 1)
