@@ -747,7 +747,8 @@ def select_relevant_context(
       - category hints: when the request names a category in Chinese or
         English (目標/goal, 限制/constraint, 專案/project, see
         sai.runtime.lexical_bridge), items of that category get a bonus even
-        with no token overlap.
+        with no token overlap. The bonus does not count in the order of the
+        limits on the body.
       - hard budget: the selected title and content characters never exceed
         char_budget, and nothing is cut or left out for room while the chosen
         items fit. A limit on the body is whole or left out, and then a later,
@@ -775,21 +776,26 @@ def select_relevant_context(
     size = {i.id: len(i.title) + len(i.content) for i in eligible}
     on_body = {i.id for i in eligible if limits_the_body(i) or (bearing or {}).get(i.id, 0.0) >= BODY_LIMIT_SCORE}
     limits = {item_id for item_id in on_body if size[item_id] <= char_budget}
+    # A limit is ordered by what it says. A model picks its category, so an injury can be filed as PROFILE.
+    order = {
+        i.id: fit[i.id] - (_CATEGORY_HINT_BONUS if i.id in limits and i.category in category_hints else 0.0)
+        for i in eligible
+    }
     best = None
     if bearing is None:
         best = max(
             (
                 i
                 for i in eligible
-                if fit[i.id] and i.category != PersonalContextCategory.LANGUAGE.value and not _always_included(i)
+                if order[i.id] and i.category != PersonalContextCategory.LANGUAGE.value and not _always_included(i)
             ),
-            key=lambda i: (fit[i.id], i.updated_at),
+            key=lambda i: (order[i.id], i.updated_at),
             default=None,
         )
 
     def _rank(item: PersonalContextItem) -> tuple[bool, bool, bool, float, bool, str]:
-        allergy = bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
-        return (_always_included(item), item is best, item.id in limits, fit[item.id], allergy, item.updated_at)
+        allergy = item.id in limits and bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
+        return (_always_included(item), item is best, item.id in limits, order[item.id], allergy, item.updated_at)
 
     scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or (bearing is None and i.id in on_body)]
     scored.sort(key=_rank, reverse=True)

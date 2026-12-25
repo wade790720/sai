@@ -251,11 +251,13 @@ def test_by_words_the_oldest_allergy_outlives_newer_injuries_and_long_items() ->
 
 
 KNEE_AND_MARATHON = "膝蓋會痛，這週半馬的練習要怎麼排？"
+KNEE_AND_LIMITS = "我的膝蓋有哪些限制，半馬要怎麼練？"
 FILLER = "那段時間家裡的人輪流陪著去了好幾趟醫院，"
 
 
+@pytest.mark.parametrize("question", [KNEE_AND_MARATHON, KNEE_AND_LIMITS])
 @pytest.mark.parametrize("seed", range(150))
-def test_a_limit_is_whole_or_out_and_one_the_question_names_goes_first(seed) -> None:
+def test_a_limit_is_whole_or_out_and_one_the_question_names_goes_first(seed, question) -> None:
     pick = random.Random(seed)
     opening = {"named": "膝蓋受過傷，", "unnamed": "對蝦子過敏，", "other": "半馬，"}
     items, kinds = [], {}
@@ -263,14 +265,15 @@ def test_a_limit_is_whole_or_out_and_one_the_question_names_goes_first(seed) -> 
     for n in range(pick.randint(1, 12)):
         kind = pick.choice(["named", "unnamed", "unnamed", "other"])
         text = opening[kind] + (FILLER * 80)[: pick.choice([0, 5, 60, 300, 700, 1500])]
-        items.append(store.create(category="GOAL" if kind == "other" else "CONSTRAINT", title=f"T{n}", content=text))
+        category = {"other": "GOAL", "named": "PROFILE", "unnamed": "CONSTRAINT"}[kind]
+        items.append(store.create(category=category, title=f"T{n}", content=text))
         kinds[items[-1].id] = kind
     size = {i.id: len(i.title) + len(i.content) for i in items}
     whole = {i.id: i.content for i in items}
     budget = pick.choice([0, 5, 40, 400, DEFAULT_CHAR_BUDGET, DEFAULT_CHAR_BUDGET, pick.randint(0, 5000)])
 
     def choose(among: list[PersonalContextItem]) -> dict[str, str]:
-        chosen = select_relevant_context(among, request_text=KNEE_AND_MARATHON, char_budget=budget)
+        chosen = select_relevant_context(among, request_text=question, char_budget=budget)
         assert len(chosen) <= DEFAULT_SELECTION_LIMIT
         assert sum(len(i.title) + len(i.content) for i in chosen) <= budget
         return {i.id: i.content for i in chosen}
@@ -370,6 +373,23 @@ def test_the_injury_that_the_question_names_comes_before_allergies_it_does_not_n
     chosen = _texts(_chosen(_aged(*shelf), "膝蓋會痛，這週半馬的練習跑步要怎麼排？"))
     assert chosen[:2] == [shelf[1][1], shelf[0][1]]
     assert len(chosen) == min(DEFAULT_SELECTION_LIMIT, 2 + allergies)
+
+
+def test_the_word_limit_in_the_question_does_not_put_other_limits_before_the_injury_it_names() -> None:
+    knee = "膝蓋韌帶受過傷，不能跑步"
+    others = [("CONSTRAINT", f"對{food}過敏") for food in ("花生", "蝦", "蛋", "牛奶", "芒果", "塵蟎", "花粉", "貓毛")]
+    items = _aged(("PROFILE", knee), *others).list_active(workspace_id=WORKSPACE)
+    nearest = {i.id: BODY_LIMIT_SCORE + (0.8 if i.content == knee else 0.5) for i in items}
+    for bearing in (None, nearest):
+        chosen = _texts(select_relevant_context(items, request_text=KNEE_AND_LIMITS, bearing=bearing))
+        assert chosen[0] == knee
+        assert len(chosen) == DEFAULT_SELECTION_LIMIT
+
+
+def test_a_goal_about_impatience_is_not_taken_for_an_allergy() -> None:
+    goals = ["改掉對小孩不耐煩的脾氣", "學會游泳", *(f"讀完第{n}本書" for n in range(7))]
+    chosen = _texts(_chosen(_aged(*(("GOAL", goal) for goal in goals)), "我今年的目標有哪些？"))
+    assert chosen == goals[:0:-1]
 
 
 def test_with_the_service_the_limits_nearest_to_the_question_are_whole_and_the_last_ones_are_out() -> None:
