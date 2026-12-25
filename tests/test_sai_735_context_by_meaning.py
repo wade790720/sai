@@ -4,6 +4,8 @@ under the person's grant (ADR-139). Without it words decide, and a limit on the 
 from __future__ import annotations
 
 import json
+import random
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +18,7 @@ from sai.runtime import hybrid_retriever
 from sai.runtime.hybrid_retriever import _PARTS_OF_LIFE, HybridRetriever
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import (
+    BODY_LIMIT_SCORE,
     DEFAULT_CHAR_BUDGET,
     DEFAULT_SELECTION_LIMIT,
     PersonalContextItem,
@@ -249,6 +252,186 @@ def test_by_words_the_oldest_allergy_outlives_newer_injuries_and_long_items() ->
     assert sum(len(i.title) + len(i.content) for i in chosen) <= DEFAULT_CHAR_BUDGET
 
 
+KNEE_AND_MARATHON = "膝蓋會痛，這週半馬的練習要怎麼排？"
+#: Clauses that a cut limit must still hold, and clauses that say nothing about one.
+NAMING = (
+    "對蝦子過敏",
+    "I can't eat peanuts",
+    "去年骨折",
+    "對 penicillin過敏",
+    "Allergic to eggs, milk, wheat, soy and kiwi",
+)
+TURNS = (
+    "但是現在已經好了",
+    "but I must never kneel or lift more than 10 kg",
+    "醫生說不能再做劇烈的動作",
+    "尤其是花生跟腰果",
+)
+FILLERS = (
+    "那段時間家裡的人輪流陪著去了好幾趟醫院",
+    "the clinic near the old station kept all of the papers from that year",
+    "每次回診都要先在櫃台等上大約半個小時",
+    "the whole visit took about 2.5 hours on a rainy day in the spring",
+)
+
+
+def _random_limit(pick: random.Random, named: bool) -> tuple[str, list[str]]:
+    needed = pick.sample(NAMING, pick.randint(1, 2)) + pick.sample(TURNS, pick.randint(0, 1))
+    clauses = pick.choices(FILLERS, k=pick.randint(0, 12))
+    for clause in needed:
+        clauses.insert(pick.randint(0, len(clauses)), clause)
+    text = "".join(clause + pick.choice(["，", "。", "；", ", ", ". ", "; ", "\n"]) for clause in clauses)
+    return ("膝蓋受過傷，" if named else "") + text, needed + (["膝蓋受過傷"] if named else [])
+
+
+@pytest.mark.parametrize("seed", range(150))
+def test_any_limit_that_is_sent_keeps_its_meaning_whatever_the_budget(seed) -> None:
+    pick = random.Random(seed)
+    store, needed, named = PersonalContextStore(persist=False), {}, set()
+    for n in range(pick.randint(1, 12)):
+        kind = pick.choice(["named", "unnamed", "unnamed", "other"])
+        text, must = _random_limit(pick, kind == "named")
+        if kind == "other":
+            text, must = (
+                pick.choice(["半馬，", "今年的計畫，"]) + "，".join(pick.choices(FILLERS, k=pick.randint(1, 30))),
+                [],
+            )
+        item = store.create(category="GOAL" if kind == "other" else "CONSTRAINT", title=f"T{n}", content=text)
+        needed[item.id] = must
+        named |= {item.id} if kind == "named" else set()
+    items = store.list_active(workspace_id=WORKSPACE)
+    whole = {i.id: i.content for i in items}
+    budget = pick.choice([0, 5, 40, 150, 400, 800, DEFAULT_CHAR_BUDGET, pick.randint(0, 3000)])
+
+    def choose(among: list[PersonalContextItem]) -> list[PersonalContextItem]:
+        return select_relevant_context(among, request_text=KNEE_AND_MARATHON, char_budget=budget)
+
+    chosen = choose(items)
+    assert len(chosen) <= DEFAULT_SELECTION_LIMIT
+    assert sum(len(i.title) + len(i.content) for i in chosen) <= budget
+    for item in chosen:
+        assert all(clause in item.content for clause in needed[item.id])
+        if item.content != whole[item.id]:
+            kept = item.content.removesuffix("[truncated]")
+            assert kept != item.content and whole[item.id].startswith(kept)
+            assert kept == "" or re.search(r"[。；，,.;\n]$", kept)
+    got = {i.id for i in chosen}
+    unnamed = {i for i, must in needed.items() if must} - named
+    if got & unnamed and named - got:
+        alone = {i.id for i in choose([i for i in items if i.id not in unnamed])}
+        assert not (named - got) & alone, (
+            "a limit that the question names was out to make room for one it does not name"
+        )
+
+
+@pytest.mark.parametrize(
+    ("question", "text"),
+    [
+        (
+            "What should I cook for dinner tonight?",
+            (
+                "I had stomach trouble for years and after a round of tests in the spring my doctor told me I am allergic to "
+                "peanuts and shellfish."
+            ),
+        ),
+        (
+            "What should I cook for dinner tonight?",
+            "Allergic to eggs, milk, wheat, soy, sesame, kiwi, mango, celery, mustard, peanuts and shellfish.",
+        ),
+        (
+            "What should I cook for dinner tonight?",
+            "My childhood allergy to eggs is gone and I can eat them again, but I can't eat peanuts, they close my throat.",
+        ),
+        (
+            DINNER,
+            (
+                "I had knee surgery in 2019 and the doctor says that I can run and jump again, but I must never kneel or lift "
+                "more than 10 kg."
+            ),
+        ),
+        (
+            DINNER,
+            (
+                "對 penicillin過敏，發作時全身起疹子而且呼吸困難，曾經送過急診兩次，之後每次看醫生都要先主動說明這件事情，家人也都知道，"
+                "包括牙醫和藥局"
+            ),
+        ),
+        (
+            DINNER,
+            (
+                "小時候常跑醫院，長大後體質好很多，每年都固定做健康檢查，去年秋天做了一次完整的過敏原檢測，醫生說報告裡最要小心的是花生和"
+                "帶殼海鮮，吃到會休克。"
+            ),
+        ),
+    ],
+)
+def test_a_limit_is_whole_while_there_is_room_and_whole_or_out_when_its_end_matters(question, text) -> None:
+    shelf = [("CONSTRAINT", text), ("PROJECT", "網站改版"), ("CONSTRAINT", "膝蓋受過傷")]
+    assert text in _texts(_chosen(_aged(*shelf), question))
+    newer = [("CONSTRAINT", f"對第{n}種海鮮過敏。" + FILLERS[0] * 6) for n in range(11)]
+    crowded = _texts(_chosen(_aged(shelf[0], *newer[:7]), question))
+    assert len(crowded) >= 7
+    assert all(t == text or t.startswith("對第") for t in crowded)
+
+
+@pytest.mark.parametrize("allergies", [6, 7, 8, 10])
+def test_the_injury_that_the_question_names_comes_before_allergies_it_does_not_name(allergies) -> None:
+    others = [
+        ("CONSTRAINT", f"對{food}過敏")
+        for food in ("花生", "蝦", "蛋", "牛奶", "芒果", "塵蟎", "花粉", "貓毛", "藥", "蜂蜜")
+    ]
+    shelf = [
+        ("CONSTRAINT", "膝蓋韌帶受過傷，不能跑步"),
+        ("GOAL", "十二月跑完半馬，每週練習跑步三次"),
+        *others[:allergies],
+    ]
+    chosen = _texts(_chosen(_aged(*shelf), "膝蓋會痛，這週半馬的練習跑步要怎麼排？"))
+    assert chosen[:2] == [shelf[1][1], shelf[0][1]]
+    assert len(chosen) == min(DEFAULT_SELECTION_LIMIT, 2 + allergies)
+
+
+def test_with_the_service_long_limits_give_way_from_the_least_important_one() -> None:
+    end = "，平常外食都會先跟店家問清楚用的是哪一種油和醬料" * 7 + "，吃到花生會休克"
+    store = _store(*(("CONSTRAINT", f"對第{n}種堅果過敏{end}") for n in range(8)))
+    items = store.list_active(workspace_id=WORKSPACE)
+    bearing = {item.id: BODY_LIMIT_SCORE + 0.9 - n / 100 for n, item in enumerate(items)}
+    chosen = select_relevant_context(items, request_text=DINNER, bearing=bearing)
+    assert _texts(chosen) == _texts(items)[: len(chosen)]
+    assert len(chosen) == DEFAULT_CHAR_BUDGET // (len(items[0].title) + len(items[0].content))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "過敏：\n- 在便利商店常常買得到的那種花生麵包\n- 帶殼的海鮮跟用它們熬煮出來的湯頭",
+        "Allergic to St. John's wort in every form that the shop sells",
+        "Allergic to nuts, e.g. the roasted peanuts that they serve on planes",
+        "Allergic to eggs. Peanuts.",
+    ],
+)
+def test_a_cut_never_falls_before_what_the_person_is_allergic_to(text) -> None:
+    filler = "。那段時間家裡的人輪流陪著去了好幾趟醫院" * 100
+    item = _store(("CONSTRAINT", text + filler)).list_active(workspace_id=WORKSPACE)
+    (chosen,) = select_relevant_context(item, request_text=DINNER)
+    assert chosen.content.startswith(text)
+    assert chosen.content.endswith("。[truncated]")
+    for budget in range(len(text) + 20):
+        got = select_relevant_context(item, request_text=DINNER, char_budget=budget)
+        assert all(text in i.content for i in got)
+
+
+def test_a_limit_known_by_its_title_or_its_meaning_only_is_whole_or_out() -> None:
+    store = PersonalContextStore(persist=False)
+    store.create(category="CONSTRAINT", title="過敏", content="花生。" + FILLERS[0] + "。蝦子")
+    store.create(category="CONSTRAINT", title="身體", content="手腕一轉就痛。" + FILLERS[0] + "。左手比較嚴重")
+    items = store.list_active(workspace_id=WORKSPACE)
+    bearing = {i.id: BODY_LIMIT_SCORE + 0.5 for i in items}
+    whole = set(_texts(items))
+    for budget in range(80):
+        chosen = select_relevant_context(items, request_text=DINNER, bearing=bearing, char_budget=budget)
+        assert set(_texts(chosen)) <= whole
+
+
 def test_a_long_question_is_sent_short_with_both_ends() -> None:
     service = Service()
     question = "晚餐想煮什麼" + "，" * 10_000 + "給我三道菜"
@@ -267,7 +450,7 @@ def serve():
     """Starts loopback servers. Each gives its base URL and the bodies it got."""
     servers = []
 
-    def start(status: int = 200) -> tuple[str, list[str]]:
+    def start(status: int = 200, body: bytes | None = None) -> tuple[str, list[str]]:
         got: list[str] = []
 
         class Handler(BaseHTTPRequestHandler):
@@ -277,15 +460,15 @@ def serve():
                 pass
 
             def do_POST(self) -> None:
-                body = self.rfile.read(int(self.headers["content-length"])).decode()
-                got.append(body)
-                sent = json.loads(body)
+                request = self.rfile.read(int(self.headers["content-length"])).decode()
+                got.append(request)
+                sent = json.loads(request)
                 answer = {
                     "detail": sent,
                     "data": [{"index": n, "embedding": [0.1] * 12} for n in range(len(sent.get("input", [])))],
                     "results": [{"index": 0, "relevance_score": 0.5}],
                 }
-                out = json.dumps(answer, ensure_ascii=False).encode()
+                out = body or json.dumps(answer, ensure_ascii=False).encode()
                 self.send_response(status)
                 self.send_header("content-length", str(len(out)))
                 self.end_headers()
@@ -330,6 +513,15 @@ def test_a_proxy_gets_nothing_that_goes_to_this_computer(serve, monkeypatch, var
     assert leaked == []
     _client("http://retrieval.sai.example").embed(["a passage"])
     assert len(leaked) == 1, "another host keeps the proxy settings"
+
+
+@pytest.mark.parametrize("body", [b"[]", b"null", b'"text"', b'{"usage": "none"}', b'{"usage": {"total_tokens": []}}'])
+def test_an_answer_of_the_wrong_shape_lets_words_decide_and_rests_the_service(serve, body) -> None:
+    url, got = serve(body=body)
+    retriever = _retriever(_client(url))
+    for _ in range(2):
+        assert PEANUTS in _texts(_chosen(_store(*SHELF), DINNER, retriever))
+    assert len(got) == 1
 
 
 def test_the_log_names_the_error_and_holds_no_item(serve, caplog) -> None:

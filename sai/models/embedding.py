@@ -115,7 +115,7 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
             raise EmbeddingError(f"{model}: timed out", code=ProviderErrorCode.TIMEOUT.value) from exc
         except httpx.ConnectError as exc:
             raise EmbeddingError(f"{model}: no server at {url}", code=ProviderErrorCode.NETWORK.value) from exc
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
             raise EmbeddingError(f"{model}: {redact(str(exc))}") from exc
         finally:
             if self._on_call is not None:
