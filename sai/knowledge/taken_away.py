@@ -41,7 +41,8 @@ class _Originals:
         self._picked: dict[str, set[str]] | None = None
         self._same_text: dict[str, set[str]] | None = None
 
-    def shas(self, source_id: str) -> set[str]:
+    def shas(self, source_id: str, exact: bool = False) -> set[str]:
+        """`exact` leaves out the files that only match: equal text is not equal content, as with two scans."""
         run = source_id.removeprefix(_PREFIX)
         if run in self._held:
             return {self._held[run]}
@@ -55,29 +56,31 @@ class _Originals:
             for row in self._library._stored_rows():
                 if row.get("original_sha256"):
                     self._picked.setdefault(str(row["source_id"]), set()).add(str(row["original_sha256"]))
+        picked = self._picked.get(source_id, set()).union(self._library.picked.get(source_id, ()))
+        if exact:
+            return picked
         if self._same_text is None:
             self._same_text = {}
             for held, sha in self._held.items():
                 meta = getattr(self._library._find_source(f"{_PREFIX}{held}"), "metadata", None) or {}
                 self._same_text.setdefault(str(meta.get("content_hash")), set()).add(sha)
-        return self._picked.get(source_id, set()).union(
-            self._library.picked.get(source_id, ()),
+        return picked.union(
             self._same_text.get(str(source.metadata.get("content_hash") or ""), ()),
             self._library.drive_original(source.metadata, self._held.values()) or (),
         )
 
 
-def keep_original(library: Any, source_id: str, sha: str) -> None:
-    """The person picked an older Drive file again and it is unchanged: keep the SHA-256 its import did not. A shelf
+def keep_original(library: Any, source_id: str, *shas: str) -> None:
+    """The person picked an older Drive file again and it is unchanged: keep each SHA-256 its import did not. A shelf
     row would list a file that was never in use, so without one only memory has it, and the Drive ledger gives it back
     at the next start."""
     with library._lock:
         source = library._find_source(source_id)
-        if source is None or not sha or source.metadata.get("original_sha256"):
+        if source is None or not any(shas) or source.metadata.get("original_sha256"):
             return
-        library.picked[source_id] = library.picked.get(source_id, frozenset()) | {sha}
+        library.picked[source_id] = library.picked.get(source_id, frozenset()).union(shas)
         rows = [row for row in library._stored_rows() if row["source_id"] == source_id]
-        if rows and not any(row.get("original_sha256") == sha for row in rows):
+        for sha in sorted({*shas} - {row.get("original_sha256") for row in rows}) if rows else ():
             library._append(source_id, by="sai", reason="picked_again", original_sha256=sha)
 
 
@@ -94,7 +97,10 @@ def personal_shas(library: Any, source_ids: Iterable[str], routes: dict[str, str
 
 def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list[str]]) -> list[str]:
     """`ids` and what a Google Drive import ties to them: each version of the same Drive file, and each document with
-    the same original, whether it came from Drive or from the computer. `linked` names one document's other ids."""
+    the same original, whether it came from Drive or from the computer. `linked` names one document's other ids.
+
+    What the choice only reached passes on the bytes it is known to hold, and nothing when equal text alone reached it:
+    another scan can have that text."""
     hidden, rows = library.hidden_rows(), library._current_map()
     left = {sid for sid, row in rows.items() if row.get("withdrawn")}.difference(hidden)
     known = [*ids, *sorted({*rows, *hidden, *library._active_ids()} - left - {*ids})]
@@ -103,20 +109,22 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
         return ids
     originals = _Originals(library)
     shas = {sid: originals.shas(sid) for sid in known}
-    found = list(ids)
+    passed_on = {sid: shas[sid] for sid in ids}
     while True:
-        names = {files[sid] for sid in found if sid in files}
-        mine = {sha for sid in found for sha in shas.get(sid, ())}
-        from_drive = {sha for sid in found if sid in files for sha in shas[sid]}
+        names = {files[sid] for sid in passed_on if sid in files}
+        mine = {sha for own in passed_on.values() for sha in own}
+        from_drive = {sha for sid, own in passed_on.items() if sid in files for sha in own}
         more = [
             sid
             for sid, own in shas.items()
-            if sid not in found and (files.get(sid) in names or own & (mine if sid in files else from_drive))
+            if sid not in passed_on and (files.get(sid) in names or own & (mine if sid in files else from_drive))
         ]
         if not more:
-            return found
+            return list(passed_on)
         for sid in more:
-            found += [one for one in linked(sid) if one not in found]
+            sure = files.get(sid) in names or originals.shas(sid, exact=True) & mine
+            for one in linked(sid):
+                passed_on.setdefault(one, originals.shas(one, exact=True) if sure else set())
 
 
 def left_out(

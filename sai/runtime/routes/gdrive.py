@@ -66,7 +66,7 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
             adapter = h.srv._gdrive_adapter(core)
             imports = [
                 {
-                    **{key: value for key, value in r.items() if key != "original_sha256"},
+                    **{key: value for key, value in r.items() if key != "picked_sha256"},
                     "state": (state := _state(core, r["run_id"], str(r.get("staged_at") or ""))),
                     "active": state == "active",
                 }

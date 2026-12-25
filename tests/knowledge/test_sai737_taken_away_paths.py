@@ -45,6 +45,7 @@ from tests.knowledge.test_sai725_taken_away import (
 )
 from tests.knowledge.test_sai_718_unreadable_collection_file import _forget, _path, _sid, _start, _version
 from tests.test_gdrive_connector import FakeDrive
+from tests.test_gdrive_connector import _pdf as one_page
 from tests.test_living_003 import concept, proposal
 
 __all__ = ["drive", "sent", "server"]
@@ -398,8 +399,6 @@ def test_the_letter_and_the_weekly_summary_do_not_name_what_was_taken_away(
 def _pdf(pages: list[str]) -> bytes:
     from pypdf import PdfReader, PdfWriter
 
-    from tests.test_gdrive_connector import _pdf as one_page
-
     out, whole = PdfWriter(), io.BytesIO()
     for n, text in enumerate(pages, 1):
         out.append(PdfReader(io.BytesIO(one_page(f"{text}) Tj 0 -40 Td ({n}"))))
@@ -552,6 +551,64 @@ def test_an_older_drive_copy_is_tied_to_every_file_that_matches_it(server: Any, 
     assert old not in reachable(core)
 
 
+#: Two scans of other pages: the only text in each is the line that the scanner app adds.
+SCAN, OTHER_SCAN, THIRD_SCAN = (
+    one_page("Scanned with a phone app") + f"\n% {page}\n".encode() for page in ("lease", "visa", "recipe")
+)
+
+
+@pytest.mark.parametrize("how", CHOICES)
+@pytest.mark.parametrize("on_drive", [SCAN, OTHER_SCAN, THIRD_SCAN], ids=["the same scan", "the other scan", "a third"])
+@pytest.mark.parametrize("known", ["picked again", "never picked again"])
+def test_a_choice_on_one_scan_leaves_another_scan_with_the_same_thin_text_in_use(
+    server: Any, drive: FakeDrive, how: str, on_drive: bytes, known: str
+) -> None:
+    core, base = server
+    old = _older_pick(base, drive, on_drive, size=str(len(on_drive)), name="old.pdf")
+    cid, mine = _by_hand(base, SCAN)
+    _cid, other = _by_hand(base, OTHER_SCAN, "visa.pdf")
+    if known == "picked again":
+        assert pick(base)["status"] == "UNCHANGED"
+    assert reachable(core) == {old, mine, other}
+
+    _take_book(server, how, cid, mine)
+
+    assert reachable(core) == {other}
+    start_again(core)
+    assert reachable(core) == {other}
+    if how == "off":
+        core.library.set_off([other], True)
+        assert post(base, f"/v1/knowledge/{mine.removeprefix('source.ingest.')}/activate", {})[0] == 200
+        assert reachable(core) == {old, mine}
+
+
+@pytest.mark.parametrize("how", CHOICES)
+def test_a_choice_on_one_scan_leaves_the_drive_import_of_another_scan_in_use(
+    server: Any, drive: FakeDrive, how: str
+) -> None:
+    core, base = server
+    _older_pick(base, drive, THIRD_SCAN, size=str(len(THIRD_SCAN)), name="old.pdf")
+    _by_hand(base, OTHER_SCAN, "visa.pdf")
+    drive.add("1OtherScanOnDrive_00000000", "application/pdf", OTHER_SCAN, name="visa on drive.pdf")
+    other = reachable(core) - {f"source.ingest.{pick(base)['run_id']}"}
+    time.sleep(1)  # a run id is the second and the text, and both Drive files have the same text
+    other.add(f"source.ingest.{pick(base, '1OtherScanOnDrive_00000000')['run_id']}")
+    cid, mine = _by_hand(base, SCAN)
+
+    _take_book(server, how, cid, mine)
+
+    assert len(other) == 2 and reachable(core) == other
+
+
+def test_deleting_an_older_drive_scan_itself_takes_each_file_with_its_text(server: Any, drive: FakeDrive) -> None:
+    core, base = server
+    old = _older_pick(base, drive, THIRD_SCAN, size=str(len(THIRD_SCAN)), name="old.pdf")
+    _by_hand(base, SCAN)
+    _by_hand(base, OTHER_SCAN, "visa.pdf")
+    take(server, "deleted", "", old)
+    assert reachable(core) == set()
+
+
 def test_a_second_pick_with_other_bytes_keeps_the_tie_of_the_first(server: Any, drive: FakeDrive) -> None:
     core, base = server
     old = _older_pick(base, drive)
@@ -580,6 +637,11 @@ def test_picking_again_a_drive_file_that_was_never_in_use_lists_nothing(
     assert (got["state"], got["active"]) == ("personal", False)
     assert core.library.file.read_bytes() == rows and core.library.list_sources() == []
     core.library.picked.clear()  # as after a restart
+    start_again(core)
+    assert old not in in_use(core) and core.library.list_sources() == []
+    drive.add(FILE, "application/pdf", NUMBERED + b"\n% saved again\n", name=BOOK)
+    assert pick(base)["state"] == "personal"
+    core.library.picked.clear()
     start_again(core)
     assert old not in in_use(core) and core.library.list_sources() == []
 

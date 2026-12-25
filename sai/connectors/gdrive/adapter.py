@@ -200,8 +200,9 @@ class DriveAdapter:
             "warnings": fetched.warnings,
         }
         if previous and previous.get("content_hash") == content_hash:
-            if previous.get("original_sha256") != fetched.sha256:
-                self._cache.record(fetched.file_id, {**previous, "original_sha256": fetched.sha256})
+            picked = previous.get("picked_sha256") or []
+            if fetched.sha256 not in picked:
+                self._cache.record(fetched.file_id, {**previous, "picked_sha256": [*picked, fetched.sha256]})
             return {
                 **summary,
                 "status": "UNCHANGED",
@@ -229,6 +230,6 @@ class DriveAdapter:
 
     def imports(self) -> list[dict[str, Any]]:
         """The latest import of each file, this Workspace's only (ADR-062), newest first."""
-        keys = ("external_id", "title", "mime_type", "run_id", "staged_at", "original_sha256")
+        keys = ("external_id", "title", "mime_type", "run_id", "staged_at", "picked_sha256")
         out = [{k: record.get(k) for k in keys} for record in self._cache.latest()]
         return sorted(out, key=lambda r: str(r.get("staged_at") or ""), reverse=True)
