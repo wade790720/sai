@@ -448,7 +448,7 @@ class ArchiveExport:
             except CollectionBusy as exc:
                 if unread is None:
                     raise
-                unread[source_id] = exc.file
+                unread[source_id] = exc.files[0]
                 continue
             original_of[source_id] = original
             entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
