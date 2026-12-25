@@ -19,9 +19,9 @@ reason, by: sai, status, request_id, pipeline_version, model, provider, consent_
 status is PENDING, ACCEPTED, REJECTED or SUPERSEDED. An ACCEPTED row that Sai applied carries `applied_by: sai` and
 `placement_id`. A REJECTED row (written before ADR-134) may carry `asked_again: true`: the Owner asked again for
 that source, so the rejection no longer keeps it out of organise runs. An ASKED row {v: 2, id, status: ASKED,
-source_ids, at} names sources a model was asked about whose answer wrote no suggestion, or whose answer is
-unknown; they are never sent again by themselves. A version-1 row (a shelf domain and topic) still loads; it is
-never listed and never accepted.
+source_ids, at[, answered: true]} names the sources of a standing request that was answered or lost; they are never
+sent again by themselves. A later row with `answered` says that a usable answer gave them no suggestion. A version-1
+row (a shelf domain and topic) still loads; it is never listed and never accepted.
 
 Nothing here edits an original. The catalogue sent to the model is data, never instructions.
 """
@@ -224,6 +224,16 @@ class LibraryReorg:
     def unanswered(self) -> set[str]:
         """Sources a model was asked about that never got a suggestion. One the person asked for again has a row."""
         return self._sent() - self._suggested()
+
+    def without_result(self) -> set[str]:
+        """Sources a standing request asked about that got no usable answer. A row from before `answered` was written
+        counts too, because it does not say what came back."""
+        out: set[str] = set()
+        for row in self._current().values():
+            if row.get("status") == ASKED:
+                ids = {str(sid) for sid in row.get("source_ids") or []}
+                out = out - ids if row.get("answered") else out | ids
+        return out - self._suggested()
 
     def _suggested(self) -> set[str]:
         return {str(row["source_id"]) for row in self._current().values() if row.get("source_id")}
@@ -630,9 +640,10 @@ class LibraryReorg:
             reason="the Owner accepted a placement suggestion", explicit_user_named=True))
         return region.id if region is not None else None
 
-    def mark_asked(self, source_ids: list[str]) -> None:
+    def mark_asked(self, source_ids: list[str], *, answered: bool = False) -> None:
         """A model was asked about these sources: a later run after the queue drains never sends them again,
-        whatever came back, so an answer that was lost is never resent by itself (ADR-085 point 6)."""
+        whatever came back, so an answer that was lost is never resent by itself (ADR-085 point 6).
+        `answered`: the answer could be read and gave them no suggestion."""
         if source_ids:
             digest = hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:12]
             self._append(
@@ -641,6 +652,7 @@ class LibraryReorg:
                     "id": f"asked_{digest}_{uuid4().hex[:6]}",
                     "status": ASKED,
                     "source_ids": list(source_ids),
+                    **({"answered": True} if answered else {}),
                     "at": _now(),
                 }
             )

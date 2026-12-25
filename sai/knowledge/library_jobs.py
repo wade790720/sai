@@ -502,22 +502,40 @@ class LibraryJobs:
 
     def resend_batches(self, source_ids: list[str]) -> int:
         """How many batches a press over these sources sends again although their request may already be
-        paid for: the batches of the stopped job that press resumes that were charged a call in any earlier
-        run and have had no result since (ambiguous, timed out, or failed after the call)."""
+        paid for: of the stopped job that press resumes, or of the new job it starts (`_unanswered`)."""
         wanted = set(source_ids)
         with self._lock:
             held, holders = self._held(wanted)
-        if not wanted or wanted - set(held):
+        fresh = [sid for sid in source_ids if sid not in held]
+        if fresh:
+            paid = self._without_result()
+            return sum(1 for ids in self.reorg.batches(fresh) if paid.intersection(ids))
+        if not wanted:
             return 0
         job = self._press_joins(holders)
         if job["state"] in (PENDING, RUNNING):
             return 0
         return sum(1 for b in self._unanswered(job) if wanted & set(b["source_ids"]))
 
-    @staticmethod
-    def _unanswered(job: dict[str, Any]) -> list[dict[str, Any]]:
-        """The batches that were charged a call and have had no result since."""
-        return [b for b in job.get("batches") or [] if b["status"] not in (BATCH_DONE, ANSWERED) and b.get("calls")]
+    def _unanswered(self, job: dict[str, Any]) -> list[dict[str, Any]]:
+        """The batches that were charged a call and have had no result since, whoever sent their sources."""
+        paid = self._without_result()
+        return [
+            b
+            for b in job.get("batches") or []
+            if b["status"] not in (BATCH_DONE, ANSWERED) and (b.get("calls") or paid.intersection(b["source_ids"]))
+        ]
+
+    def _without_result(self) -> set[str]:
+        """The sources of each request that left and has had no result since, from the standing run or any job.
+        The standing run never sends what a job sent, so its requests come before those of the jobs."""
+        out: set[str] = self.reorg.without_result()
+        for job in reversed(self._jobs()):
+            for batch in job.get("batches") or []:
+                if batch.get("calls"):
+                    ids = set(batch["source_ids"]).difference(batch.get("skipped") or [])
+                    out = out - ids if batch["status"] in (BATCH_DONE, ANSWERED) else out | ids
+        return out
 
     def retry_offer(self, job: dict[str, Any]) -> dict[str, Any]:
         """retryable: a retry of this stopped job can still be paid by its own grant. resend_batches: how many

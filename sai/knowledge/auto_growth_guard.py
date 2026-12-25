@@ -79,8 +79,11 @@ class _Guard:
         reported = normalize_total_tokens(usage) or sum(normalize_usage(usage)[:2])
         code = getattr(response, "error_code", None)
         if getattr(response, "status", "ok") == "ok" and not getattr(response, "error", None) or code in ANSWERED_BADLY:
-            self.answered = True
             self._settle = (send_id, reported or counted)
+            first, self.answered = not self.answered, True
+            if self.batch and first:
+                # Marked while the send is still open, so nothing that ends the batch later can send it again.
+                self._auto.core.library_reorg.mark_asked(self.batch)
         elif code in REFUSED or not (response.metadata or {}).get("attempted_providers", True):
             self.refused = str(code or "no_model")
             self._settle = (send_id, reported)

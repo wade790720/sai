@@ -73,4 +73,4 @@ Each step names the code in brackets. Replay it against `library_jobs.py`. If a 
 
 ## Honest limits
 
-A PASS covers this model under the bounds above. It does not cover two batches whose crash and retry interleave, two jobs over the same sources (the `sources_held` refusal in `retry` and the hold in `create` are covered by `tests/knowledge/test_library_jobs.py` only), or concurrent `process` calls (the code runs one background loop; that is assumed, not checked).
+A PASS covers this model under the bounds above. It does not cover two batches whose crash and retry interleave, two jobs over the same sources (the `sources_held` refusal in `retry` and the hold in `create` are covered by `tests/knowledge/test_library_jobs.py` only), the standing organise run of `auto_growth.py` (what marks its batches asked, and the batches `resend_batches` counts because another sender lost them, are covered by `tests/knowledge/test_sai736_paid_batch_once.py` and `test_sai229_chain_refusals.py` only), or concurrent `process` calls (the code runs one background loop; that is assumed, not checked).

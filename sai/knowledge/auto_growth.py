@@ -822,9 +822,9 @@ class AutoGrowth:
     def _organize(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
         """One organise run under the standing grant, then Sai places what fits an existing region.
 
-        Each batch's sources are marked asked once its answer arrives or is lost (_end_sent), so none is sent again
-        by itself. A batch the grant or the provider stopped before it left goes back in line with the item. A source
-        a pressed job took meanwhile is left to that job, and another run is due after it.
+        Each batch's sources are marked asked once its answer arrives (_Guard) or is lost (_end_sent), so none is sent
+        again by itself. A batch the grant or the provider stopped before it left goes back in line with the item. A
+        source a pressed job took meanwhile is left to that job, and another run is due after it.
         """
         reorg = self.core.library_reorg
         try:
@@ -869,8 +869,6 @@ class AutoGrowth:
             except Stopped:
                 return PENDING, guard.stopped
             except TakenAway:
-                if guard.answered:
-                    reorg.mark_asked(guard.batch)
                 continue
             except Exception:
                 if guard.lost:
@@ -889,9 +887,7 @@ class AutoGrowth:
                     scope=f"standing:{guard.grant['id']}",
                 )
                 got = {p["source_id"] for p in written["proposals"]}
-                reorg.mark_asked([sid for sid in guard.batch if sid not in got])
-            else:
-                reorg.mark_asked(guard.batch)
+                reorg.mark_asked([row["id"] for row in asking.rows if row["id"] not in got], answered=True)
         return DONE, None
 
     def _tell_grown(self, item: dict[str, Any], state: str) -> None:
