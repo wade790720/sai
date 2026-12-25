@@ -90,7 +90,7 @@ from sai.knowledge.ingestion.stored import (
 )
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-from sai.knowledge.taken_away import left_out, original_shas
+from sai.knowledge.taken_away import left_out, personal_shas
 
 _log = logging.getLogger(__name__)
 
@@ -817,7 +817,7 @@ class CollectionService:
         with self._lock:
             choices = choices_in(self._kept.of(workspace_id)[0])
             if self.library is not None:  # a Drive copy has its original's SHA-256 too
-                choices = choices._replace(held=original_shas(self.library, active))
+                choices = choices._replace(held=personal_shas(self.library, active, choices.routes))
             for state, paths in list(personal_among(self.root, workspace_id, choices, active)):
                 self._save(state | {"leaving": self._marks(state, paths)})
 

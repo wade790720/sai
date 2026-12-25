@@ -115,7 +115,7 @@
     {
       "on": "2026-12-26",
       "by": "SAI-737",
-      "change": "Point (7): the vector index build asked once when it started, a request that waited for the queue was sent as it was built, names from a source taken away stayed in later prompts, and an older Drive import was tied to its copy only by equal text. Now each of these asks right before the send, and the older Drive import is tied by its size and text or by a new pick. Why: the rule already said that the choice holds on every path."
+      "change": "Point (7): the vector index build asked once when it started, a request that waited for the queue was sent as it was built, names from a source taken away stayed in later prompts, and an older Drive import was tied to its copy only by equal text. Now each of these asks right before the send, and the older Drive import is tied by equal text, by its size and text, or by a new pick, whichever matches. Why: the rule already said that the choice holds on every path."
     }
   ],
   "acceptance_note": "Written by the executor of SAI-725 from the ticket and the Owner's words: Sai uses what she adds without asking, and she corrects afterwards. The Owner may revise it."

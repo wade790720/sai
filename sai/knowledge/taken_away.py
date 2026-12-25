@@ -31,61 +31,65 @@ def drive_file(source: Any) -> str:
 
 
 class _Originals:
-    """The SHA-256 of each original. A Drive import from before it was kept has the one stored when the person picked
-    the file again, else the one of a file from the computer: with the same text, or that Drive's reader reads the
-    same (`Library.drive_original`)."""
+    """The SHA-256 of each original. A Drive import from before it was kept has every one that a match gives: the ones
+    stored when the person picked the file again, and those of the files from the computer with the same text, or that
+    Drive's reader reads the same (`Library.drive_original`)."""
 
     def __init__(self, library: Any) -> None:
         self._library = library
         self._held: dict[str, str] = library.held(library.workspace_id)
-        self._picked: dict[str, str] | None = None
-        self._same_text: dict[str, str] | None = None
+        self._picked: dict[str, set[str]] | None = None
+        self._same_text: dict[str, set[str]] | None = None
 
-    def sha(self, source_id: str) -> str | None:
+    def shas(self, source_id: str) -> set[str]:
         run = source_id.removeprefix(_PREFIX)
         if run in self._held:
-            return self._held[run]
+            return {self._held[run]}
         source = self._library._find_source(source_id)
         if not drive_file(source):
-            return None
+            return set()
         if kept := source.metadata.get("original_sha256"):
-            return str(kept)
+            return {str(kept)}
         if self._picked is None:
-            self._picked = _picked_originals(self._library)
-        if kept := self._picked.get(source_id):
-            return kept
+            self._picked = {}
+            for row in self._library._stored_rows():
+                if row.get("original_sha256"):
+                    self._picked.setdefault(str(row["source_id"]), set()).add(str(row["original_sha256"]))
         if self._same_text is None:
             self._same_text = {}
             for held, sha in self._held.items():
                 meta = getattr(self._library._find_source(f"{_PREFIX}{held}"), "metadata", None) or {}
-                self._same_text.setdefault(str(meta.get("content_hash")), sha)
-        same = self._same_text.get(str(source.metadata.get("content_hash") or ""))
-        return same or self._library.drive_original(source.metadata, self._held.values())
-
-
-def _picked_originals(library: Any) -> dict[str, str]:
-    """The SHA-256 that `keep_original` stored, by source id."""
-    return {
-        str(row["source_id"]): str(row["original_sha256"])
-        for row in library._stored_rows()
-        if row.get("original_sha256")
-    }
+                self._same_text.setdefault(str(meta.get("content_hash")), set()).add(sha)
+        return self._picked.get(source_id, set()).union(
+            self._library.picked.get(source_id, ()),
+            self._same_text.get(str(source.metadata.get("content_hash") or ""), ()),
+            self._library.drive_original(source.metadata, self._held.values()) or (),
+        )
 
 
 def keep_original(library: Any, source_id: str, sha: str) -> None:
-    """The person picked an older Drive file again and it is unchanged: keep the SHA-256 its import did not."""
+    """The person picked an older Drive file again and it is unchanged: keep the SHA-256 its import did not. A shelf
+    row would list a file that was never in use, so without one only memory has it, and the Drive ledger gives it back
+    at the next start."""
     with library._lock:
         source = library._find_source(source_id)
         if source is None or not sha or source.metadata.get("original_sha256"):
             return
-        if _picked_originals(library).get(source_id) != sha:
+        library.picked[source_id] = library.picked.get(source_id, frozenset()) | {sha}
+        rows = [row for row in library._stored_rows() if row["source_id"] == source_id]
+        if rows and not any(row.get("original_sha256") == sha for row in rows):
             library._append(source_id, by="sai", reason="picked_again", original_sha256=sha)
 
 
-def original_shas(library: Any, source_ids: Iterable[str]) -> dict[str, str]:
-    """The SHA-256 of the original of each of these runs that has one."""
+def personal_shas(library: Any, source_ids: Iterable[str], routes: dict[str, str]) -> dict[str, str]:
+    """For each of these runs whose original the person called Personal, the SHA-256 of that original."""
     originals = _Originals(library)
-    return {sid.removeprefix(_PREFIX): sha for sid in source_ids if (sha := originals.sha(sid))}
+    return {
+        sid.removeprefix(_PREFIX): sha
+        for sid in source_ids
+        for sha in originals.shas(sid)
+        if routes.get(sha) == PERSONAL
+    }
 
 
 def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list[str]]) -> list[str]:
@@ -98,16 +102,16 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
     if not files:
         return ids
     originals = _Originals(library)
-    shas = {sid: originals.sha(sid) for sid in known}
+    shas = {sid: originals.shas(sid) for sid in known}
     found = list(ids)
     while True:
         names = {files[sid] for sid in found if sid in files}
-        mine = {shas.get(sid) for sid in found} - {None}
-        picked = {shas.get(sid) for sid in found if sid in files} - {None}
+        mine = {sha for sid in found for sha in shas.get(sid, ())}
+        from_drive = {sha for sid in found if sid in files for sha in shas[sid]}
         more = [
             sid
-            for sid, sha in shas.items()
-            if sid not in found and (files.get(sid) in names or sha in (mine if sid in files else picked))
+            for sid, own in shas.items()
+            if sid not in found and (files.get(sid) in names or own & (mine if sid in files else from_drive))
         ]
         if not more:
             return found
@@ -130,19 +134,19 @@ def left_out(
     originals = _Originals(library)
     out: dict[str, str] = {}
     for sid in source_ids:
-        sha = (originals.sha(sid) if choices.routes or added is not None else None) or ""
-        if choices.routes.get(sha) == PERSONAL:
+        shas = originals.shas(sid) if choices.routes or added is not None else set()
+        if any(choices.routes.get(sha) == PERSONAL for sha in shas):
             out[sid] = PERSONAL
-        elif sid in gone and not _called_knowledge_since(choices, sha, gone[sid]):
+        elif sid in gone and not _called_knowledge_since(choices, shas, gone[sid]):
             out[sid] = DELETED
         elif sid in off or (added is not None and document_is_off(library, sid)):
             out[sid] = OFF
         elif added is not None:
             name = drive_file(library._find_source(sid))
             if any(
-                (sha and originals.sha(one) == sha) or (name and drive_file(library._find_source(one)) == name)
+                shas & originals.shas(one) or (name and drive_file(library._find_source(one)) == name)
                 for one, row in gone.items()
-                if _second(row) >= instant(added) and not _called_knowledge_since(choices, sha, row)
+                if _second(row) >= instant(added) and not _called_knowledge_since(choices, shas, row)
             ):
                 out[sid] = DELETED
     return out
@@ -153,11 +157,13 @@ def _second(row: dict[str, Any]) -> datetime:
     return instant(row.get("at")).replace(microsecond=0)
 
 
-def _called_knowledge_since(choices: Choices, sha: str, row: dict[str, Any]) -> bool:
+def _called_knowledge_since(choices: Choices, shas: set[str], row: dict[str, Any]) -> bool:
     """A Personal choice ends with any later choice of Knowledge. A delete ends only with one made in a later second."""
-    if choices.routes.get(sha) != KNOWLEDGE:
-        return False
-    return row.get("reason") == RECLASSIFIED or choices.at[sha] > _second(row)
+    return any(
+        row.get("reason") == RECLASSIFIED or choices.at[sha] > _second(row)
+        for sha in shas
+        if choices.routes.get(sha) == KNOWLEDGE
+    )
 
 
 def off_in_document(library: Any, source_id: str) -> set[str]:
@@ -184,12 +190,12 @@ def list_drive_withdrawals(library: Any) -> None:
     hidden = [sid for sid, row in rows.items() if row.get("withdrawn") and row.get("reason") == _OFF_IN_SETTINGS]
     left = left_out(library, hidden) if hidden else {}
     originals = _Originals(library)
-    deleted = [(originals.sha(sid), _second(row)) for sid, row in rows.items() if row.get("reason") == "deleted"]
+    deleted = [(originals.shas(sid), _second(row)) for sid, row in rows.items() if row.get("reason") == "deleted"]
     back = [
         sid
         for sid in hidden
         if left.get(sid) != PERSONAL
-        and not any(sha and sha == originals.sha(sid) and at >= _second(rows[sid]) for sha, at in deleted)
+        and not any(shas & originals.shas(sid) and at >= _second(rows[sid]) for shas, at in deleted)
     ]
     if back:
         library.set_off(back, True)

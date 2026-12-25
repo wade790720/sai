@@ -60,14 +60,15 @@ def parse_file_id(value: str) -> str:
 
 def pdf_text(data: bytes) -> str:
     from pypdf import PdfReader
-    from pypdf.errors import PdfReadError
 
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             raise DriveError("pdf_encrypted", "this PDF is password-protected", hint="remove the password, then import again")
         pages = [(page.extract_text() or "").strip() for page in reader.pages]
-    except (PdfReadError, ValueError) as exc:
+    except (DriveError, MemoryError):
+        raise
+    except Exception as exc:  # a damaged file makes pypdf raise KeyError, RecursionError and others too
         raise DriveError("pdf_unreadable", f"this PDF could not be read: {exc}") from exc
     text = "\n\n".join(p for p in pages if p)
     if not text.strip():
@@ -83,7 +84,7 @@ def read_text(mime: str, raw: bytes) -> str:
 
 
 class HeldOriginals:
-    """Finds the file from the computer that an older Drive import is a copy of. That import kept no SHA-256, but it
+    """Finds the files from the computer that an older Drive import is a copy of. That import kept no SHA-256, but it
     kept the size of the file and the hash of its text: a held file of that size, read the way a Drive import reads
     it, gives the same hash. It asks Google nothing."""
 
@@ -92,17 +93,18 @@ class HeldOriginals:
         self._sizes: dict[str, str] = {}
         self._hashes: dict[tuple[str, str], str] = {}
 
-    def __call__(self, metadata: dict[str, Any], shas: Iterable[str]) -> str | None:
+    def __call__(self, metadata: dict[str, Any], shas: Iterable[str]) -> set[str]:
         size, mime = str(metadata.get("gdrive_size") or ""), str(metadata.get("gdrive_mime_type") or "")
+        found: set[str] = set()
         if not size or not metadata.get("content_hash"):
-            return None
+            return found
         for sha in dict.fromkeys(shas):
             try:
                 if self._size(sha) == size and self._hash(sha, mime) == metadata["content_hash"]:
-                    return sha
-            except (OSError, ValueError):  # a file that is locked now is tried again the next time
+                    found.add(sha)
+            except (OSError, ValueError, MemoryError):  # a file that is locked now is tried again the next time
                 continue
-        return None
+        return found
 
     def _size(self, sha: str) -> str:
         if sha not in self._sizes:
@@ -198,6 +200,8 @@ class DriveAdapter:
             "warnings": fetched.warnings,
         }
         if previous and previous.get("content_hash") == content_hash:
+            if previous.get("original_sha256") != fetched.sha256:
+                self._cache.record(fetched.file_id, {**previous, "original_sha256": fetched.sha256})
             return {
                 **summary,
                 "status": "UNCHANGED",
@@ -225,6 +229,6 @@ class DriveAdapter:
 
     def imports(self) -> list[dict[str, Any]]:
         """The latest import of each file, this Workspace's only (ADR-062), newest first."""
-        keys = ("external_id", "title", "mime_type", "run_id", "staged_at")
+        keys = ("external_id", "title", "mime_type", "run_id", "staged_at", "original_sha256")
         out = [{k: record.get(k) for k in keys} for record in self._cache.latest()]
         return sorted(out, key=lambda r: str(r.get("staged_at") or ""), reverse=True)

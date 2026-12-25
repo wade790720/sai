@@ -66,7 +66,7 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
             adapter = h.srv._gdrive_adapter(core)
             imports = [
                 {
-                    **r,
+                    **{key: value for key, value in r.items() if key != "original_sha256"},
                     "state": (state := _state(core, r["run_id"], str(r.get("staged_at") or ""))),
                     "active": state == "active",
                 }
@@ -88,9 +88,10 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         elif method == "POST" and sub == "import":
             summary = h.srv._gdrive_adapter(core).import_file(str(data.get("file_id") or ""))
             run_id = str(summary.get("run_id") or "")
-            if sha := summary.pop("original_sha256", None):
-                keep_original(core.library, f"source.ingest.{run_id}", sha)
+            sha = str(summary.pop("original_sha256", ""))
+            keep_original(core.library, f"source.ingest.{run_id}", sha)
             activated = _activate(core, run_id)
+            keep_original(core.library, f"source.ingest.{run_id}", sha)  # a file in use from now on has its row
             state = _state(core, run_id) if run_id else "staged"
             if state == PERSONAL and _live(core, f"source.ingest.{run_id}"):  # its bytes are known only now
                 finish_withdrawals(core)

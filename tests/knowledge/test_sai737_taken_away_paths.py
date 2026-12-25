@@ -16,14 +16,15 @@ import pytest
 from sai.connectors.gdrive import DriveAdapter
 from sai.knowledge import library_reorg, vector_index
 from sai.knowledge.ingestion.stored import Choices
-from sai.knowledge.taken_away import _picked_originals, keep_original
+from sai.knowledge.taken_away import keep_original
 from sai.models.embedding import Embedded, Reranked
 from sai.runtime import hints
 from sai.runtime.hybrid_retriever import HybridRetriever
+from sai.runtime.routes import gdrive
 from tests.knowledge.test_auto_growth import drain, turn_on
 from tests.knowledge.test_intake_collection import by_path, http, post, put
 from tests.knowledge.test_sai683_import_edges import _held_by_another_program
-from tests.knowledge.test_sai725_sai_uses_it import add, server, sid_of
+from tests.knowledge.test_sai725_sai_uses_it import add, in_use, server, sid_of
 from tests.knowledge.test_sai725_taken_away import (
     CHOICES,
     FILE,
@@ -408,7 +409,14 @@ BOOK = "book.pdf"
 NUMBERED = _pdf(["Blue whale pricing", "Ask the guest", "Write the price"])
 
 
-def _older_pick(base: str, drive: FakeDrive, body: bytes = NUMBERED, size: str | None = None) -> str:
+def _older_pick(
+    base: str,
+    drive: FakeDrive,
+    body: bytes = NUMBERED,
+    size: str | None = None,
+    mime: str = "application/pdf",
+    name: str = BOOK,
+) -> str:
     """A Drive import from before the SHA-256 of the original was kept."""
     real = DriveAdapter.to_envelope
 
@@ -417,16 +425,16 @@ def _older_pick(base: str, drive: FakeDrive, body: bytes = NUMBERED, size: str |
         envelope.metadata.pop("original_sha256")
         return envelope
 
-    drive.add(FILE, "application/pdf", body, name=BOOK, **({"size": size} if size else {}))
+    drive.add(FILE, mime, body, name=name, **({"size": size} if size else {}))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(DriveAdapter, "to_envelope", older)
         return f"source.ingest.{pick(base)['run_id']}"
 
 
-def _by_hand(base: str, body: bytes = NUMBERED) -> tuple[str, str]:
+def _by_hand(base: str, body: bytes = NUMBERED, name: str = BOOK) -> tuple[str, str]:
     cid = post(base, "/v1/collections", {"name": "", "loose_is_new": True})[1]["collection"]["id"]
-    assert put(base, cid, BOOK, body)[0] == 201
-    return cid, sid_of(by_path(post(base, f"/v1/collections/{cid}/inventory", {})[1]["collection"])[BOOK])
+    assert put(base, cid, name, body)[0] == 201
+    return cid, sid_of(by_path(post(base, f"/v1/collections/{cid}/inventory", {})[1]["collection"])[name])
 
 
 def _take_book(server: Any, how: str, cid: str, sid: str) -> None:
@@ -484,6 +492,152 @@ def test_bytes_called_personal_before_the_older_drive_copy_was_known_to_hold_the
     assert reachable(core) == set()
 
 
+#: The file on the computer has Windows line ends, so its text is equal and its bytes are not.
+WINDOWS = TEXT.replace("\n", "\r\n").encode()
+GOOGLE_DOC = "application/vnd.google-apps.document"
+
+
+@pytest.mark.parametrize("how", CHOICES)
+@pytest.mark.parametrize("mime", ["text/plain", GOOGLE_DOC])
+@pytest.mark.parametrize("known", ["picked again", "never picked again"])
+def test_a_choice_reaches_an_older_drive_copy_of_equal_text_and_other_bytes(
+    server: Any, sent: Sent, drive: FakeDrive, how: str, mime: str, known: str
+) -> None:
+    core, base = server
+    _older_pick(base, drive, TEXT.encode(), mime=mime, name=NAME)
+    cid, mine = _by_hand(base, WINDOWS, NAME)
+    _cid, other = _by_hand(base, PLAIN.encode(), "排班.txt")
+    if known == "picked again":
+        assert pick(base)["status"] == "UNCHANGED"
+
+    take(server, how, cid, mine)
+
+    assert reachable(core) == {other}
+    start_again(core)
+    assert reachable(core) == {other}
+    turn_on(base, include="all")
+    drain(core)
+    assert sent and not any(MARK in prompt for prompt in sent)
+
+
+@pytest.mark.parametrize("mime", ["text/plain", GOOGLE_DOC])
+@pytest.mark.parametrize("when", ["before 停用", "after 停用"])
+def test_turning_on_again_brings_back_the_drive_copy_that_was_picked_again(
+    server: Any, drive: FakeDrive, mime: str, when: str
+) -> None:
+    core, base = server
+    old = _older_pick(base, drive, TEXT.encode(), mime=mime, name=NAME)
+    cid, mine = _by_hand(base, WINDOWS, NAME)
+    if when == "before 停用":
+        pick(base)
+    take(server, "off", cid, mine)
+    if when == "after 停用":
+        assert pick(base)["state"] == "off"
+    assert reachable(core) == set()
+    assert post(base, f"/v1/knowledge/{mine.removeprefix('source.ingest.')}/activate", {})[0] == 200
+    assert reachable(core) == {old, mine}
+
+
+@pytest.mark.parametrize("how", CHOICES)
+def test_an_older_drive_copy_is_tied_to_every_file_that_matches_it(server: Any, drive: FakeDrive, how: str) -> None:
+    """Two files from the computer have its text, and the choice is on the one added last."""
+    core, base = server
+    old = _older_pick(base, drive, TEXT.encode(), name=NAME, mime="text/plain")
+    _by_hand(base, WINDOWS, NAME)
+    cid, mine = _by_hand(base, TEXT.encode(), NAME)
+    take(server, how, cid, mine)
+    assert old not in reachable(core)
+
+
+def test_a_second_pick_with_other_bytes_keeps_the_tie_of_the_first(server: Any, drive: FakeDrive) -> None:
+    core, base = server
+    old = _older_pick(base, drive)
+    pick(base)
+    drive.add(FILE, "application/pdf", NUMBERED + b"\n% saved again\n", name=BOOK)
+    assert pick(base)["status"] == "UNCHANGED"
+    cid, mine = _by_hand(base)
+    take(server, "deleted", cid, mine)
+    assert core.library.taken_away([old]) == {old} and reachable(core) == set()
+
+
+def test_picking_again_a_drive_file_that_was_never_in_use_lists_nothing(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its bytes are Personal, which only the pick can tell: the two texts differ and the import kept no size."""
+    core, base = server
+    cid, mine = _by_hand(base)
+    _take_book(server, "personal", cid, mine)
+    with monkeypatch.context() as stopped:
+        stopped.setattr(gdrive, "_activate", lambda *_a: False)
+        old = _older_pick(base, drive)
+    rows = core.library.file.read_bytes()
+
+    got = pick(base)
+
+    assert (got["state"], got["active"]) == ("personal", False)
+    assert core.library.file.read_bytes() == rows and core.library.list_sources() == []
+    core.library.picked.clear()  # as after a restart
+    start_again(core)
+    assert old not in in_use(core) and core.library.list_sources() == []
+
+
+def test_picking_again_a_drive_file_that_waited_takes_it_into_use_and_keeps_its_sha(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, base = server
+    with monkeypatch.context() as stopped:
+        stopped.setattr(gdrive, "_activate", lambda *_a: False)
+        old = _older_pick(base, drive)
+    assert pick(base)["active"] is True
+    core.library.picked.clear()  # as after a restart
+    cid, mine = _by_hand(base)
+    take(server, "deleted", cid, mine)
+    assert reachable(core) == set() and core.library.taken_away([old]) == {old}
+
+
+@pytest.mark.parametrize("error", [KeyError("/Root"), RecursionError(), TypeError(), AssertionError()])
+def test_a_held_pdf_that_breaks_the_reader_is_no_copy_and_stops_no_check(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    import pypdf
+
+    core, base = server
+    old = _older_pick(base, drive, size=str(len(NUMBERED)))
+    cid, mine = _by_hand(base)
+
+    def broken(*_a: Any, **_kw: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(pypdf, "PdfReader", broken)
+    _take_book(server, "deleted", cid, mine)
+    assert reachable(core) == {old}
+
+
+def test_a_read_error_in_the_check_after_the_lock_wait_gives_the_reserved_tokens_back(
+    server: Any, sent: Sent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, base = server
+    turn_on(base)
+    add(base, {NAME: TEXT})
+    reserve, rows = core.auto_growth.reserve, core.library._stored_rows
+    failed: list[int] = []
+
+    def held_once() -> Any:
+        core.library._stored_rows = rows
+        failed.append(1)
+        raise PermissionError
+
+    def then_held(item: Any, *args: Any, **kw: Any) -> Any:
+        answer = reserve(item, *args, **kw)
+        if item["step"] == "organize" and not failed:
+            core.library._stored_rows = held_once
+        return answer
+
+    monkeypatch.setattr(core.auto_growth, "reserve", then_held)
+    drain(core)
+    assert failed and core.auto_growth.used_tokens(core.auto_growth.grant()) == 1000 * len(sent)
+
+
 def test_a_file_of_the_same_size_with_other_text_is_not_a_copy_of_the_older_drive_file(
     server: Any, drive: FakeDrive
 ) -> None:
@@ -514,11 +668,16 @@ def test_the_stored_sha_changes_nothing_else_about_a_source(server: Any) -> None
     _cid, items = add(base, {NAME: TEXT})
     sid = sid_of(items[NAME])
     before = http("GET", f"{base}/v1/library/sources/{sid}")[1]["source"]
-    assert _picked_originals(core.library) == {}
+
+    def sha_rows() -> list[tuple[str, str]]:
+        rows = core.library._stored_rows()
+        return [(row["source_id"], row["original_sha256"]) for row in rows if row.get("original_sha256")]
+
+    assert sha_rows() == []
     keep_original(core.library, sid, "a" * 64)
     keep_original(core.library, sid, "a" * 64)
     after = http("GET", f"{base}/v1/library/sources/{sid}")[1]["source"]
-    assert _picked_originals(core.library) == {sid: "a" * 64} and core.library.skipped_lines() == 0
+    assert sha_rows() == [(sid, "a" * 64)] and core.library.skipped_lines() == 0
     assert before == after
 
 

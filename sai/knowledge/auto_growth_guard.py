@@ -72,9 +72,10 @@ class _Guard:
         if send_id is None:
             raise Stopped(self.stopped)
         self.sends.add(send_id)
+        self._settle = (send_id, 0)  # nothing left yet, also when the check cannot read a file
         if not self.unchanged():  # asked with the locks behind it, right before the send
-            self._settle = (send_id, 0)
             raise PromptChanged
+        self._settle = None
         try:
             response = self._router.generate_request(
                 request,

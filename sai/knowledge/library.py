@@ -123,8 +123,9 @@ class Library:
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
         #: The route the person chose for each SHA-256, knowledge or personal, and when.
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
-        #: The SHA-256 among these of the file that a Drive import without one was made from, or None (HeldOriginals).
-        self.drive_original: Callable[[dict[str, Any], Iterable[str]], str | None] = lambda _metadata, _shas: None
+        #: Those of these SHA-256 whose file a Drive import without one can be made from, or None (HeldOriginals).
+        self.drive_original: Callable[[dict[str, Any], Iterable[str]], set[str] | None] = lambda _metadata, _shas: None
+        self.picked: dict[str, frozenset[str]] = {}  # what `keep_original` was told since the start
         self.archive_export: Any = None
 
     def _publish_archive(self) -> None:
@@ -210,11 +211,8 @@ class Library:
 
     def _unshelved(self, rows: dict[str, dict[str, Any]]) -> list[Source]:
         """The sources in use that have no row here: writing it failed when they were imported."""
-        if self.knowledge is None:
-            return []
-        return [
-            s for s in self.knowledge.list_sources(scope_id=self.workspace_id) if s.id not in rows and self._belongs(s)
-        ]
+        found = self.knowledge.list_sources(scope_id=self.workspace_id) if self.knowledge is not None else []
+        return [source for source in found if source.id not in rows and self._belongs(source)]
 
     def document_ids(self, source_id: str) -> list[str]:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
