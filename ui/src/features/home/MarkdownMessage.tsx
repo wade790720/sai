@@ -1,4 +1,4 @@
-import { memo, use, useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
@@ -7,8 +7,7 @@ import remarkGfm from 'remark-gfm'
 import { CodeBlock } from './CodeBlock'
 import { CitationMark } from './CitationMark'
 import { Link } from '../../components/Link'
-import { sourceRoute } from '../v84/library/model'
-import { bySource, LibrarySourceContext, useCitationTitle } from './citationTitle'
+import { bySource, useCitationRoute, useCitationTitle } from './citationTitle'
 import { remarkLiteralBreaks } from './markdownBreaks'
 import { appearanceCiteNumbers, injectCitationLinks } from './citationText'
 import type { Citation } from '../../lib/runtimeApi'
@@ -108,7 +107,7 @@ export const MarkdownMessage = memo(function MarkdownMessage({
 function SourcesSummary({ citations }: { citations: Citation[] }) {
   const { t } = useTranslation('home')
   const titleOf = useCitationTitle()
-  const inLibrary = use(LibrarySourceContext)
+  const routeOf = useCitationRoute()
   return (
     <aside className="sai-cite-summary" aria-label={t('citation.sourcesLabel')}>
       <p className="sai-cite-summary__label">{t('citation.sourcesLabel')}</p>
@@ -116,13 +115,14 @@ function SourcesSummary({ citations }: { citations: Citation[] }) {
         {[...bySource(citations)].map(([key, cited]) => {
           const [first] = cited
           const label = titleOf(...cited) || t('citation.unknownSource')
+          const route = routeOf(...cited)
           return (
             <li key={key}>
               <span className="sai-cite-summary__n">{cited.map((c) => `[${c.id || c.display_id}]`).join(' ')}</span>{' '}
               {first.url && SAFE_LINK.test(first.url)
                 ? <Link variant="plain" href={first.url} target="_blank" rel="noopener noreferrer nofollow">{label}</Link>
-                : first.source_type === 'SOURCE' && first.source_id && inLibrary(first.source_id)
-                  ? <Link variant="plain" data-go={sourceRoute(first.source_id, first.object_id)}>{label}</Link>
+                : route
+                  ? <Link variant="plain" data-go={route}>{label}</Link>
                   : label}
             </li>
           )

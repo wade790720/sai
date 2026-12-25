@@ -9,7 +9,6 @@
     "understanding": "Understanding your request",
     "routing": "Choosing how to answer",
     "model": "Waiting for the model response",
-    "relating": "Finding what is related",
     "responding": "Preparing the response"
   },
   "input": {
@@ -37,13 +36,20 @@
     "incompleteHistory": "Some reasoning history may be incomplete, so this list may not be the whole picture.",
     "noneUsed": "Nothing used.",
     "unknownUsed": "Cannot be determined from the recorded history.",
-    "trace": "{{provider}} · {{model}} · history {{integrity}}",
-    "traceLocal": "{{provider}} · history {{integrity}}",
+    "trace": "{{provider}} · {{model}}",
+    "traceLocal": "{{provider}}",
     "devFallback": "development fallback",
     "group": {
       "you": "You",
       "knowledge": "Knowledge"
     },
+    "count": {
+      "you_one": "{{count}} item",
+      "you_other": "{{count}} items",
+      "knowledge_one": "{{count}} passage",
+      "knowledge_other": "{{count}} passages"
+    },
+    "unnamed": "Material with no known name",
     "used": "Used"
   },
   "actions": {
@@ -65,7 +71,7 @@
   },
   "attachments": {
     "add": "Add files or photos",
-    "scope": "Used in this chat only, not saved in the Archive.",
+    "scope": "The file itself is not saved in the Archive.",
     "defaultPrompt": "Take a look at this attachment",
     "waitUpload": "Wait for attachments to finish uploading",
     "listLabel": "{{count}} attachments",
@@ -187,6 +193,13 @@
     "sourcesLabel": "Sources",
     "page": "Page {{page}}",
     "modelDerived": "model-derived, not the original",
+    "provider": {
+      "Attachment": "Attachment",
+      "NotebookLM": "NotebookLM",
+      "Notion": "Notion",
+      "Web": "Web page",
+      "YouTube": "YouTube"
+    },
     "rep": {
       "ocr": "Model text recognition",
       "vision_description": "Model visual description"

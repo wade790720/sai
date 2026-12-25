@@ -87,3 +87,35 @@ it('an image read as text and as a description keeps one row for each, so a desc
   expect(page.match(/<li>.*?<\/li>/g)?.map((li) => li.replace(/<[^>]+>/g, ''))).toEqual(
     ['[1] [3] 圖.png · 模型文字辨識', '[2] 圖.png · 模型視覺解析'])
 })
+
+const rows = (cites: unknown[], titles: Record<string, { title: string; original_title?: string }> = {}) => {
+  const page = renderToStaticMarkup(
+    <LibrarySourceContext value={(id) => titles[id]}>
+      <MarkdownMessage content="答案 [1]" citations={cites as never} />
+    </LibrarySourceContext>)
+  return { page, rows: page.match(/<li>.*?<\/li>/g)?.map((li) => li.replace(/<[^>]+>/g, '')) }
+}
+
+it('a concept or a case taken from a source stands in the row of that source', () => {
+  const from = (id: string, source_type: string, title: string, object_id: string) =>
+    ({ id, title, source_type, object_id, source_id: 'book', document: '燈塔精華' })
+  const cites = [from('1', 'CONCEPT', '定位', 'concept.1'), from('2', 'SOURCE', '第 1 章', 'segment.2'), from('3', 'CASE', '取捨', 'case.3')]
+  const shown = rows(cites, { book: { title: '燈塔精華' } })
+  expect(shown.rows).toEqual(['[1] [2] [3] 燈塔精華 › 定位、第 1 章、取捨'])
+  expect(shown.page).toContain('data-go="src:book?segment.2"')
+  expect(rows([cites[0]], { book: { title: '燈塔精華' } }).page).toContain('data-go="src:book"')
+  expect(rows([{ id: '1', title: '定位', source_type: 'CONCEPT' }, { id: '2', title: '取捨', source_type: 'CONCEPT' }]).rows)
+    .toEqual(['[1] 定位', '[2] 取捨'])
+})
+
+it('stored answers follow a rename, and keep the name they were saved with once the source is gone', () => {
+  const cites = [
+    { id: '1', title: '燈塔筆記', source_type: 'SOURCE', source_id: 'note' },
+    { id: '2', title: '港口筆記', document: '港口筆記', source_type: 'SOURCE', source_id: 'port' },
+  ]
+  expect(rows(cites, {
+    note: { title: '守燈人守則', original_title: '燈塔筆記' }, port: { title: '港口守則', original_title: '港口' },
+  }).rows).toEqual(['[1] 守燈人守則', '[2] 港口守則'])
+  expect(rows(cites).rows).toEqual(['[1] 燈塔筆記', '[2] 港口筆記'])
+  expect(rows([{ ...cites[0], title: '甲' }, { ...cites[0], id: '2', title: '乙' }]).rows).toEqual(['[1] [2] 甲、乙'])
+})

@@ -774,7 +774,24 @@ def page_heading(heading: str) -> str:
 
 def record_places(records: Iterable[str]) -> list[str]:
     """The chapter and page fields that every one of these script records states, in the order of the first."""
-    stated = [[f.strip() for f in r.split("\n", 1)[0].split("／") if _PLACE.fullmatch(f.strip())] for r in records]
+    return _shared([_stated(record.split("\n")) for record in records])
+
+
+def _stated(lines: list[str]) -> list[str]:
+    """The place of one record: on its first line, else on the only other line of its own that has one, else the place
+    that all its list items share."""
+    first, *rest = [(line.startswith("- "), _place_fields(line)) for line in lines]
+    own = [places for item, places in rest if places and not item]
+    return first[1] or (own[0] if len(own) == 1 else [] if own else _shared([places for item, places in rest if item]))
+
+
+def _place_fields(line: str) -> list[str]:
+    # A passage cut to fit the prompt ends with this mark, and the cut may be inside a chapter's name or a page number.
+    fields = (field.strip() for field in line.split("／") if not field.endswith("[truncated]"))
+    return [field for field in fields if _PLACE.fullmatch(field)]
+
+
+def _shared(stated: list[list[str]]) -> list[str]:
     return [f for f in stated[0] if all(f in other for other in stated)] if stated else []
 
 

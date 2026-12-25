@@ -1,6 +1,6 @@
 {
   "task": "RUNTIME-ANSWER-THEN-RELATE-001",
-  "what": "Committed retrieval evaluation baseline (architect decision 2). 31 queries: LIVING-004R.1 EVAL over tests.test_living_004r1.SOURCES (set r1), LIVING-004R.2 probes and the OQ-034 function-word probes over tests.test_living_004r2_retrieval.ZH_SOURCES with two human aliases (set r2). CHAT-KNOWLEDGE-ALWAYS-001: same 31 hits. 「什麼時候澆水」 score 9 to 8 because a bigram that crossed 什麼 no longer counts. sha256 is over the dump made by tests/test_eval_retrieval_baseline.py.",
+  "what": "Committed retrieval evaluation baseline (architect decision 2). 31 queries: LIVING-004R.1 EVAL over tests.test_living_004r1.SOURCES (set r1), LIVING-004R.2 probes and the OQ-034 function-word probes over tests.test_living_004r2_retrieval.ZH_SOURCES with two human aliases (set r2). CHAT-KNOWLEDGE-ALWAYS-001: same 31 hits. 「什麼時候澆水」 score 9 to 8 because a bigram that crossed 什麼 no longer counts. sha256 is over the dump made by tests/test_eval_retrieval_baseline.py. SAI-745: a kind of source (ARTICLE, OTHER) is no longer stored as provider; with the old value put back the dump has the hash before it.",
   "base_commit": "2d55bc0",
   "r1": [
     "is it on the list",
@@ -48,5 +48,5 @@
     ]
   ],
   "query_count": 31,
-  "sha256": "91df72acd90c474d8150072043be89ccb34759bbda6df0c8b7641ab869004bce"
+  "sha256": "8048ca2fa26701f5d3312d89065766c52c3eb811c73c663133e1778fe4d033f2"
 }

@@ -292,6 +292,7 @@ def wire(
     core.library.choices = core.collections.known
     core.library.aliases = core.source_aliases
     core.assembler.taken_away = core.library.taken_away
+    core.assembler.source_name = core.library.display_title
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
         cast(Any, core.assembler.knowledge_retriever).withdrawn = core.library.withdrawn_refs
     from sai.knowledge.archive_export import ArchiveExport

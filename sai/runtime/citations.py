@@ -340,7 +340,7 @@ def build_citation_catalog(
     """Stable [S1]… catalog from retrieved Knowledge items for one turn.
 
     `title` is the place in the source (its own heading, or chapter and page), else the
-    source's title, which `document` holds. `pages` is the page of each PDF segment, by
+    source's name in the Library, which `title_by_source` gives and `document` holds. `pages` is the page of each PDF segment, by
     (source id, segment id).
 
     `start` lets Read-Now sources (RUNTIME-CHAT-002) take [S1]… first.
@@ -424,7 +424,7 @@ def _provider_from_kind(kind: str | None) -> str | None:
         return "Web"
     if "notebook" in k:
         return "NotebookLM"
-    return kind
+    return None
 
 
 def format_knowledge_for_prompt(catalog: list[dict[str, Any]]) -> str:

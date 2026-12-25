@@ -64,6 +64,15 @@ it('one uncited source with several passages is one row, and the count is the nu
   )
   expect(html).toContain('跟你有關（2）')
   expect(html.match(/<li>.*?<\/li>/g)?.map((li) => li.replace(/<[^>]+>/g, ''))).toEqual([
-    '港口筆記 › 甲、乙、丙 · 講同一件事 · 另一個角度', '船隻筆記 › 丁 · 船的部分',
+    '港口筆記甲、乙 · 講同一件事', '丙 · 另一個角度', '船隻筆記 › 丁 · 船的部分',
   ])
+})
+
+it('passages without a heading of their own are told apart by their words', () => {
+  const passage = (id: string, snippet: string, why: string) =>
+    ({ cite_id: `S${id}`, id, source_type: 'SOURCE', source_id: 'port', document: '港口筆記', title: '港口筆記', snippet, why })
+  const html = renderToStaticMarkup(
+    <RelatedBlock raw={{ ran: true, none: false, related: [passage('1', '船進港前先看燈號。', '講燈號'), passage('2', '出港要排隊。', '講順序')] }} />)
+  expect(html).toContain('>「船進港前先看燈號。」<')
+  expect(html).toContain('>「出港要排隊。」<')
 })

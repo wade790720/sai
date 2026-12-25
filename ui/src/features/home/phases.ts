@@ -3,6 +3,5 @@ export const PHASES = [
   { key: 'understanding' },
   { key: 'routing' },
   { key: 'model' },
-  { key: 'relating' },
   { key: 'responding' },
 ] as const

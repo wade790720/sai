@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { use, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { runtimeRunSummary } from '../../lib/runtimeApi'
-import { toCognitiveRunView, type CognitiveRunView } from './cognitiveViewModel'
+import { LibrarySourceContext } from './citationTitle'
+import { toCognitiveRunView, type CognitiveRunView, type ProvenanceGroup } from './cognitiveViewModel'
 import { modelName, providerName } from '../../lib/engineName'
 
 /**
@@ -9,16 +10,24 @@ import { modelName, providerName } from '../../lib/engineName'
  * parent owns open/closed, focus, the toggle and Escape.
  */
 export function WhyPanel({ runId }: { runId: string }) {
-  const { t } = useTranslation('home')
+  const { t, i18n } = useTranslation('home')
   const [view, setView] = useState<CognitiveRunView | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const source = use(LibrarySourceContext)
+  /** One row per name with how many times it was used. What has no name left, such as a deleted source, is one last row. */
+  const rowsOf = ({ key, used }: ProvenanceGroup): [string, number][] => {
+    const names = used.map((id) => (id && (key === 'knowledge' ? source(id)?.title : i18n.exists(`saiShell:category.${id}`) && t(`saiShell:category.${id}`))) || '')
+    const unnamed = names.filter((name) => !name).length
+    const rows = [...new Set(names)].filter(Boolean).map((name): [string, number] => [name, names.filter((n) => n === name).length])
+    return unnamed ? [...rows, [t('why.unnamed'), unnamed]] : rows
+  }
 
   useEffect(() => {
     let cancelled = false
     void (async () => {
       try {
-        const next = toCognitiveRunView(runId, await runtimeRunSummary(runId))
+        const next = toCognitiveRunView(await runtimeRunSummary(runId))
         if (!cancelled) setView(next)
       } catch {
         if (!cancelled) setFailed(true)
@@ -45,7 +54,7 @@ export function WhyPanel({ runId }: { runId: string }) {
             {view.groups.map((group, i) => (
               <span key={group.key} className="sai-why__summary-part">
                 {i > 0 && <span className="sai-why__summary-sep"> · </span>}
-                <span className="sai-why__summary-count">{group.items.length}</span>{' '}
+                <span className="sai-why__summary-count">{group.used.length}</span>{' '}
                 {t(`why.group.${group.key}`)}
               </span>
             ))}
@@ -55,18 +64,18 @@ export function WhyPanel({ runId }: { runId: string }) {
             <div key={group.key} className="sai-why__group">
               <div className="sai-why__group-head">
                 <span className="sai-why__group-label">{t(`why.group.${group.key}`)}</span>
-                <span className="sai-why__group-count">{group.items.length}</span>
+                <span className="sai-why__group-count">{group.used.length}</span>
               </div>
-              {group.items.length === 0 ? (
+              {group.used.length === 0 ? (
                 <p className="sai-why__empty">
                   {view.historyComplete ? t('why.noneUsed') : t('why.unknownUsed')}
                 </p>
               ) : (
                 <ul className="sai-why__list">
-                  {group.items.map((item) => (
-                    <li key={item.id} className="sai-why__item">
-                      <span className="sai-why__item-label">{item.label}</span>
-                      {item.detail && <span className="sai-why__item-detail">{item.detail}</span>}
+                  {rowsOf(group).map(([name, count]) => (
+                    <li key={name} className="sai-why__item">
+                      <span className="sai-why__item-label">{name}</span>
+                      <span className="sai-why__item-detail">{t(`why.count.${group.key}`, { count })}</span>
                     </li>
                   ))}
                 </ul>
@@ -78,12 +87,10 @@ export function WhyPanel({ runId }: { runId: string }) {
             {view.provider === 'local_openai_compatible'
               ? t('why.traceLocal', {
                 provider: providerName(view.provider, undefined, view.model) || '—',
-                integrity: view.historyIntegrity,
               })
               : t('why.trace', {
                 provider: providerName(view.provider) || '—',
                 model: modelName(view.model) || '—',
-                integrity: view.historyIntegrity,
               })}
             {view.developmentFallback && ` · ${t('why.devFallback')}`}
           </div>

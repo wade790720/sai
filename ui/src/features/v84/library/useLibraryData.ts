@@ -101,7 +101,7 @@ export function useLibraryData(language: string): LibraryStore {
   const byId = useMemo(() => new Map((sources ?? []).map((s) => [s.id, s])), [sources])
   const source = useCallback((id: string) => {
     const row = byId.get(id)
-    return row ? { title: row.title, primary_region: row.primary_region } : pages.current.get(id)
+    return row ? { title: row.title, original_title: row.original_title, primary_region: row.primary_region } : pages.current.get(id)
   }, [byId])
 
   const imports = useCollectionImport(LIBRARY_IMPORT)

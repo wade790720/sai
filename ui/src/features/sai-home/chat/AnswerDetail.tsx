@@ -37,6 +37,8 @@ export function AnswerDetail({ message, runId }: { message: StreamMessage; runId
   const [hints, rate] = useHints(meta?.status === 'error' ? null : runId)
   const citations = Array.isArray(meta?.citations) ? (meta.citations as Citation[]) : []
   const reads = Array.isArray(meta?.read_sources) ? (meta.read_sources as ReadSourceSummary[]) : []
+  const cited = new Set(citations.map((c) => c.url))
+  const uncited = reads.filter((r) => !cited.has(r.final_url || r.url))
   const readOk = reads.filter((r) => r.status !== 'FAILED').length
   const aboutYou = meta?.about_you_used as { headings?: string[] } | undefined
   const headings = Array.isArray(aboutYou?.headings) ? aboutYou.headings.filter((h) => typeof h === 'string' && h) : []
@@ -65,14 +67,14 @@ export function AnswerDetail({ message, runId }: { message: StreamMessage; runId
       {reads.length > 0 && (
         <div>
           <p className="sn-chat-used-note"><i aria-hidden />{readOk ? t('used.web', { count: readOk }) : t('used.webFailed', { count: reads.length })}</p>
-          <ul className="sn-chat-used-list">
-            {reads.map((r, i) => (
+          {uncited.length > 0 && <ul className="sn-chat-used-list">
+            {uncited.map((r, i) => (
               <li key={`${r.url}-${i}`} className={r.status === 'FAILED' ? 'is-failed' : undefined}>
                 {r.host || r.url}
                 {r.status === 'FAILED' && ` · ${t('used.couldNotOpen')}`}
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
       )}
       {aboutYou && (

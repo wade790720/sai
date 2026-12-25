@@ -1,9 +1,8 @@
-import { use, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from '../../components/Link'
 import type { Citation } from '../../lib/runtimeApi'
-import { sourceRoute } from '../v84/library/model'
-import { LibrarySourceContext, useCitationTitle } from './citationTitle'
+import { useCitationRoute, useCitationTitle } from './citationTitle'
 
 /** RUNTIME-CHAT-001 / 001.1: on the text line, not a superscript, and never raw SOURCE | syntax. */
 export function CitationMark({
@@ -15,7 +14,7 @@ export function CitationMark({
   n: string
   face?: string
 }) {
-  const { t } = useTranslation('home')
+  const { t, i18n } = useTranslation('home')
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement>(null)
   const markRef = useRef<HTMLSpanElement>(null)
@@ -47,33 +46,36 @@ export function CitationMark({
         setOpen(false)
       }
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close(true)
-      if (e.key !== 'Tab' || !panelRef.current) return
-      const items = [panelRef.current, ...panelRef.current.querySelectorAll<HTMLElement>('a[href], button')]
-      const i = items.indexOf(document.activeElement as HTMLElement)
-      e.preventDefault()
-      items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
-    }
     document.addEventListener('mousedown', onDoc)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDoc)
-      document.removeEventListener('keydown', onKey)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [open])
+
+  // The focus is in the card while it is open, so its keys are read here and Escape does not reach the panel around it.
+  const onKey = (e: KeyboardEvent) => {
+    if (!open || !panelRef.current) return
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      close(true)
     }
-  }, [open, close])
+    if (e.key !== 'Tab') return
+    const items = [panelRef.current, ...panelRef.current.querySelectorAll<HTMLElement>('a[href], button')]
+    const i = items.indexOf(document.activeElement as HTMLElement)
+    e.preventDefault()
+    items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
+  }
 
   const toggle = useCallback(() => setOpen((v) => !v), [])
 
   const titleOf = useCitationTitle()
   const title = (citation && titleOf(citation)) || t('citation.unknownSource', '來源')
   const snippet = citation?.snippet || ''
-  const inLibrary = use(LibrarySourceContext)
-  const sourceId = citation?.source_type === 'SOURCE' && citation.source_id && inLibrary(citation.source_id) ? citation.source_id : null
+  const routeOf = useCitationRoute()
+  const route = citation ? routeOf(citation) : null
   const url = citation?.url
   const origin = [
-    citation?.provider ||
-      (citation?.label ? String(citation.label) : t('citation.originKnowledge', 'Sai Knowledge')),
+    // An old answer can hold a kind of source here, such as OTHER. It has no name in the locale and is left out.
+    citation?.provider && i18n.exists(`home:citation.provider.${citation.provider}`) ? t(`citation.provider.${citation.provider}`) : null,
+    citation?.source_type !== 'SOURCE' ? citation?.label : null,
     // KNOWLEDGE-TRUST-001 / RUNTIME-CHAT-002: a fetched page is not a verified one.
     citation?.representation === 'ocr' || citation?.representation === 'vision_description'
       ? t(`citation.rep.${citation.representation}`)
@@ -82,13 +84,13 @@ export function CitationMark({
     citation?.authority === 'MODEL_DERIVED' ? t('citation.modelDerived') : null,
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(' · ') || t('citation.originKnowledge', 'Sai Knowledge')
 
   const safeUrl =
     url && /^(https?:)/i.test(url) ? url : undefined
 
   return (
-    <span className="sai-cite" ref={rootRef}>
+    <span className="sai-cite" ref={rootRef} onKeyDown={onKey}>
       {/* Not a native button: CSS breaks lines around an atomic inline as it does around U+FFFC, so the mark could wrap alone (001.1). */}
       <span
         role="button"
@@ -132,8 +134,8 @@ export function CitationMark({
             >
               {t('citation.openSource', '查看來源')} ↗
             </a>
-          ) : sourceId ? (
-            <Link data-go={sourceRoute(sourceId, citation?.object_id)}>{t('citation.openSource', '查看來源')}</Link>
+          ) : route ? (
+            <Link data-go={route}>{t('citation.openSource', '查看來源')}</Link>
           ) : null}
         </span>
       )}

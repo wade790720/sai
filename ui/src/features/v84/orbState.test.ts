@@ -14,11 +14,11 @@ describe('orb state from real events', () => {
   })
 
   it('thinks from the send until the runtime reports the answer', () => {
-    for (const phase of [-1, 0, 1, 2, 3]) expect(orbState({ revealing: false, reasoning: true, phase }, none)).toBe('think')
+    for (const phase of [-1, 0, 1, 2]) expect(orbState({ revealing: false, reasoning: true, phase }, none)).toBe('think')
   })
 
   it('answers while the runtime is writing the answer', () => {
-    expect(orbState({ revealing: false, reasoning: true, phase: 4 }, none)).toBe('answer')
+    expect(orbState({ revealing: false, reasoning: true, phase: 3 }, none)).toBe('answer')
   })
 
   it('answers while the chat reveals the answer, over something new, until the reveal ends', () => {
@@ -28,7 +28,7 @@ describe('orb state from real events', () => {
 
   it('goes back to idle when the turn ends or fails', () => {
     expect(orbState({ revealing: false, reasoning: true, phase: -2 }, none)).toBe('idle')
-    expect(orbState({ revealing: false, reasoning: false, phase: 4 }, none)).toBe('idle')
+    expect(orbState({ revealing: false, reasoning: false, phase: 3 }, none)).toBe('idle')
   })
 
   it('a running turn wins over something new', () => {

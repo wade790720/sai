@@ -39,7 +39,6 @@
     "understanding": "正在讀你的問題…",
     "routing": "準備回答…",
     "model": "思考中…",
-    "relating": "正在找關聯…",
     "responding": "正在寫回覆…",
     "failed": "這則回覆沒有完成。"
   },
@@ -108,7 +107,8 @@
   "relate": {
     "title": "跟你有關",
     "titleCount_one": "跟你有關（{{count}}）",
-    "titleCount_other": "跟你有關（{{count}}）"
+    "titleCount_other": "跟你有關（{{count}}）",
+    "quote": "「{{text}}」"
   },
   "hints": {
     "title": "也許有關",

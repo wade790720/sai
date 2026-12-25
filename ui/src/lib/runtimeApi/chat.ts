@@ -295,6 +295,8 @@ export type AttachmentRead = {
 /** RUNTIME-CHAT-002, what Sai did with a link in one turn (no page text). */
 export type ReadSourceSummary = {
   url: string
+  /** Where the link led. A citation of the page has this address. */
+  final_url?: string | null
   kind: 'web' | 'youtube'
   status: 'READ' | 'METADATA_ONLY' | 'FAILED'
   host: string

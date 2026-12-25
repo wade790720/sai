@@ -39,7 +39,6 @@
     "understanding": "Reading your question…",
     "routing": "Getting ready to answer…",
     "model": "Thinking…",
-    "relating": "Finding what is related…",
     "responding": "Writing the reply…",
     "failed": "This reply did not finish."
   },
@@ -108,7 +107,8 @@
   "relate": {
     "title": "Related to you",
     "titleCount_one": "Related to you ({{count}})",
-    "titleCount_other": "Related to you ({{count}})"
+    "titleCount_other": "Related to you ({{count}})",
+    "quote": "\"{{text}}\""
   },
   "hints": {
     "title": "Maybe related",

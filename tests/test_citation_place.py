@@ -87,3 +87,56 @@ def test_an_item_without_a_known_source_still_has_a_title():
 
     item = SimpleNamespace(source_id=None, type="CONCEPT", title="定位", excerpt="先選客群。")
     assert build_citation_catalog([item])[0]["title"] == "定位"
+
+
+@pytest.mark.parametrize(
+    "record, places",
+    [
+        ("燈塔的光\n- 要穩定\n第 6 章", ["第 6 章"]),
+        ("燈塔的光\n第 3 章（燈塔 1-2）", ["第 3 章（燈塔 1-2）"]),
+        ("燈塔的光\n光要先穩定，再求亮。／p.12", ["p.12"]),
+        ("燈塔的光\n- 要穩定／第 7 章\n- 要夠亮／第 7 章", ["第 7 章"]),
+        ("第 2 章／甲\n第 3 章", ["第 2 章"]),
+        # One item's place, or two different places, says nothing about the whole record.
+        ("燈塔的光\n- 要穩定\n- 要夠亮／p.11", []),
+        ("燈塔的光\n- 要穩定／第 6 章\n- 要夠亮／第 2 章", []),
+        ("燈塔的光\n第 1 章\n第 2 章", []),
+        # The passage was cut here, so the chapter's name may be cut as well.
+        ("燈塔的光\n第 6 章 燈塔的[truncated]", []),
+    ],
+)
+def test_a_place_below_the_first_line_is_found_when_it_holds_for_the_whole_record(record, places):
+    assert record_places([record]) == places
+
+
+def test_a_renamed_source_has_its_new_name_in_the_prompt_and_in_the_citation(tmp_path):
+    root = tmp_path / "ws"
+    _store(
+        root,
+        {NOTE: ("燈塔筆記", ["燈塔的光要穩定。", ("先講結論", "燈塔的光要很亮。"), ("燈塔筆記", "燈塔的光很遠。")])},
+    )
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
+
+    core = SaiCore(
+        prefer_mock=True,
+        development_mode=True,
+        growth_enabled=False,
+        knowledge=WorkspaceKnowledgeStore(persist_dir=root),
+    )
+    core.assembler.hybrid_retriever = None
+    assert core.library.rename(NOTE, "港口守則")
+    found = core.assembler.assemble(SaiRequest(input="燈塔的光"), ConversationSession())
+    assert {e["document"] for e in found.citation_catalog} == {"港口守則"}
+    assert {e["title"] for e in found.citation_catalog} == {"港口守則", "先講結論"}
+    assert "燈塔筆記" not in found.prompt and "港口守則 › 先講結論" in found.prompt
+
+
+@pytest.mark.parametrize(
+    "kind, provider",
+    [("OTHER", None), ("ARTICLE", None), ("VIDEO", None), ("WEBSITE", "Web"), ("YOUTUBE", "YouTube"), (None, None)],
+)
+def test_the_name_of_a_source_kind_is_not_a_provider(kind, provider):
+    from sai.runtime.citations import build_citation_catalog
+
+    item = SimpleNamespace(source_id=NOTE, type="SOURCE", title="定位", excerpt="先選客群。")
+    assert build_citation_catalog([item], kind_by_source={NOTE: kind})[0]["provider"] == provider

@@ -6,27 +6,17 @@
 
 export type ProvenanceGroupKey = 'you' | 'knowledge'
 
-export interface ProvenanceItem {
-  /** Stable-ish identifier for keying; not shown raw unless there is nothing better. */
-  id: string
-  label: string
-  detail?: string
-}
-
 export interface ProvenanceGroup {
   key: ProvenanceGroupKey
-  items: ProvenanceItem[]
+  /** One entry per thing used: the category of an item about the person, the source id of a passage, or null. */
+  used: (string | null)[]
 }
 
 export interface CognitiveRunView {
-  runId: string
-  status: string
   provider?: string
   model?: string
   groups: ProvenanceGroup[]
-  totalUsed: number
   historyComplete: boolean
-  historyIntegrity: string
   developmentFallback: boolean
 }
 
@@ -38,50 +28,21 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-function mapContext(summary: Record<string, unknown>): ProvenanceItem[] {
-  const ids = asArray(summary.personal_context_used).filter(
-    (v): v is string => typeof v === 'string',
-  )
-  const categories = asArray(summary.personal_context_categories).filter(
-    (v): v is string => typeof v === 'string',
-  )
-  return ids.map((id, i) => ({
-    id,
-    label: categories[i] ? categories[i].toLowerCase() : 'context',
-    detail: id,
-  }))
-}
-
-function mapKnowledge(summary: Record<string, unknown>): ProvenanceItem[] {
-  return asArray(summary.knowledge_used).map((raw, i) => {
-    const ref = (raw ?? {}) as Record<string, unknown>
-    const objectId = asString(ref.object_id) ?? `knowledge-${i}`
-    const sourceId = asString(ref.source_id)
-    return { id: `${asString(ref.bundle_id) ?? ''}:${objectId}`, label: sourceId ?? objectId, detail: objectId }
-  })
-}
-
-export function toCognitiveRunView(
-  runId: string,
-  summary: Record<string, unknown>,
-): CognitiveRunView {
-  const integrityRaw = (summary.history_integrity ?? {}) as Record<string, unknown>
-  const historyIntegrity = asString(integrityRaw.status) ?? 'UNKNOWN'
-
-  const groups: ProvenanceGroup[] = [
-    { key: 'you', items: mapContext(summary) },
-    { key: 'knowledge', items: mapKnowledge(summary) },
-  ]
+export function toCognitiveRunView(summary: Record<string, unknown>): CognitiveRunView {
+  const integrity = (summary.history_integrity ?? {}) as Record<string, unknown>
+  const categories = asArray(summary.personal_context_categories)
 
   return {
-    runId,
-    status: asString(summary.final_status) ?? 'unknown',
     provider: asString(summary.final_provider),
     model: asString(summary.final_model),
-    groups,
-    totalUsed: groups.reduce((n, g) => n + g.items.length, 0),
-    historyComplete: historyIntegrity === 'COMPLETE',
-    historyIntegrity,
+    groups: [
+      { key: 'you', used: asArray(summary.personal_context_used).map((_, i) => asString(categories[i]) ?? null) },
+      {
+        key: 'knowledge',
+        used: asArray(summary.knowledge_used).map((ref) => asString(((ref ?? {}) as Record<string, unknown>).source_id) ?? null),
+      },
+    ],
+    historyComplete: integrity.status === 'COMPLETE',
     developmentFallback: summary.development_fallback === true,
   }
 }

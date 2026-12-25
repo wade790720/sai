@@ -107,9 +107,6 @@
 
 .sai-why__item-detail {
   color: var(--sai-muted);
-  font-family: var(--sai-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

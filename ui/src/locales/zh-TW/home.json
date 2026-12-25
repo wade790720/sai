@@ -9,7 +9,6 @@
     "understanding": "理解你的需求",
     "routing": "決定怎麼回答",
     "model": "等待模型回覆",
-    "relating": "正在找關聯",
     "responding": "準備回覆"
   },
   "input": {
@@ -37,13 +36,20 @@
     "incompleteHistory": "這次的推理歷程可能不完整，以下列出的未必是全貌。",
     "noneUsed": "沒有用到。",
     "unknownUsed": "從已記錄的歷程無法判斷。",
-    "trace": "{{provider}} · {{model}} · 歷程 {{integrity}}",
-    "traceLocal": "{{provider}} · 歷程 {{integrity}}",
+    "trace": "{{provider}} · {{model}}",
+    "traceLocal": "{{provider}}",
     "devFallback": "開發後備",
     "group": {
       "you": "關於你",
       "knowledge": "知識"
     },
+    "count": {
+      "you_one": "{{count}} 項",
+      "you_other": "{{count}} 項",
+      "knowledge_one": "{{count}} 段",
+      "knowledge_other": "{{count}} 段"
+    },
+    "unnamed": "查不到名稱的內容",
     "used": "用到"
   },
   "actions": {
@@ -65,7 +71,7 @@
   },
   "attachments": {
     "add": "新增檔案或相片",
-    "scope": "只用在這段對話，不會存進檔案庫。",
+    "scope": "檔案本身不會存進檔案庫。",
     "defaultPrompt": "幫我看看這份附件",
     "waitUpload": "等附件上傳完成",
     "listLabel": "{{count}} 個附件",
@@ -187,6 +193,13 @@
     "sourcesLabel": "來源",
     "page": "第 {{page}} 頁",
     "modelDerived": "模型推得，非原文",
+    "provider": {
+      "Attachment": "附件",
+      "NotebookLM": "NotebookLM",
+      "Notion": "Notion",
+      "Web": "網頁",
+      "YouTube": "YouTube"
+    },
     "rep": {
       "ocr": "模型文字辨識",
       "vision_description": "模型視覺解析"

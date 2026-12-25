@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sai.attachments import reading as file_reading
@@ -328,6 +328,8 @@ class ContextAssembler:
         self.hybrid_retriever: Any | None = None
         #: The sources among these that no model may read (Library.taken_away).
         self.taken_away: Callable[[list[str]], set[str]] = lambda _source_ids: set()
+        #: The name of a source on the screen (Library.display_title).
+        self.source_name: Callable[[str, Any], str] = lambda _source_id, source: getattr(source, "title", "")
         self.retrieval_budget: Any | None = None
         # FOUNDATION-CORR-001 §1: one runtime, one active workspace, and every
         # scoped read passes it explicitly.
@@ -396,9 +398,13 @@ class ContextAssembler:
         store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
         if store is not None and items:
             try:
+                cited = {item.source_id for item in items}
+                original: dict[str | None, str] = {}
                 for bundle in store.list_bundles(scope_id=self.workspace_id):
                     for source in bundle.sources:
-                        title_by_source[source.id] = getattr(source, "title", "")
+                        if source.id in cited:
+                            original[source.id] = getattr(source, "title", "")
+                            title_by_source[source.id] = self.source_name(source.id, source)
                         uri_by_source[source.id] = getattr(source, "uri", None)
                         kind = getattr(source, "source_kind", None)
                         kind_by_source[source.id] = (
@@ -409,6 +415,13 @@ class ContextAssembler:
                     for seg in store.get_segments(item.source_id, scope_id=self.workspace_id, bundle_id=item.bundle_id):
                         if seg.id == item.object_id and seg.page:
                             pages[str(item.source_id), seg.id] = seg.page
+                # A passage without a heading is titled with the source's original title: it takes the new name too.
+                items = [
+                    replace(i, title=title_by_source[i.source_id])
+                    if i.source_id and i.title == original.get(i.source_id)
+                    else i
+                    for i in items
+                ]
             except Exception as exc:
                 _log.warning("citation catalog has no source details (%s)", type(exc).__name__)
         return build_citation_catalog(

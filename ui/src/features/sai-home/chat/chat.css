@@ -120,6 +120,7 @@
 .sn-chat-related-head { display: inline-flex; align-items: center; gap: var(--sai-space-7); min-height: 28px; margin: 0; font-size: var(--sai-fs-12); color: var(--sai-amber, var(--sai-sem-knowledge)); }
 .sn-chat-related-head i { width: 7px; height: 7px; border-radius: var(--sai-radius-2); background: currentColor; transform: rotate(45deg); }
 .sn-chat-related-list { border-left-color: rgb(var(--sai-amber-rgb) / 0.6); }
+.sn-chat-related-list ul { display: flex; flex-direction: column; gap: var(--sai-space-3); margin: var(--sai-space-3) 0 0; padding: 0 0 0 var(--sai-space-14); list-style: none; }
 .sn-chat-related-why { color: var(--sai-muted); }
 .sn-chat-hints { gap: var(--sai-space-14); }
 .sn-chat-hints li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sai-space-4); }
