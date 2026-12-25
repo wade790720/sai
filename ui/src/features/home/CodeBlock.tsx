@@ -1,12 +1,12 @@
 import { Check, Copy } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/Button'
 import { Tooltip } from '../../components/Tooltip'
 import { copyText } from './copyText'
 
-/** UI-HCI-002: no syntax highlighting. */
-export function CodeBlock({ code, language }: { code: string; language?: string }) {
+/** UI-HCI-002: no syntax highlighting. `children` draws the code in another way; the button still copies `code`. */
+export function CodeBlock({ code, language, children = code }: { code: string; language?: string; children?: ReactNode }) {
   const { t } = useTranslation('home')
   const [copied, setCopied] = useState(false)
 
@@ -32,7 +32,7 @@ export function CodeBlock({ code, language }: { code: string; language?: string 
         </Tooltip>
       </div>
       <pre className="sai-code__body">
-        <code>{code}</code>
+        <code>{children}</code>
       </pre>
     </div>
   )

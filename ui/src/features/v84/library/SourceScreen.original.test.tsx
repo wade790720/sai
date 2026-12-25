@@ -5,6 +5,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
+import { PartsWorker } from '../../../test/partsWorker'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
 import type { LibraryStore } from './useLibraryData'
 
@@ -54,6 +55,7 @@ async function draw(text: Record<string, unknown> | null, page: Record<string, u
 
 beforeEach(async () => {
   await setAppLocale('zh-TW')
+  vi.stubGlobal('Worker', PartsWorker)
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(document.createElement('div'))
 })

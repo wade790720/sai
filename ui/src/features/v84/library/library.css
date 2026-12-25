@@ -39,10 +39,20 @@
 .v84r .lmd.sai-prose,.v84r .lplain{max-width:720px;margin:0 auto}
 /* A text file or the text of a PDF, with its own spaces and line ends. */
 .v84r [data-testid="v85-original-text"],.v84r [data-testid="v85-original-text"] .lmd{font-size:var(--sai-fs-reading)}
-.v84r [data-n=lorig]>.why{margin-bottom:var(--sai-space-14)}
+.v84r [data-n=lorig] .why{margin-bottom:var(--sai-space-14)}
 .v84r .lplain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;color:var(--t1)}
-/* A part off the screen is laid out when it comes near, so a text of several MB does not stop the app. */
-.v84r .lplain>div{content-visibility:auto;contain-intrinsic-size:auto 6000px}
+/* A part off the screen gets no style and no layout, so adding a part does not make the browser go through the whole text again.
+   The newest part is laid out for one frame first: `auto` keeps that height, so a search or a jump lands on its place. */
+.v84r .lpart{contain-intrinsic-height:auto 0px}
+.v84r .lpart:not(:last-child){content-visibility:auto}
+/* As `.sai-prose > *` has it for blocks that stand in no part. */
+.v84r .lpart:first-child>:first-child{margin-top:0}
+.v84r .lpart:last-child>:last-child{margin-bottom:0}
+/* Margins of two parts do not collapse: take off the space that the block before already gives. */
+.v84r .lpart+.lpart>:is(h1,h2,h3,h4,h5,h6):first-child{margin-top:calc(var(--sai-space-22) - var(--sai-space-14))}
+.v84r .lpart+.lpart>hr:first-child{margin-top:calc(var(--sai-space-20) - var(--sai-space-14))}
+/* A piece off the screen is laid out when it comes near, so a text of several MB does not stop the app. */
+.v84r .lpiece{display:block;content-visibility:auto;contain-intrinsic-size:none auto 3500px}
 .v84r .lmores{display:flex;flex-wrap:wrap;gap:var(--sai-space-6) var(--sai-space-22);margin:var(--sai-space-18) 0 0}
 .v84r .lmore{font-size:var(--sai-fs-13);color:var(--t2)}
 .v84r .lmore[open]{flex-basis:100%}

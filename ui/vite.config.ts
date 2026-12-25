@@ -307,6 +307,8 @@ export default defineConfig(({ command, mode }) => {
     ],
     // DEV-DOCS-PORTAL-001: "open in editor" needs this checkout's path; a build never gets it.
     define: command === 'serve' ? { __SAI_REPO_ROOT__: JSON.stringify(REPO_ROOT.replace(/\\/g, '/')) } : {},
+    // The browser build of this package needs `document`, and a worker reads Markdown with it (originalParts.worker.ts).
+    resolve: { alias: { 'decode-named-character-reference': path.join(__dirname, 'node_modules/decode-named-character-reference/index.js') } },
     test: { setupFiles: ['./src/test/setup.ts'] },
     server: {
       port: 5173,

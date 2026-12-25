@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClaimEvidenceView, TopicClaim } from '../../../lib/runtimeApi'
+import { PartsWorker } from '../../../test/partsWorker'
 import { leavePage, returnFrom } from './kept'
 import type { LibraryContext } from './LibraryScreens'
 import { crumbs, routeId } from './model'
@@ -221,6 +222,7 @@ describe('an evidence title', () => {
 describe('the source page', () => {
   it.each([false, true])('scrolls to the quoted passage, marks it and focuses it (markdown: %s)', async (markdown) => {
     stub({ markdown })
+    vi.stubGlobal('Worker', PartsWorker)
     const scroll = vi.fn()
     HTMLElement.prototype.scrollIntoView = scroll
     const el = await source('web%3Ax%2Fy?segment.0002')
@@ -231,6 +233,44 @@ describe('the source page', () => {
     expect(el.querySelector('[data-testid="v85-passage"]')?.textContent).toContain('第 2 頁')
     expect(scroll.mock.contexts).toEqual([marked])
     expect(document.activeElement).toBe(marked)
+  })
+
+  it('scrolls when the passage and what stands above it are drawn, and not before', async () => {
+    stub({ markdown: true })
+    const workers: PartsWorker[] = []
+    let held = true
+    vi.stubGlobal('Worker', class extends PartsWorker {
+      constructor() { super(); workers.push(this) }
+      postMessage(message: string | null) { if (held) this.asked = message; else super.postMessage(message) }
+      asked: string | null = null
+      answer() { super.postMessage(this.asked) }
+    })
+    const scroll = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scroll
+    const el = await source('web%3Ax%2Fy?segment.0002')
+    held = false
+    const answer = (i: number) => act(async () => { (workers[i] as PartsWorker & { answer(): void }).answer(); await new Promise((r) => setTimeout(r, 0)) })
+    await answer(1)
+    expect(el.querySelector('[data-testid="v85-passage-quoted"]')?.textContent?.trim()).toBe('成本降低的那一段')
+    expect(scroll).not.toHaveBeenCalled()
+    await answer(0)
+    expect(scroll).toHaveBeenCalledTimes(1)
+    await answer(2)
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  it('scrolls once more when long text above gets its real height and moves the passage', async () => {
+    stub()
+    let top = 0
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 0, 0))
+    const scroll = vi.fn(() => {
+      top = 0
+      if (scroll.mock.calls.length === 1) requestAnimationFrame(() => { top = -1600 })
+    })
+    HTMLElement.prototype.scrollIntoView = scroll
+    await source('web%3Ax%2Fy?segment.0002')
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledTimes(2))
+    expect(top).toBe(0)
   })
 
   it.each([[2000, 'start'], [200, 'center']])('a passage %i px tall in a 900 px page stops at its %s', async (tall, block) => {

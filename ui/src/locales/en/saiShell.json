@@ -282,6 +282,8 @@
       "pageComma": ", ",
       "textLong": "This original is very long, so its text is shown without formatting.",
       "textManyCells": "The tables in this original have a very large number of cells, so its text is shown without formatting.",
+      "textDeep": "Some parts of this original have too many levels inside each other, so those parts are shown as text without formatting.",
+      "textNotDrawn": "The formatting of this original could not be worked out, so its text is shown without it.",
       "textKept": "The stored original file was not found. This is the text kept at import, and a part may be missing.",
       "textHidden": "This page has text it does not normally show. The original below includes it.",
       "details": "Details",

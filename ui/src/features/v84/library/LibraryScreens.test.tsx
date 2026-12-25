@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppLocale } from '../../../i18n'
 import type { EssenceResult } from '../../../lib/runtimeApi'
+import { PartsWorker } from '../../../test/partsWorker'
 import type { LibraryCitedBy, LibraryJob, LibraryProposal, LibrarySource, LibraryTree, RegionRef } from '../../sai-home/knowledge/library/model'
 import { useCollectionImport } from '../../sai-home/collection/useCollectionImport'
 import { LibraryHost, type LibraryContext } from './LibraryScreens'
@@ -101,10 +102,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     }
     if (url.includes('/v1/library/refined/') && method === 'DELETE') { kept = null; return json({ ok: true, refined: null }) }
     if (url.includes('/v1/library/refined/')) {
-      return json({
-        ok: true,
-        refined: opts.refined ?? HEAVY,
-      })
+      return json({ ok: true, refined: opts.refined ?? HEAVY })
     }
     if (url.includes('/sources/') && url.includes('/refine') && method === 'GET') {
       return json({
@@ -792,6 +790,8 @@ describe('source page', () => {
 
   it('renders the uploaded markdown and keeps the summary', async () => {
     stub([], { markdown: true, essence: saved })
+    // A worker reads the Markdown, and happy-dom has none.
+    vi.stubGlobal('Worker', PartsWorker)
     const el = await draw({ view: 'src', source: 'a' }, store())
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     expect(el.querySelector('[data-n="lsum"]')?.textContent).toContain('Kernel 是契約。')
