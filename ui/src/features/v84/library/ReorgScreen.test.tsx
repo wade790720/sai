@@ -133,9 +133,9 @@ it.each([[1, '還有來源沒有整理，但現在不能送出'], [0, '沒有需
   expect(el.querySelector('[data-testid="v85-reorg-none"]')?.textContent).toContain(text)
 })
 
-it('says why a run waits when the file of its sources cannot be read', async () => {
-  const el = await draw(0, {}, [{ ...running, state: 'PENDING', reason: 'file_unreadable' }])
-  expect(el.querySelector('[data-testid="v85-reorg-job-reason"]')?.textContent).toContain('讀得到之後，Sai 會自動接著整理')
+it.each([['file_unreadable', '讀得到之後，Sai 會自動接著整理'], ['waits_for_model', '可以回答之後，Sai 會自動接著整理']])('says why a run waits: %s', async (reason, text) => {
+  const el = await draw(0, {}, [{ ...running, state: 'PENDING', reason }])
+  expect(el.querySelector('[data-testid="v85-reorg-job-reason"]')?.textContent).toContain(text)
 })
 
 it('says before the consent that every source was asked before and would be paid for again', async () => {

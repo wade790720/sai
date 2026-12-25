@@ -38,8 +38,11 @@ from typing import Any
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.library import _one_label
+from sai.knowledge.library_lineage import build_lineage_index
 from sai.knowledge.primary_region import RegionIndex
+from sai.knowledge.taken_away import left_out
 from sai.vocabulary import REJECTED_STATUS
 
 PROPOSAL_VERSION = 2
@@ -275,6 +278,11 @@ class LibraryReorg:
         if not hidden:
             return []
         left = self.excluded() | {row["source_id"] for row in self.pending()}
+        # `taken_away` calls every hidden source deleted, so the two choices it can still hold are asked one by one.
+        left |= self.library.off_ids(self.library._stored_rows())
+        left |= {sid for sid, choice in left_out(self.library, hidden).items() if choice == PERSONAL}
+        rows = self.library._current_map() | hidden
+        left |= build_lineage_index(rows, self.library._find_source)["hidden"]  # older versions and second copies
         left |= self.library.region_index(hidden).primary.keys()
         return [sid for sid in hidden if sid not in left]
 

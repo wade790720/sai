@@ -14,8 +14,8 @@ Rules that make a job safe to leave running:
 - A grant names purpose, Workspace, the exact source versions, the scope hash, provider, model, egress host, call
   and token budget, an optional money budget, expiry (at most 24 hours) and the Owner record. Only an Owner route
   creates one. Document text, a model reply or an API key never does.
-- Every budget and grant check runs before the provider call. The batch's mark and the grant's use
-  are written as the request leaves (`_Counted`), so a request that stays here counts for nothing.
+- Every budget and grant check runs before the provider call. The grant's use and then the batch's mark
+  are written as the request leaves (`_Counted`), so a request whose use cannot be written stays here unmarked.
 - A request that was sent and has no recorded answer is ambiguous after a restart. It is never sent again
   automatically; only an Owner retry does that, and a retry uses another call from the grant.
 - A revoked or expired grant stops the job before any later provider call. A job grant that a standing grant gave
@@ -68,6 +68,7 @@ from sai.knowledge.job_rows import (
     CANCELLED,
     FAILED,
     FILE_UNREADABLE,
+    NO_MODEL_YET,
     PARTIAL,
     PENDING,
     REORG_JOB_VERSION,
@@ -133,6 +134,8 @@ class LibraryJobs(_JobLoop):
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
         self._wake = threading.Event()
+        self._unattended: set[str] = set()
+        self._model_waits: dict[str, tuple[int, float]] = {}
         self.retrieval: Any = None
         self.auto_growth: Any = None
         self.on_finish: Any = None
@@ -424,9 +427,11 @@ class LibraryJobs(_JobLoop):
         return {sid for job in self._jobs() if job["state"] in (PENDING, RUNNING) for sid in holds(job)}
 
     def working(self) -> bool:
-        """Whether an organise job runs or is about to. One that waits for a file does not count."""
+        """Whether an organise job runs or is about to. One that waits for a file or a model does not count."""
         return any(
-            job["state"] in (PENDING, RUNNING) and job.get("reason") != FILE_UNREADABLE and holds(job)
+            job["state"] in (PENDING, RUNNING)
+            and job.get("reason") not in (FILE_UNREADABLE, NO_MODEL_YET)
+            and holds(job)
             for job in self._jobs()
         )
 
@@ -573,10 +578,13 @@ class LibraryJobs(_JobLoop):
         return self._save(job, state=PENDING, reason=None, batches=batches, inputs=inputs, cancel_requested_at=None)
 
     def recover(self) -> list[str]:
-        """After a restart: a RUNNING job resumes, unless its request was sent and has no answer."""
+        """After a restart: a RUNNING job resumes, unless its request was sent and has no answer. It and a job that
+        waited go on without a person, so they also wait for a model that cannot answer yet."""
         changed = []
         with self._lock:
             for job in self._jobs():
+                if job["state"] == PENDING:
+                    self._unattended.add(job["id"])
                 if job["state"] != RUNNING:
                     continue
                 sent = [i for i, b in enumerate(job.get("batches") or []) if b["status"] == SENT]
@@ -585,6 +593,7 @@ class LibraryJobs(_JobLoop):
                                reason="request_sent_no_answer: it may have been charged; not resent")
                 else:
                     self._save(job, state=PENDING, reason="resumed_after_restart")
+                    self._unattended.add(job["id"])
                 changed.append(job["id"])
         return changed
 
@@ -636,6 +645,9 @@ class LibraryJobs(_JobLoop):
                 return stop
         if any(b["status"] == BATCH_PENDING for b in job["batches"]):
             self._place()
+            if problem := self.grant_problem(self.get_grant(job["grant_id"])):
+                return self._wait(job, problem)
+            self._unattended.add(job["id"])
             return self._save(job, state=PENDING, reason=FILE_UNREADABLE)
         return self._finish(job)
 
@@ -714,8 +726,8 @@ class LibraryJobs(_JobLoop):
             nonlocal job
             before = job["naming"]
             with self._lock:
-                job = self._save(job, naming={"status": SENT, "sent_at": _iso(), "tokens_est": tokens, "known": known})
                 self._charge(job, tokens)
+                job = self._save(job, naming={"status": SENT, "sent_at": _iso(), "tokens_est": tokens, "known": known})
 
             def take_back() -> None:
                 nonlocal job
@@ -769,6 +781,8 @@ class LibraryJobs(_JobLoop):
         called = [a for a in batch.get("attempts") or [] if not a.get("skipped_known")]
         router = self.reorg.router
         with self._lock:
+            if job["id"] in self._unattended and self._no_model_yet(job):
+                return job, self._save(job, state=PENDING, reason=NO_MODEL_YET)
             grant, problem = self._usable_grant(job)
             if problem:
                 return job, self._wait(job, problem)
@@ -824,6 +838,8 @@ class LibraryJobs(_JobLoop):
                     g = self.get_grant(job["grant_id"])
                     if problem := self.grant_problem(g) or budget_problem(g, tokens):
                         raise _NotPaid(problem)
+                self._charge(job, tokens)
+                if first:
                     left_here = [*skipped, *(r["id"] for r in rows if r not in asking.rows)]
                     job = self._batch(
                         job,
@@ -836,7 +852,6 @@ class LibraryJobs(_JobLoop):
                         skipped=left_here,
                         refused=False,
                     )
-                self._charge(job, tokens)
 
             def take_back() -> None:
                 nonlocal job

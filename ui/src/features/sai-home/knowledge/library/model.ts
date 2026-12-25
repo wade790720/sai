@@ -221,10 +221,13 @@ export function batchProgress(job: Pick<LibraryJob, 'batches'>): { done: number;
   return { done: batches.filter((b) => b.status === 'done' || b.status === 'failed').length, total: batches.length }
 }
 
+/** Reasons of a job that goes on by itself once it can. */
+export const JOB_WAITS = ['file_unreadable', 'waits_for_model']
+
 const JOB_REASONS = ['grant_revoked', 'grant_expired', 'calls_used_up', 'provider_unavailable',
   'egress_host_changed', 'token_budget', 'cost_budget', 'provider_error', 'provider_mismatch', 'not_json',
   'write_failed', 'cancelled', 'model_chain_used_up', 'timed_out', 'no_free_quota', 'batches_failed', 'outdated_job',
-  'request_sent_no_answer', 'request_outcome_unknown', 'read_failed', 'file_unreadable']
+  'request_sent_no_answer', 'request_outcome_unknown', 'read_failed', 'file_unreadable', 'waits_for_model']
 
 export function jobReasonKey(reason: string | null | undefined): string {
   const text = reason ?? ''

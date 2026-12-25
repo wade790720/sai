@@ -27,6 +27,8 @@ class _Guard:
         self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
         self._settle: tuple[str, int] | None = None
         self.batch: list[str] = []
+        #: The sources an organise run chose when it began.
+        self.planned: list[str] | None = None
         self.sends: set[str] = set()
         #: Whether a request of this run went to the provider.
         self.left = False

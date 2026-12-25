@@ -22,11 +22,13 @@ PENDING, RUNNING, PARTIAL, FAILED, WAITING, SUCCEEDED = (
     "WAITING",
     "SUCCEEDED",
 )
-# A request's progress. MARKED, CHARGED and FLIGHT are all status "sent" in the code:
-# MARKED = the sent row is written, CHARGED = the grant row is written too, FLIGHT = the HTTP call is out.
-REQ_PENDING, MARKED, CHARGED, FLIGHT = "pending", "marked", "charged", "flight"
+# A request's progress. CHARGED = the grant row is written and the job row still says "pending", MARKED = the "sent" row
+# is written too, FLIGHT = the HTTP call is out ("sent" as well), UNMARKED = the "sent" row is taken back and the charge
+# is not yet.
+REQ_PENDING, CHARGED, MARKED, FLIGHT, UNMARKED = "pending", "charged", "marked", "flight", "unmarked"
 DONE, REQ_FAILED, AMBIGUOUS = "done", "failed", "ambiguous"
-SENT_LIKE = (MARKED, CHARGED, FLIGHT)
+SENT_LIKE = (MARKED, FLIGHT)
+NOT_OUT = (REQ_PENDING, CHARGED, UNMARKED)  # what a restart finds as "pending"
 
 MAX_CALLS = 2
 OWNER_ACTIONS = 2  # Owner retries or presses (each may bring a new grant)
@@ -40,6 +42,7 @@ class Req:
     unknown: bool = False  # the last call's outcome is unknown (it may have been charged)
     retries: int = NOT_JSON_RETRIES
     counted: bool = False  # the batch's calls field is above 0, so resend_batches counts it
+    counted_before: bool = False  # the same before the mark, which a request that stays here puts back
 
 
 @dataclass(frozen=True)
@@ -76,27 +79,25 @@ def send_once_broken(prev: State, nxt: State) -> str | None:
 
 
 def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -> Iterable[tuple[str, State]]:
-    """Mark sent, charge, call: three separate steps, as in `_Counted` with the `count` of _name_regions and
-    _run_batch."""
+    """Charge, mark sent, last check, call: separate steps, as in `_Counted` with the `count` of _name_regions and
+    _run_batch. When the last check finds a source taken away, the mark and then the charge are taken back."""
 
-    def put(
-        status: str | None = None, http: int | None = None, unknown: bool | None = None, retries: int | None = None
-    ) -> State:
-        new = Req(
-            status=r.status if status is None else status,
-            http=r.http if http is None else http,
-            unknown=r.unknown if unknown is None else unknown,
-            retries=r.retries if retries is None else retries,
-            counted=r.counted,
-        )
+    def put(**values: object) -> State:
+        new = replace(r, **values)
         return replace(s, naming=new) if name == "naming" else replace(s, batch=new)
 
-    if r.status == MARKED:
-        yield (f"{name}:Charge [_charge]", replace(put(status=CHARGED), used=s.used + 1, charged=s.charged + 1))
-    if r.status == MARKED and broken == "send-before-charge":
+    if r.status == REQ_PENDING and broken == "send-before-charge":
         yield (f"BROKEN {name}:Call before the charge", put(status=FLIGHT, http=r.http + 1))
     if r.status == CHARGED:
+        yield (f"{name}:MarkSent [status SENT]", put(status=MARKED, counted=True, counted_before=r.counted))
+    if r.status == MARKED:
         yield (f"{name}:Call [walk]", put(status=FLIGHT, http=r.http + 1))
+        yield (f"{name}:TakenAway [take_back, mark]", put(status=UNMARKED, counted=r.counted_before))
+    if r.status == UNMARKED:
+        yield (
+            f"{name}:TakenAway [take_back, charge]",
+            replace(put(status=REQ_PENDING), used=s.used - 1, charged=s.charged - 1),
+        )
     if r.status == FLIGHT:
         yield (f"{name}:Answer", replace(put(status=DONE, unknown=False), job=then if then else s.job))
         yield (f"{name}:ProviderError [status != ok]", put(status=REQ_FAILED, unknown=False))
@@ -120,7 +121,12 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
             if MAX_CALLS - s.used <= 1:
                 yield ("naming:Skip calls_used_up", replace(s, naming=replace(n, status=REQ_FAILED)))
             else:
-                yield ("naming:MarkSent [_save naming SENT]", replace(s, naming=replace(n, status=MARKED)))
+                yield (
+                    "naming:Charge [_charge]",
+                    replace(s, naming=replace(n, status=CHARGED), used=s.used + 1, charged=s.charged + 1),
+                )
+        if n.status in (*NOT_OUT, MARKED):
+            yield ("naming:NotSent [READ_FAILED]", replace(s, naming=replace(n, status=REQ_FAILED)))
         yield from _send_steps(s, "naming", n, then="", broken=broken)
         if n.status == FLIGHT:
             yield (
@@ -134,17 +140,22 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
                     yield ("batch:Wait calls_used_up [_wait]", replace(s, job=WAITING))
                     if broken == "overdraw":
                         yield (
-                            "BROKEN batch:MarkSent with no call left",
-                            replace(s, batch=replace(b, status=MARKED, counted=True)),
+                            "BROKEN batch:Charge with no call left",
+                            replace(s, batch=replace(b, status=CHARGED), used=s.used + 1, charged=s.charged + 1),
                         )
                 else:
                     yield (
-                        "batch:MarkSent [_batch SENT calls=1]",
-                        replace(s, batch=replace(b, status=MARKED, counted=True)),
+                        "batch:Charge [_charge]",
+                        replace(s, batch=replace(b, status=CHARGED), used=s.used + 1, charged=s.charged + 1),
                     )
-                yield ("batch:NotBuilt [READ_FAILED]", replace(s, batch=replace(b, status=REQ_FAILED)))
-            if b.status in (MARKED, CHARGED):
+                yield ("batch:WaitsForFileOrModel [file_unreadable, waits_for_model]", replace(s, job=PENDING))
+            if b.status in NOT_OUT:
                 yield ("batch:NotSent [READ_FAILED]", replace(s, batch=replace(b, status=REQ_FAILED)))
+            if b.status == MARKED:
+                yield (
+                    "batch:NotSent, mark not taken back [READ_FAILED]",
+                    replace(s, batch=replace(b, status=REQ_FAILED, counted=b.counted_before)),
+                )
             yield from _send_steps(s, "batch", b, then=SUCCEEDED, broken=broken)
             if b.status == FLIGHT:
                 yield (
@@ -160,7 +171,16 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
                 replace(s, job=PARTIAL, batch=replace(b, status=AMBIGUOUS, unknown=b.status == FLIGHT)),
             )
         else:
-            yield ("Crash+Recover [recover -> PENDING]", replace(s, job=PENDING))
+            # What was charged and not marked stays charged; the next run charges again.
+            yield (
+                "Crash+Recover [recover -> PENDING]",
+                replace(
+                    s,
+                    job=PENDING,
+                    naming=replace(n, status=REQ_PENDING) if n.status in NOT_OUT else n,
+                    batch=replace(b, status=REQ_PENDING) if b.status in NOT_OUT else b,
+                ),
+            )
 
     if s.job == PENDING and n.status in SENT_LIKE:
         yield (
@@ -172,7 +192,7 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
                 "BROKEN naming:SeenSent -> send again",
                 replace(
                     s,
-                    naming=replace(n, status=CHARGED, unknown=n.status == FLIGHT),
+                    naming=replace(n, status=MARKED, unknown=n.status == FLIGHT),
                     used=s.used + 1,
                     charged=s.charged + 1,
                 ),

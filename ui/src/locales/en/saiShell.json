@@ -191,8 +191,9 @@
         "no_free_quota": "The model has no free quota left, so the run stopped here. Finished suggestions are kept.",
         "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again.",
-        "read_failed": "A file on this computer could not be read, so nothing was sent.",
-        "file_unreadable": "The file of some sources cannot be read now, so they were not sent. Sai continues by itself once it can read the file."
+        "read_failed": "A file on this computer could not be read or written, so nothing was sent.",
+        "file_unreadable": "The file of some sources cannot be read now, so they were not sent. Sai continues by itself once it can read the file.",
+        "waits_for_model": "No model can answer now, so nothing was sent yet. Sai continues by itself once one can."
       },
       "callLimit": "Limit of billed calls (at most {{max}})",
       "retry": "Retry",
@@ -218,7 +219,7 @@
         "grant_revoked": "the authorization was revoked",
         "grant_expired": "the authorization expired",
         "cancelled": "you cancelled the run",
-        "read_failed": "a file on this computer could not be read, so it was not sent",
+        "read_failed": "a file on this computer could not be read or written, so it was not sent",
         "file_unreadable": "its file cannot be read now; it is sent once it can",
         "other": "another reason"
       },

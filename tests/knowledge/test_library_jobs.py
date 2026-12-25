@@ -714,8 +714,8 @@ def test_the_money_cap_counts_the_whole_grant(tmp_path):
     assert len(router.calls) == 2 and jobs.get_grant(grant["id"])["used_calls"] == 2
 
 
-def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
-    """AUDIT-005: a crash between the SENT row and the charge is AMBIGUOUS, and the Owner's retry pays once."""
+def test_a_crash_between_the_charge_and_the_sent_row_sends_once(tmp_path):
+    """The charge comes first: without a SENT row nothing left, so the job goes on by itself. The charge stays."""
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
@@ -737,11 +737,9 @@ def test_a_crash_between_sent_and_the_charge_pays_once(tmp_path):
         jobs.process(job["id"])
     restarted = LibraryJobs(LibraryReorg(reorg.library, router=router))
     assert restarted.recover() == [job["id"]]
-    after = restarted.get(job["id"])
-    assert after["state"] == PARTIAL and after["batches"][0]["status"] == AMBIGUOUS
-    restarted.retry(job["id"])
+    assert pair == [jobs.grants_file, jobs.jobs_file] and router.calls == []
     assert restarted.process(job["id"])["state"] == SUCCEEDED
-    assert restarted.get_grant(grant["id"])["used_calls"] == 1
+    assert len(router.calls) == 1 and restarted.get_grant(grant["id"])["used_calls"] == 2
 
 
 def test_old_domain_report_rows_load_and_never_run(tmp_path):

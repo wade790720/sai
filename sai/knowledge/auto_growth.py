@@ -143,9 +143,8 @@ class AutoGrowth:
         #: include all, which fills in what the queue never held.
         self._looked: tuple[Any, bool] = (None, False)
         self._filled: Any = None
-        #: Organise runs in a row that failed or sent nothing, and when the next one may start.
-        self._organize_tries = 0
-        self._organize_from = 0.0
+        #: Organise runs in a row that failed or sent nothing and left this source, and when it may go again.
+        self._spaced: dict[str, tuple[int, float]] = {}
         #: The unreadable files at the last placing. A stop can come between an answer and the placing of its sources,
         #: and a suggestion for a hidden source waits for its file.
         self._placed_with: list[str] | None = None
@@ -481,6 +480,7 @@ class AutoGrowth:
                     self.jobs.revoke(old["id"])
                 self.jobs._append(self.jobs.grants_file, row)
         self._lost_in_a_row = 0
+        self._spaced.clear()
         self._wake.set()
         return row
 
@@ -570,6 +570,8 @@ class AutoGrowth:
             with self._locked():
                 for item in self._missing(source_ids):
                     self._set(item, PENDING, origin="activation")
+            for sid in source_ids:
+                self._spaced.pop(sid, None)
             self._wake.set()
         except Exception:
             _log.exception("auto growth: the activated sources were not queued")
@@ -791,16 +793,25 @@ class AutoGrowth:
             guard.finish()
         self._pause(item, state, reason, guard)
         if item["step"] == ORGANIZE and state != PENDING:
-            self._space_out(grant, idle=state == FAILED or not guard.left)
+            self._space_out(grant, guard.planned, idle=state == FAILED or not guard.left)
         self._tell_grown(item, state)
         return True
 
-    def _space_out(self, grant: dict[str, Any], *, idle: bool) -> None:
-        """A run that failed or sent nothing, and left sources that may be sent, is tried again later and later."""
-        self._organize_tries = self._organize_tries + 1 if idle and self._organize_rows(grant) else 0
-        if self._organize_tries:
-            wait = min(BUSY_WAIT_S * 2 ** (self._organize_tries - 1), LOST_WAIT_CAP_S)
-            self._organize_from = time.monotonic() + wait
+    def _space_out(self, grant: dict[str, Any], planned: list[str] | None, *, idle: bool) -> None:
+        """The sources that a run which failed or sent nothing left are tried again later and later. Others do not
+        wait for them. `planned`: the sources of the run, None when it failed before it chose them."""
+        if not idle:
+            for sid in planned or ():
+                self._spaced.pop(sid, None)
+            return
+        for sid in [row["id"] for row in self._organize_rows(grant) if planned is None or row["id"] in planned]:
+            tries = self._spaced.get(sid, (0, 0.0))[0]
+            self._spaced[sid] = (tries + 1, time.monotonic() + min(BUSY_WAIT_S * 2**tries, LOST_WAIT_CAP_S))
+
+    def _held_back(self) -> set[str]:
+        """The sources that wait after a run that failed."""
+        now = time.monotonic()
+        return {sid for sid, (_tries, until) in list(self._spaced.items()) if until > now}
 
     def _stored_state(self) -> tuple[Any, ...]:
         """Changes whenever something the organise sources depend on is stored: a source, a choice, a suggestion, a
@@ -811,6 +822,7 @@ class AutoGrowth:
             *map(_stat, files),
             frozenset(self.library._active_ids()),
             tuple(self.library.unread(self.library.workspace_id).ids),
+            frozenset(self._held_back()),
             int(time.monotonic() // LOOK_AGAIN_S),
         )
 
@@ -819,7 +831,7 @@ class AutoGrowth:
         stored state holds a 未歸屬 source that this grant may send and no model was asked about. Nothing else marks a
         run as due, so whatever frees a source needs no call here. An idle queue reads the Library once per state."""
         grant = self.grant()
-        if grant is None or grant.get("revoked_at") or time.monotonic() < self._organize_from or self.jobs.working():
+        if grant is None or grant.get("revoked_at") or self.jobs.working():
             return None
         seen = self._stored_state()
         if seen != self._looked[0]:
@@ -850,8 +862,8 @@ class AutoGrowth:
         """The unasked 未歸屬 sources this grant may send: each passes the refine and growth source check. Only a
         grant with include all takes the older backlog; under include new or waiting a source counts when this
         grant sent one of its growth or refine items, or one was queued after the grant was given. A grant that
-        does not say when it was given counts only what it sent."""
-        check, busy = self._source_check(), self.jobs.in_flight()
+        does not say when it was given counts only what it sent. A source that waits after a failed run is left out."""
+        check, busy = self._source_check(), self.jobs.in_flight() | self._held_back()
         rows = [
             row
             for row in self.core.library_reorg.catalogue(unasked=True)

@@ -9,7 +9,7 @@ import {
   runtimeLibraryProposals, runtimeLibraryReorgPreview, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import {
-  batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
+  JOB_WAITS, batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
 import { engineName, modelName, providerName } from '../../../lib/engineName'
@@ -191,7 +191,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           {joined && active && <span data-testid="v85-reorg-joined">{t('library.job.joined')}</span>}
         </div>
       )}
-      {job && (!active || job.reason === 'file_unreadable') && job.state !== 'SUCCEEDED' && (
+      {job && (!active || JOB_WAITS.includes(job.reason ?? '')) && job.state !== 'SUCCEEDED' && (
         <p className={active || job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
       )}
       {job?.retryable && retryOffer(job.id, job.resend_batches, 'v85-reorg-retry', t('library.job.retry'))}

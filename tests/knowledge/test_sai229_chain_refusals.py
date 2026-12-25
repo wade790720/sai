@@ -285,7 +285,7 @@ def _standing(server: Any, monkeypatch: Any, titles: str) -> tuple[Any, Any, Any
 
 def _wait_is_over(core: Any, router: Any) -> None:
     core.auto_growth._hold = None
-    core.auto_growth._organize_from = 0.0
+    core.auto_growth._spaced.clear()
     router.health.clear()
 
 

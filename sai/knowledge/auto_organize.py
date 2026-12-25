@@ -17,6 +17,7 @@ def organise(auto: Any, guard: _Guard, models: list[str]) -> tuple[str, str | No
     reorg = auto.core.library_reorg
     rows = auto._organize_rows(guard.grant)
     by_id = {row["id"]: row for row in rows}
+    guard.planned = list(by_id)
 
     def build(asked: list[dict[str, Any]]) -> Any:
         if not guard.answered:  # after an unusable answer the batch still names each source that was sent

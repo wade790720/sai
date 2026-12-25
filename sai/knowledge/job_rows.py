@@ -21,6 +21,8 @@ BATCH_PENDING, BATCH_DONE, BATCH_FAILED = "pending", "done", "failed"
 REORG_JOB_VERSION = 2
 #: A PENDING job whose remaining batches have a source in a collection file that cannot be read. It goes on by itself.
 FILE_UNREADABLE = "file_unreadable"
+#: A PENDING job that goes on by itself once its provider, or one model of its grant, can answer.
+NO_MODEL_YET = "waits_for_model"
 
 
 def _stat(path: Any) -> tuple[int, int] | None:
