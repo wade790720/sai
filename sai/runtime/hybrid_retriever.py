@@ -22,7 +22,7 @@ from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
 from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
-from sai.models.embedding import Embedded, EmbeddingError
+from sai.models.embedding import EmbeddingError
 from sai.runtime import retrieval_service
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
@@ -452,7 +452,8 @@ class HybridRetriever:
         return parts[0] - average, parts[1] - average
 
     def _facts_from(self, texts: list[str]) -> list[list[float]]:
-        made = self._embed_paid(texts)
+        self._pay(sum(len(t) for t in texts))
+        made = self.embedder.embed(texts)
         if made.fingerprint != self._facts_by:  # vectors of other model files do not compare
             self._facts.clear()
             self._facts_by = made.fingerprint
