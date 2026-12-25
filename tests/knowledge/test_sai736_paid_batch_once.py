@@ -65,7 +65,6 @@ def _drain(core: Any) -> None:
 def _runs_again(core: Any, router: Any) -> None:
     """The next chance to send by itself: any wait is over and a run is due, as after a start or an import."""
     _wait_is_over(core, router)
-    core.auto_growth._organize_due = True
     _drain(core)
 
 

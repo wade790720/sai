@@ -87,7 +87,15 @@ _DISABLED_FEATURES = (
 _TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
 
 _STATUS = r"(?<![a-z0-9])(?:status|http|code|error)\W{0,3}"
-_STATED_5XX = re.compile(_STATUS + r"(5\d\d)\b")
+#: A 5xx in the forms the CLI prints: `unexpected status 503 ...` and, from its HTTP library, `503 Service Unavailable`.
+_STATED_5XX = re.compile(
+    r"(?:" + _STATUS + r"|(?<![a-z0-9])(?:status_?code\W{1,4}|http/\d(?:\.\d)?\s))5\d\d\b"
+    r"|(?<![\w.])5\d\d (?:internal server error|bad gateway|service unavailable|gateway time-?out)\b"
+)
+#: The CLI drops the status of some failures. A stream cut before its end may have been served, and a 503 with the code
+#: `slow_down` reads like a refusal: `rate limit exceeded: ...`. A real 429 states its status or the usage limit.
+_NO_STATUS = re.compile(r"^(?:stream disconnected before completion|rate limit exceeded):")
+_STATED_4XX = re.compile(_STATUS + r"4\d\d\b")
 _CODEX_RULES: tuple[tuple[re.Pattern[str], E], ...] = (
     (re.compile(r"usage[ _]?limit"), E.QUOTA_EXHAUSTED),
     (
@@ -117,8 +125,8 @@ def _without_retirement_warnings(text: str) -> str:
 
 def _classify(message: str, calm: str = "") -> E:
     text = message.lower()
-    if stated := _STATED_5XX.search(text):
-        return classify(int(stated[1]))
+    if _STATED_5XX.search(text) or (_NO_STATUS.search(text) and not _STATED_4XX.search(text)):
+        return E.PROVIDER_ERROR
     for pattern, code in _CODEX_RULES:
         if pattern.search(text):
             return code

@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
+from sai.knowledge.job_rows import _patch, _stat
 from sai.knowledge.library_reorg import ReorgError
 from sai.knowledge.standing_grant import PERIOD, RENEW_WITHIN
 
@@ -42,7 +43,7 @@ def refresh(jobs: Any, grant: dict[str, Any] | None) -> dict[str, Any] | None:
     engine = {"provider": embedder.name, "models": [embedder.embedding_model, embedder.rerank_model]}
     on_disk = {**grant, **engine, "weights_seen": True}
     if on_disk != grant and jobs.retrieval.service.has_weights():
-        jobs._append(jobs.grants_file, lj._patch(grant, {**on_disk, "at": lj._iso(now)}))
+        jobs._append(jobs.grants_file, _patch(grant, {**on_disk, "at": lj._iso(now)}))
         added = True
     # Renewed whatever the engine, so a grant whose engine still needs weights says weights, not grant_expired.
     expires = datetime.fromisoformat(grant["expires_at"])
@@ -144,10 +145,8 @@ def _usable(jobs: Any, grant: dict[str, Any]) -> str | None:
 
 
 def current(jobs: Any) -> dict[str, Any] | None:
-    from sai.knowledge import library_jobs as lj
-
     with jobs._lock:
-        seen = lj._stat(jobs.grants_file)
+        seen = _stat(jobs.grants_file)
         if seen != jobs._retrieval_seen:
             mine = [
                 g

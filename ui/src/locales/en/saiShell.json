@@ -110,6 +110,7 @@
     "reorgStart": "Send and get suggestions",
     "reorgRunning": "Organizing…",
     "reorgNone": "Nothing needs organizing.",
+    "reorgBusy": "Some sources are not organized yet, but they cannot be sent now. Sai is organizing them, or their file on this computer cannot be read. Check again later.",
     "reorgOverLimit": "{{count}} suggestion(s) needed a new region, but regions are already full, so they are not listed. There are at most 8 regions.",
     "reorgFailed": "No suggestions came back. Nothing was written.",
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
@@ -189,7 +190,9 @@
         "timed_out": "The model timed out without an answer.",
         "no_free_quota": "The model has no free quota left, so the run stopped here. Finished suggestions are kept.",
         "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
-        "outdated_job": "This organize job is from an older version and cannot run again. Organize again."
+        "outdated_job": "This organize job is from an older version and cannot run again. Organize again.",
+        "read_failed": "A file on this computer could not be read, so nothing was sent.",
+        "file_unreadable": "The file of some sources cannot be read now, so they were not sent. Sai continues by itself once it can read the file."
       },
       "callLimit": "Limit of billed calls (at most {{max}})",
       "retry": "Retry",
@@ -215,6 +218,8 @@
         "grant_revoked": "the authorization was revoked",
         "grant_expired": "the authorization expired",
         "cancelled": "you cancelled the run",
+        "read_failed": "a file on this computer could not be read, so it was not sent",
+        "file_unreadable": "its file cannot be read now; it is sent once it can",
         "other": "another reason"
       },
       "settingsHint": "This is a key or payment problem only you can fix. Check this service in Settings.",

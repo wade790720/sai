@@ -240,13 +240,16 @@ class LibraryReorg:
 
     def _sent(self) -> set[str]:
         """Sources of an ASKED row or of a batch of an organise job that left, whatever came back (jobs.jsonl, written
-        by LibraryJobs next to proposals.jsonl). A patch row names only its job's id."""
+        by LibraryJobs next to proposals.jsonl). A patch row names only its job's id. A batch that failed without a
+        call did not leave, nor did a request that a later row names in `unsent`, and `skipped` names the sources left
+        out of one that did."""
         out: set[str] = set()
         for row in self._current().values():
             if row.get("status") == ASKED:
                 out.update(str(sid) for sid in row.get("source_ids") or [])
         rows, _stats = read_jsonl_safe(self.file.parent / "jobs.jsonl")
         mine: set[Any] = set()
+        left: dict[tuple[Any, ...], set[str]] = {}
         for job in rows:
             if not isinstance(job, dict):
                 continue
@@ -257,10 +260,23 @@ class LibraryReorg:
             ):
                 mine.add(job.get("id"))
             if job.get("id") in mine:
-                for batch in job.get("batches") or []:
-                    if batch.get("status") != "pending":
-                        out.update(batch.get("source_ids") or [])
-        return out
+                for n, batch in enumerate(job.get("batches") or []):
+                    status, request = batch.get("status"), (job["id"], n, batch.get("request_id"))
+                    if batch.get("unsent"):
+                        left.pop((job["id"], n, batch["unsent"]), None)
+                    if status != "pending" and (status != "failed" or batch.get("calls")):
+                        ids = set(batch.get("source_ids") or []).difference(batch.get("skipped") or [])
+                        left.setdefault(request, set()).update(ids)
+        return out.union(*left.values())
+
+    def unreadable(self) -> list[str]:
+        """未歸屬 sources that no run can take now, because the file of their collection cannot be read."""
+        hidden = self.library.hidden_rows()
+        if not hidden:
+            return []
+        left = self.excluded() | {row["source_id"] for row in self.pending()}
+        left |= self.library.region_index(hidden).primary.keys()
+        return [sid for sid in hidden if sid not in left]
 
     @staticmethod
     def batches(source_ids: list[str]) -> list[list[str]]:
@@ -694,8 +710,11 @@ class LibraryReorg:
             if not waiting:
                 return []
             index, detached = self.library.region_index(), self._detached()
+            unread = self.library.unread(workspace)
             for proposal in waiting:
                 sid, region_id = proposal["source_id"], proposal["to"]["region_id"]
+                if unread.hides(sid):
+                    continue  # its file cannot be read now, which says nothing about the source
                 note = (
                     "region_gone"
                     if region_id not in index.names

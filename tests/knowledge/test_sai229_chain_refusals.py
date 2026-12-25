@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
-from sai.knowledge import library_reorg
+from sai.knowledge import library_jobs, library_reorg
 from sai.knowledge.library_jobs import FAILED, PARTIAL, SUCCEEDED, WAITING_APPROVAL
 from sai.models.errors import classify, http_error_response, stream_error_response
 from sai.models.provider_chain import CHAIN_SWITCH, walk
@@ -285,6 +285,7 @@ def _standing(server: Any, monkeypatch: Any, titles: str) -> tuple[Any, Any, Any
 
 def _wait_is_over(core: Any, router: Any) -> None:
     core.auto_growth._hold = None
+    core.auto_growth._organize_from = 0.0
     router.health.clear()
 
 
@@ -383,9 +384,9 @@ def test_a_press_during_a_standing_run_takes_only_what_is_not_out(server: Any, m
 
 def _stop_after_one_batch(core: Any, monkeypatch: Any) -> dict[str, Any]:
     """A pressed job that stops at its token limit with its later batches never sent."""
-    jobs, problems = core.library_jobs, [None, "token_budget"]
+    jobs, problems = core.library_jobs, [None, None, "token_budget"]  # asked before a request and as it leaves
     with monkeypatch.context() as patch:
-        patch.setattr(jobs, "_budget_problem", lambda *_a: problems.pop(0) if problems else None)
+        patch.setattr(library_jobs, "budget_problem", lambda *_a: problems.pop(0) if problems else None)
         patch.setattr(jobs, "_name_regions", lambda job: job)
         stopped = jobs.process(_new_job(core)["id"])
     assert stopped["state"] == WAITING_APPROVAL
@@ -423,7 +424,7 @@ def test_a_job_request_with_an_unknown_outcome_is_not_sent_by_the_standing_run(s
     core, router, region = _standing(server, monkeypatch, "甲")
     asked = _answer_organize(router, _placed_by(region))
     with monkeypatch.context() as patch:
-        patch.setattr("sai.knowledge.library_jobs.walk_json", lambda *_a, **_k: _cut_off())
+        patch.setattr(router, "generate_request", lambda *_a, **_k: _cut_off())
         job = core.library_jobs.process(_new_job(core)["id"])
     assert [b["status"] for b in job["batches"]] == ["ambiguous"]
 

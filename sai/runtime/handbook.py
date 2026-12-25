@@ -34,7 +34,7 @@ from uuid import uuid4
 
 from sai.cognition.grounding import MATERIAL_BUDGET_CHARS
 from sai.knowledge.auto_growth_guard import REFUSED, Stopped
-from sai.knowledge.library_jobs import egress_host, stays_here
+from sai.knowledge.job_requests import egress_host, stays_here
 from sai.knowledge.library_reorg import consented_models
 from sai.model_json import first_object, without_reasoning
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json

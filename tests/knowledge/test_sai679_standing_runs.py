@@ -106,7 +106,6 @@ def test_a_regions_essence_goes_to_the_grants_provider_only(server) -> None:
 
 def test_organise_under_the_grant_needs_no_consent_and_counts_the_job_against_the_cap(server) -> None:
     core, base, _router = server
-    core.auto_growth._organize_due = False
     ag.import_files(base, {"a.html": "甲", "b.html": "乙"})
     preview = http("GET", f"{base}/v1/library/reorganize/preview")[1]
     asked = {"consent": {"standing": True, "scope": preview["scope"]}, "max_calls": preview["max_calls"]}
@@ -193,7 +192,6 @@ def test_essence_under_the_grant_leaves_an_inactive_source_out(server, monkeypat
 
 def test_organise_under_the_grant_refuses_when_an_inactive_source_is_in_the_run(server, monkeypatch) -> None:
     core, base, _router = server
-    core.auto_growth._organize_due = False
     ag.turn_on(base)
     [sid, _other] = ag.import_files(base, {"a.html": "甲", "b.html": "乙"})
     _deactivate(core, monkeypatch, sid)
@@ -238,7 +236,6 @@ def test_a_refine_on_a_source_the_grant_does_not_cover_holds_nothing_else(server
 
 def test_revoking_the_standing_grant_stops_the_organise_job_it_gave(server) -> None:
     core, base, _router = server
-    core.auto_growth._organize_due = False
     standing = ag.turn_on(base)
     ag.import_files(base, {"a.html": "甲", "b.html": "乙"})
     preview = http("GET", f"{base}/v1/library/reorganize/preview")[1]

@@ -40,7 +40,7 @@ from sai.cognition.projection import (
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
 from sai.knowledge.independence import KeyResolver
-from sai.knowledge.library_jobs import grant_models
+from sai.knowledge.job_requests import grant_models
 from sai.knowledge.models import Concept
 from sai.knowledge.taken_away import PromptInUse
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore

@@ -44,9 +44,10 @@ from sai.file_lock import file_lock, try_lock
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.auto_growth_guard import Stopped, _Guard
 from sai.knowledge.auto_growth_queue import DONE, FAILED, PENDING, SENT, SKIPPED, UNCERTAIN, _Queue
+from sai.knowledge.auto_organize import organise
 from sai.knowledge.independence import source_independence_key
+from sai.knowledge.job_rows import _stat
 from sai.knowledge.library_reorg import ReorgError
-from sai.knowledge.taken_away import RowsInUse, TakenAway
 from sai.models.provider_chain import CHAIN_SWITCH
 
 PURPOSE = "library_auto_growth"
@@ -69,6 +70,8 @@ SOURCE_GONE = frozenset({"source_deleted", "source_replaced", "source_not_active
 REFUSED_WAIT_S = 300
 LOST_WAIT_S, LOST_WAIT_CAP_S = 300, 6 * 3600
 BUSY_WAIT_S = 30
+#: An idle queue reads the Library again after this long, also when no file it watches changed.
+LOOK_AGAIN_S = 300
 
 _log = logging.getLogger(__name__)
 
@@ -136,10 +139,16 @@ class AutoGrowth:
         self._hold: tuple[str, float | None, str] | None = None
         self._lost_in_a_row = 0
         self._grown: str | None = None
-        #: An organise run is due the next time the queue is empty: after start, each other item and a lost organise run.
-        self._organize_due = True
-        #: A stop can come between an answer and the placing of its sources, so the first round places what waits.
-        self._place_due = True
+        #: The stored state at the last look, and whether it held a source to organise. `_filled`: the same for
+        #: include all, which fills in what the queue never held.
+        self._looked: tuple[Any, bool] = (None, False)
+        self._filled: Any = None
+        #: Organise runs in a row that failed or sent nothing, and when the next one may start.
+        self._organize_tries = 0
+        self._organize_from = 0.0
+        #: The unreadable files at the last placing. A stop can come between an answer and the placing of its sources,
+        #: and a suggestion for a hidden source waits for its file.
+        self._placed_with: list[str] | None = None
 
     def queue(self) -> _Queue:
         try:
@@ -344,7 +353,7 @@ class AutoGrowth:
 
     def preview(self) -> dict[str, Any]:
         """What turning it on would allow and what the backfill would send. Sends nothing."""
-        from sai.knowledge.library_jobs import egress_host
+        from sai.knowledge.job_requests import egress_host
         from sai.runtime import refine
 
         provider, chains = route(self.core.router, prefer_mock=self.core.prefer_mock)
@@ -508,7 +517,7 @@ class AutoGrowth:
         A pay-per-use first provider is not written here. The grant stays, status pauses, and
         Settings asks for the cap and optional price before a new grant is written.
         """
-        from sai.knowledge.library_jobs import egress_host
+        from sai.knowledge.job_requests import egress_host
         from sai.knowledge.standing_grant import first_standing_provider, grant_ask, pay_per_use
 
         grant = self.grant()
@@ -625,7 +634,7 @@ class AutoGrowth:
         batch: Sequence[str] = (),
     ) -> tuple[str | None, int, str | None]:
         """(send id, counted tokens, None) when this request may leave now, else (None, 0, reason)."""
-        from sai.knowledge.library_jobs import estimate_tokens
+        from sai.knowledge.job_requests import estimate_tokens
 
         if self._stop.is_set():
             return None, 0, "stopping"
@@ -665,6 +674,8 @@ class AutoGrowth:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self) -> None:
+        """Also goes on with an organise job that the last stop interrupted."""
+        self.jobs.start()
         self._stop.clear()
         if not self.is_running:
             self._thread = threading.Thread(target=self._loop, name="auto-growth", daemon=True)
@@ -741,14 +752,16 @@ class AutoGrowth:
         """Work on the first item. False when there is nothing to do now."""
         if not self.file.exists() or not self._take_queue():
             return False
-        if self._place_due:
-            self.core.library_reorg.place_unplaced()
-            self._place_due = False
-        grant = self.grant()
         # An item whose collection file cannot be read waits here, so it starts by itself once the file is readable.
         unread = self.library.unread(self.library.workspace_id)
+        if unread.ids != self._placed_with:
+            self.core.library_reorg.place_unplaced()
+            self._placed_with = unread.ids
+        grant = self.grant()
+        if grant is not None and grant["include"] == ALL:
+            self._fill_in(grant, unread.ids)
         item = next((i for i in self.queue().pending() if not unread.hides(i["source_id"])), None)
-        if item is None and grant is not None and self._organize_due and not self.jobs.job_sources():
+        if item is None and grant is not None:
             item = self._queue_organize()
         if grant is None or item is None or self.problem(item["step"]):
             self._flush_grown()
@@ -774,26 +787,64 @@ class AutoGrowth:
                 ended = self._end_sent(item, state, reason)
             else:
                 self._set(item, state, reason)
-        # A lost batch ends its organise run. The next run takes only the sources that were not sent.
-        if item["step"] != ORGANIZE or state == UNCERTAIN:
-            self._organize_due = True
         if ended:
-            guard.close()
+            guard.finish()
         self._pause(item, state, reason, guard)
+        if item["step"] == ORGANIZE and state != PENDING:
+            self._space_out(grant, idle=state == FAILED or not guard.left)
         self._tell_grown(item, state)
         return True
 
+    def _space_out(self, grant: dict[str, Any], *, idle: bool) -> None:
+        """A run that failed or sent nothing, and left sources that may be sent, is tried again later and later."""
+        self._organize_tries = self._organize_tries + 1 if idle and self._organize_rows(grant) else 0
+        if self._organize_tries:
+            wait = min(BUSY_WAIT_S * 2 ** (self._organize_tries - 1), LOST_WAIT_CAP_S)
+            self._organize_from = time.monotonic() + wait
+
+    def _stored_state(self) -> tuple[Any, ...]:
+        """Changes whenever something the organise sources depend on is stored: a source, a choice, a suggestion, a
+        job, a send, a grant, a source taken into or out of use, a file that became readable."""
+        reorg, jobs = self.core.library_reorg, self.jobs
+        files = [self.file, self.library.file, reorg.file, jobs.jobs_file, jobs.grants_file]
+        return (
+            *map(_stat, files),
+            frozenset(self.library._active_ids()),
+            tuple(self.library.unread(self.library.workspace_id).ids),
+            int(time.monotonic() // LOOK_AGAIN_S),
+        )
+
     def _queue_organize(self) -> dict[str, Any] | None:
-        """The queue drained: queue one organise run when a 未歸屬 source was never asked about and nothing
-        stops the grant. Checked again only after the next item, so an idle queue reads the Library once."""
-        self._organize_due = False
+        """The one place that decides whether an organise run is due: the queue drained, no job is running, and the
+        stored state holds a 未歸屬 source that this grant may send and no model was asked about. Nothing else marks a
+        run as due, so whatever frees a source needs no call here. An idle queue reads the Library once per state."""
         grant = self.grant()
-        if grant is None or self._grant_problem(grant) or not self._organize_rows(grant):
+        if grant is None or grant.get("revoked_at") or time.monotonic() < self._organize_from or self.jobs.working():
+            return None
+        seen = self._stored_state()
+        if seen != self._looked[0]:
+            self._looked = seen, bool(self._organize_rows(grant))
+        if not self._looked[1] or self._grant_problem(grant):
             return None
         item = {"id": f"organize:{uuid4().hex[:12]}", "step": ORGANIZE, "source_id": "", "origin": "drain"}
         with self._locked():
             self._set(item, PENDING)
         return self.queue().items[item["id"]]
+
+    def _fill_in(self, grant: dict[str, Any], unread: list[str]) -> None:
+        """Under include all, queue the sources the queue has never held: their collection file could not be read, or
+        they were not in use, when the grant was given."""
+        active = frozenset(self.library._active_ids())
+        seen = (grant["id"], tuple(unread), active)
+        if grant.get("revoked_at") or seen == self._filled:
+            return
+        check = self._source_check()
+        with self._locked():
+            known = self.queue().items
+            for item in self._missing([sid for sid in sorted(active) if check(sid) is None]):
+                if item["id"] not in known or known[item["id"]]["reason"] == "before_switch":
+                    self._set(item, PENDING, origin="backfill")
+        self._filled = seen
 
     def _organize_rows(self, grant: dict[str, Any]) -> list[dict[str, Any]]:
         """The unasked 未歸屬 sources this grant may send: each passes the refine and growth source check. Only a
@@ -824,71 +875,13 @@ class AutoGrowth:
 
         Each batch's sources are marked asked once its answer arrives (_Guard) or is lost (_end_sent), so none is sent
         again by itself. A batch the grant or the provider stopped before it left goes back in line with the item. A
-        source a pressed job took meanwhile is left to that job, and another run is due after it.
+        source a pressed job took meanwhile is left to that job. What the job does not send is due after it.
         """
-        reorg = self.core.library_reorg
-        try:
-            return self._ask(reorg, guard)
-        finally:
-            reorg.place_unplaced()
-
-    def _ask(self, reorg: Any, guard: _Guard) -> tuple[str, str | None]:
-        from sai.knowledge.library_reorg import PURPOSE as REORG
-        from sai.knowledge.library_reorg import parse
-        from sai.models.provider_chain import walk_json
-
-        rows = self._organize_rows(guard.grant)
-        by_id = {row["id"]: row for row in rows}
-
-        def build(asked: list[dict[str, Any]]) -> Any:
-            if not guard.answered:  # after an unusable answer the batch still names each source that was sent
-                guard.batch = [row["id"] for row in asked]
-            return reorg.build_request(asked, reorg.run_titles(list(by_id)))
-
-        provider = guard.grant["provider"]
         models = route(self.core.router, prefer_mock=self.core.prefer_mock)[1][REFINE] or guard.grant["chains"][REFINE]
-        for planned in reorg.batches(list(by_id)):
-            taken = self.jobs.job_sources()
-            ids = [sid for sid in planned if sid not in taken]
-            if len(ids) < len(planned):
-                self._organize_due = True
-            if not ids:
-                continue
-            batch = [by_id[sid] for sid in ids]
-            guard.answered = False
-            asking = RowsInUse(guard, self.library, batch, build)
-            try:
-                response, _attempts, _stop, parsed = walk_json(
-                    asking,
-                    reorg.build_request(batch),
-                    provider=provider,
-                    models=list(models),
-                    task_type=REORG,
-                    parse_fn=parse,
-                )
-            except Stopped:
-                return PENDING, guard.stopped
-            except TakenAway:
-                continue
-            except Exception:
-                if guard.lost:
-                    return UNCERTAIN, guard.lost
-                raise
-            if guard.lost:
-                return UNCERTAIN, guard.lost
-            if not guard.answered:
-                return PENDING, guard.stopped or guard.refused or "no_answer"
-            if parsed is not None:
-                written = reorg._write(
-                    parsed,
-                    asking.rows,
-                    model=getattr(response, "model", None) or "",
-                    provider=provider,
-                    scope=f"standing:{guard.grant['id']}",
-                )
-                got = {p["source_id"] for p in written["proposals"]}
-                reorg.mark_asked([row["id"] for row in asking.rows if row["id"] not in got], answered=True)
-        return DONE, None
+        try:
+            return organise(self, guard, list(models))
+        finally:
+            self.core.library_reorg.place_unplaced()
 
     def _tell_grown(self, item: dict[str, Any], state: str) -> None:
         if item["step"] == GROWTH and state == DONE:

@@ -149,7 +149,7 @@ def refine(auto: Any, source_id: str, *, force: bool = False, override: bool = F
         result = {"ok": False, "error": "failed"}
         state_, reason = (UNCERTAIN if guard.lost else FAILED), type(exc).__name__
     finally:
-        guard.close()
+        guard.finish()
     with auto._locked():
         if state_ != PENDING:
             auto._set(item, state_, reason)
@@ -194,7 +194,7 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     try:
         result = essence_mod.respond(core, body, router=guard, only=set(active))
     finally:
-        guard.close()
+        guard.finish()
         with auto._locked():
             if guard.lost:
                 auto._set(item, UNCERTAIN, guard.lost, waiting=auto.queue().waiting(item["id"], guard))
@@ -250,7 +250,7 @@ def end(guard: Any) -> None:
     """Closes a handbook's guard: the last answer is counted, and a request without one stays counted as uncertain."""
     if not isinstance(guard, _Once):
         return
-    guard.close()
+    guard.finish()
     if guard.lost:
         with guard._auto._locked():
             guard._auto._set(guard._item, UNCERTAIN, guard.lost)
@@ -264,7 +264,7 @@ def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[s
     shortcut: the job's whole token limit is counted, not what it used; settle with the job's use when a job reports
     tokens per call.
     """
-    from sai.knowledge.library_jobs import egress_host
+    from sai.knowledge.job_requests import egress_host
     from sai.knowledge.library_reorg import PURPOSE as REORG
 
     auto, jobs = core.auto_growth, core.library_jobs

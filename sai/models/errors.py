@@ -195,8 +195,8 @@ def stream_error_response(event: dict[str, Any], *, provider: str, model: str, l
     native, message = _native_of(event, str(event.get("error")))
     err = event.get("error")
     fields = err if isinstance(err, dict) else event
-    stated = [fields.get(k) for k in ("status_code", "status", "code")]
-    status = next((v for v in stated if isinstance(v, int) and 400 <= v < 600), 0)
+    stated = [str(fields.get(k)) for k in ("status_code", "status", "code")]
+    status = next((int(v) for v in stated if re.fullmatch(r"[45]\d\d", v)), 0)
     return ModelResponse(
         text="",
         provider=provider,

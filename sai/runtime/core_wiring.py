@@ -327,7 +327,7 @@ def wire(
     from sai.knowledge.library_jobs import LibraryJobs
 
     # LIBRARY-JOBS-001: jobs under an Owner grant. Recovery only reads and marks rows;
-    # the worker starts from a library route, never here.
+    # the worker starts with the other workers (AutoGrowth.start) or from a library route, never here.
     core.library_jobs = LibraryJobs(core.library_reorg)
     core.library_jobs.on_finish = lambda job: core.note_job(
         "reorganise",

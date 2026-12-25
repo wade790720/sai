@@ -1,0 +1,128 @@
+{
+ "cli": "codex-cli 0.180.0-alpha.5.1",
+ "how": "The installed Codex CLI, pointed at a server on 127.0.0.1 that answered with this HTTP status. The error lines of its --json output, unchanged but for the port.",
+ "cases": {
+  "500-json": {
+   "http_status": 500,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (We’re currently experiencing high demand, which may cause temporary errors.)\"}",
+    "{\"type\":\"error\",\"message\":\"We’re currently experiencing high demand, which may cause temporary errors.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"We’re currently experiencing high demand, which may cause temporary errors.\"}}"
+   ]
+  },
+  "500-usage-limit": {
+   "http_status": 500,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (We’re currently experiencing high demand, which may cause temporary errors.)\"}",
+    "{\"type\":\"error\",\"message\":\"We’re currently experiencing high demand, which may cause temporary errors.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"We’re currently experiencing high demand, which may cause temporary errors.\"}}"
+   ]
+  },
+  "502-text": {
+   "http_status": 502,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (unexpected status 502 Bad Gateway: upstream usage limit check failed, url: http://127.0.0.1:PORT/v1/responses)\"}",
+    "{\"type\":\"error\",\"message\":\"unexpected status 502 Bad Gateway: upstream usage limit check failed, url: http://127.0.0.1:PORT/v1/responses\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"unexpected status 502 Bad Gateway: upstream usage limit check failed, url: http://127.0.0.1:PORT/v1/responses\"}}"
+   ]
+  },
+  "503-rate-limit": {
+   "http_status": 503,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (unexpected status 503 Service Unavailable: upstream connect error or disconnect/reset before headers. rate limit service unavailable, url: http://127.0.0.1:PORT/v1/responses)\"}",
+    "{\"type\":\"error\",\"message\":\"unexpected status 503 Service Unavailable: upstream connect error or disconnect/reset before headers. rate limit service unavailable, url: http://127.0.0.1:PORT/v1/responses\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"unexpected status 503 Service Unavailable: upstream connect error or disconnect/reset before headers. rate limit service unavailable, url: http://127.0.0.1:PORT/v1/responses\"}}"
+   ]
+  },
+  "503-overloaded": {
+   "http_status": 503,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Selected model is at capacity. Please try a different model.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"Selected model is at capacity. Please try a different model.\"}}"
+   ]
+  },
+  "503-slow-down": {
+   "http_status": 503,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (rate limit exceeded: Rate limit reached. Slow down.)\"}",
+    "{\"type\":\"error\",\"message\":\"rate limit exceeded: Rate limit reached. Slow down.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"rate limit exceeded: Rate limit reached. Slow down.\"}}"
+   ]
+  },
+  "529-overloaded": {
+   "http_status": 529,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (unexpected status 529 <unknown status code>: Overloaded: too many requests, url: http://127.0.0.1:PORT/v1/responses)\"}",
+    "{\"type\":\"error\",\"message\":\"unexpected status 529 <unknown status code>: Overloaded: too many requests, url: http://127.0.0.1:PORT/v1/responses\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"unexpected status 529 <unknown status code>: Overloaded: too many requests, url: http://127.0.0.1:PORT/v1/responses\"}}"
+   ]
+  },
+  "504-empty": {
+   "http_status": 504,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (unexpected status 504 Gateway Timeout: Unknown error, url: http://127.0.0.1:PORT/v1/responses)\"}",
+    "{\"type\":\"error\",\"message\":\"unexpected status 504 Gateway Timeout: Unknown error, url: http://127.0.0.1:PORT/v1/responses\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"unexpected status 504 Gateway Timeout: Unknown error, url: http://127.0.0.1:PORT/v1/responses\"}}"
+   ]
+  },
+  "429-usage-limit": {
+   "http_status": 429,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again later.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again later.\"}}"
+   ]
+  },
+  "429-rate-limit": {
+   "http_status": 429,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"exceeded retry limit, last status: 429 Too Many Requests. Try again later. If this keeps happening, check your provider's rate limits.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"exceeded retry limit, last status: 429 Too Many Requests. Try again later. If this keeps happening, check your provider's rate limits.\"}}"
+   ]
+  },
+  "200-failed-server-error": {
+   "http_status": 200,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (stream disconnected before completion: The server had an error processing your request. Retry after a rate limit check.)\"}",
+    "{\"type\":\"error\",\"message\":\"stream disconnected before completion: The server had an error processing your request. Retry after a rate limit check.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"stream disconnected before completion: The server had an error processing your request. Retry after a rate limit check.\"}}"
+   ]
+  },
+  "200-failed-overloaded": {
+   "http_status": 200,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Selected model is at capacity. Please try a different model.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"Selected model is at capacity. Please try a different model.\"}}"
+   ]
+  },
+  "200-failed-rate-limit": {
+   "http_status": 200,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (rate limit exceeded: Rate limit reached for the model. Please try again in 1s.)\"}",
+    "{\"type\":\"error\",\"message\":\"rate limit exceeded: Rate limit reached for the model. Please try again in 1s.\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"rate limit exceeded: Rate limit reached for the model. Please try again in 1s.\"}}"
+   ]
+  },
+  "200-cut": {
+   "http_status": 200,
+   "exit": 1,
+   "stdout": [
+    "{\"type\":\"error\",\"message\":\"Reconnecting... 1/1 (stream disconnected before completion: stream closed before response.completed)\"}",
+    "{\"type\":\"error\",\"message\":\"stream disconnected before completion: stream closed before response.completed\"}",
+    "{\"type\":\"turn.failed\",\"error\":{\"message\":\"stream disconnected before completion: stream closed before response.completed\"}}"
+   ]
+  }
+ }
+}

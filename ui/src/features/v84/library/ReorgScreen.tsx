@@ -99,7 +99,9 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code : null
       if (code === 'standing_uncovered' || code === 'standing_off') setUncovered(true)
-      else if (code === 'consent_mismatch') { setNote('changed'); await loadPreview() } else setNote('failed')
+      else if (code === 'consent_mismatch') { setNote('changed'); await loadPreview() }
+      else if (code === 'sources_busy') await loadPreview()
+      else setNote('failed')
       if (covered) window.dispatchEvent(new Event('sai:library'))
     } finally { setBusy(false) }
   }
@@ -146,7 +148,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       <small>{t('library.consentLeaves')}</small>
       <h4>{t('library.rp.askTitle')}</h4>
       {preview === null && note !== 'failed' && <p>{t('library.rp.checking')}</p>}
-      {preview && preview.count === 0 && <p>{t('library.reorgNone')}</p>}
+      {preview && preview.count === 0 && <p data-testid="v85-reorg-none">{t(preview.busy ? 'library.reorgBusy' : 'library.reorgNone')}</p>}
       {disclosure && <p data-testid="v85-reorg-disclosure" data-provider={preview?.provider ?? ''} data-count={preview?.count ?? 0}>{disclosure}</p>}
       {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}{preview?.naming_calls ? ` ${t('library.reorgNaming')}` : ''}</p>}
       {plan && held.length > 0 && (
@@ -189,8 +191,8 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           {joined && active && <span data-testid="v85-reorg-joined">{t('library.job.joined')}</span>}
         </div>
       )}
-      {job && !active && job.state !== 'SUCCEEDED' && (
-        <p className={job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
+      {job && (!active || job.reason === 'file_unreadable') && job.state !== 'SUCCEEDED' && (
+        <p className={active || job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
       )}
       {job?.retryable && retryOffer(job.id, job.resend_batches, 'v85-reorg-retry', t('library.job.retry'))}
       {without.length > 0 && (

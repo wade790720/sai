@@ -697,7 +697,7 @@ def test_the_grant_binds_the_engine_in_use(tmp_path):
 
 def test_the_money_cap_counts_the_whole_grant(tmp_path):
     """AUDIT-005: three calls under one grant stop at the call that crosses the grant's money cap."""
-    from sai.knowledge.library_jobs import estimate_tokens
+    from sai.knowledge.job_requests import estimate_tokens
 
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)

@@ -333,6 +333,8 @@ export interface ReorgPreview {
   resend_batches?: number
   /** How many of source_ids a model was asked about before without giving a suggestion. */
   asked_before?: number
+  /** Unassigned sources no run can send now: a request with them is out, or the file of their collection cannot be read. */
+  busy?: number
   /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */
   held?: { source_id: string; job_id: string; job_state: LibraryJob['state']; retryable?: boolean; resend_batches?: number }[]
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */

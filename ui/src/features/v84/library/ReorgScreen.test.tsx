@@ -128,6 +128,16 @@ it.each([[404, 0], [500, 1]])('a poll answered %i stops the polling and no longe
   expect(el.querySelectorAll('[role="alert"]')).toHaveLength(alerts)
 })
 
+it.each([[1, '還有來源沒有整理，但現在不能送出'], [0, '沒有需要整理的地方。'], [undefined, '沒有需要整理的地方。']])('with nothing to send and %s waiting it says so', async (busy, text) => {
+  const el = await draw(0, { count: 0, source_ids: [], busy })
+  expect(el.querySelector('[data-testid="v85-reorg-none"]')?.textContent).toContain(text)
+})
+
+it('says why a run waits when the file of its sources cannot be read', async () => {
+  const el = await draw(0, {}, [{ ...running, state: 'PENDING', reason: 'file_unreadable' }])
+  expect(el.querySelector('[data-testid="v85-reorg-job-reason"]')?.textContent).toContain('讀得到之後，Sai 會自動接著整理')
+})
+
 it('says before the consent that every source was asked before and would be paid for again', async () => {
   expect((await draw(0, { asked_before: 1 })).querySelector('[data-testid="v85-reorg-asked"]')?.textContent).toBe('這 1 份來源之前問過，模型沒有給建議。再送一次會再計費。')
   act(() => root?.unmount())

@@ -110,6 +110,7 @@
     "reorgStart": "送出並取得提議",
     "reorgRunning": "整理中…",
     "reorgNone": "沒有需要整理的地方。",
+    "reorgBusy": "還有來源沒有整理，但現在不能送出：Sai 正在整理它們，或電腦上的檔案暫時讀不到。請稍後再看一次。",
     "reorgOverLimit": "有 {{count}} 筆建議要開新的區域，但區域已經滿了，所以沒有列出。區域最多 8 個。",
     "reorgFailed": "這次沒有取得提議，沒有寫入任何東西。",
     "reorgConsentNeeded": "要先同意送出，才能取得提議。",
@@ -189,7 +190,9 @@
         "timed_out": "模型逾時，沒有回答。",
         "no_free_quota": "模型的免費額度用完了，整理停在這裡。已完成的建議都留著。",
         "batches_failed": "有些批次沒有取得建議。下面列出這些來源和原因。",
-        "outdated_job": "這是舊版的整理工作，不能再執行。請重新整理。"
+        "outdated_job": "這是舊版的整理工作，不能再執行。請重新整理。",
+        "read_failed": "電腦上的檔案這次讀不到，所以沒有送出。",
+        "file_unreadable": "有些來源的檔案暫時讀不到，還沒有送出。讀得到之後，Sai 會自動接著整理。"
       },
       "callLimit": "計費呼叫上限（最多 {{max}} 次）",
       "retry": "重試",
@@ -215,6 +218,8 @@
         "grant_revoked": "授權已撤銷",
         "grant_expired": "授權已過期",
         "cancelled": "你取消了整理",
+        "read_failed": "電腦上的檔案這次讀不到，沒有送出",
+        "file_unreadable": "檔案暫時讀不到，等讀得到再送",
         "other": "其他原因"
       },
       "settingsHint": "這是金鑰或付款的問題，只有你能處理。請到「設定」檢查這個服務。",

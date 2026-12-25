@@ -170,7 +170,7 @@ def test_the_grant_is_read_again_before_each_next_model(tmp_path):
 
 
 def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
-    from sai.knowledge.library_jobs import estimate_tokens
+    from sai.knowledge.job_requests import estimate_tokens
 
     r = _router({"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "RATE_LIMITED"})
     jobs, reorg = _setup(tmp_path, r)

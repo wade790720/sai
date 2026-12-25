@@ -76,7 +76,8 @@ def send_once_broken(prev: State, nxt: State) -> str | None:
 
 
 def _send_steps(s: State, name: str, r: Req, *, then: str, broken: str | None) -> Iterable[tuple[str, State]]:
-    """Mark sent, charge, call: three separate writes, as in _name_regions and _run_batch."""
+    """Mark sent, charge, call: three separate steps, as in `_Counted` with the `count` of _name_regions and
+    _run_batch."""
 
     def put(
         status: str | None = None, http: int | None = None, unknown: bool | None = None, retries: int | None = None
@@ -141,6 +142,9 @@ def successors(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
                         "batch:MarkSent [_batch SENT calls=1]",
                         replace(s, batch=replace(b, status=MARKED, counted=True)),
                     )
+                yield ("batch:NotBuilt [READ_FAILED]", replace(s, batch=replace(b, status=REQ_FAILED)))
+            if b.status in (MARKED, CHARGED):
+                yield ("batch:NotSent [READ_FAILED]", replace(s, batch=replace(b, status=REQ_FAILED)))
             yield from _send_steps(s, "batch", b, then=SUCCEEDED, broken=broken)
             if b.status == FLIGHT:
                 yield (

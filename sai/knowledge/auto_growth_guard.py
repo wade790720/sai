@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
+
+_log = logging.getLogger(__name__)
 
 REFUSED = frozenset(
     {"QUOTA_EXHAUSTED", "RATE_LIMITED", "INVALID_MODEL", "AUTH_FAILED", "BILLING_REQUIRED", "NOT_CONFIGURED"}
@@ -25,6 +28,8 @@ class _Guard:
         self._settle: tuple[str, int] | None = None
         self.batch: list[str] = []
         self.sends: set[str] = set()
+        #: Whether a request of this run went to the provider.
+        self.left = False
         self.answered = False
         self.stopped: str | None = None
         self.refused: str | None = None
@@ -46,6 +51,14 @@ class _Guard:
         if self._settle is not None:
             self._auto.settle(*self._settle)
             self._settle = None
+
+    def finish(self) -> None:
+        """The settle row of the last answer, once the run has ended. When it cannot be written the estimate stays
+        counted, and the outcome of the run is still stored."""
+        try:
+            self.close()
+        except OSError:
+            _log.exception("auto growth: the last request of %s keeps its estimate", self._item["id"])
 
     def generate_request(self, request: Any, *, provider: str, model: str | None = None, **kwargs: Any) -> Any:
         from sai.models.schema import ModelResponse
@@ -75,7 +88,7 @@ class _Guard:
         self._settle = (send_id, 0)  # nothing left yet, also when the check cannot read a file
         if not self.unchanged():  # asked with the locks behind it, right before the send
             raise PromptChanged
-        self._settle = None
+        self._settle, self.left = None, True
         try:
             response = self._router.generate_request(
                 request,

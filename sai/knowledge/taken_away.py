@@ -11,6 +11,7 @@ from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
 from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices, instant
+from sai.knowledge.job_requests import _Counted
 
 DELETED, OFF = "deleted", "off"
 #: The Library reason of a source that left because the person called it Personal.
@@ -228,13 +229,13 @@ class StillInUse:
 
 class PromptInUse:
     """A router for a request that names other sources than its own. The prompt is built each time it leaves, for a
-    retry and for the next model too, and once more when a choice was made while it waited for the queue's locks.
+    retry and for the next model too, and once more when a choice was made while it waited for a lock.
     `taken` says what is taken away now."""
 
     def __init__(self, router: Any, taken: Callable[[], set[str]], build: Callable[[], str]) -> None:
         self._router, self._taken, self._prompt = router, taken, build
         self._seen: set[str] = set()
-        if isinstance(router, _Guard):
+        if isinstance(router, (_Guard, _Counted)):
             router.unchanged = lambda: self._taken() == self._seen
 
     def __getattr__(self, name: str) -> Any:

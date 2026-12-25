@@ -182,7 +182,6 @@ def test_when_the_queue_drains_organize_runs_once_under_the_standing_grant(serve
     week = weekly_view(core, None)
     assert [(p["source_id"], p["region_id"]) for p in week["placed"]] == [(sid, region.id)]
 
-    core.auto_growth._organize_due = True
     ag.drain(core)
     assert asked == [sid], "a source already asked about is not sent again"
 
@@ -203,7 +202,6 @@ def test_an_organize_answer_that_is_lost_is_not_sent_again(server) -> None:
     items = [i for i in core.auto_growth.queue().items.values() if i["step"] == "organize"]
     assert [i["state"] for i in items] == ["uncertain"] and asked == [sid]
     assert sid in _groups(core)["未歸屬"]
-    core.auto_growth._organize_due = True
     core.auto_growth._hold = None
     ag.drain(core)
     assert asked == [sid]

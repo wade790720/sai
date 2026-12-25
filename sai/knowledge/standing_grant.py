@@ -128,7 +128,7 @@ def first_standing_provider(router: Any, *, prefer_mock: bool = False) -> str | 
 
 def grant_ask(router: Any, grant: dict[str, Any], *, prefer_mock: bool = False) -> str | None:
     """Why the standing grant must stop and ask, or None."""
-    from sai.knowledge.library_jobs import egress_host
+    from sai.knowledge.job_requests import egress_host
 
     provider = grant["provider"]
     if router is None:
