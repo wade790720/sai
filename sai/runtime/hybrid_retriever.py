@@ -20,7 +20,6 @@ from typing import Any, Callable
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
 from sai.models.call_log import call_scope
-from sai.models.embedding import Embedded
 from sai.runtime import retrieval_service
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
@@ -132,19 +131,30 @@ class HybridRetriever:
     def _items(self, candidates: Any) -> list[IndexItem]:
         return [IndexItem(key=(c.bundle_id, c.object_id), source_id=c.source_id, text=passage(c)) for c in candidates]
 
-    def _embed_paid(self, texts: list[str]) -> Embedded:
-        reason = self.permit(sum(len(t) for t in texts))
+    def _pay(self, chars: int) -> None:
+        reason = self.permit(chars)
         if reason:
             raise PermissionError(reason)
-        return self.embedder.embed(texts)
+
+    def live(self, workspace_id: str) -> set[tuple]:
+        """The key of each passage that may be sent now. A list of passages read earlier can hold text that the person
+        took away since, so every request asks this last."""
+        return {(c.bundle_id, c.object_id) for c in self.lexical.candidates(workspace_id)}
 
     def _sync(self, workspace_id: str, items: list[IndexItem], limit: int | None = None) -> dict[str, Any]:
         index, stopped, embedded = self.index(workspace_id), None, None
+
+        def in_use(batch: list[IndexItem]) -> list[IndexItem]:
+            self._pay(sum(len(i.text) for i in batch))
+            live = self.live(workspace_id)
+            return [i for i in batch if i.key in live]
+
         try:
             if limit is None:  # a build learns which model files answer before it decides which rows to keep
-                index.adopt(self._embed_paid([PROBE]).fingerprint)
+                self._pay(len(PROBE))
+                index.adopt(self.embedder.embed([PROBE]).fingerprint)
                 index.take_emptied()  # this build embeds what that adopt dropped
-            embedded = index.sync(items, self._embed_paid, limit=limit).embedded
+            embedded = index.sync(items, self.embedder.embed, limit=limit, in_use=in_use).embedded
         except PermissionError as exc:
             stopped = str(exc)
         return {"rows": len(index), "embedded": embedded, "pending": len(index.missing(items)), "stopped": stopped}
@@ -193,6 +203,8 @@ class HybridRetriever:
         limits: dict[str, Any] = {"max_objects": max_objects, "max_sources": max_sources, "char_budget": char_budget}
 
         def passages(found: list[Ranked]) -> list[Ranked]:
+            live = self.live(workspace_id)  # `found` can be as old as a model that did not answer in time
+            found = [r for r in found if (r.candidate.bundle_id, r.candidate.object_id) in live]
             return lead(to_passages(found, request_text), lead_sources, **limits)
 
         def lexical(reason: str) -> Retrieved:
@@ -292,8 +304,12 @@ class HybridRetriever:
         reason = self.permit(len(question) + sum(len(p) for p in passages))
         if reason:
             return reason
+        live = self.live(workspace_id)
+        pool = [k for k in pool if k in live]
+        if not pool:
+            return [], pending
         with call_scope(stage="rerank"):
-            scores = self.embedder.rerank(question, passages).scores
+            scores = self.embedder.rerank(question, [passage(candidates[k]) for k in pool]).scores
         out: list[Ranked] = []
         for i, score in scores:
             found = lexical_by_key.get(pool[i])

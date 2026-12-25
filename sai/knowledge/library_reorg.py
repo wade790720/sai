@@ -274,11 +274,16 @@ class LibraryReorg:
 
     def suggested_names(self) -> dict[str, str]:
         """New region names that pending suggestions carry, normalized -> first spelling. The batches of a run
-        (and a later run) share names through them before the Owner accepts any; each one takes a region slot."""
+        (and a later run) share names through them before the Owner accepts any; each one takes a region slot.
+        A name suggested only for sources the person took away is not one of them."""
         from sai.runtime.domain_candidate import normalize_label
 
         out: dict[str, str] = {}
-        for row in self.pending():
+        rows = self.pending()
+        gone = self.library.taken_away([row["source_id"] for row in rows])
+        for row in rows:
+            if row["source_id"] in gone:
+                continue
             name = (row.get("to") or {}).get("new_region")
             if name:
                 out.setdefault(normalize_label(name), name)

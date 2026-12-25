@@ -6,10 +6,17 @@ from typing import Any, cast
 
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
-from sai.knowledge.taken_away import DELETED, left_out
+from sai.knowledge.taken_away import DELETED, keep_original, left_out
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, safe_scope_dir
 from sai.runtime.routes._handler import Handler
-from sai.runtime.routes.collections import _PROMOTE_LOCK, _promote, _shelve_activated, stays_off, still_wanted
+from sai.runtime.routes.collections import (
+    _PROMOTE_LOCK,
+    _promote,
+    _shelve_activated,
+    finish_withdrawals,
+    stays_off,
+    still_wanted,
+)
 
 
 def _live(core: Any, sid: str) -> bool:
@@ -81,8 +88,12 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         elif method == "POST" and sub == "import":
             summary = h.srv._gdrive_adapter(core).import_file(str(data.get("file_id") or ""))
             run_id = str(summary.get("run_id") or "")
+            if sha := summary.pop("original_sha256", None):
+                keep_original(core.library, f"source.ingest.{run_id}", sha)
             activated = _activate(core, run_id)
             state = _state(core, run_id) if run_id else "staged"
+            if state == PERSONAL and _live(core, f"source.ingest.{run_id}"):  # its bytes are known only now
+                finish_withdrawals(core)
             h._json(
                 200,
                 {

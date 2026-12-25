@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 REFUSED = frozenset(
@@ -14,6 +15,10 @@ class Stopped(RuntimeError):
     """The guard let no request out."""
 
 
+class PromptChanged(RuntimeError):
+    """The person took a source away while the request waited for the queue. Nothing left: build the prompt again."""
+
+
 class _Guard:
     def __init__(self, auto: Any, item: dict[str, Any], grant: dict[str, Any]) -> None:
         self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
@@ -24,6 +29,8 @@ class _Guard:
         self.stopped: str | None = None
         self.refused: str | None = None
         self.lost: str | None = None
+        #: False when the person took something away since the prompt was built (PromptInUse sets it).
+        self.unchanged: Callable[[], bool] = lambda: True
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._router, name)
@@ -65,6 +72,9 @@ class _Guard:
         if send_id is None:
             raise Stopped(self.stopped)
         self.sends.add(send_id)
+        if not self.unchanged():  # asked with the locks behind it, right before the send
+            self._settle = (send_id, 0)
+            raise PromptChanged
         try:
             response = self._router.generate_request(
                 request,

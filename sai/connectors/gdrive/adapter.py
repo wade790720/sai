@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -74,6 +75,50 @@ def pdf_text(data: bytes) -> str:
     return text
 
 
+def read_text(mime: str, raw: bytes) -> str:
+    """The text of a file as an import reads it. A Google Doc arrives as Markdown."""
+    if mime == PDF:
+        return pdf_text(raw)
+    return raw.decode("utf-8" if mime == GOOGLE_DOC else "utf-8-sig", errors="replace")
+
+
+class HeldOriginals:
+    """Finds the file from the computer that an older Drive import is a copy of. That import kept no SHA-256, but it
+    kept the size of the file and the hash of its text: a held file of that size, read the way a Drive import reads
+    it, gives the same hash. It asks Google nothing."""
+
+    def __init__(self, blob_path: Callable[[str], Path]) -> None:
+        self._blob_path = blob_path
+        self._sizes: dict[str, str] = {}
+        self._hashes: dict[tuple[str, str], str] = {}
+
+    def __call__(self, metadata: dict[str, Any], shas: Iterable[str]) -> str | None:
+        size, mime = str(metadata.get("gdrive_size") or ""), str(metadata.get("gdrive_mime_type") or "")
+        if not size or not metadata.get("content_hash"):
+            return None
+        for sha in dict.fromkeys(shas):
+            try:
+                if self._size(sha) == size and self._hash(sha, mime) == metadata["content_hash"]:
+                    return sha
+            except (OSError, ValueError):  # a file that is locked now is tried again the next time
+                continue
+        return None
+
+    def _size(self, sha: str) -> str:
+        if sha not in self._sizes:
+            self._sizes[sha] = str(self._blob_path(sha).stat().st_size)
+        return self._sizes[sha]
+
+    def _hash(self, sha: str, mime: str) -> str:
+        if (sha, mime) not in self._hashes:
+            raw = self._blob_path(sha).read_bytes()
+            try:
+                self._hashes[sha, mime] = content_sha256(normalize_text(read_text(mime, raw)))
+            except DriveError:
+                self._hashes[sha, mime] = ""
+        return self._hashes[sha, mime]
+
+
 class DriveAdapter:
     """Fetch a picked file and stage it as a SourceEnvelope. It never activates."""
 
@@ -103,17 +148,10 @@ class DriveAdapter:
                 status=415,
             )
         warnings: list[str] = []
-        if mime == GOOGLE_DOC:
-            raw = self.client.export(file_id, "text/markdown")
-            text = raw.decode("utf-8", errors="replace")
-        elif mime == PDF:
-            raw = self.client.download(file_id)
-            text = pdf_text(raw)
-        else:
-            raw = self.client.download(file_id)
-            text = raw.decode("utf-8-sig", errors="replace")
-            if "�" in text:
-                warnings.append("some bytes were not UTF-8 and were replaced")
+        raw = self.client.export(file_id, "text/markdown") if mime == GOOGLE_DOC else self.client.download(file_id)
+        text = read_text(mime, raw)
+        if mime in TEXT_TYPES and "�" in text:
+            warnings.append("some bytes were not UTF-8 and were replaced")
         if not text.strip():
             raise DriveError("empty", "this file has no text")
         return FetchedFile(file_id, meta, text, warnings, hashlib.sha256(raw).hexdigest())
@@ -144,7 +182,8 @@ class DriveAdapter:
         )
 
     def import_file(self, file_id: str) -> dict[str, Any]:
-        """One file, end to end. Unchanged content stages nothing."""
+        """One file, end to end. Unchanged content stages nothing; its answer then has the `original_sha256`, for a run
+        from before that was kept."""
         fetched = self.fetch(file_id)
         envelope = self.to_envelope(fetched)
         previous = self._cache.previous(fetched.file_id)
@@ -159,8 +198,13 @@ class DriveAdapter:
             "warnings": fetched.warnings,
         }
         if previous and previous.get("content_hash") == content_hash:
-            return {**summary, "status": "UNCHANGED", "run_id": previous.get("run_id"),
-                    "staging_scope": previous.get("staging_scope")}
+            return {
+                **summary,
+                "status": "UNCHANGED",
+                "run_id": previous.get("run_id"),
+                "staging_scope": previous.get("staging_scope"),
+                "original_sha256": fetched.sha256,
+            }
 
         source_type = IngestionSourceType.MARKDOWN if fetched.mime_type != PDF else IngestionSourceType.TEXT
         run = run_ingestion(staged.to_ingestion_request(source_type=source_type), staging_root=self.staging_root)

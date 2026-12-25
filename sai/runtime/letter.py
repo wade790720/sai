@@ -247,8 +247,10 @@ def today_letter(
     tally: Tally,
     retry: bool = False,
     now: datetime | None = None,
+    readable: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] = lambda changes: changes,
 ) -> dict[str, Any]:
-    """Today's letter for the local day `offset_minutes` east of UTC. Never raises for a model failure."""
+    """Today's letter for the local day `offset_minutes` east of UTC. Never raises for a model failure. `readable`
+    keeps the changes that a model may read (changes_in_use)."""
     now = now or _now()
     day = (now + timedelta(minutes=offset_minutes)).date().isoformat()
     store = LetterStore()
@@ -270,7 +272,7 @@ def today_letter(
         rejected = {c.get("subject_id") for c in changes if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
         window = [c for c in changes if c.get("subject_id") not in rejected
                   and (c["kind"] != PERSONAL_CONTEXT_CHANGED or c.get("subject_id") in confirmed)]
-        window = window[-MAX_CHANGES:]
+        window = readable(window)[-MAX_CHANGES:]
         if not window:
             return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
         row = {"version": SCHEMA_VERSION, "tenant_id": tenant_id, **base, "created_at": through,

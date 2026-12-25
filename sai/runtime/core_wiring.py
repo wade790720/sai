@@ -273,6 +273,7 @@ def wire(
     core.conversations = (
         conversations if conversations is not None else ConversationStore(persist=persist_conversations)
     )
+    from sai.connectors.gdrive.adapter import HeldOriginals
     from sai.knowledge.ingestion.pipeline import default_staging_root
     from sai.knowledge.library import Library
 
@@ -290,6 +291,7 @@ def wire(
     core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
     core.library.unread, core.library.held = core.collections.unread, core.collections.held
     core.library.choices = core.collections.known
+    core.library.drive_original = HeldOriginals(core.collections.blobs.blob_path)
     core.library.aliases = core.source_aliases
     core.assembler.taken_away = core.library.taken_away
     core.assembler.source_name = core.library.display_title

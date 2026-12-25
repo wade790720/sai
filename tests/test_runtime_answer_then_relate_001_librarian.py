@@ -97,6 +97,14 @@ def test_a_question_that_does_not_say_i_runs_the_librarian_too(tmp_path: Path) -
     assert rel["ran"] and rel["related_ids"] == ["S1"] and len(fake.librarian_calls) == 1
 
 
+def test_a_source_taken_away_during_the_answer_is_not_in_the_catalogue(tmp_path: Path) -> None:
+    fake = LibrarianFake()
+    core = make_core(tmp_path, fake)
+    core.assembler.taken_away = set
+    rel = core.handle(SaiRequest(input="how do I scale Kubernetes")).metadata["relate"]
+    assert rel["reason"] == "empty_catalogue" and fake.librarian_calls == [] and fake.answer_calls
+
+
 def test_c5_invalid_json_is_none_and_not_retried(tmp_path: Path) -> None:
     fake = LibrarianFake("I think S1 is related.")
     rel = make_core(tmp_path, fake).handle(SaiRequest(input="how do I scale Kubernetes")).metadata["relate"]

@@ -123,6 +123,8 @@ class Library:
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
         #: The route the person chose for each SHA-256, knowledge or personal, and when.
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
+        #: The SHA-256 among these of the file that a Drive import without one was made from, or None (HeldOriginals).
+        self.drive_original: Callable[[dict[str, Any], Iterable[str]], str | None] = lambda _metadata, _shas: None
         self.archive_export: Any = None
 
     def _publish_archive(self) -> None:
@@ -206,12 +208,19 @@ class Library:
             for sid in source_ids:
                 self._append(sid, by="owner", reason="turned_off" if off else "turned_on", off=off)
 
+    def _unshelved(self, rows: dict[str, dict[str, Any]]) -> list[Source]:
+        """The sources in use that have no row here: writing it failed when they were imported."""
+        if self.knowledge is None:
+            return []
+        return [
+            s for s in self.knowledge.list_sources(scope_id=self.workspace_id) if s.id not in rows and self._belongs(s)
+        ]
+
     def document_ids(self, source_id: str) -> list[str]:
         """Every visible id of the document this id belongs to: its revisions and same-bytes copies."""
         index = self._lineage_index()
         rows = self._current_map()
-        unshelved = [s for s in self.knowledge.list_sources(scope_id=self.workspace_id)
-                     if s.id not in rows and self._belongs(s)] if self.knowledge is not None else []
+        unshelved = self._unshelved(rows)
 
         def root_of(sid: str, source: Any) -> str:
             if sid in index["roots"]:
@@ -235,6 +244,10 @@ class Library:
         called their bytes Personal."""
         return set(left_out(self, source_ids))
 
+    def all_taken_away(self) -> set[str]:
+        """`taken_away` for every source of this Workspace."""
+        return self.taken_away({*self._current_map(), *self._active_ids()})
+
     def whole_document(self, source_id: str) -> list[str]:
         """Every id that leaves when the person takes this document away: `_linked_ids`, and what Google Drive brought
         in of the same original or the same Drive file."""
@@ -248,7 +261,9 @@ class Library:
         ids = self.document_ids(source_id)
         if not hidden:
             return ids
-        roots = build_lineage_index(self._current_map() | hidden, self._find_source)["roots"]
+        rows = self._current_map() | hidden
+        rows |= {source.id: {} for source in self._unshelved(rows)}
+        roots = build_lineage_index(rows, self._find_source)["roots"]
         held = self.held(self.workspace_id)
         mine = {roots.get(sid) for sid in ids} - {None}
         shas = {held.get(sid.removeprefix("source.ingest.")) for sid in ids} - {None}
@@ -312,7 +327,7 @@ class Library:
         return {sid for sid, row in self._current_map().items() if row.get("withdrawn")}
 
     def withdrawn_refs(self, workspace_id: str) -> set[str]:
-        """Withdrawn and turned-off ids plus every key (independence key, stored folder key) only they carry.
+        """The ids the person took away plus every key (independence key, stored folder key) only they carry.
 
         Chat retrieval leaves out a source with one of these ids, and a Knowledge object whose
         source_refs are all in this set. A key a visible source still carries is not in it, except the id of a
@@ -320,9 +335,9 @@ class Library:
         """
         if workspace_id != self.workspace_id:
             return set()
-        stored = self._rows()
-        rows, off = self._current_map(stored), self.off_ids(stored)
-        if not off and not any(row.get("withdrawn") for row in rows.values()):
+        rows = self._current_map()
+        out = self.all_taken_away() | {sid for sid, row in rows.items() if row.get("withdrawn")}
+        if not out:
             return set()
         gone: set[str] = set()
         kept: set[str] = set()
@@ -331,12 +346,12 @@ class Library:
             meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
             return {k for k in (sid, source_independence_key(meta, sid), str(meta.get("independence_key") or "")) if k}
 
-        for sid, row in rows.items():
-            (gone if row.get("withdrawn") or sid in off else kept).update(keys(sid, self._find_source(sid)))
+        for sid in rows:
+            (gone if sid in out else kept).update(keys(sid, self._find_source(sid)))
         if self.knowledge is not None:
             for source in self.knowledge.list_sources(scope_id=self.workspace_id):
                 if source.id not in rows:
-                    kept.update(keys(source.id, source))
+                    (gone if source.id in out else kept).update(keys(source.id, source))
         return (gone - kept) | self.leaving(workspace_id)
 
     def move_to_region(self, source_id: str, region_id: str) -> dict[str, Any] | None:
@@ -886,6 +901,7 @@ class Library:
         title: str | None = None,
         withdrawn: bool = False,
         off: bool | None = None,
+        original_sha256: str | None = None,
     ) -> dict[str, Any]:
         row = {
             "v": SHELF_VERSION,
@@ -896,6 +912,7 @@ class Library:
             **({"title": title} if title else {}),
             **({"withdrawn": True} if withdrawn else {}),
             **({"off": off} if off is not None else {}),
+            **({"original_sha256": original_sha256} if original_sha256 else {}),
         }
         line = json.dumps(row, ensure_ascii=False)
         with self._lock:

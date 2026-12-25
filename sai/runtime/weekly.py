@@ -25,6 +25,7 @@ from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.primary_region import region_one_tap_rejectable
+from sai.knowledge.taken_away import changes_in_use
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
@@ -306,7 +307,10 @@ def _write_summary(core: Any, week: str | None, offset_minutes: int, store: Week
     saved = store.latest(core.workspace_id, monday.isoformat())
     if saved is not None and saved.get("digest") == _digest(evidence):
         return weekly_view(core, week, offset_minutes, store=store)
-    keyed = [(f"E{n}", e) for n, e in enumerate(evidence[-MAX_EVIDENCE:], 1)]
+    readable = changes_in_use(core.library, evidence)
+    if not readable:
+        raise LocalDateError("week_empty", 409)
+    keyed = [(f"E{n}", e) for n, e in enumerate(readable[-MAX_EVIDENCE:], 1)]
     run_id = f"weekly_{uuid4().hex[:12]}"
     try:
         with call_scope(run_id=run_id, stage="weekly_review"):

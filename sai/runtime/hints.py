@@ -222,11 +222,12 @@ def _by_meaning(
         if not unasked_layout(c, asked)
     }
     near = retriever.embedder.embed([_NEAR.format(question)])
+    live = retriever.live(core.workspace_id)
     pool: list[list[Any]] = []
     seen: set[int] = set()
     for key, _cosine in retriever.index(core.workspace_id).search(near.vectors[0], SECTIONS * 3, near.fingerprint):
         section, at = place.get(key, ([], 0))
-        if not section or id(section) in seen:
+        if not section or id(section) in seen or key not in live:
             continue
         seen.add(id(section))
         pool.append(_around(section, at))
@@ -241,7 +242,10 @@ def _by_meaning(
         if lines:
             best.setdefault(titles[pool[at][0].source_id], lines)
 
-    said_by = [(title, c, said) for title, lines in best.items() for c, said in lines]
+    live = retriever.live(core.workspace_id)
+    said_by = [
+        (title, c, said) for title, lines in best.items() for c, said in lines if (c.bundle_id, c.object_id) in live
+    ]
     quotes: dict[str, Quoted] = {}
     for at, score in _rank(retriever, question, [said for _title, _c, said in said_by]):
         title, segment, said = said_by[at]

@@ -157,12 +157,14 @@ class VectorIndex:
         items: Sequence[IndexItem],
         embed: Callable[[list[str]], Embedded] | None = None,
         limit: int | None = None,
+        in_use: Callable[[list[IndexItem]], list[IndexItem]] = lambda batch: batch,
     ) -> SyncReport:
         """Make the index match `items`: drop rows whose item is gone or whose
         text changed, then embed what is missing (at most `limit` rows). When
         `embed` raises (budget used up, provider down) the error goes to the
         caller and the batches embedded before it are kept and written. An
-        answer from other model files empties the index first (`adopt`)."""
+        answer from other model files empties the index first (`adopt`).
+        `in_use` is asked right before each request and names the items of the batch that may still leave."""
         want = {i.key: i.sha256 for i in items}
         self._no_direction &= want.keys()
         with self._lock:
@@ -179,7 +181,9 @@ class VectorIndex:
         embedded, unsaved = 0, bool(dropped)
         try:
             for start in range(0, len(todo) if embed else 0, BATCH):
-                batch = todo[start : start + BATCH]
+                batch = in_use(todo[start : start + BATCH])
+                if not batch:
+                    continue
                 answer = embed([i.text for i in batch])
                 new = answer.vectors
                 if len(new) != len(batch) or any(len(v) != self.dim for v in new):

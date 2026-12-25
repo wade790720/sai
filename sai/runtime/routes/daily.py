@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from sai.errors import PersistenceError
+from sai.knowledge.taken_away import changes_in_use
 from sai.runtime.core import SaiCore
 from sai.runtime.local_dates import LocalDateError, tz_offset
 from sai.runtime.routes._handler import Body, Handler, Qs
@@ -45,6 +47,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                         context=letter.confirmed_context(core.personal_context, core.workspace_id),
                         tally=letter.store_tally(core),
                         retry=(qs.get("retry") or [""])[0] == "1",
+                        readable=partial(changes_in_use, core.library),
                     ),
                 },
             )

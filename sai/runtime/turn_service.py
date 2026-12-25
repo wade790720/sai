@@ -332,6 +332,8 @@ class TurnService:
         if not getattr(self.core.assembler, "answer_then_relate", False):
             return None
         catalog = list(getattr(assembled, "relate_catalog", None) or [])
+        gone = self.core.assembler.taken_away([str(row.get("source_id") or "") for row in catalog])
+        catalog = [row for row in catalog if row.get("source_id") not in gone]
         if model_resp.status != "ok" or not (model_resp.text or "").strip():
             return librarian.skipped("no_answer", len(catalog))
         if not librarian.catalogue_rows(catalog):

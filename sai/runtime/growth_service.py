@@ -9,6 +9,7 @@ import logging
 import sys
 import threading
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
 
@@ -29,6 +30,7 @@ from sai.cognition.growth_engine import (
     GrowthOrigin,
     GrowthOutcome,
     KnowledgeGrowthEngine,
+    build_extraction_prompt,
 )
 from sai.cognition.projection import (
     display_title,
@@ -40,6 +42,7 @@ from sai.cognition.universe import PersonalUniverse, UniverseRef
 from sai.knowledge.independence import KeyResolver
 from sai.knowledge.library_jobs import grant_models
 from sai.knowledge.models import Concept
+from sai.knowledge.taken_away import PromptInUse
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.runtime.candidate_recall import (
@@ -170,9 +173,19 @@ class GrowthService:
                 knowledge=self.knowledge,
                 run_id=growth_input.run_id,
             )
-            engine = KnowledgeGrowthEngine(plane, router=router, model=self.model,
-                                           provider=provider, models=models)
-            return engine.grow(growth_input, existing=self.existing_context(growth_input.text, growth_input.source_ref))
+
+            def existing() -> list[dict[str, Any]]:
+                return self.existing_context(growth_input.text, growth_input.source_ref)
+
+            def prompt() -> str:
+                gone = self.withdrawn(self.ref.workspace_id)
+                shown = [m for m in growth_input.metadata.get("source_material") or [] if m.get("ref") not in gone]
+                metadata = {**growth_input.metadata, "source_material": shown}
+                return build_extraction_prompt(replace(growth_input, metadata=metadata), existing())
+
+            asking = PromptInUse(router, lambda: self.withdrawn(self.ref.workspace_id), prompt)
+            engine = KnowledgeGrowthEngine(plane, router=asking, model=self.model, provider=provider, models=models)
+            return engine.grow(growth_input, existing=existing())
         except Exception as exc:
             return GrowthOutcome(ok=False, ran=False, error=f"{type(exc).__name__}: {exc}")
 
@@ -340,7 +353,9 @@ class GrowthService:
 
     def existing_context(self, request_text: str, source_ref: str | None = None) -> list[dict[str, Any]]:
         """What the extractor is shown so it can say "already have this": the concepts this document grew before,
-        then candidates that match the text, then activated concepts."""
+        then candidates that match the text, then activated concepts. Not one that only sources the person took away
+        gave: its name is about their content."""
+        only_gone, resolver = self._only_gone(), self._resolver()
         found = self._grown_from(source_ref) if source_ref else []
         for hit in retrieve_candidates(
             request_text=request_text,
@@ -348,6 +363,7 @@ class GrowthService:
             store=self.candidates,
             limit=MAX_EXISTING_CONTEXT,
             min_score=DEDUP_MIN_SCORE,
+            leave_out=lambda candidate: only_gone(resolver.candidate_refs(candidate)),
         ):
             stored = self.candidates.get(hit.id)
             if stored is not None and stored.id not in {c.id for c in found}:
@@ -358,6 +374,8 @@ class GrowthService:
         if self.knowledge is not None:
             for bundle in self.knowledge.list_bundles(scope_id=self.ref.workspace_id):
                 for concept in bundle.concepts:
+                    if only_gone(resolver.keys(concept.source_refs)):
+                        continue
                     rows.append({"id": concept.id, "label": concept.canonical_name,
                                  "name": concept.canonical_name, "aliases": list(concept.aliases)})
                     if len(rows) >= MAX_EXISTING_CONTEXT:
@@ -371,16 +389,20 @@ class GrowthService:
                 if c.status != REJECTED_STATUS and not (c.metadata or {}).get("merged_into")
                 and key in resolver.candidate_refs(c)]
 
+    def _only_gone(self) -> Callable[[list[str]], bool]:
+        """Whether these source refs all belong to sources the person took away."""
+        gone = self.withdrawn(self.ref.workspace_id)
+        return lambda refs: bool(refs) and gone.issuperset(refs)
+
     def recall(self, request_text: str) -> list[RecalledCandidate]:
         """What the chat prompt gets. A candidate grown only from withdrawn sources stays out, as in retrieval."""
-        gone = self.withdrawn(self.ref.workspace_id)
-        resolver = self._resolver() if gone else None
-
-        def left(candidate: Any) -> bool:
-            refs = set(resolver.candidate_refs(candidate)) if resolver is not None else set()
-            return bool(refs) and refs <= gone
-
-        return retrieve_candidates(request_text=request_text, owner=self.ref, store=self.candidates, leave_out=left)
+        only_gone, resolver = self._only_gone(), self._resolver()
+        return retrieve_candidates(
+            request_text=request_text,
+            owner=self.ref,
+            store=self.candidates,
+            leave_out=lambda candidate: only_gone(resolver.candidate_refs(candidate)),
+        )
 
     def universe(self) -> PersonalUniverse:
         return PersonalUniverse.resolve(self.ref)

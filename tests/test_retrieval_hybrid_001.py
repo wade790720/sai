@@ -194,6 +194,7 @@ def test_short_segments_under_one_heading_take_one_place_and_stay_out_of_growth(
     hybrid = _hybrid(tmp_path)
     parts = [_Candidate(WS, "b", f"segment.{n}", "source.compost", "SOURCE", "Hot pile", text, position=n)
              for n, text in enumerate(["Compost list", "0 / 0", "Turn the pile"])]
+    monkeypatch.setattr(hybrid, "live", lambda _ws: {(p.bundle_id, p.object_id) for p in parts})
     monkeypatch.setattr(hybrid, "reranked", lambda *a: (
         [Ranked(parts[0], 0.9), Ranked(parts[2], 0.8, semantic_only=True), Ranked(parts[1], 0.7, semantic_only=True)], 0))
     found = hybrid.retrieve(request_text="compost", workspace_id=WS)

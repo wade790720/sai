@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
+from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
 from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices, instant
 
 DELETED, OFF = "deleted", "off"
@@ -30,15 +31,14 @@ def drive_file(source: Any) -> str:
 
 
 class _Originals:
-    """The SHA-256 of each original. A Drive import from before it was kept has the one of a file from the computer
-    with the same text.
-
-    shortcut: such a Drive file is not matched when the two imports read its text differently, as with most long PDFs.
-    Picking an unchanged file again stores no SHA-256; store it then when such a file has to be matched."""
+    """The SHA-256 of each original. A Drive import from before it was kept has the one stored when the person picked
+    the file again, else the one of a file from the computer: with the same text, or that Drive's reader reads the
+    same (`Library.drive_original`)."""
 
     def __init__(self, library: Any) -> None:
         self._library = library
         self._held: dict[str, str] = library.held(library.workspace_id)
+        self._picked: dict[str, str] | None = None
         self._same_text: dict[str, str] | None = None
 
     def sha(self, source_id: str) -> str | None:
@@ -50,12 +50,36 @@ class _Originals:
             return None
         if kept := source.metadata.get("original_sha256"):
             return str(kept)
+        if self._picked is None:
+            self._picked = _picked_originals(self._library)
+        if kept := self._picked.get(source_id):
+            return kept
         if self._same_text is None:
             self._same_text = {}
             for held, sha in self._held.items():
                 meta = getattr(self._library._find_source(f"{_PREFIX}{held}"), "metadata", None) or {}
                 self._same_text.setdefault(str(meta.get("content_hash")), sha)
-        return self._same_text.get(str(source.metadata.get("content_hash") or ""))
+        same = self._same_text.get(str(source.metadata.get("content_hash") or ""))
+        return same or self._library.drive_original(source.metadata, self._held.values())
+
+
+def _picked_originals(library: Any) -> dict[str, str]:
+    """The SHA-256 that `keep_original` stored, by source id."""
+    return {
+        str(row["source_id"]): str(row["original_sha256"])
+        for row in library._stored_rows()
+        if row.get("original_sha256")
+    }
+
+
+def keep_original(library: Any, source_id: str, sha: str) -> None:
+    """The person picked an older Drive file again and it is unchanged: keep the SHA-256 its import did not."""
+    with library._lock:
+        source = library._find_source(source_id)
+        if source is None or not sha or source.metadata.get("original_sha256"):
+            return
+        if _picked_originals(library).get(source_id) != sha:
+            library._append(source_id, by="sai", reason="picked_again", original_sha256=sha)
 
 
 def original_shas(library: Any, source_ids: Iterable[str]) -> dict[str, str]:
@@ -188,13 +212,16 @@ class StillInUse:
         return self._router.generate_request(*args, **kwargs)
 
 
-class RowsInUse:
-    """A router for one request about many sources, each a row with its `id`. The prompt is built again each time it
-    leaves, for a retry and for the next model too, without the sources the person took away meanwhile. `rows` are the
-    ones the last request was about."""
+class PromptInUse:
+    """A router for a request that names other sources than its own. The prompt is built each time it leaves, for a
+    retry and for the next model too, and once more when a choice was made while it waited for the queue's locks.
+    `taken` says what is taken away now."""
 
-    def __init__(self, router: Any, library: Any, rows: list[dict[str, Any]], build: Callable[[Any], Any]) -> None:
-        self._router, self._library, self.rows, self._build = router, library, rows, build
+    def __init__(self, router: Any, taken: Callable[[], set[str]], build: Callable[[], str]) -> None:
+        self._router, self._taken, self._prompt = router, taken, build
+        self._seen: set[str] = set()
+        if isinstance(router, _Guard):
+            router.unchanged = lambda: self._taken() == self._seen
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._router, name)
@@ -202,11 +229,39 @@ class RowsInUse:
     def generate_request(self, request: Any, **kwargs: Any) -> Any:
         from sai.models.provider_chain import JSON_ONLY_HINT
 
+        while True:
+            self._seen = self._taken()
+            prompt = self._prompt()
+            if request.prompt.endswith(JSON_ONLY_HINT):
+                prompt = f"{prompt}\n{JSON_ONLY_HINT}"
+            try:
+                return self._router.generate_request(replace(request, prompt=prompt), **kwargs)
+            except PromptChanged:
+                continue
+
+
+class RowsInUse(PromptInUse):
+    """A router for one request about many sources, each a row with its `id`. `rows` are the ones the last request was
+    about, without the sources the person took away meanwhile."""
+
+    def __init__(self, router: Any, library: Any, rows: list[dict[str, Any]], build: Callable[[Any], Any]) -> None:
+        super().__init__(router, library.all_taken_away, self._of_rows)
+        self._library, self.rows, self._build = library, rows, build
+
+    def _of_rows(self) -> str:
         out = self._library.taken_away([row["id"] for row in self.rows])
         self.rows = [row for row in self.rows if row["id"] not in out]
         if not self.rows:
             raise TakenAway
-        prompt = self._build(self.rows).prompt
-        if request.prompt.endswith(JSON_ONLY_HINT):
-            prompt = f"{prompt}\n{JSON_ONLY_HINT}"
-        return self._router.generate_request(replace(request, prompt=prompt), **kwargs)
+        return str(self._build(self.rows).prompt)
+
+
+def changes_in_use(library: Any, changes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The change-log rows a model may read: none about a source the person took away, and none about a concept that
+    only such sources gave, because its summary holds the title or the name."""
+    out, gone = library.all_taken_away(), library.withdrawn_refs(library.workspace_id)
+    return [
+        row
+        for row in changes
+        if row.get("subject_id") not in out and not ((refs := set(row.get("refs") or [])) and refs <= gone)
+    ]

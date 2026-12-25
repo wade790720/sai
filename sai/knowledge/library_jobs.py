@@ -763,8 +763,9 @@ class LibraryJobs:
             self._charge(grant, tokens)
         clock = time.perf_counter()
         try:
+            asking = RowsInUse(self.reorg.router, self.library, rows, self.reorg.naming_request)
             response, attempts, stop = walk(
-                RowsInUse(self.reorg.router, self.library, rows, self.reorg.naming_request),
+                asking,
                 request,
                 provider=grant["provider"],
                 models=grant_models(grant),
@@ -786,7 +787,7 @@ class LibraryJobs:
         names, problem = self.reorg.read_names(getattr(response, "text", "") or "")
         if problem:
             return end(reason=problem, **seen)
-        return end(status=BATCH_DONE, names=names, **seen)
+        return end(status=BATCH_DONE, names=names, source_ids=[row["id"] for row in asking.rows], **seen)
 
     def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], dict[str, Any] | None]:
         batch = job["batches"][i]
@@ -815,13 +816,19 @@ class LibraryJobs:
                 )
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
             naming = job.get("naming") or {}
-            if naming.get("names") and self.reorg.names_changed(naming["known"], naming["names"]):
+            run = [s["id"] for s in job["inputs"]["sources"]]
+            named = naming.get("source_ids") or run  # a job from before the field
+            if naming.get("names") and (
+                self.reorg.names_changed(naming["known"], naming["names"]) or self.library.taken_away(named)
+            ):
                 naming = {**naming, "status": BATCH_FAILED, "reason": "names_changed", "names": None}
                 job = self._save(job, naming=naming)
-            run, names = [s["id"] for s in job["inputs"]["sources"]], naming.get("names")
+            names = naming.get("names")
 
             def build(asked: list[dict[str, Any]]) -> Any:
-                return self.reorg.build_request(asked, self.reorg.run_titles(run), names)
+                # The planned names came from the titles of all of `named`, so none is shown once one of them left.
+                shown = [] if names and self.library.taken_away(named) else names
+                return self.reorg.build_request(asked, self.reorg.run_titles(run), shown)
 
             request = build(rows)
             tokens = estimate_tokens(request)
