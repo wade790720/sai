@@ -88,7 +88,9 @@ for (const [volume, url] of Object.entries(VOLUMES)) {
         }).toPass({ timeout: 20_000 })
         if (id === 'about') {
           await expect(page.locator('.sn-about').getByRole('button', { name: '變更紀錄' })).toBeVisible({ timeout: 20_000 })
-          await expect(page.locator('.sn-portrait-lead')).toBeVisible({ timeout: 20_000 })
+          // Opening this page starts Sai writing its article, and 正在寫 stays until the next poll sees the end.
+          // The mock model's reply is no article, so the write ends in this notice and is not tried again for an hour.
+          await expect(page.locator(volume === 'empty' ? '.sn-portrait-empty' : '.sn-portrait-note.is-warn')).toBeVisible({ timeout: 20_000 })
         }
         await shot(page, `${id}-${volume}-${theme}.png`)
       }
