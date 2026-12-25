@@ -6,12 +6,17 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from sai.knowledge import archive_export as archive_module
 from sai.knowledge.archive_export import ArchiveExport
 from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore
 from tests.knowledge.test_archive_export import WS, _core_with_source, _files, _region, _settle, _source
+from tests.knowledge.test_sai683_import_edges import _held_by_another_program
+from tests.knowledge.test_sai_705_personal_reimport import GOAL, NOTE, OTHER
+from tests.knowledge.test_sai_712_personal_always_leaves import _active, _start
 
 
 def test_a_region_rename_alone_updates_the_folder(tmp_path: Path):
@@ -43,17 +48,91 @@ def test_attach_detach_and_reject_outside_the_library_update_the_folder(tmp_path
     assert _files(root) == {f"{archive_module.UNPLACED}/a.txt": b"aaa"}
 
 
-def test_a_held_import_record_never_replaces_the_original_with_a_stand_in(tmp_path: Path):
-    _core, export, _region_id = _core_with_source(tmp_path)
+def _two_imports(tmp_path: Path):
+    """A running Sai with two imports of one file name, exported. The first one's record is `held` in a test."""
+    core = _start()
+    (record, _run), (_other, free) = _active(core, NOTE), _active(core, OTHER)
+    export = core.library.archive_export
+    export.debounce = 0
     export.update(enabled=True, path=str(tmp_path / "out"))
+    _settle(export)
+    before = _files(tmp_path / "out")
+    assert sorted(before.values()) == sorted([NOTE, OTHER])
+    core.collections._parsed.clear()
+    return core, export, core.collections._state_path(record), f"source.ingest.{free}", before
 
-    def busy(_source):
-        raise CollectionBusy("col_a.json")
 
-    export.read_upload = busy
+def test_a_held_import_record_keeps_its_own_copy_and_stops_no_other_source(tmp_path: Path, monkeypatch):
+    core, export, record, free, before = _two_imports(tmp_path)
+    kept = next(rel for rel, data in before.items() if data == NOTE)
+    row = next(row for row in export._load()["entries"].values() if row["rel"] == kept)
+    with monkeypatch.context() as held:
+        _held_by_another_program(held, record)
+        core.library.delete(free)
+        assert _files(tmp_path / "out") == {kept: NOTE}
+        _active(core, GOAL)
+        _settle(export)
+        export.sync()
+        during = _files(tmp_path / "out")
+        assert during.pop(kept) == NOTE and list(during.values()) == [GOAL]
+        assert row in export._load()["entries"].values()
+        assert record.name in export.status()["last_error"]
+        with pytest.raises(CollectionBusy):
+            export.zip_bytes()
     export.sync()
-    assert _files(tmp_path / "out") == {"舊名/a.txt": b"aaa"}
-    assert export.status()["last_error"]
+    assert sorted(_files(tmp_path / "out").values()) == sorted([NOTE, GOAL])
+    assert export.status()["last_error"] == ""
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+def test_the_folder_is_tried_again_until_a_held_record_can_be_read(tmp_path: Path, monkeypatch, restarted: bool):
+    core, export, record, _free, before = _two_imports(tmp_path)
+    if restarted:
+        core = _start()
+        export = core.library.archive_export
+        export.debounce = 0
+    waits: list[float] = []
+
+    class Timer(threading.Thread):
+        def __init__(self, after: float, ask) -> None:
+            waits.append(after)
+            super().__init__(target=ask)
+
+    with monkeypatch.context() as held:
+        _held_by_another_program(held, record)
+        if restarted:
+            core.collections._kept._kept.clear()
+            core.collections._kept._ids = None
+        released = threading.Event()
+        monkeypatch.setattr(
+            archive_module.threading, "Timer", lambda after, ask: Timer(after, lambda: released.wait(20) and ask())
+        )
+        export.sync()
+        export.sync()
+        assert len(waits) == 1 and record.name in export.status()["last_error"]
+        assert _files(tmp_path / "out") == before
+        again = export._again
+    released.set()
+    again.join(20)
+    _settle(export)
+    assert export.status()["last_error"] == "" and _files(tmp_path / "out") == before
+    assert export._again is None
+
+
+def test_a_record_that_is_never_readable_is_asked_for_less_and_less_often(tmp_path: Path, monkeypatch):
+    _core, export, record, _free, _before = _two_imports(tmp_path)
+    waits: list[float] = []
+
+    def timer(after: float, _ask) -> SimpleNamespace:
+        waits.append(after)
+        return SimpleNamespace(start=lambda: None)
+
+    monkeypatch.setattr(archive_module.threading, "Timer", timer)
+    _held_by_another_program(monkeypatch, record)
+    for _ in range(8):
+        export._again = None
+        export.sync()
+    assert waits == [15, 30, 60, 120, 240, 480, 600, 600]
 
 
 def _hold_the_debounce(monkeypatch) -> threading.Event:

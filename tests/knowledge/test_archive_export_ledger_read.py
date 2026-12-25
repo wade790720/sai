@@ -16,7 +16,7 @@ def shelf_only(base: Path) -> SimpleNamespace:
 
 
 class _EmptyExport(ArchiveExport):
-    def _planned(self, root_units: int = 0, taken: object = ()) -> list:
+    def _planned(self, *_args: object, **_named: object) -> list:
         return []
 
 

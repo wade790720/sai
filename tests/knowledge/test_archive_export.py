@@ -543,7 +543,7 @@ class _PlanExport(ArchiveExport):
         self.plan: dict[str, str] = {}
         self.data: dict[str, bytes] = {}
 
-    def _planned(self, root_units: int = 0, taken: object = ()) -> list[tuple[str, str, archive_module._Original]]:
+    def _planned(self, *_args: object, **_named: object) -> list[tuple[str, str, archive_module._Original]]:
         return [(sid, rel, archive_module._Original.of(self.data.get(sid, f"sai {sid}".encode())))
                 for sid, rel in sorted(self.plan.items())]
 

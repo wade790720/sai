@@ -29,12 +29,15 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable
 
+from sai.knowledge.ingestion.stored import CollectionBusy, record_of
 from sai.knowledge.library_lineage import imported_at
 from sai.knowledge.primary_region import UNPLACED
 
 log = logging.getLogger(__name__)
 
 VERSION = 1
+#: Seconds until the folder is tried again after an import record could not be read; doubled each time up to the second.
+_AGAIN_FIRST, _AGAIN_MOST = 15.0, 600.0
 _ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 #: Windows rejects these base names whatever follows the first dot (`CON.txt`, `nul.tar.gz`). Microsoft lists
 #: COM1-9 and LPT1-9 with superscript 1-3; COM0 and LPT0 are not listed but are treated as reserved too.
@@ -258,6 +261,8 @@ class ArchiveExport:
         self._worker: threading.Thread | None = None
         self._regions_planned: tuple | None = None
         self._regions_used: tuple | None = None
+        self._again: threading.Timer | None = None
+        self._again_after = _AGAIN_FIRST
 
     @property
     def ledger_path(self) -> Path:
@@ -325,6 +330,22 @@ class ArchiveExport:
                 self._worker = threading.Thread(target=self._drain, name="archive-export-sync", daemon=True)
                 self._worker.start()
 
+    def _ask_again(self, waiting: bool) -> None:
+        """Nothing tells when an import record can be read again, so a sync that missed one asks for the next."""
+        with self._requests:
+            if not waiting:
+                self._again_after = _AGAIN_FIRST
+            elif self._again is None:
+                self._again = threading.Timer(self._again_after, self._again_now)
+                self._again.daemon = True
+                self._again.start()
+                self._again_after = min(self._again_after * 2, _AGAIN_MOST)
+
+    def _again_now(self) -> None:
+        with self._requests:
+            self._again = None
+        self.request_sync(library_changed=True)
+
     def _drain(self) -> None:
         while True:
             with self._requests:
@@ -378,18 +399,21 @@ class ArchiveExport:
             return
         root_units = _root_units(root)
         try:
-            stays = self._stays(state["entries"])
+            unread = {sid: record_of(sid) for sid in self.library.hidden_rows()}
             planned = {
                 source_id: (rel, original)
-                for source_id, rel, original in self._planned(root_units, [row["rel"] for row in stays.values()])
+                for source_id, rel, original in self._planned(root_units, state["entries"], unread)
             }
         except (OSError, UnsafePath) as exc:
             state["last_error"] = "路徑不能離開檔案庫根目錄" if isinstance(exc, UnsafePath) else str(exc)
             self._save(state)
             return
         sync = _Sync(root, root_units, state, lambda: self._save(state))
+        sync.errors += [
+            f"讀不到匯入紀錄 {name}，它的檔案先不更新。Sai 會自己再試。" for name in sorted(set(unread.values()))
+        ]
         try:
-            sync.run(planned, stays)
+            sync.run(planned, unread)
         except OSError as exc:
             sync.errors.append(str(exc))
         errors = sync.errors
@@ -398,13 +422,14 @@ class ArchiveExport:
         state["held"] = sorted(sync.held, key=lambda row: (row["rel"], row["reason"], row["source_id"]))
         state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
         self._save(state)
+        self._ask_again(bool(unread))
 
-    def _stays(self, entries: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
-        """The ledger rows of documents that are hidden only because their collection file cannot be read."""
-        hidden = self.library.hidden_rows()
-        return {sid: row for sid, row in entries.items() if sid in hidden}
-
-    def _planned(self, root_units: int = 0, taken: Iterable[str] = ()) -> list[tuple[str, str, "_Original"]]:
+    def _planned(
+        self, root_units: int = 0, ledger: dict[str, dict[str, str]] | None = None, unread: dict[str, str] | None = None
+    ) -> list[tuple[str, str, "_Original"]]:
+        """`unread`: source id to the name of its import record, for each one that cannot be read. A source found to
+        be one is added to it and left out, and no other source gets its path in `ledger`. Without `unread` it is
+        CollectionBusy."""
         from sai.knowledge.library import source_folder
 
         library = self.library
@@ -418,9 +443,16 @@ class ArchiveExport:
             source = library._find_source(source_id) if source_id not in index["hidden"] else None
             if source is None:
                 continue
-            filename, original = _original_for(source, self.read_upload, library, shelves.get(source_id), titles)
+            try:
+                filename, original = _original_for(source, self.read_upload, library, shelves.get(source_id), titles)
+            except CollectionBusy as exc:
+                if unread is None:
+                    raise
+                unread[source_id] = exc.file
+                continue
             original_of[source_id] = original
             entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
+        taken = [row["rel"] for source_id, row in (ledger or {}).items() if source_id in (unread or {})]
         planned: list[tuple[str, str, _Original]] = []
         for source_id, rel in plan_paths(entries, regions.names, root_units, taken).items():
             if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):

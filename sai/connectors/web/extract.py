@@ -13,7 +13,8 @@ JavaScript data follows the page text (script_data.py); no code runs.
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import NamedTuple
@@ -117,6 +118,9 @@ class _Parser(HTMLParser):
         self.handle_starttag(tag, attrs)
         if tag == "script" and not self.drawings:
             self.set_cdata_mode(tag)
+            if "src" in dict(attrs):
+                # A browser runs the file src names and never the code between the tags.
+                self.scripts[-1] = ("src", [])
         else:
             self.handle_endtag(tag)
 
@@ -216,8 +220,7 @@ class _Parser(HTMLParser):
         if a.get("id"):
             self.ids.append(a["id"])
         if tag == "script":
-            # A browser runs the file src names and never the code between the tags.
-            self.scripts.append(("src" if "src" in a else a.get("type", ""), []))
+            self.scripts.append((a.get("type", ""), []))
         self.drawings += tag == "svg"
         if self.skip_stack:
             if tag not in _VOID:
@@ -391,8 +394,28 @@ _AUTOLINK = re.compile(r"(?:https?:|mailto:)[^\s<>|\\\x00-\x1f]+", re.IGNORECASE
 #: A place in the page itself, code or the data of a file: not where a link leads.
 _NO_ADDRESS = re.compile(r"#|javascript:|data:", re.IGNORECASE)
 _NOT_DRAWN = re.compile(r"(?:^|;)\s*display\s*:\s*none", re.IGNORECASE)
-#: A second one ends the first, so what follows <p hidden> is not in it.
-_ONE_AT_A_TIME = frozenset({"p", "li", "dt", "dd", "option", "tr", "td", "th"})
+_LISTS = ("ul", "ol", "menu", "dl", "table")
+_CELLS = ("td", "th", "caption")
+_ROWS = ("tr", *_CELLS)
+_ROW_GROUPS = ("tbody", "thead", "tfoot")
+#: Elements a start tag ends when their end tag is left out, unless one of the second group was opened inside them.
+_ENDED_BY = {
+    "li": (("li",), _LISTS),
+    "dt": (("dt", "dd"), _LISTS),
+    "dd": (("dt", "dd"), _LISTS),
+    "option": (("option",), _LISTS),
+    "optgroup": (("option", "optgroup"), _LISTS),
+    "td": (_CELLS, ("table",)),
+    "th": (_CELLS, ("table",)),
+    "tr": (_ROWS, ("table",)),
+    **dict.fromkeys(_ROW_GROUPS, ((*_ROW_GROUPS, *_ROWS), ("table",))),
+}
+#: An end tag does not reach out of one of these, except the tags in _REACHES.
+_CLOSED_OFF = ("table", *_CELLS, "object", "template")
+_REACHES = {"template": (), **dict.fromkeys(("table", *_ROW_GROUPS, *_ROWS), ("table",))}
+_ENDS_P = (_BLOCK | _OWN_LINE) - {"br", *_ROWS, "button", "select", "option", "legend", "text"}
+#: The end tag of a word, such as </b>, does not end these.
+_NOT_IN_A_LINE = _BLOCK | _OWN_LINE | {*_ROW_GROUPS, "object", "template"}
 _ROMAN = (
     (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"),
     (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
@@ -415,12 +438,56 @@ class _Link:
     address: str
     blocks_before: int
     buf_before: int
+    in_row: bool
 
 
-@dataclass
-class _Hidden:
-    tag: str
-    depth: int = 1
+class _OpenTags:
+    """The elements that are open, by the rules of HTML for end tags that are left out, and whether one of them is
+    hidden. Each element is closed once and each search is a look at the last place of a tag, so it stays linear."""
+
+    def __init__(self) -> None:
+        self.stack: list[str] = []
+        self.places: defaultdict[str, list[int]] = defaultdict(list)
+        self.blocks: list[int] = []
+        self.hidden: int | None = None
+
+    def _last(self, tags: Iterable[str]) -> int:
+        return max((self.places[tag][-1] for tag in tags if self.places[tag]), default=-1)
+
+    def _close(self, place: int) -> None:
+        while len(self.stack) > place:
+            self.places[self.stack.pop()].pop()
+        while self.blocks and self.blocks[-1] >= place:
+            self.blocks.pop()
+        if self.hidden is not None and self.hidden >= place:
+            self.hidden = None
+
+    def _end_all(self, tags: tuple[str, ...], unless_inside: tuple[str, ...]) -> None:
+        outer = self._last(unless_inside)
+        self._close(min((p for tag in tags if (p := self._last((tag,))) > outer), default=len(self.stack)))
+
+    def start(self, tag: str, hides: bool) -> None:
+        if tag in _ENDED_BY:
+            self._end_all(*_ENDED_BY[tag])
+        if tag in _ENDS_P:
+            self._end_all(("p",), (*_CLOSED_OFF, "button"))
+        if tag in _VOID:
+            return
+        if hides and self.hidden is None:
+            self.hidden = len(self.stack)
+        if tag in _NOT_IN_A_LINE:
+            self.blocks.append(len(self.stack))
+        self.places[tag].append(len(self.stack))
+        self.stack.append(tag)
+
+    def end(self, tag: str) -> None:
+        if tag not in _NOT_IN_A_LINE:
+            outer = self.blocks[-1] if self.blocks else -1
+        else:
+            outer = self._last(_REACHES.get(tag, _CLOSED_OFF))
+        place = self._last((tag,))
+        if place >= max(outer, 0):
+            self._close(place)
 
 
 class _WholePage(_Parser):
@@ -435,7 +502,7 @@ class _WholePage(_Parser):
         self.link: _Link | None = None
         self.links_in_code: list[str] = []
         self.picture = ""
-        self.hidden: _Hidden | None = None
+        self.open_tags = _OpenTags()
         self.hidden_text = False
 
     def _take_labels(self, level: int) -> None:
@@ -497,22 +564,11 @@ class _WholePage(_Parser):
     def _watch_hidden(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """Whether the page has text a browser does not draw at first: hidden, display:none on the tag itself, a
         template or a closed dialog. What a style sheet or a script hides cannot be told from here."""
-        if self.hidden and tag == self.hidden.tag and tag not in _ONE_AT_A_TIME:
-            self.hidden.depth += 1
-        elif self.hidden and (
-            tag == self.hidden.tag or (self.hidden.tag == "p" and tag != "br" and tag in _BLOCK | _OWN_LINE)
-        ):
-            self.hidden = None
-        if self.hidden or tag in _VOID or tag in _NOT_TEXT:
+        if tag in _NOT_TEXT:
             return
         a = dict(attrs)
-        if (
-            "hidden" in a
-            or tag == "template"
-            or (tag == "dialog" and "open" not in a)
-            or _NOT_DRAWN.search(a.get("style") or "")
-        ):
-            self.hidden = _Hidden(tag)
+        hides = "hidden" in a or tag == "template" or (tag == "dialog" and "open" not in a)
+        self.open_tags.start(tag, hides or bool(_NOT_DRAWN.search(a.get("style") or "")))
 
     def _own_line(self, tag: str) -> None:
         if self.in_pre:
@@ -534,7 +590,7 @@ class _WholePage(_Parser):
             self.picture = self.picture or _first_picture(attrs)
         elif tag == "img" and (dict(attrs).get("src") or "data:").strip().startswith("data:"):
             attrs = [*attrs, ("src", _first_picture(attrs) or self.picture)]
-        elif tag == "a":
+        elif tag == "a" or (tag in ("td", "th", "tr") and self.link and self.link.in_row):
             self._end_link()
         if tag in _OWN_LINE or (self.in_pre and tag in _BLOCK):
             self._own_line(tag)
@@ -549,7 +605,7 @@ class _WholePage(_Parser):
         elif tag == "a":
             address = re.sub(r"[\t\n\r]", "", dict(attrs).get("href") or "").strip()
             if address and not _NO_ADDRESS.match(address):
-                self.link = _Link(address, len(self.blocks), len(self.buf))
+                self.link = _Link(address, len(self.blocks), len(self.buf), self.row is not None)
         elif tag == "pre":
             self.in_pre = True
         elif tag in ("ul", "ol", "menu"):
@@ -566,12 +622,10 @@ class _WholePage(_Parser):
                 self.buf.append(mark)
 
     def handle_endtag(self, tag: str) -> None:
-        if not self.skip_stack and self.hidden and tag == self.hidden.tag:
-            self.hidden.depth -= 1
-            if not self.hidden.depth:
-                self.hidden = None
-        if not self.skip_stack and tag == "a":
-            self._end_link()
+        if not self.skip_stack:
+            self.open_tags.end(tag)
+            if tag == "a" or (tag in ("td", "th", "tr", "table") and self.link and self.link.in_row):
+                self._end_link()
         if not self.skip_stack and self.in_pre and tag in _BLOCK and tag != "pre":
             self._own_line(tag)
             return
@@ -591,7 +645,7 @@ class _WholePage(_Parser):
 
     def handle_data(self, data: str) -> None:
         if not (self.skip_stack or self.in_title):
-            self.hidden_text |= bool(self.hidden and data.strip())
+            self.hidden_text |= self.open_tags.hidden is not None and bool(data.strip())
             if not self.in_pre:
                 data = _escape(_HTML_SPACE.sub(" ", data))
         super().handle_data(data)
@@ -624,8 +678,9 @@ def _list_mark(number: int, kind: str) -> str:
 
 
 def _first_picture(attrs: list[tuple[str, str | None]]) -> str:
-    """The first address in srcset: "a.png 1x, b.png 2x"."""
-    return ((dict(attrs).get("srcset") or "").lstrip(" \t\n\r\f,").split(maxsplit=1) or [""])[0].rstrip(",")
+    """The first address in srcset, "a.png 1x, b.png 2x", that is not the data of a picture itself."""
+    found = re.finditer(r"([^\s,]\S*)(?:(?<=,)|[^,]*)", dict(attrs).get("srcset") or "")
+    return next((one[1].rstrip(",") for one in found if not one[1].startswith("data:")), "")
 
 
 def _escape(text: str) -> str:

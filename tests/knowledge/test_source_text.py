@@ -257,6 +257,16 @@ def test_a_deleted_or_unknown_source_and_another_site_get_nothing(served, tmp_pa
             id="in-a-table",
         ),
         pytest.param(
+            "<table><tr><td><a href=1.html>甲<td>乙<tr><td><a href=2.html>丙</table><p>後</p>",
+            "|  |  |\n| --- | --- |\n| 甲 (1\\.html) | 乙 |\n| 丙 (2\\.html) |\n\n後",
+            id="never-closed-in-a-table",
+        ),
+        pytest.param(
+            "<a href=1.html><table><tr><td>甲<td>乙</table></a>",
+            "|  |  |\n| --- | --- |\n| 甲 | 乙 |\n\n(1\\.html)",
+            id="around-a-table",
+        ),
+        pytest.param(
             '<pre>x = <a href="str.html">str</a>(1)</pre><p>後</p>',
             "```\nx = str(1)\n```\n\nstr (str\\.html)\n\n後",
             id="below-the-code",
@@ -273,6 +283,9 @@ def test_an_html_original_shows_the_address_of_a_link(served, page: str, shown: 
         '<img srcset="a.png 1x, b.png 2x" alt="圖一">',
         '<img src="data:image/gif;base64,R0lGOD" srcset=" a.png 1x" alt="圖一">',
         '<picture><source srcset="a.png 400w, b.png"><source srcset="c.webp"><img alt="圖一"></picture>',
+        '<img srcset="data:image/png;base64,AA,A= 1x, a.png 2x" alt="圖一">',
+        '<img srcset="data:image/png;base64,AAA, a.png" alt="圖一">',
+        '<picture><source srcset="data:image/png;base64,AAA 1x"><source srcset="a.png"><img alt="圖一"></picture>',
     ],
 )
 def test_an_html_original_names_a_picture_that_has_only_a_srcset(served, picture: str):
@@ -323,6 +336,36 @@ def test_a_list_item_with_its_own_number_or_type_keeps_it(served):
         ('<span aria-hidden="true">乙</span><input hidden>乙', False),
         ('<p style="--display:none">乙</p>', False),
         ("<pre hidden>乙</pre>", True),
+        # End tags left out: the parent ends the hidden element.
+        ("<ul><li hidden></ul><p>乙</p>", False),
+        ("<table><tr style='display:none'><td></table><p>乙</p>", False),
+        ("<table><tr><td style='display:none'></table><p>乙</p>", False),
+        ("<table><tr hidden><td><tr><td>乙</table>", False),
+        ("<table><tbody hidden><tr><td><tbody><tr><td>乙</table>", False),
+        ("<select><option hidden></select><p>乙</p>", False),
+        ("<select><option hidden><option>乙</select>", False),
+        ("<dl><dt hidden><dd>乙</dl>", False),
+        ("<dl><dd hidden><dt>乙</dl>", False),
+        ("<div><p hidden></div>乙", False),
+        ("<div><p hidden><span></div>乙", False),
+        ("<p hidden><hr>乙", False),
+        ("<ul><li hidden>乙</ul>", True),
+        ("<table><tr><td hidden>乙</table>", True),
+        # What is opened inside does not end it.
+        ("<li hidden><ul><li>乙</li></ul></li>", True),
+        ("<ul><li hidden><ul><li></ul>乙</ul>", True),
+        ("<table><tr hidden><td><table><tr><td>乙</td></tr></table></td></tr></table>", True),
+        ("<table><tr><td hidden><table><tr><td></td></tr></table>乙</table>", True),
+        ("<dl><dt hidden><dl><dd>乙</dl></dl>", True),
+        ("<p hidden><button>乙</button></p>", True),
+        ("<p hidden><select><option>乙</select></p>", True),
+        ("<p hidden><button><div></div></button>乙</p>", True),
+        ("<p hidden>一<br>乙</p>", True),
+        # An end tag that ends nothing, or not across a block or a cell.
+        ("<div hidden></b></p></section>乙</div>", True),
+        ("<b><div hidden></b>乙</div>", True),
+        ("<div><table><tr><td hidden></div>乙</table></div>", True),
+        ("<template><table><tr><td></template>乙", False),
     ],
 )
 def test_only_an_html_original_with_hidden_text_says_so(served, page: str, hidden: bool):
@@ -346,6 +389,14 @@ def test_text_after_a_self_closed_script_stays_out_as_in_a_browser(script: str):
             assert quote not in text or script == "<script/>", text
 
 
+def test_text_in_a_script_with_a_file_is_still_imported():
+    code = "const a = [{t: '這一句完整的話寫在程式裡。'}, {t: '這裡是另一句完整的話。'}];"
+    page = f"<p>前面的一段。</p><script src=x>{code}</script>"
+    with_code, without = (extract_page(p, document=True) for p in (page, page.replace("src=x", "src=x /")))
+    assert "這一句完整的話寫在程式裡。" in with_code.text and "這一句" not in without.text
+    assert "這一句完整的話寫在程式裡。" in whole_page(page)[1]
+
+
 def test_a_self_closed_script_in_a_drawing_ends_at_once():
     page = "<svg><script href=x /><text>圖說</text></svg><p>後面</p>"
     assert whole_page(page)[1] == "圖說\n\n後面"
@@ -364,6 +415,8 @@ DEEP = 20_000
         pytest.param("<a href=b.html>甲" * DEEP, id="links"),
         pytest.param("<ol reversed><li>甲" * DEEP + "</ol>" * DEEP, id="reversed-lists"),
         pytest.param("<div hidden>" * DEEP + "</div>" * DEEP, id="hidden"),
+        pytest.param("<li hidden><ul><li>甲" * DEEP + "</b></li>" * DEEP, id="hidden-items"),
+        pytest.param("<p hidden>甲" * DEEP + "<b hidden><td>" * DEEP + "</p>" * DEEP, id="hidden-paragraphs"),
         pytest.param("<img srcset='" + "," * DEEP + "'>" + "<picture><source srcset='a 1x'>" * DEEP, id="srcset"),
         pytest.param("<script src=x />" * DEEP, id="scripts"),
     ],

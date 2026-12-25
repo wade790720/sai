@@ -38,6 +38,11 @@ class CollectionBusy(CollectionError):
         return {**super().payload(), "file": self.files[0], "files": list(self.files)}
 
 
+def record_of(source_id: str) -> str:
+    """The name of the collection file that a stored source came with."""
+    return f"{source_id.removeprefix('source.ingest.').partition('-')[0]}.json"
+
+
 def _workspace_part(workspace_id: str) -> str:
     return "w" + hashlib.sha256(workspace_id.encode("utf-8")).hexdigest()[:7]
 

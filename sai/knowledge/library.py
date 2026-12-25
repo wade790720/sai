@@ -22,7 +22,7 @@ from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.ingestion.quality import text_quality
-from sai.knowledge.ingestion.stored import Choices, CollectionBusy, Unread
+from sai.knowledge.ingestion.stored import Choices, CollectionBusy, Unread, record_of
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source, SourceKind
@@ -268,7 +268,7 @@ class Library:
         """
         with self._lock:
             if source_id in self.hidden_rows():
-                raise CollectionBusy(f"{source_id.removeprefix('source.ingest.').partition('-')[0]}.json")
+                raise CollectionBusy(record_of(source_id))
             current = self._current(source_id)
             if current is not None and current.get("withdrawn"):
                 return {"source_id": source_id, "already_deleted": True}
