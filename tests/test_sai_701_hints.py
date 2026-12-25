@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
@@ -193,6 +194,10 @@ def _grant(world) -> dict[str, Any]:
     consent = {k: shown[k] for k in ("purpose", "provider", "models", "egress_host", "download") if shown.get(k)}
     status, out = _call(f"{world['base']}/v1/library/grants", {"consent": consent})
     assert status in (200, 201), out
+    # The consent starts a background index build, and its probe counts as use. It must land before a test reads the use.
+    for build in [t for t in threading.enumerate() if t.name == "retrieval-server"]:
+        build.join(60)
+        assert not build.is_alive(), "the background index build did not end"
     grant = retrieval_grant.current(jobs)
     assert grant is not None
     return grant

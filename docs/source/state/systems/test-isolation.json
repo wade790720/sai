@@ -69,5 +69,8 @@
   },
   "followups_2026_12_22": {
     "SAI-690": "Random reds removed. The essence revision test reads only the text fields of the prompt: main run 50537310522 failed because a random source id held 7300, not because the old version was read. The retrieval server's parent-exit test passes --parent-pid to the server's own main(), so it also holds under a Windows venv, whose launcher is the direct parent. parentChain.test.ts opens a concept page for the zoom check and walks the Tab order with replica.css and workspace.css loaded (happy-dom moves no focus, so the test moves it)."
+  },
+  "followups_2026_12_26": {
+    "SAI-749": "tests/test_sai_701_hints.py _grant joins the background retrieval-server thread that a consent starts, so the probe of the index build is counted before a test reads the use."
   }
 }
