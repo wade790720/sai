@@ -22,6 +22,7 @@ from sai.runtime import hints
 from sai.runtime.hybrid_retriever import HybridRetriever
 from sai.runtime.routes import gdrive
 from tests.knowledge.test_auto_growth import drain, turn_on
+from tests.knowledge.test_handbook import press
 from tests.knowledge.test_intake_collection import by_path, http, post, put
 from tests.knowledge.test_sai683_import_edges import _held_by_another_program
 from tests.knowledge.test_sai725_sai_uses_it import add, in_use, server, sid_of
@@ -268,8 +269,10 @@ def test_a_pressed_run_under_the_grant_does_not_send_a_source_taken_away_while_i
     sids = [sid_of(item) for item in items.values()]
     _choose_while_it_waits(core, monkeypatch, step, lambda: take(server, how, cid, sid_of(items[NAME])))
     route = "/v1/essence" if step == "essence" else "/v1/library/handbook"
-    body = post(base, route, {"source_ids": sids, "standing": True})[1]
-    if step == "handbook":
+    if step == "essence":
+        post(base, route, {"source_ids": sids, "standing": True})
+    else:
+        body = press(base, sids, standing=True)[1]
         end = time.time() + 20
         while (job := http("GET", f"{base}{route}/jobs/{body['job']['id']}")[1]["job"])["state"] == "RUNNING":
             assert time.time() < end
