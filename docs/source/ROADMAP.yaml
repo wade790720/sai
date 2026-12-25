@@ -1372,7 +1372,7 @@ nodes:
       - {text: "筆記（refined_drafts）：建立這張表", state: done}
       - {text: "把同一主題的 2 到 10 份來源整理成一份好讀的跨書整理長版，點開看得到程式核對過的出處；通過 Owner 的遮名比較後取代區域頁的短版", state: half, ticket: SAI-700, version: "v2.5"}
       - {text: "跨書整理長版的說明就是按下去會做的那一次，內容變了就不送出；模型是否在本機依主機判斷", state: done, ticket: SAI-720, version: "v2.5"}
-      - {text: "來源超過 10 份時，Sai 自己挑最相關的 10 份，寫出用了和沒用哪些，你可以換（另開單）", state: todo, version: "v2.5"}
+      - {text: "來源超過 10 份時，Sai 自己挑最相關的 10 份，寫出用了和沒用哪些，你可以換", state: todo, ticket: SAI-753, version: "v2.5"}
       - {text: "區域的跨書整理寫明由哪個模型回答、為什麼換模型、為什麼來源變少", state: done, ticket: SAI-616, version: "v2.5"}
       - {text: "試做跨書共通的道理：36 本書得到 25 條，每條出自兩本書，引文準確但內容偏薄；要不要做成產品，等 Owner 標記後決定", state: done, ticket: SAI-730, version: "v2.5"}
       - {text: "整理後的內容只剩兩個名字：一份來源的叫「筆記」，幾份來源的叫「跨書整理」；結構清楚的來源只留原文；整理方式和存檔格式不變", state: done, ticket: SAI-728, version: "v2.5"}
