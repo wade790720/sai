@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import random
-import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -227,13 +226,12 @@ def _aged(*rows: tuple[str, str]) -> PersonalContextStore:
     return store
 
 
-@pytest.mark.parametrize("length", [0, 400])
-def test_by_words_many_limits_leave_the_item_that_fits_the_question_whole(length) -> None:
+@pytest.mark.parametrize(("length", "beside"), [(0, 7), (400, 1)])
+def test_by_words_many_limits_leave_the_item_that_fits_the_question_whole(length, beside) -> None:
     project = "母親節花束的預購頁面，月底上線。" * 30
     limits = [("CONSTRAINT", f"第{n}節骨折" + "，" * length) for n in range(10)]
     chosen = _texts(_chosen(_aged(("PROJECT", project), *limits), "母親節花束的預購頁面要寫什麼？"))
-    assert chosen[0] == project
-    assert len(chosen) == DEFAULT_SELECTION_LIMIT
+    assert chosen == [project, *(text for _, text in limits[::-1][:beside])]
 
 
 def test_by_words_the_oldest_allergy_outlives_newer_injuries_and_long_items() -> None:
@@ -253,75 +251,59 @@ def test_by_words_the_oldest_allergy_outlives_newer_injuries_and_long_items() ->
 
 
 KNEE_AND_MARATHON = "膝蓋會痛，這週半馬的練習要怎麼排？"
-#: Clauses that a cut limit must still hold, and clauses that say nothing about one.
-NAMING = (
-    "對蝦子過敏",
-    "I can't eat peanuts",
-    "去年骨折",
-    "對 penicillin過敏",
-    "Allergic to eggs, milk, wheat, soy and kiwi",
-)
-TURNS = (
-    "但是現在已經好了",
-    "but I must never kneel or lift more than 10 kg",
-    "醫生說不能再做劇烈的動作",
-    "尤其是花生跟腰果",
-)
-FILLERS = (
-    "那段時間家裡的人輪流陪著去了好幾趟醫院",
-    "the clinic near the old station kept all of the papers from that year",
-    "每次回診都要先在櫃台等上大約半個小時",
-    "the whole visit took about 2.5 hours on a rainy day in the spring",
-)
-
-
-def _random_limit(pick: random.Random, named: bool) -> tuple[str, list[str]]:
-    needed = pick.sample(NAMING, pick.randint(1, 2)) + pick.sample(TURNS, pick.randint(0, 1))
-    clauses = pick.choices(FILLERS, k=pick.randint(0, 12))
-    for clause in needed:
-        clauses.insert(pick.randint(0, len(clauses)), clause)
-    text = "".join(clause + pick.choice(["，", "。", "；", ", ", ". ", "; ", "\n"]) for clause in clauses)
-    return ("膝蓋受過傷，" if named else "") + text, needed + (["膝蓋受過傷"] if named else [])
+FILLER = "那段時間家裡的人輪流陪著去了好幾趟醫院，"
 
 
 @pytest.mark.parametrize("seed", range(150))
-def test_any_limit_that_is_sent_keeps_its_meaning_whatever_the_budget(seed) -> None:
+def test_a_limit_is_whole_or_out_and_one_the_question_names_goes_first(seed) -> None:
     pick = random.Random(seed)
-    store, needed, named = PersonalContextStore(persist=False), {}, set()
+    opening = {"named": "膝蓋受過傷，", "unnamed": "對蝦子過敏，", "other": "半馬，"}
+    items, kinds = [], {}
+    store = PersonalContextStore(persist=False)
     for n in range(pick.randint(1, 12)):
         kind = pick.choice(["named", "unnamed", "unnamed", "other"])
-        text, must = _random_limit(pick, kind == "named")
-        if kind == "other":
-            text, must = (
-                pick.choice(["半馬，", "今年的計畫，"]) + "，".join(pick.choices(FILLERS, k=pick.randint(1, 30))),
-                [],
-            )
-        item = store.create(category="GOAL" if kind == "other" else "CONSTRAINT", title=f"T{n}", content=text)
-        needed[item.id] = must
-        named |= {item.id} if kind == "named" else set()
-    items = store.list_active(workspace_id=WORKSPACE)
+        text = opening[kind] + (FILLER * 80)[: pick.choice([0, 5, 60, 300, 700, 1500])]
+        items.append(store.create(category="GOAL" if kind == "other" else "CONSTRAINT", title=f"T{n}", content=text))
+        kinds[items[-1].id] = kind
+    size = {i.id: len(i.title) + len(i.content) for i in items}
     whole = {i.id: i.content for i in items}
-    budget = pick.choice([0, 5, 40, 150, 400, 800, DEFAULT_CHAR_BUDGET, pick.randint(0, 3000)])
+    budget = pick.choice([0, 5, 40, 400, DEFAULT_CHAR_BUDGET, DEFAULT_CHAR_BUDGET, pick.randint(0, 5000)])
 
-    def choose(among: list[PersonalContextItem]) -> list[PersonalContextItem]:
-        return select_relevant_context(among, request_text=KNEE_AND_MARATHON, char_budget=budget)
+    def choose(among: list[PersonalContextItem]) -> dict[str, str]:
+        chosen = select_relevant_context(among, request_text=KNEE_AND_MARATHON, char_budget=budget)
+        assert len(chosen) <= DEFAULT_SELECTION_LIMIT
+        assert sum(len(i.title) + len(i.content) for i in chosen) <= budget
+        return {i.id: i.content for i in chosen}
 
-    chosen = choose(items)
-    assert len(chosen) <= DEFAULT_SELECTION_LIMIT
-    assert sum(len(i.title) + len(i.content) for i in chosen) <= budget
-    for item in chosen:
-        assert all(clause in item.content for clause in needed[item.id])
-        if item.content != whole[item.id]:
-            kept = item.content.removesuffix("[truncated]")
-            assert kept != item.content and whole[item.id].startswith(kept)
-            assert kept == "" or re.search(r"[。；，,.;\n]$", kept)
-    got = {i.id for i in chosen}
-    unnamed = {i for i, must in needed.items() if must} - named
-    if got & unnamed and named - got:
-        alone = {i.id for i in choose([i for i in items if i.id not in unnamed])}
-        assert not (named - got) & alone, (
-            "a limit that the question names was out to make room for one it does not name"
-        )
+    got = choose(items)
+    limits = {i for i, kind in kinds.items() if kind != "other" and size[i] <= budget}
+    assert all(got[i] == whole[i] for i in limits & got.keys())
+    if len(items) <= DEFAULT_SELECTION_LIMIT and sum(size.values()) <= budget:
+        assert got == whole
+    unnamed = {i for i in limits if kinds[i] == "unnamed"}
+    without_unnamed = choose([i for i in items if i.id not in unnamed])
+    named = {i for i in limits if kinds[i] == "named"}
+    assert named & got.keys() == named & without_unnamed.keys(), "an unnamed limit took the room of a named one"
+
+
+def test_a_limit_that_does_not_fit_leaves_its_room_to_a_shorter_one() -> None:
+    rows = [("CONSTRAINT", f"對第{n}種花生過敏" + "，" * length) for n, length in enumerate((20, 700, 700))]
+    assert _texts(_chosen(_aged(*rows), DINNER)) == [rows[2][1], rows[0][1]]
+
+
+def test_a_long_item_ahead_gives_way_down_to_half_so_that_the_limit_is_whole() -> None:
+    goal, limit = "半馬練習。" * 300, "膝蓋開過刀，" + FILLER * 10 + "醫生說這輩子都不能再跑步"
+    first, second = _chosen(_aged(("CONSTRAINT", limit), ("GOAL", goal)), "這週半馬的練習要怎麼排？")
+    assert second.content == limit
+    assert first.content.endswith("[truncated]")
+    assert sum(len(i.title) + len(i.content) for i in (first, second)) == DEFAULT_CHAR_BUDGET
+
+
+def test_a_limit_longer_than_the_budget_is_cut_and_takes_only_the_room_the_others_leave() -> None:
+    file = "過敏原檢測報告，" + FILLER * 100
+    chosen = _texts(_chosen(_aged(("CONSTRAINT", "對蝦子過敏"), ("CONSTRAINT", file)), "鐵達尼號哪一年沉沒"))
+    assert chosen[0] == "對蝦子過敏"
+    assert chosen[1].startswith("過敏原檢測報告") and chosen[1].endswith("[truncated]")
 
 
 @pytest.mark.parametrize(
@@ -365,13 +347,13 @@ def test_any_limit_that_is_sent_keeps_its_meaning_whatever_the_budget(seed) -> N
         ),
     ],
 )
-def test_a_limit_is_whole_while_there_is_room_and_whole_or_out_when_its_end_matters(question, text) -> None:
-    shelf = [("CONSTRAINT", text), ("PROJECT", "網站改版"), ("CONSTRAINT", "膝蓋受過傷")]
-    assert text in _texts(_chosen(_aged(*shelf), question))
-    newer = [("CONSTRAINT", f"對第{n}種海鮮過敏。" + FILLERS[0] * 6) for n in range(11)]
-    crowded = _texts(_chosen(_aged(shelf[0], *newer[:7]), question))
-    assert len(crowded) >= 7
-    assert all(t == text or t.startswith("對第") for t in crowded)
+def test_a_long_limit_is_whole_alone_and_among_others(question, text) -> None:
+    assert _texts(_chosen(_aged(("CONSTRAINT", text)), question)) == [text]
+    others = [("CONSTRAINT", f"對第{n}種海鮮過敏。" + FILLER * 5) for n in range(7)]
+    rows = [("CONSTRAINT", text), ("PROJECT", "網站改版"), *others]
+    chosen = _texts(_chosen(_aged(*rows), question))
+    assert len(chosen) >= 7
+    assert set(chosen) <= {content for _, content in rows}
 
 
 @pytest.mark.parametrize("allergies", [6, 7, 8, 10])
@@ -390,46 +372,13 @@ def test_the_injury_that_the_question_names_comes_before_allergies_it_does_not_n
     assert len(chosen) == min(DEFAULT_SELECTION_LIMIT, 2 + allergies)
 
 
-def test_with_the_service_long_limits_give_way_from_the_least_important_one() -> None:
+def test_with_the_service_the_limits_nearest_to_the_question_are_whole_and_the_last_ones_are_out() -> None:
     end = "，平常外食都會先跟店家問清楚用的是哪一種油和醬料" * 7 + "，吃到花生會休克"
-    store = _store(*(("CONSTRAINT", f"對第{n}種堅果過敏{end}") for n in range(8)))
-    items = store.list_active(workspace_id=WORKSPACE)
+    items = _store(*(("CONSTRAINT", f"對第{n}種堅果過敏{end}") for n in range(8))).list_active(workspace_id=WORKSPACE)
     bearing = {item.id: BODY_LIMIT_SCORE + 0.9 - n / 100 for n, item in enumerate(items)}
     chosen = select_relevant_context(items, request_text=DINNER, bearing=bearing)
-    assert _texts(chosen) == _texts(items)[: len(chosen)]
-    assert len(chosen) == DEFAULT_CHAR_BUDGET // (len(items[0].title) + len(items[0].content))
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "過敏：\n- 在便利商店常常買得到的那種花生麵包\n- 帶殼的海鮮跟用它們熬煮出來的湯頭",
-        "Allergic to St. John's wort in every form that the shop sells",
-        "Allergic to nuts, e.g. the roasted peanuts that they serve on planes",
-        "Allergic to eggs. Peanuts.",
-    ],
-)
-def test_a_cut_never_falls_before_what_the_person_is_allergic_to(text) -> None:
-    filler = "。那段時間家裡的人輪流陪著去了好幾趟醫院" * 100
-    item = _store(("CONSTRAINT", text + filler)).list_active(workspace_id=WORKSPACE)
-    (chosen,) = select_relevant_context(item, request_text=DINNER)
-    assert chosen.content.startswith(text)
-    assert chosen.content.endswith("。[truncated]")
-    for budget in range(len(text) + 20):
-        got = select_relevant_context(item, request_text=DINNER, char_budget=budget)
-        assert all(text in i.content for i in got)
-
-
-def test_a_limit_known_by_its_title_or_its_meaning_only_is_whole_or_out() -> None:
-    store = PersonalContextStore(persist=False)
-    store.create(category="CONSTRAINT", title="過敏", content="花生。" + FILLERS[0] + "。蝦子")
-    store.create(category="CONSTRAINT", title="身體", content="手腕一轉就痛。" + FILLERS[0] + "。左手比較嚴重")
-    items = store.list_active(workspace_id=WORKSPACE)
-    bearing = {i.id: BODY_LIMIT_SCORE + 0.5 for i in items}
-    whole = set(_texts(items))
-    for budget in range(80):
-        chosen = select_relevant_context(items, request_text=DINNER, bearing=bearing, char_budget=budget)
-        assert set(_texts(chosen)) <= whole
+    fitting = DEFAULT_CHAR_BUDGET // (len(items[0].title) + len(items[0].content))
+    assert _texts(chosen) == _texts(items)[:fitting]
 
 
 def test_a_long_question_is_sent_short_with_both_ends() -> None:

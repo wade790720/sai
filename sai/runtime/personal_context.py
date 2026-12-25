@@ -671,45 +671,24 @@ _TRUNCATION_MARKER = "[truncated]"
 
 
 
-#: A comma or a period before a digit or a letter ("2.5 kg", "e.g."), or a period after a short word ("St."), ends no
-#: clause, and neither does a line that ends in a colon.
-_CLAUSE_END = re.compile(r"[。；，！？;!?]|(?<![:：\r])\r?\n|(?:,|(?<=\w{3})\.)(?![0-9A-Za-z])")
+def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tuple[str, bool]:
+    """Fit title and content into remaining_budget characters.
+    FOUNDATION-CORR-001 §3: the `[CATEGORY] ` prefix and separators that
+    _format_personal_context() adds are not counted.
 
-#: What can change the meaning of a limit named earlier, or add to it: a negation, a turn, an addition, eating.
-_CHANGES_A_LIMIT = re.compile(
-    fold_script("[不沒無未別勿禁但卻除只僅也還另吃喝]|可是|然而|其實|現在|以前|已經|好了|痊癒|最|尤其|特別|包括|例如")
-    + r"|n[’']t\b|\b(?:no|not|never|nor|none|but|yet|though|although|however|except|unless|only|also|too|and|or|plus"
-    r"|as well|especially|worst|including|now|gone|used to|outgr\w+|avoid|stop\w*|eat\w*|drink\w*)\b"
-    r"|^[-*•·]|^\d+[.)、]",
-    re.IGNORECASE,
-)
-_CHINESE = re.compile(r"[\u3400-\u9fff]")
-
-
-def _meaning_ends(content: str) -> int:
-    """How much of a limit on the body, from its start, must stay for the rest to be true: up to the last clause that
-    names it, can change it, or can be a member of a list. All of it when no clause names it, only the title or its meaning.
-    shortcut: a later clause that changes it in words not listed here can be cut off, behind the marker."""
-    if not _BODY_LIMIT.search(fold_script(content)):
-        return len(content)
-    kept = start = 0
-    for end in [*(m.end() for m in _CLAUSE_END.finditer(content)), len(content)]:
-        clause = fold_script(content[start:end]).strip()
-        chinese = _CHINESE.search(clause)
-        if content[start - 1 : start] in {"，", ",", "；", ";"}:  # "eggs, milk, peanuts" goes on after each comma
-            listed = len(clause) <= 9 if chinese else True
-        else:
-            listed = len(clause) <= (4 if chinese else 16)
-        if re.search(r"\w", clause) and (listed or _BODY_LIMIT.search(clause) or _CHANGES_A_LIMIT.search(clause)):
-            kept = end
-        start = end
-    return kept
-
-
-def _cuts(content: str, least: int = 0) -> dict[int, int]:
-    """Where content may end, from the shortest to all of it, with the characters that each one takes."""
-    marked = {m.end(): m.end() + len(_TRUNCATION_MARKER) for m in _CLAUSE_END.finditer(content) if m.end() >= least}
-    return {end: size for end, size in marked.items() if size < len(content)} | {len(content): len(content)}
+    len(title) + len(result) <= remaining_budget always holds, also when
+    remaining_budget is shorter than the marker.
+    """
+    available = max(0, remaining_budget - len(title))
+    if available <= 0:
+        return "", True
+    if len(content) <= available:
+        return content, False
+    if available <= len(_TRUNCATION_MARKER):
+        return _TRUNCATION_MARKER[:available], True
+    cut = available - len(_TRUNCATION_MARKER)
+    head = content[:cut].rsplit(" ", 1)[0] if cut > 0 else ""
+    return head + _TRUNCATION_MARKER, True
 
 
 def overlap_scorer(request_text: str) -> Callable[[str], int]:
@@ -770,11 +749,14 @@ def select_relevant_context(
         sai.runtime.lexical_bridge), items of that category get a bonus even
         with no token overlap.
       - hard budget: the selected title and content characters never exceed
-        char_budget, and nothing is cut while the chosen items fit. A cut is at
-        the end of a clause, with a "[truncated]" marker, on the returned copy
-        only. Items before the limits on the body give way down to half of the
-        budget. A limit keeps the part that gives its meaning, or is left out;
-        what room is left goes to the first ones.
+        char_budget, and nothing is cut or left out for room while the chosen
+        items fit. A limit on the body is whole or left out, and then a later,
+        shorter one can still go in. Items ahead of the limits give way down to
+        half of the budget. Other items are cut to the room that is left, with
+        a "[truncated]" marker, on the returned copy only.
+        shortcut: a limit longer than char_budget (an imported file) is an
+        ordinary item and can be cut before what it warns of; store such a
+        limit as a short item of its own when that happens.
     """
     # DECLARED CANDIDATE stays out until confirm() or ADMITTED. INFERRED counts
     # only after confirm(). ADMITTED shapes answers and is never CONFIRMED.
@@ -790,7 +772,9 @@ def select_relevant_context(
         return s + overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
 
     fit = {item.id: _fit(item) for item in eligible}
-    limits = {i.id for i in eligible if limits_the_body(i) or (bearing or {}).get(i.id, 0.0) >= BODY_LIMIT_SCORE}
+    size = {i.id: len(i.title) + len(i.content) for i in eligible}
+    on_body = {i.id for i in eligible if limits_the_body(i) or (bearing or {}).get(i.id, 0.0) >= BODY_LIMIT_SCORE}
+    limits = {item_id for item_id in on_body if size[item_id] <= char_budget}
     best = None
     if bearing is None:
         best = max(
@@ -807,7 +791,7 @@ def select_relevant_context(
         allergy = bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
         return (_always_included(item), item is best, item.id in limits, fit[item.id], allergy, item.updated_at)
 
-    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or (bearing is None and i.id in limits)]
+    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or (bearing is None and i.id in on_body)]
     scored.sort(key=_rank, reverse=True)
 
     fits = overlap_scorer(_without_language_names(request_text))
@@ -820,34 +804,25 @@ def select_relevant_context(
         item for item in scored if item is not language_reserved
     ]
 
-    chosen = ordered[:limit]
-    last_limit = max((n for n, i in enumerate(chosen) if i.id in limits), default=0)
-    ahead = sum(len(i.title) + len(i.content) for i in chosen[:last_limit] if i.id not in limits)
-    room = char_budget - min(ahead, char_budget // 2)
-    cuts = {i.id: _cuts(i.content, _meaning_ends(i.content)) for i in chosen if i.id in limits}
-    ends: dict[str, int] = {}
-    for item in (i for i in chosen if i.id in limits):
-        end, size = next(iter(cuts[item.id].items()))
-        if len(item.title) + size <= room:
-            ends[item.id] = end
-            room -= len(item.title) + size
-    for item_id, end in ends.items():
-        room += cuts[item_id][end]
-        ends[item_id] = max(e for e, size in cuts[item_id].items() if size <= room)
-        room -= cuts[item_id][ends[item_id]]
+    whole: set[str] = set()
+    left, ahead, others = char_budget, 0, 0
+    for item in ordered:
+        if item.id not in limits:
+            ahead += size[item.id]
+            others += 1
+        elif len(whole) + others < limit and size[item.id] <= left - min(ahead, char_budget // 2):
+            whole.add(item.id)
+            left -= size[item.id]
 
     selected: list[PersonalContextItem] = []
-    left = char_budget - sum(len(i.title) + cuts[i.id][ends[i.id]] for i in chosen if i.id in ends)
-    for item in chosen:
-        if item.id not in limits:
-            sizes = {0: len(_TRUNCATION_MARKER)} | _cuts(item.content)
-            fitting = [end for end, size in sizes.items() if len(item.title) + size <= left]
-            if not fitting:
-                continue
-            ends[item.id] = max(fitting)
-            left -= len(item.title) + sizes[ends[item.id]]
-        if item.id in ends:
-            cut = ends[item.id] < len(item.content)
-            content = item.content[: ends[item.id]] + _TRUNCATION_MARKER if cut else item.content
-            selected.append(replace(item, content=content))
+    places = limit - len(whole)
+    for item in ordered:
+        if item.id in whole:
+            selected.append(replace(item))
+        elif item.id not in limits and places > 0 and left > 0:
+            title = item.title[:left]
+            content, _truncated = _truncate_to_budget(title, item.content, left)
+            selected.append(replace(item, title=title, content=content))
+            left -= len(title) + len(content)
+            places -= 1
     return selected
