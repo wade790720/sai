@@ -137,6 +137,7 @@ nodes:
       - {text: "回答的引用從 [1] 起，照第一次出現的順序編號；研究卡與相關列用回答的同一組號碼", state: done, ticket: SAI-670, version: "v2.5"}
       - {text: "本機連線不再被隨機重設；停止鈕會直接通知 Sai 停下", state: done, ticket: SAI-703, version: "v2.5"}
       - {text: "回答底下只留一份來源、複製、有用／沒用、詳細和接著問；引用寫出章節或頁碼，等待時看得到進度", state: done, ticket: SAI-733, version: "v2.5"}
+      - {text: "「詳細」、引用卡和來源清單只寫人讀得懂的名稱、章節和頁碼；來源改名後，新回答和清單都用新名稱", state: done, ticket: SAI-745, version: "v2.5"}
   - id: attachments
     title: 附件與圖片讀取
     layer: intake
@@ -421,6 +422,7 @@ nodes:
       - {text: "一般對話也能上網", state: done, ticket: SAI-374}
       - {text: "領域報告後端刪除，舊資料檔留在原處", state: done, ticket: SAI-513, version: "v2"}
       - {text: "私人詞彙讀不到時，研究不送出網路搜尋，研究面板顯示原因", state: done, ticket: SAI-549, version: "v2"}
+      - {text: "網路搜尋避開每一筆研究要求和「關於你」條目裡的私人用詞，不再只看最近幾百筆", state: done, ticket: SAI-748, version: "v2.5"}
       - {text: "Owner 真實驗收", state: todo}
   - id: triggered-discovery
     title: 觸發式發現
@@ -451,7 +453,7 @@ nodes:
     scenarios:
       - S05
     why: 所有匯入先進暫存區再啟用，Kernel 永遠不擁有你的知識內容。
-    problem: 放進來就啟用（SAI-678、SAI-725）：檔案庫「匯入檔案」、拖進檔案庫首頁的檔案或資料夾、Drive 匯入與 Sai 判斷是個人資料的檔案都直接啟用，文字有亂碼也一樣。以前還在等的來源，下次開啟 Sai 時啟用。你停用、刪除或改判個人的來源，不再用於回答和整理。已知缺口有三個：建立向量索引途中才拿走的內容，仍會送去轉成向量；從拿走的來源長出的概念，名稱仍會出現在之後的成長提示；較早匯入的 Drive 檔案沒有原檔雜湊，可能對不到從電腦匯入的同一份。等 Owner 試一次。
+    problem: 放進來就啟用（SAI-678、SAI-725）：檔案庫「匯入檔案」、拖進檔案庫首頁的檔案或資料夾、Drive 匯入與 Sai 判斷是個人資料的檔案都直接啟用，文字有亂碼也一樣。以前還在等的來源，下次開啟 Sai 時啟用。你停用、刪除或改判個人的來源，不再用於回答和整理，建索引、重新排序或等待送出的途中才拿走的也一樣（SAI-737）。已知限制有三個：直接選較早匯入的 Drive 掃描檔時，電腦裡文字相同的檔案會一起離開；這種 Drive 檔案停用之後，才加入的檔案若文字相同，一加入就是停用，要按「重新啟用」；較早匯入的 Drive 檔案若是 Google 文件，或匯入後 PDF 的讀取方式改過，可能對不到從電腦匯入的同一份。等 Owner 試一次。
     acceptance_note: Owner 把一個資料夾拖進檔案庫首頁，知識類與個人資料都直接啟用，說可以。
     tickets:
       - INTAKE-ONEFLOW-001
@@ -465,6 +467,7 @@ nodes:
       - {text: "選「個人」的結果每個檔案都存下來，而且一定做完；正在離開的檔案不會被任何讀取用到", state: done, ticket: SAI-712, version: "v2.5"}
       - {text: "匯入紀錄檔讀不到時，檔案庫寫出檔名；文件的副本和等待中的筆記都保留，檔案可以讀取後自己繼續", state: done, ticket: SAI-718, version: "v2.5"}
       - {text: "加進檔案庫的檔案立刻可用，文字有亂碼也一樣；來源頁寫出整理的狀態，不要的可以停用，停用後只有你能重新啟用", state: done, ticket: SAI-725, version: "v2.5"}
+      - {text: "拿走的來源，在建索引、重新排序或等待送出的途中也不再送出；只由它長出的概念名稱和建議區域名稱，也不進入之後的請求", state: done, ticket: SAI-737, version: "v2.5"}
   - id: semantic-extraction
     title: 語意抽取（K-003B）
     layer: knowledge
@@ -686,7 +689,7 @@ nodes:
     horizon: v1
     items:
       - {text: "量過個人脈絡挑選條目的準度：全部標註漏抓 16.7%，不含每題必帶的條目漏抓 34.4%，換一種說法或換語言時幾乎都漏", state: done, ticket: SAI-254, version: "v2.5"}
-      - {text: "換一種說法或換語言也挑得到個人脈絡，過敏和受傷這類限制優先", state: todo, ticket: SAI-735, version: "v2.5"}
+      - {text: "個人脈絡改用意思挑選，過敏和受傷這類限制優先；只送到這台電腦上的檢索服務，沒有服務時比對字詞。限制仍可能漏掉：有服務時 20 題漏抓 6.2%，38 種寫法漏 4 種（都是英文，有些會致命）；只比對字詞時漏抓 28.1%，38 種漏 24 種", state: done, ticket: SAI-735, version: "v2.5"}
   - id: memory
     title: 記憶紀錄
     layer: self
@@ -1001,6 +1004,8 @@ nodes:
       - {text: "七張小修單合併處理：重試可能再計費時先提醒、被拒絕的連結只擋被拒的方向、按量計費的同意要有上限", state: done, ticket: SAI-683, version: "v2.5"}
       - {text: "星圖在 768 與 1024 寬都能看清區域名稱，也能直接打字；矮視窗不比原本差", state: done, ticket: SAI-716, version: "v2.5"}
       - {text: "小修單合併處理：每個被占用的匯入紀錄檔都列出、用量上限空白時說明原因、引用次數只算回答真的引用的來源、啟動器被強制結束時 vite 跟著結束", state: done, ticket: SAI-722, version: "v2.5"}
+      - {text: "提示用量的測試等背景建索引結束才讀數字，不再偶發失敗", state: done, ticket: SAI-749, version: "v2.5"}
+      - {text: "「關於你」截圖等寫作結束才拍，寫作快慢不影響結果", state: done, ticket: SAI-752, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1193,6 +1198,7 @@ nodes:
       - {text: "區域畫面點中央的區域名稱會留在區域，不打開名稱底下的文件或概念", state: done, ticket: SAI-668, version: "v2.5"}
       - {text: "檔案庫、來源與筆記頁不顯示星圖的 + / − 縮放鈕，Tab 也走不到", state: done, ticket: SAI-669, version: "v2.5"}
       - {text: "星圖和地形連續拖曳，每一次都移動完整距離", state: done, ticket: SAI-719, version: "v2.5"}
+      - {text: "快速搜尋的概念不再被來源擠掉；打開過區域後，地形圖仍列出每個區域名稱；輸入不存在的網址會回到剛打開的頁面", state: done, ticket: SAI-746, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
@@ -1324,8 +1330,12 @@ nodes:
       - {text: "檔案庫首頁與區域頁先列來源，空的區塊收起", state: done, ticket: SAI-655, version: "v2.5"}
       - {text: "筆記、整理與區域的跨書整理在常設同意下直接開始，不再逐次同意；暫停時只顯示一行「自動整理已暫停」", state: done, ticket: SAI-679, version: "v2.5"}
       - {text: "未歸屬的來源由 Sai 放進已有區域，排在你放的之後，可以移出；新區域的建議在週回顧依區域分組，一次接受", state: done, ticket: SAI-681, version: "v2.5"}
-      - {text: "加資料從檔案庫開始：匯入檔案，或從 Google Drive 挑選；對話附件寫明只用在這段對話", state: done, ticket: SAI-726, version: "v2.5"}
+      - {text: "加資料從檔案庫開始：匯入檔案，或從 Google Drive 挑選；對話附件寫明檔案本身不會存進檔案庫", state: done, ticket: SAI-726, version: "v2.5"}
       - {text: "來源清單只留標題，來源頁直接讀原文，下載和系統資訊收起來", state: done, ticket: SAI-727, version: "v2.5"}
+      - {text: "很長的原文分段畫，畫到一半就能捲動或離開；排版做不出來時改顯示純文字並說明。代價是最大的檔案全部畫完要更久", state: done, ticket: SAI-742, version: "v2.5"}
+      - {text: "網頁檔的原文列出連結網址，並照檔案的編號顯示清單；掃描 PDF 先寫哪幾頁沒有文字；匯入紀錄檔被占用時說讀不到，不說找不到", state: done, ticket: SAI-743, version: "v2.5"}
+      - {text: "回答已送達的整理批次，Sai 不會自己再送一次；按下「整理」前寫出有幾批可能已付費", state: done, ticket: SAI-736, version: "v2.5"}
+      - {text: "自動整理依存下來的狀態決定要不要再整理：重新啟用、工作停下或檔案恢復可讀之後，不用再加新檔案；Sai 重開後，中斷的整理會接著跑，沒有模型可用時先等", state: done, ticket: SAI-738, version: "v2.5"}
       - {text: "透過執行中的 Sai 移除 21 份 Sai 專案文件，重做商業策略的跨書整理；備份放在 repo 之外，沒有改程式", state: done, ticket: SAI-724, version: "v2.5"}
   - id: essence-synthesis
     title: 跨書整理
@@ -1361,6 +1371,8 @@ nodes:
       - {text: "刪一次筆記，不露出更舊的過時筆記", state: done, ticket: SAI-437}
       - {text: "筆記（refined_drafts）：建立這張表", state: done}
       - {text: "把同一主題的 2 到 10 份來源整理成一份好讀的跨書整理長版，點開看得到程式核對過的出處；通過 Owner 的遮名比較後取代區域頁的短版", state: half, ticket: SAI-700, version: "v2.5"}
+      - {text: "跨書整理長版的說明就是按下去會做的那一次，內容變了就不送出；模型是否在本機依主機判斷", state: done, ticket: SAI-720, version: "v2.5"}
+      - {text: "來源超過 10 份時，Sai 自己挑最相關的 10 份，寫出用了和沒用哪些，你可以換（另開單）", state: todo, version: "v2.5"}
       - {text: "區域的跨書整理寫明由哪個模型回答、為什麼換模型、為什麼來源變少", state: done, ticket: SAI-616, version: "v2.5"}
       - {text: "試做跨書共通的道理：36 本書得到 25 條，每條出自兩本書，引文準確但內容偏薄；要不要做成產品，等 Owner 標記後決定", state: done, ticket: SAI-730, version: "v2.5"}
       - {text: "整理後的內容只剩兩個名字：一份來源的叫「筆記」，幾份來源的叫「跨書整理」；結構清楚的來源只留原文；整理方式和存檔格式不變", state: done, ticket: SAI-728, version: "v2.5"}
@@ -1585,6 +1597,7 @@ nodes:
       - {text: "四套導覽（#86）", state: done}
       - {text: "第一次使用走真的流程", state: done, ticket: SAI-312}
       - {text: "可以返回、個人脈絡選項題", state: done, ticket: SAI-323}
+      - {text: "用量上限留空時，原因固定在視窗底部，不用捲動就看得到；匯入被占用的紀錄檔擋住時，每一份都列出", state: done, ticket: SAI-747, version: "v2.5"}
       - {text: "試用沙盒刪掉", state: done, ticket: SAI-449}
   - id: social-archive
     title: 社群封存檔匯入
