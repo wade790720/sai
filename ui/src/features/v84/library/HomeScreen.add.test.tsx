@@ -17,7 +17,7 @@ const NOTE = { id: 'a', title: '筆記', source_kind: 'FILE', imported_at: '2026
 it.each([['with a source', [NOTE]], ['with no source', []]])('offers 匯入檔案 as the filled button and Google Drive beside it, %s', async (_name, sources) => {
   await setAppLocale('zh-TW')
   vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ claims: [], configured: true, picker_configured: true, connected: true }) }))
-  const lib = { tree: { regions: [], unplaced: { count: sources.length, sourceIds: [], refined: { done: 0, total: 0 } } }, sources, essences: new Map(), source: () => null, imports: { phase: 'idle', failedUploads: [], driveRows: [], busyFile: null } }
+  const lib = { tree: { regions: [], unplaced: { count: sources.length, sourceIds: [], refined: { done: 0, total: 0 } } }, sources, essences: new Map(), source: () => null, imports: { phase: 'idle', failedUploads: [], driveRows: [], busyFiles: null } }
   const el = document.createElement('div')
   const root = createRoot(el)
   await act(async () => { root.render(<HomeScreen ctx={{ lib, atlas: new Set() } as unknown as LibraryContext} domain={null} />) })

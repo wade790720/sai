@@ -78,6 +78,33 @@ const typeCap = async (value: string) => {
   })
 }
 
+const reason = () => document.querySelector('[data-testid="first-run-auto-cap-missing"]')
+const saysWhy = (text: string) => document.getElementById(button(text)?.getAttribute('aria-describedby') ?? '')?.textContent
+
+describe('first run: a pay-per-use service without a limit', () => {
+  it('says why on the button that is disabled, in a line that stays in view, and only while the limit is empty', async () => {
+    stub((url) => url.endsWith('/v1/library/auto-growth') ? paidPreview() : undefined)
+    await draw()
+    await settle()
+    expect(reason()).toBeNull()
+    expect(button('全部略過')?.hasAttribute('aria-describedby')).toBe(false)
+    await typeCap('')
+    expect(reason()?.textContent).toBe(missing)
+    expect(reason()?.closest('.sn-set-row'), 'outside the switch row, which scrolls').toBeNull()
+    expect(document.querySelectorAll('[data-testid="first-run-auto-cap-missing"]')).toHaveLength(1)
+    expect(button('全部略過')?.disabled).toBe(true)
+    expect(saysWhy('全部略過')).toBe(missing)
+    await click('下一步')
+    await click('略過')
+    await click('略過')
+    expect(button('略過')?.disabled).toBe(true)
+    expect(saysWhy('略過')).toBe(missing)
+    await typeCap('1000')
+    expect(reason()).toBeNull()
+    expect(button('略過')?.hasAttribute('aria-describedby')).toBe(false)
+  })
+})
+
 describe('first run: the route line is the consent (ADR-134)', () => {
   it('with the switch on, nothing finishes until the route line is on screen, then it sends that route', async () => {
     let release!: () => void
@@ -135,19 +162,19 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     await draw(done)
     await settle()
     const row = document.querySelector('[data-testid="first-run-auto"]')!
-    expect(row.textContent).not.toContain(missing)
+    expect(reason()).toBeNull()
     await typeCap('')
     await act(async () => { document.querySelector('.sn-set-modal')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-    expect(row.querySelector('[role="status"]')?.textContent).toBe(missing)
+    expect(reason()?.textContent).toBe(missing)
     expect(row.textContent).not.toContain('8,000,000')
     expect(button('全部略過')?.disabled).toBe(true)
     expect(calls.filter(firstRunPost)).toHaveLength(0)
     await typeCap('500000')
-    expect(row.textContent).not.toContain(missing)
+    expect(reason()).toBeNull()
     expect(button('全部略過')?.disabled).toBe(false)
     await typeCap('')
     await act(async () => { row.querySelector<HTMLButtonElement>('[role="switch"]')!.click() })
-    expect(row.textContent).not.toContain(missing)
+    expect(reason()).toBeNull()
     await click('全部略過')
     await settle()
     expect(calls.filter(firstRunPost).map((c) => c.body)).toEqual([{ auto_organize: false }])
@@ -168,6 +195,7 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     expect(button('略過')?.disabled).toBe(false)
     await click('略過')
     expect(button('略過')?.disabled).toBe(true)
+    expect(saysWhy('略過')).toBe(missing)
     const goal = document.querySelector<HTMLInputElement>('.sn-set-first__field input')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(goal, '寫完一本書')
@@ -177,7 +205,8 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     await settle()
     expect(calls.filter((c) => c.method === 'POST' && c.url.endsWith('/v1/context'))).toHaveLength(1)
     expect(button('下一步')?.disabled).toBe(true)
-    expect(document.querySelector('[data-testid="first-run-auto"]')?.textContent).toContain(missing)
+    expect(reason()?.textContent).toBe(missing)
+    expect(saysWhy('下一步')).toBe(missing)
     expect(calls.filter(firstRunPost)).toHaveLength(0)
     await typeCap('500000')
     await click('下一步')

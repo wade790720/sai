@@ -23,13 +23,16 @@ export class RuntimeHttpError extends Error {
   reason: string | null
   /** The file the runtime names in its answer. */
   file: string | null
+  /** Every file it names, `file` first. */
+  files: string[]
 
-  constructor(status: number, code: string | null, reason: string | null = null, file: string | null = null) {
+  constructor(status: number, code: string | null, reason: string | null = null, file: string | null = null, files = file ? [file] : []) {
     super(`runtime HTTP ${status}`)
     this.status = status
     this.code = code
     this.reason = reason
     this.file = file
+    this.files = files
   }
 }
 
@@ -48,15 +51,17 @@ export async function httpError(res: Response): Promise<RuntimeHttpError> {
   let code: string | null = null
   let reason: string | null = null
   let file: string | null = null
+  let files: string[] | undefined
   try {
-    const body = (await res.json()) as { error?: string; reason?: string; file?: string }
+    const body = (await res.json()) as { error?: string; reason?: string; file?: string; files?: string[] }
     code = body.error ?? null
     reason = body.reason ?? null
     file = body.file ?? null
+    files = body.files
   } catch {
     /* not JSON */
   }
-  return new RuntimeHttpError(res.status, code, reason, file)
+  return new RuntimeHttpError(res.status, code, reason, file, files)
 }
 
 export async function fetchJson<T>(path: string, init?: RequestInit, base = getRuntimeApiBase()): Promise<T> {

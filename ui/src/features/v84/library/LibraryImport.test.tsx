@@ -32,7 +32,7 @@ function draw(routes: Collection['vision_routes'], items: Item[] = [LABEL]) {
     const collection: Collection = {
       id: 'col_1', name: '', status: 'INVENTORIED', file_count: rows.length, summary: null, vision_routes: routes, items: rows,
     }
-    const imp = { phase, done: 1, total: 1, failedUploads: [], activateFailures: [], collection, driveRows: [], error: null, busyFile: null, inactive: false, retryActivation: vi.fn(),
+    const imp = { phase, done: 1, total: 1, failedUploads: [], activateFailures: [], collection, driveRows: [], error: null, busyFiles: null, inactive: false, retryActivation: vi.fn(),
       start: vi.fn(), startDrive: vi.fn(), confirm: vi.fn(), activate: vi.fn(), readImages, close: vi.fn() } satisfies CollectionImport
     return <ImportZone imp={imp}><ImportReport /></ImportZone>
   }

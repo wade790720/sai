@@ -18,11 +18,11 @@ from tests.knowledge.test_sai_712_personal_always_leaves import _active, _start
 from tests.test_audit_corr_001 import _serve
 
 
-def _held_by_another_program(patch: pytest.MonkeyPatch, held: Path) -> None:
+def _held_by_another_program(patch: pytest.MonkeyPatch, *held: Path) -> None:
     real = Path.read_text
 
     def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
-        if self == held:
+        if self in held:
             raise PermissionError(13, "held by another program", str(self))
         return real(self, *args, **kwargs)
 
@@ -108,8 +108,19 @@ def test_a_busy_import_record_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
             "ok": False,
             "error": "collection_busy",
             "file": f"{cid}.json",
+            "files": [f"{cid}.json"],
             "message": f"another program is using Sai's file {cid}.json; try again",
         }
+
+
+def test_every_busy_import_record_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    core = _start()
+    cids = sorted(_active(core, note)[0] for note in (NOTE, OTHER))
+    _held_by_another_program(monkeypatch, *map(core.collections._state_path, cids))
+    with pytest.raises(CollectionError) as refused:
+        _active(_start(), GOAL)
+    assert refused.value.code == "collection_busy"
+    assert refused.value.payload().get("files") == [f"{cid}.json" for cid in cids]
 
 
 def _brought(core: Any, workspace: str, path: str, data: bytes) -> str:

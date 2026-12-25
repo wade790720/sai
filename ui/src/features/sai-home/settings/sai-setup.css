@@ -229,6 +229,23 @@
   box-shadow: var(--sai-shadow-3);
 }
 
+/* Stays in view at every scroll position, because the buttons it explains can be anywhere in the dialog. */
+.sn-set-first__held {
+  position: sticky;
+  bottom: calc(-1 * var(--sai-space-22));
+  z-index: 1;
+  margin: var(--sai-space-12) calc(-1 * var(--sai-space-24)) calc(-1 * var(--sai-space-22));
+  padding: var(--sai-space-10) var(--sai-space-24) var(--sai-space-14);
+  border-top: 1px solid var(--sai-hairline);
+  background: var(--sai-surface);
+  line-height: 1.45;
+}
+
+/* Keeps a control that takes focus above that line. */
+.sn-set-first:has(> .sn-set-first__held) {
+  scroll-padding-bottom: 64px;
+}
+
 .sn-set-first__top {
   display: flex;
   align-items: center;

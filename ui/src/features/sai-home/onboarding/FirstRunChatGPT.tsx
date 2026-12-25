@@ -91,7 +91,7 @@ export function FirstRunChatGPT({ card, held, onSignedIn, onSkip }: { card: Prov
       {failed && <p role="alert">{t(failed === 'login' ? 'first.chatgpt.failed' : 'first.chatgpt.enableFailed')}</p>}
       <p className="sn-set-first__note">{t('first.chatgpt.note')}</p>
       <div className="sn-set-actions">
-        <Button disabled={held} onClick={onSkip}>{t('first.skip')}</Button>
+        <Button disabled={held} aria-describedby={held ? 'sn-set-first-held' : undefined} onClick={onSkip}>{t('first.skip')}</Button>
         {state === 'NOT_FOUND' ? (
           <Button variant="primary" disabled={busy} onClick={() => void recheck()}>{t('first.chatgpt.recheck')}</Button>
         ) : signedIn ? (

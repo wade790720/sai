@@ -34,7 +34,13 @@ SPLIT = {f"{NAME}.txt": "personal"}
 
 def _busy(cid: str) -> dict[str, Any]:
     message = f"another program is using Sai's file {cid}.json; try again"
-    return {"ok": False, "error": "collection_busy", "message": message, "file": f"{cid}.json"}
+    return {
+        "ok": False,
+        "error": "collection_busy",
+        "message": message,
+        "file": f"{cid}.json",
+        "files": [f"{cid}.json"],
+    }
 
 
 def _injected(*_args: Any, **_kwargs: Any) -> None:

@@ -459,6 +459,24 @@ describe('連結社群', () => {
   })
 })
 
+describe('連結社群: import records other programs hold', () => {
+  const busy = (...files: string[]) => json({ ok: false, error: 'collection_busy', file: files[0], files }, 503)
+  const error = () => document.querySelector('[data-testid="first-social-error"]')?.textContent
+  const sentence = (names: string) => `另一個程式正在使用 Sai 的匯入紀錄檔 ${names}，所以這次匯入先停下。關掉那個程式，或等一下再匯入一次。`
+  it.each<[string, Record<string, ReturnType<typeof json>>, string]>([
+    ['one request names two', { '/inventory': busy('col_a.json', 'col_b.json') }, 'col_a.json、col_b.json'],
+    ['the upload and the inventory each name one', { '/v1/attachments': busy('col_a.json'), '/inventory': busy('col_b.json') }, 'col_a.json、col_b.json'],
+    ['both name the same one', { '/v1/attachments': busy('col_a.json'), '/inventory': busy('col_a.json') }, 'col_a.json'],
+    ['only one is held', { '/inventory': busy('col_a.json') }, 'col_a.json'],
+  ])('%s: lists each record once', async (_, replies, names) => {
+    stub((url) => Object.entries(replies).find(([end]) => url.endsWith(end))?.[1])
+    await draw()
+    await click('下一步')
+    await pickZip()
+    expect(error()).toBe(sentence(names))
+  })
+})
+
 describe('initial focus', () => {
   it('never starts on a skip button, where a stray Enter would end the flow', async () => {
     stub()

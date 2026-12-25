@@ -28,14 +28,14 @@ class CollectionError(Exception):
 
 
 class CollectionBusy(CollectionError):
-    """Another program holds a collection file, so the same request can succeed later."""
+    """Another program holds a collection file, or several, so the same request can succeed later."""
 
-    def __init__(self, file: str) -> None:
-        super().__init__(503, "collection_busy", f"another program is using Sai's file {file}; try again")
-        self.file = file
+    def __init__(self, *files: str) -> None:
+        super().__init__(503, "collection_busy", f"another program is using Sai's file {', '.join(files)}; try again")
+        self.files = files
 
     def payload(self) -> dict[str, Any]:
-        return {**super().payload(), "file": self.file}
+        return {**super().payload(), "file": self.files[0], "files": list(self.files)}
 
 
 def _workspace_part(workspace_id: str) -> str:
@@ -272,8 +272,10 @@ class KeptFiles:
     def choices(self, workspace_id: str) -> Choices:
         """The choices on disk now. A file that cannot be read counts with what memory has of it. One that another
         program holds before any read got through is CollectionBusy, because a choice in it would be missed, unless
-        it is known to belong to another Workspace."""
+        it is known to belong to another Workspace. CollectionBusy names every such file."""
         found = []
+        busy: list[OSError] = []
+        names: list[str] = []
         for path in sorted(self._folder.glob("*.json")):
             try:
                 state = json.loads(path.read_text(encoding="utf-8"))
@@ -282,12 +284,15 @@ class KeptFiles:
             except (OSError, ValueError) as exc:
                 if path.stem not in self._kept:
                     if isinstance(exc, OSError) and not self.elsewhere(path.stem, workspace_id):
-                        raise CollectionBusy(path.name) from exc
+                        busy.append(exc)
+                        names.append(path.name)
                     continue
                 one = self._kept[path.stem]
             else:
                 one = self._learn(path.stem, state)
             found.append(one)
+        if busy:
+            raise CollectionBusy(*names) from busy[0]
         return choices_in(one for one in found if one.workspace_id == workspace_id)
 
     def elsewhere(self, collection_id: str, workspace_id: str) -> bool:

@@ -141,8 +141,9 @@ export function FirstRunContext({ onNext, held, draft, setDraft, saved, setSaved
       })}
       {failed > 0 && <p role="alert">{t('first.context.failed', { count: failed })}</p>}
       <div className="sn-set-actions">
-        <Button disabled={busy || held} onClick={onNext}>{t('first.skip')}</Button>
-        <Button type="submit" variant="primary" disabled={busy || (dirty.length === 0 && (!hasSaved || held))}>{busy ? t('keys.saving') : t(dirty.length === 0 && hasSaved ? 'first.next' : 'first.context.save')}</Button>
+        <Button disabled={busy || held} aria-describedby={held ? 'sn-set-first-held' : undefined} onClick={onNext}>{t('first.skip')}</Button>
+        <Button type="submit" variant="primary" disabled={busy || (dirty.length === 0 && (!hasSaved || held))}
+          aria-describedby={held && hasSaved && dirty.length === 0 ? 'sn-set-first-held' : undefined}>{busy ? t('keys.saving') : t(dirty.length === 0 && hasSaved ? 'first.next' : 'first.context.save')}</Button>
       </div>
     </form>
   )
