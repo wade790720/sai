@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
+from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
 from sai.models.embedding import Embedded, EmbeddingError
 from sai.runtime import retrieval_service
@@ -36,6 +37,7 @@ from sai.runtime.knowledge_retriever import (
     unasked_layout,
 )
 from sai.runtime.personal_context import (
+    BODY_LIMIT_SCORE,
     DEFAULT_WORKSPACE_ID,
     PersonalContextCategory,
     PersonalContextItem,
@@ -88,6 +90,10 @@ _PARTS_OF_LIFE = (
 #: How much closer than to the average part a question must be. On 82 questions labelled by part this misses 1 of 40
 #: and is wrong for 13 of 124; from 0.025 to 0.03 nothing changes on the tuning set.
 PART_MIN = 0.025
+#: The same for a CONSTRAINT that no health word names ("my knee gives way"), before it counts as a limit on the body.
+#: The lowest step of 0.005 at which at most 1 in 10 of the unrelated `limits` of the tuning set count. There it knows
+#: 44 of 52 limits; 0.06 knows 46 and counts 6 of 36 unrelated ones, 0.09 knows 37 and counts none.
+BODY_LIMIT_MIN = 0.075
 
 log = logging.getLogger(__name__)
 
@@ -371,15 +377,19 @@ class HybridRetriever:
         return sorted(out, key=lambda r: -r.score), pending
 
     def bearing(self, question: str, items: list[PersonalContextItem]) -> dict[str, float] | None:
-        """The Personal Context items that bear on the question, by id, with their cosine. None means that words decide
-        this turn, and it comes within BEARING_SECONDS. The items go to a service on this computer only, under the
-        person's retrieval grant (ADR-139)."""
+        """The Personal Context items that bear on the question, by id, with their cosine, and BODY_LIMIT_SCORE more for a
+        limit on the body. None means that words decide this turn, and it comes within BEARING_SECONDS. The items go to
+        a service on this computer only, under the person's retrieval grant (ADR-139)."""
         question = question.strip()
+        if (
+            len(question) > PASSAGE_CHARS
+        ):  # a long paste would take longer than the turn waits; the request is at an end
+            question = f"{question[: PASSAGE_CHARS // 2]}\n{question[-PASSAGE_CHARS // 2 :]}"
         if (
             not question
             or not items
             or self.embedder is None
-            or self.embedder.host not in retrieval_service.LOOPBACK
+            or self.embedder.host not in LOOPBACK
             or time.monotonic() < self._facts_resting_until
             or self.permit(0)
             or not self._facts_lock.acquire(blocking=False)
@@ -396,7 +406,8 @@ class HybridRetriever:
             except PermissionError:
                 pass
             except (EmbeddingError, OSError) as exc:
-                log.warning("personal context is chosen by words: %s", exc)
+                # The message can hold the service's answer, and that can hold an item.
+                log.warning("personal context is chosen by words: %s", getattr(exc, "code", type(exc).__name__))
                 self._facts_resting_until = time.monotonic() + PROVIDER_REST_SECONDS
             finally:
                 self._facts_lock.release()
@@ -425,10 +436,13 @@ class HybridRetriever:
         best = max((near[i.id] for i in items if i.category != PersonalContextCategory.LANGUAGE.value), default=0.0)
         bears = {key: c for key, c in near.items() if c >= max(BEARS_MIN, best - BEARS_BELOW_BEST)}
         about = self._leaning(plain)
-        for item in filter(limits_the_body, items):
+        for item in items:
             takes_in, uses_body = self._leaning(self._facts[texts[item.id]])
-            if about[uses_body > takes_in] >= PART_MIN:
-                bears[item.id] = near[item.id]
+            limit = limits_the_body(item) or (
+                item.category == PersonalContextCategory.CONSTRAINT.value and max(takes_in, uses_body) >= BODY_LIMIT_MIN
+            )
+            if limit and (item.id in bears or about[uses_body > takes_in] >= PART_MIN):
+                bears[item.id] = BODY_LIMIT_SCORE + near[item.id]
         return bears
 
     def _leaning(self, vector: list[float]) -> tuple[float, float]:

@@ -635,19 +635,25 @@ _CATEGORY_PRIORITY_WEIGHT = {
 _CATEGORY_HINT_BONUS = 4.0
 _GLOBAL_PRIORITY_FLAG = "global_priority"
 
-#: Ahead of every other item but global_priority.
-_BODY_LIMIT_SCORE = 100.0
+#: Ahead of every item but global_priority and, by words, the one item that fits the question best.
+BODY_LIMIT_SCORE = 100.0
+_ALLERGY_BONUS = 50.0
+_BEST_BY_WORDS_BONUS = 300.0
 
-#: A limit on the body. An answer that forgets one can hurt, so with no service it comes with every question.
+#: The words that name a limit on the body. An answer that forgets one can hurt, so with no service it comes with every
+#: question. shortcut: a limit in other words ("a bad back") is not known by words, only by HybridRetriever.bearing.
 _BODY_LIMIT = re.compile(
     fold_script(
         "過敏|[糖質醇]不耐|不耐症|[受拉扭燙燒骨]傷|受過傷|舊傷|骨折|手術|開刀|懷孕|孕婦|哺乳|氣喘|糖尿病|[高低]血壓|心臟病|癲癇|椎間盤"
-        "|關節炎|疾病|慢性病|病史|服藥|吃藥|用藥|忌口|身心障礙"
+        "|關節炎|疾病|慢性病|病史|服藥|吃藥|用藥(?![妝品])|忌口|身心障礙|[開動]過刀"
+        "|(?:不能|不可以|無法|沒辦法)再?(?:吃(?!虧)|喝|提(?![到及前早供出高問案])|搬(?!家)|抬|蹲|久站|久坐|運動)"
     )
     + r"|\b(?:allerg|intoleran|injur|pregnan|breastfe|asthma|diabet|epilep|arthritis|hypertension|surger|medication"
-    r"|disease|disabilit|celiac|coeliac)",
+    r"|disease|disabilit|celiac|coeliac|(?:can[’']?t|cannot|can not|must not|mustn[’']?t|unable to) (?:eat|drink|lift)\b)",
     re.IGNORECASE,
 )
+
+_ALLERGY = re.compile(fold_script("過敏|不耐") + r"|\b(?:allerg|intoleran)", re.IGNORECASE)
 
 #: A LANGUAGE item nearly always names a language, so that name alone does not make it fit the question.
 _LANGUAGE_NAME = re.compile(
@@ -698,10 +704,8 @@ def _always_included(item: PersonalContextItem) -> bool:
 
 
 def limits_the_body(item: PersonalContextItem) -> bool:
-    """An allergy, an injury, an illness: a limit whose neglect can hurt."""
-    return item.category == PersonalContextCategory.CONSTRAINT.value and bool(
-        _BODY_LIMIT.search(fold_script(f"{item.title} {item.content}"))
-    )
+    """An allergy, an injury, an illness: a limit whose neglect can hurt. A model picks the category, so any one counts."""
+    return bool(_BODY_LIMIT.search(fold_script(f"{item.title} {item.content}")))
 
 
 def _without_language_names(text: str) -> str:
@@ -724,8 +728,8 @@ def select_relevant_context(
     bearing: dict[str, float] | None = None,
 ) -> list[PersonalContextItem]:
     """Chooses by meaning when `bearing` is given (HybridRetriever.bearing:
-    the items that bear on the question), else by shared words. This
-    function calls no model.
+    the items that bear on the question, with their scores), else by shared
+    words. This function calls no model.
 
     Invariants (FOUNDATION-CORR-001):
       - origin: by default CONFIRMED items that still hold, and ADMITTED
@@ -735,9 +739,13 @@ def select_relevant_context(
         the question, the name of a language aside, takes the first slot, and
         else the newest. CONSTRAINT items cannot push it out.
       - CONSTRAINT: always included when metadata["global_priority"] is True.
-        A limit on the body (an allergy, an injury) ranks before the rest,
-        and with no `bearing` it is always included. Any other constraint
-        that has nothing to do with the question is dropped.
+        Any other constraint that has nothing to do with the question is
+        dropped.
+      - limits on the body (an allergy, an injury), of any category, rank
+        before the rest. With no `bearing` each one comes with every question,
+        allergies first, after the one item that fits the question best; one
+        that shares no word with the question is cut to half an even share of
+        char_budget. More limits than places: the oldest are left out.
       - category hints: when the request names a category in Chinese or
         English (目標/goal, 限制/constraint, 專案/project, see
         sai.runtime.lexical_bridge), items of that category get a bonus even
@@ -753,18 +761,36 @@ def select_relevant_context(
     overlap = overlap_scorer(request_text)
     category_hints = detect_category_hints(request_text)
 
-    def _score(item: PersonalContextItem) -> float:
+    def _fit(item: PersonalContextItem) -> float:
         s = _CATEGORY_HINT_BONUS if item.category in category_hints else 0.0
-        if limits_the_body(item) and (bearing is None or item.id in bearing):
-            s += _BODY_LIMIT_SCORE
         if bearing is not None:
             return s + bearing.get(item.id, 0.0)
         return s + overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
 
+    fit = {item.id: _fit(item) for item in eligible}
+    unmatched: set[str] = set()
+    if bearing is None:
+        unmatched = {i.id for i in eligible if not fit[i.id] and limits_the_body(i) and not _always_included(i)}
+        best = max(
+            (
+                i
+                for i in eligible
+                if fit[i.id] and i.category != PersonalContextCategory.LANGUAGE.value and not _always_included(i)
+            ),
+            key=lambda i: (fit[i.id], i.updated_at),
+            default=None,
+        )
+        if best is not None:
+            fit[best.id] += _BEST_BY_WORDS_BONUS
+        for item in eligible:
+            if limits_the_body(item):
+                allergy = _ALLERGY.search(fold_script(f"{item.title} {item.content}"))
+                fit[item.id] += BODY_LIMIT_SCORE + (_ALLERGY_BONUS if allergy else 0.0)
+
     scored: list[tuple[float, str, PersonalContextItem]] = []
     for item in eligible:
         is_global = _always_included(item)
-        s = _score(item)
+        s = fit[item.id]
         if is_global or s > 0:
             scored.append((s if not is_global else max(s, 999.0), item.updated_at, item))
 
@@ -780,14 +806,22 @@ def select_relevant_context(
         item for _, __, item in scored if item is not language_reserved
     ]
 
+    share = char_budget // max(limit, 1)
+    #: What a limit on the body keeps of the budget, however long the items before it are.
+    kept = {
+        i.id: min(len(i.title) + len(i.content), share // 2 if i.id in unmatched else share)
+        for i in ordered[:limit]
+        if fit[i.id] >= BODY_LIMIT_SCORE
+    }
     selected: list[PersonalContextItem] = []
     used_chars = 0
-    for item in ordered:
-        if len(selected) >= limit:
-            break
-        remaining = char_budget - used_chars
+    for item in ordered[:limit]:
+        kept.pop(item.id, None)
+        remaining = char_budget - used_chars - sum(kept.values())
+        if item.id in unmatched:
+            remaining = min(remaining, share // 2)
         if remaining <= 0:
-            break
+            continue  # a later limit on the body still has what it keeps
         title = item.title if len(item.title) <= remaining else item.title[:remaining]
         content, _truncated = _truncate_to_budget(title, item.content, remaining)
         selected.append(replace(item, title=title, content=content))

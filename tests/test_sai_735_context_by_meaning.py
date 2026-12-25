@@ -3,12 +3,15 @@ under the person's grant (ADR-139). Without it words decide, and a limit on the 
 
 from __future__ import annotations
 
+import json
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
-from sai.models.embedding import Embedded, EmbeddingError
+from sai.models.embedding import Embedded, EmbeddingError, OpenAICompatibleEmbedding
 from sai.runtime import hybrid_retriever
 from sai.runtime.hybrid_retriever import _PARTS_OF_LIFE, HybridRetriever
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
@@ -30,7 +33,7 @@ WORKSPACE = "workspace.local-default"
 DINNER = "晚餐想煮點什麼，給我三道菜"
 PEANUTS = "對花生過敏"
 #: Axis 0 is what a person takes in, axis 1 using the body, axis 11 the shop.
-AXIS = {"晚餐": 0, "花生": 0, "搬": 1, "膝蓋": 1, "店": 11, "生意": 11}
+AXIS = {"晚餐": 0, "花生": 0, "搬": 1, "膝蓋": 1, "手腕": 1, "店": 11, "生意": 11}
 
 
 class Service:
@@ -68,7 +71,7 @@ def _store(*rows: tuple[str, str]) -> PersonalContextStore:
     return store
 
 
-def _retriever(service: Service, permit=lambda _tokens: None) -> HybridRetriever:
+def _retriever(service: Service | OpenAICompatibleEmbedding, permit=lambda _tokens: None) -> HybridRetriever:
     return HybridRetriever(KnowledgeRetriever(), embedder=service, index_root=Path("unused"), permit=permit)
 
 
@@ -107,6 +110,7 @@ def test_the_chat_prompt_holds_the_limit_and_the_service_got_no_guess(tmp_path) 
     assert store is not None
     workspace = core.assembler.workspace_id
     store.create(category="CONSTRAINT", title="飲食", content=PEANUTS, workspace_id=workspace)
+    store.create(category="CONSTRAINT", title="身體", content="膝蓋受過傷", workspace_id=workspace)
     guess = store.create(
         category="CONSTRAINT", title="猜測", content="晚餐不能吃花生糖", workspace_id=workspace, origin="INFERRED"
     )
@@ -116,6 +120,7 @@ def test_the_chat_prompt_holds_the_limit_and_the_service_got_no_guess(tmp_path) 
     core.assembler.hybrid_retriever = retriever
     prompt = str(core.assembler.assemble(SaiRequest(input=DINNER), ConversationSession()))
     assert PEANUTS in prompt
+    assert "膝蓋受過傷" not in prompt, "by words every limit comes, so the choice by meaning did not reach the prompt"
     assert guess.content not in prompt
     assert any(PEANUTS in sent for sent in service.sent)
     assert not any(guess.content in sent for sent in service.sent)
@@ -188,3 +193,148 @@ def test_eight_items_and_1200_characters_hold_with_many_limits() -> None:
     chosen = _chosen(store, DINNER, _retriever(Service()))
     assert 0 < len(chosen) <= DEFAULT_SELECTION_LIMIT
     assert sum(len(i.title) + len(i.content) for i in chosen) <= DEFAULT_CHAR_BUDGET
+
+
+def test_a_limit_with_no_health_word_and_an_allergy_filed_as_profile_come_by_meaning() -> None:
+    retriever = _retriever(Service())
+    shelf = (("CONSTRAINT", "手腕一轉就痛"), ("PROFILE", PEANUTS), ("CONSTRAINT", "店休那天不回訊息"))
+    assert _texts(_chosen(_store(*shelf), "這箱書我自己搬可以嗎", retriever)) == ["手腕一轉就痛"]
+    assert _texts(_chosen(_store(*shelf), DINNER, retriever)) == [PEANUTS]
+
+
+@pytest.mark.parametrize(
+    "limit", ["不能吃蛋", "不可以再喝酒", "不能提行李", "手肘動過刀", "Can’t eat eggs", "cannot lift boxes"]
+)
+def test_by_words_the_general_forms_of_a_limit_come_with_every_question(limit) -> None:
+    assert _texts(_chosen(_store(("CONSTRAINT", limit)), "鐵達尼號哪一年沉沒")) == [limit]
+
+
+@pytest.mark.parametrize(
+    "other", ["用藥妝店的牌子就好", "不想接用藥品牌的案子", "不能提到前男友", "不能提前公布", "不能搬家"]
+)
+def test_by_words_what_only_looks_like_a_limit_on_the_body_stays_out(other) -> None:
+    assert _chosen(_store(("CONSTRAINT", other)), "鐵達尼號哪一年沉沒") == []
+
+
+def _aged(*rows: tuple[str, str]) -> PersonalContextStore:
+    """The rows from oldest to newest."""
+    store = _store(*rows)
+    for n, item in enumerate(store.list_active(workspace_id=WORKSPACE)):
+        item.updated_at = f"2026-12-01T00:{n:02d}:00Z"
+    return store
+
+
+@pytest.mark.parametrize("length", [0, 400])
+def test_by_words_many_limits_leave_the_item_that_fits_the_question_whole(length) -> None:
+    project = "母親節花束的預購頁面，月底上線。" * 30
+    limits = [("CONSTRAINT", f"第{n}節骨折" + "，" * length) for n in range(10)]
+    chosen = _texts(_chosen(_aged(("PROJECT", project), *limits), "母親節花束的預購頁面要寫什麼？"))
+    assert chosen[0] == project
+    assert len(chosen) == DEFAULT_SELECTION_LIMIT
+
+
+def test_by_words_the_oldest_allergy_outlives_newer_injuries_and_long_items() -> None:
+    injuries = [("CONSTRAINT", f"第{n}節骨折") for n in range(10)]
+    long_note, long_wish = ("PROJECT", "晚餐食譜書" + "，" * 2000), ("LANGUAGE", "用繁體中文" + "，" * 2000)
+    store = _aged(("CONSTRAINT", PEANUTS), *injuries, long_note, long_wish)
+    store.create(
+        category="CONSTRAINT",
+        title="先問",
+        content="先問我" + "，" * 2000,
+        workspace_id=WORKSPACE,
+        metadata={"global_priority": True},
+    )
+    chosen = _chosen(store, DINNER)
+    assert PEANUTS in _texts(chosen)
+    assert sum(len(i.title) + len(i.content) for i in chosen) <= DEFAULT_CHAR_BUDGET
+
+
+def test_a_long_question_is_sent_short_with_both_ends() -> None:
+    service = Service()
+    question = "晚餐想煮什麼" + "，" * 10_000 + "給我三道菜"
+    assert _texts(_chosen(_store(*SHELF), question, _retriever(service))) == [PEANUTS]
+    asked = [t for t in service.sent if "晚餐想煮什麼" in t]
+    assert asked and all("給我三道菜" in t and len(t) < 1500 for t in asked)
+
+
+class QuietServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address) -> None:
+        """A client that hangs up is no error here."""
+
+
+@pytest.fixture
+def serve():
+    """Starts loopback servers. Each gives its base URL and the bodies it got."""
+    servers = []
+
+    def start(status: int = 200) -> tuple[str, list[str]]:
+        got: list[str] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"  # a server that closes first gives some clients a reset on Windows
+
+            def log_message(self, *_args) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                body = self.rfile.read(int(self.headers["content-length"])).decode()
+                got.append(body)
+                sent = json.loads(body)
+                answer = {
+                    "detail": sent,
+                    "data": [{"index": n, "embedding": [0.1] * 12} for n in range(len(sent.get("input", [])))],
+                    "results": [{"index": 0, "relevance_score": 0.5}],
+                }
+                out = json.dumps(answer, ensure_ascii=False).encode()
+                self.send_response(status)
+                self.send_header("content-length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+
+        server = QuietServer(("127.0.0.1", 0), Handler)
+        servers.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return f"http://127.0.0.1:{server.server_address[1]}", got
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def _client(url: str) -> OpenAICompatibleEmbedding:
+    return OpenAICompatibleEmbedding(
+        name="local",
+        base_url=f"{url}/v1",
+        api_key="local",
+        embedding_model="embed",
+        dim=12,
+        rerank_model="rerank",
+        rerank_url=f"{url}/v1/reranks",
+    )
+
+
+@pytest.mark.parametrize("variable", ["HTTP_PROXY", "ALL_PROXY"])
+def test_a_proxy_gets_nothing_that_goes_to_this_computer(serve, monkeypatch, variable) -> None:
+    for name in ("HTTP_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+    (service, got), (proxy, leaked) = serve(), serve()
+    monkeypatch.setenv(variable, proxy)
+    for url in (service, service.replace("127.0.0.1", "localhost")):
+        got.clear()
+        client = _client(url)
+        client.embed([PEANUTS])
+        client.rerank(DINNER, [PEANUTS])
+        assert sum(PEANUTS in body for body in got) == 2
+    assert leaked == []
+    _client("http://retrieval.sai.example").embed(["a passage"])
+    assert len(leaked) == 1, "another host keeps the proxy settings"
+
+
+def test_the_log_names_the_error_and_holds_no_item(serve, caplog) -> None:
+    url, got = serve(status=422)
+    assert PEANUTS in _texts(_chosen(_store(*SHELF), DINNER, _retriever(_client(url))))
+    assert any(PEANUTS in body for body in got)
+    assert "personal context is chosen by words" in caplog.text
+    assert PEANUTS not in caplog.text
