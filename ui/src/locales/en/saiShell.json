@@ -828,7 +828,6 @@
       "partly": "A source is too long and is read in part, so the long version will be marked as not complete.",
       "answers_one": "Your {{count}} answer is sent too.",
       "answers_other": "Your {{count}} answers are sent too.",
-      "other": "This service is the one set in \"Let Sai organize new material automatically\". It decides how much is read, which can differ from the list above.",
       "standing": "\"Let Sai organize new material automatically\" is on, so this run needs no new consent.",
       "agree": "I agree to send the content above this time",
       "local": "Goes to the local model",

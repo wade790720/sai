@@ -9,11 +9,13 @@ export const modelName = (model: string | null | undefined): string =>
   model && !PLACEHOLDER_MODELS.has(model) ? model : ''
 
 /** The name a person knows a model service by; `fallback` (the runtime card label) only when the locale has none.
- *  A local engine uses the model the person set, as `名稱（本機）`, or `本機模型` when that model is empty. */
-export const providerName = (provider: string | null | undefined, fallback?: string, model?: string | null): string => {
+ *  A local engine uses the model the person set, as `名稱（本機）`, or `本機模型` when that model is empty.
+ *  `away`: the runtime said that its host is another computer, so the name does not say 本機. */
+export const providerName = (provider: string | null | undefined, fallback?: string, model?: string | null, away = false): string => {
   if (!provider) return ''
   if (provider === LOCAL) {
     const named = modelName(model)
+    if (away) return named || i18n.t('common:engine.custom')
     return named ? i18n.t('common:engine.localNamed', { name: named }) : i18n.t('common:engine.local_openai_compatible')
   }
   return i18n.t(`common:engine.${provider}`, { defaultValue: fallback || provider })

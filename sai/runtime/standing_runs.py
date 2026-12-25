@@ -217,6 +217,20 @@ def essence(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _outside(auto: Any, source_ids: list[str]) -> str | None:
+    """Why the grant does not cover one of these sources, or None."""
+    return next((reason for reason in map(auto._source_check(), source_ids) if reason), None)
+
+
+def handbook_state(core: Any, source_ids: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
+    """(state(), the grant's models) when the grant covers a handbook of these sources, else (None, [])."""
+    auto = core.auto_growth
+    now = state(auto)
+    if not now["on"] or _outside(auto, source_ids):
+        return None, []
+    return now, _models(auto, auto.grant())
+
+
 def handbook(core: Any, source_ids: list[str]) -> tuple[Any, str, list[str], dict[str, Any] | None]:
     """(the router, its provider, its models, None) for one handbook under the grant, else a refusal in the last place.
     A handbook is one document from all its sources, so one source outside the grant refuses the whole run."""
@@ -224,7 +238,7 @@ def handbook(core: Any, source_ids: list[str]) -> tuple[Any, str, list[str], dic
     grant, refused = _start(auto, HANDBOOK)
     if grant is None:
         return None, "", [], refused
-    gone = next((reason for reason in map(auto._source_check(), source_ids) if reason), None)
+    gone = _outside(auto, source_ids)
     if gone:
         return None, "", [], _uncovered(gone)
     item = {"id": f"{HANDBOOK}:{uuid4().hex[:12]}", "step": HANDBOOK, "source_id": "", "origin": "person"}

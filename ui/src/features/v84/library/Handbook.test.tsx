@@ -51,12 +51,13 @@ const book = (over: Partial<HandbookDocument> = {}): HandbookDocument => ({
 const job = (over: Partial<HandbookJob> = {}): HandbookJob =>
   ({ id: 'hbj_1', state: 'RUNNING', step: 'write', done: 0, total: null, error: null, status: null, resumable: false, uncertain: false, lost: [], provider: 'qwen', scope: 'sha', ...over })
 const PREVIEW = {
-  ok: true, count: 2, min: 2, max: 10, purpose: 'handbook', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12, answers: 0,
+  ok: true, count: 2, min: 2, max: 10, purpose: 'handbook', provider: 'qwen', model: 'qwen-a', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12, answers: 0, local: false,
   sources: [{ id: 'web:x/y', title: '租約筆記', chars_total: 900, chars_read: 900, shown: 'whole' as const }, { id: 'b', title: '裝修筆記', chars_total: 5000, chars_read: 1200, shown: 'opening' as const }],
 }
+const CONSENT = { purpose: 'handbook', provider: 'qwen', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12 }
 
 let over: Partial<HandbookOverview> | null = {}
-let standing: unknown = { on: false }
+let standing: HandbookOverview['standing'] = null
 let start: () => Response | Promise<Response> = () => json({ job: job() }, 202)
 let poll: HandbookJob | null = job()
 let answered: () => Response | Promise<Response> = () => json({ handbook: book() })
@@ -68,14 +69,14 @@ const made = vi.fn()
 const leave = () => { act(() => root?.unmount()); host?.remove(); root = null }
 
 beforeEach(() => {
-  over = {}; standing = { on: false }; start = () => json({ job: job() }, 202); poll = job(); answered = () => json({ handbook: book() }); jobReads = 0; sent = []; made.mockClear(); history.replaceState(null, '')
+  over = {}; standing = null; start = () => json({ job: job() }, 202); poll = job(); answered = () => json({ handbook: book() }); jobReads = 0; sent = []; made.mockClear(); history.replaceState(null, '')
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (init?.method === 'POST') sent.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> })
     if (url.endsWith('/answers')) return answered()
     if (url.includes('/v1/library/handbook/jobs/')) { jobReads += 1; return poll ? json({ job: poll }) : json({ error: 'x' }, 500) }
     if (init?.method === 'POST') return start()
-    if (url.includes('/v1/library/handbook')) return over ? json({ preview: PREVIEW, handbook: null, newer_partial: null, job: null, ...over }) : json({ error: 'x' }, 500)
+    if (url.includes('/v1/library/handbook')) return over ? json({ preview: PREVIEW, standing, handbook: null, newer_partial: null, job: null, ...over }) : json({ error: 'x' }, 500)
     return json(standing)
   }))
 })
@@ -119,7 +120,7 @@ describe('asking for a handbook', () => {
     await press(at('-agree'))
     await press(at('-send'))
     expect(sent.map((s) => s.body)).toEqual([{
-      region_id: 'dom_a', language: 'zh-TW', consent: { purpose: 'handbook', provider: 'qwen', chain: ['qwen-a', 'qwen-b'], scope: 'sha', calls: 12 },
+      region_id: 'dom_a', language: 'zh-TW', consent: CONSENT,
     }])
     expect(text('-running')).toContain('正在寫正文')
   })
@@ -141,9 +142,9 @@ describe('asking for a handbook', () => {
     await show()
     await press(at('-make'))
     expect(at('-agree')).toBeNull()
+    standing = null
     await press(at('-send'))
     expect(sent[0].body).toMatchObject({ standing: true })
-    expect(sent[0].body).not.toHaveProperty('consent')
     expect(at('-agree')).not.toBeNull()
     expect(at('-send')).toHaveProperty('disabled', true)
   })
@@ -220,23 +221,28 @@ describe('a plan that changes under the consent', () => {
     expect(at('-running')).not.toBeNull()
   })
 
-  it('under the standing grant, which sends no plan along, reads the plan again before it sends', async () => {
+  it('under the standing grant sends the shown plan along, and shows the new one when the runtime refuses it', async () => {
     standing = { on: true, paused: false, problem: null, provider: 'qwen' }
     await show()
     await press(at('-make'))
     over = { preview: GROWN }
+    start = () => json({ error: 'consent_mismatch', reason: 'scope_changed' }, 409)
+    const reads = vi.mocked(fetch).mock.calls.length
     await press(at('-send'))
-    expect(sent).toEqual([])
+    expect(String(vi.mocked(fetch).mock.calls[reads][0]), 'nothing is read before the request').toBe(sent[0].url)
+    expect(sent.map((s) => s.body)).toEqual([{ region_id: 'dom_a', language: 'zh-TW', standing: true, consent: CONSENT }])
     expect(text('-plan')).toContain('後來的來源')
-    expect(text('-plan-changed')).toContain('和剛才顯示的不同')
+    expect(text('-error')).toContain('和剛才顯示的不同')
+    start = () => json({ job: job() }, 202)
     await press(at('-send'))
-    expect(sent.map((s) => s.body)).toEqual([{ region_id: 'dom_a', language: 'zh-TW', standing: true }])
+    expect(sent[1].body).toMatchObject({ standing: true, consent: { scope: 'sha-new', calls: 13 } })
   })
 
   it.each([
-    ['local_openai_compatible', '要交給本機的模型', '要送出這台電腦'], ['qwen', '要送出這台電腦', '本機'],
-  ])('says where the text goes for %s', async (provider, line, not) => {
-    over = { preview: { ...PREVIEW, provider } }
+    ['local_openai_compatible', true, '要交給本機的模型', '要送出這台電腦'], ['local_openai_compatible', false, '要送出這台電腦', '本機'],
+    ['qwen', false, '要送出這台電腦', '本機'], ['qwen', true, '要交給本機的模型', '要送出這台電腦'],
+  ])('says where the text goes for %s, local %s, as the runtime says and not by its name', async (provider, local, line, not) => {
+    over = { preview: { ...PREVIEW, provider, local } }
     await show()
     await press(at('-make'))
     expect(text('-plan')).toContain(line)
@@ -322,7 +328,7 @@ describe('a run', () => {
     await show()
     expect(at('-uncertain')).toBeNull()
     await press(at('-continue'))
-    expect(sent[0].body).toEqual({ region_id: 'dom_a', language: 'zh-TW', standing: true })
+    expect(sent[0].body).toEqual({ region_id: 'dom_a', language: 'zh-TW', standing: true, consent: CONSENT })
   })
 
   it.each([
@@ -340,7 +346,7 @@ describe('a run', () => {
     expect(sent).toEqual([])
     expect(text('-plan')).toContain('最多 12 次呼叫')
     await press(at('-send'))
-    expect(sent.map((s) => s.body)).toEqual([{ region_id: 'dom_a', language: 'zh-TW', standing: true }])
+    expect(sent.map((s) => s.body)).toEqual([{ region_id: 'dom_a', language: 'zh-TW', standing: true, consent: CONSENT }])
   })
 
   it('finds a change made since the page was read, before it goes on under the grant', async () => {

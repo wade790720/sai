@@ -1,3 +1,4 @@
+import type { StandingState } from './collections'
 import { fetchJson } from './http'
 
 /** What one passage carries: checked quotes, the person's own words, Sai's words, or one of the two states that stand alone. */
@@ -38,7 +39,7 @@ export interface HandbookDocument extends HandbookBrief {
   quote_check: { total: number; verbatim: number }
 }
 
-/** The run a press would start. Sends nothing. */
+/** The run a press would start, under the standing grant when it covers the run. Sends nothing. */
 export interface HandbookPreview {
   ok: boolean
   error?: string | null
@@ -48,6 +49,8 @@ export interface HandbookPreview {
   purpose?: string
   provider?: string | null
   model?: string | null
+  /** The text stays on this computer. The runtime knows it from the host of the service. */
+  local?: boolean
   chain?: string[]
   scope?: string
   calls?: number
@@ -76,6 +79,8 @@ export interface HandbookJob {
 
 export interface HandbookOverview {
   preview: HandbookPreview
+  /** The standing grant, null when it is off or does not cover this run: the run then asks for its own consent. */
+  standing: StandingState | null
   handbook: HandbookDocument | null
   newer_partial: HandbookBrief | null
   job: HandbookJob | null
@@ -87,14 +92,15 @@ export async function runtimeHandbook(regionId: string, language: string): Promi
   return body
 }
 
-/** `standing`: the standing grant covers this run. Otherwise the consent is exactly what the preview showed. */
+/** The consent is exactly what the preview showed, and the runtime refuses a run that differs from it.
+ *  `standing`: the standing grant gives the permission. */
 export async function runtimeHandbookStart(regionId: string, language: string, preview: HandbookPreview, { standing, restart }: { standing: boolean; restart: boolean }): Promise<HandbookJob> {
   const { purpose, provider, chain, scope, calls } = preview
   const body = await fetchJson<{ job: HandbookJob }>('/v1/library/handbook', {
     method: 'POST',
     body: JSON.stringify({
       region_id: regionId, language, ...(restart ? { restart: true } : {}),
-      ...(standing ? { standing: true } : { consent: { purpose, provider, chain, scope, calls } }),
+      ...(standing ? { standing: true } : {}), consent: { purpose, provider, chain, scope, calls },
     }),
   })
   return body.job

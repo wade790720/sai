@@ -420,11 +420,11 @@ def test_the_standing_grant_runs_it_and_counts_every_request(server) -> None:
     grant = ag.turn_on(base, include="new")
     sids = ag.import_files(base, {"a.html": "甲", "b.html": "乙"}, body=IN_SOURCE)
     writer = router.providers["qwen"] = Writer()
-    job = wait(base, post(base, HANDBOOK, {"source_ids": sids, "standing": True}))
+    job = wait(base, press(base, sids, standing=True))
     assert job["state"] == "DONE" and job["status"] == "COMPLETE", job
     assert ag.shown(base)["grant"]["used_tokens"] == 1000 * len(writer.seen)
     writer.errors["write"] = "TIMEOUT"
-    lost = wait(base, post(base, HANDBOOK, {"source_ids": sids, "standing": True}))
+    lost = wait(base, press(base, sids, standing=True))
     assert lost["error"] == "TIMEOUT"
     items = [i for i in core.auto_growth.queue().items.values() if i["step"] == "handbook"]
     assert [i["state"] for i in items] == ["uncertain"]
@@ -572,17 +572,76 @@ def test_the_wish_to_start_over_holds_until_a_body_is_written(shop) -> None:
     assert done["status"] == "COMPLETE" and writer.steps[0] == "write", "not the body the person had left"
 
 
-def test_a_standing_run_reads_the_size_of_the_grants_model(server) -> None:
+def two_services(server) -> tuple[Any, str, Writer, Writer, list[str]]:
+    """Without a grant a run goes to `other`; the grant of ag.turn_on goes to qwen, the first in the Settings order."""
     core, base, router = server
-    ag.turn_on(base, include="new")
     sids = grown(base)
     writer = router.providers["qwen"] = Writer()
-    router.providers["local_openai_compatible"] = other = Writer()
-    other.window = 400_000
+    other = router.providers["local_openai_compatible"] = Writer("local_openai_compatible")
     core.library_reorg.route = lambda: ("local_openai_compatible", "other-1")
-    assert {s["shown"] for s in overview(base, sids)["preview"]["sources"]} == {"whole"}
+    return core, base, writer, other, sids
 
-    job = wait(base, post(base, HANDBOOK, {"source_ids": sids, "standing": True}))
+
+def test_the_plan_under_the_grant_names_the_service_that_will_answer(server, monkeypatch) -> None:
+    """A run stopped at one service and the grant names another: only then can the page say that a new version comes."""
+    core, base, writer, other, sids = two_services(server)
+    other.errors = {"match": "INVALID_REQUEST"}
+    first = wait(base, press(base, sids))
+    assert first["provider"] == "local_openai_compatible" and first["resumable"]
+    ag.turn_on(base, include="new")
+
+    page = overview(base, sids)
+    assert page["preview"]["provider"] == "qwen"
+    assert (page["standing"]["on"], page["standing"]["paused"]) == (True, False)
+    done = wait(base, press(base, sids, standing=True))
+    assert done["id"] != first["id"] and done["provider"] == "qwen" and writer.steps[0] == "write"
+
+    active = core.library._active_ids
+    monkeypatch.setattr(core.library, "_active_ids", lambda: active() - {sids[0]})
+    page = overview(base, sids)
+    assert page["standing"] is None, "the grant covers active sources only, so this run asks for a consent"
+    assert page["preview"]["provider"] == "local_openai_compatible"
+
+
+def test_a_standing_run_that_differs_from_the_shown_plan_is_refused(server) -> None:
+    _core, base, router = server
+    ag.turn_on(base, include="new")
+    writer = router.providers["qwen"] = Writer()
+    writer.window = 400_000
+    sids = grown(base)
+    shown = overview(base, sids)["preview"]
+    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "calls")}
+    writer.window = None
+
+    refused = post(base, HANDBOOK, {"source_ids": sids, "standing": True, "consent": consent})
+    unseen = post(base, HANDBOOK, {"source_ids": sids, "standing": True})
+
+    assert refused[0] == 409 and refused[1]["error"] == "consent_mismatch" and refused[1]["reason"] == "scope_changed"
+    assert unseen[0] == 400 and unseen[1]["error"] == "consent_required"
+    assert writer.seen == []
+
+
+@pytest.mark.parametrize(
+    "url,local",
+    [("http://127.0.0.1:11434/v1", True), ("http://localhost:1/v1", True), ("http://[::1]:1/v1", True),
+     ("http://192.168.1.20:11434/v1", False), ("https://models.example.com/v1", False), ("http://local/v1", False), (None, False)],
+)  # fmt: skip
+def test_the_host_says_whether_the_text_stays_here(server, url: str | None, local: bool) -> None:
+    core, base, router = server
+    sids = ag.import_files(base, {"a.html": "甲", "b.html": "乙"}, body=IN_SOURCE)
+    for name in ("local_openai_compatible", "qwen"):  # whatever the service is called
+        router.providers[name].base_url = url
+        core.library_reorg.route = lambda name=name: (name, "m")
+        assert overview(base, sids)["preview"]["local"] is local
+
+
+def test_a_standing_run_reads_the_size_of_the_grants_model(server) -> None:
+    _core, base, writer, other, sids = two_services(server)
+    ag.turn_on(base, include="new")
+    other.window = 400_000
+    assert "whole" not in {s["shown"] for s in overview(base, sids)["preview"]["sources"]}
+
+    job = wait(base, press(base, sids, standing=True))
 
     assert job["provider"] == "qwen" and other.seen == []
     assert len(writer.prompt("write")) < 20_000

@@ -175,6 +175,7 @@
     "codex_subscription": "ChatGPT subscription",
     "local_openai_compatible": "Local model",
     "localNamed": "{{name}} (local)",
+    "custom": "Custom model service",
     "anthropic": "Claude",
     "openai": "OpenAI",
     "kimi": "Kimi",

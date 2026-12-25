@@ -26,13 +26,13 @@ from typing import Any, Callable
 
 import httpx
 
+from sai.models.base import LOOPBACK
 from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.models.secrets import load_dotenv_once
 from sai.paths import get_data_dir
 from sai.runtime import retrieval_install
 from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 
-LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 SERVER = Path(__file__).resolve().parents[1] / "retrieval_server.py"
 DEFAULT_PYTHON = (
     Path(__file__).resolve().parents[2]

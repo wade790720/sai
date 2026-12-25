@@ -24,13 +24,13 @@ from sai.cognition.candidates import CandidateKind
 from sai.connectors.web.script_data import HEADING, QUIZ, page_heading
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.knowledge_retriever import question_tokens, unasked_layout
 from sai.runtime.lexical_bridge import EN_STOPWORDS
 from sai.runtime.local_dates import local_date
-from sai.runtime.retrieval_service import LOOPBACK
 from sai.vocabulary import REJECTED_STATUS
 
 _log = logging.getLogger(__name__)

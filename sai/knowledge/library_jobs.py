@@ -59,6 +59,7 @@ from sai.knowledge.library_reorg import (
     parse,
 )
 from sai.knowledge.taken_away import RowsInUse, TakenAway
+from sai.models.base import LOOPBACK
 from sai.models.provider_chain import (
     CHAIN_USED_UP,
     NOT_JSON,
@@ -149,6 +150,11 @@ def egress_host(router: Any, provider: str) -> str:
 
         base = ANTHROPIC_API_URL
     return (urlparse(str(base)).hostname or "unknown") if base else "unknown"
+
+
+def stays_here(router: Any, provider: str | None) -> bool:
+    """Text sent to this provider stays on this computer. Its host decides, never its name; an unknown host is away."""
+    return provider == "mock" or bool(provider) and egress_host(router, str(provider)) in LOOPBACK
 
 
 def estimate_tokens(request: Any) -> int:

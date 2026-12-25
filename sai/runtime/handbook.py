@@ -34,6 +34,7 @@ from uuid import uuid4
 
 from sai.cognition.grounding import MATERIAL_BUDGET_CHARS
 from sai.knowledge.auto_growth_guard import REFUSED, Stopped
+from sai.knowledge.library_jobs import stays_here
 from sai.knowledge.library_reorg import consented_models
 from sai.model_json import first_object, without_reasoning
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json
@@ -231,6 +232,7 @@ def _plan(
         "language": language,
         "provider": provider,
         "model": model,
+        "local": stays_here(router, provider),
         "chain": chain,
         "sources": [{k: s[k] for k in ("id", "title", "chars_total", "chars_read", "shown")} for s in sources],
         "duplicates": target["duplicates"],
@@ -240,6 +242,20 @@ def _plan(
         "scope": _scope(target, language, room, sources, replies),
         "room": room,
     }
+
+
+def _offered(
+    core: Any, route: tuple[str | None, str | None], body: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """(the run a press would start, the standing grant when it covers that run). The grant's provider answers then,
+    which can be another than `route`. Without a grant, or while it is paused, the plan is that of `route`."""
+    target = _target(core, body)
+    if not target["ok"]:
+        return target, None
+    standing, models = standing_runs.handbook_state(core, target["ids"])
+    if standing and not standing["paused"]:
+        return _plan(core, (standing["provider"], next(iter(models), None)), body, models), standing
+    return _plan(core, route, body), standing
 
 
 def _consent_problem(consent: Any, shown: dict[str, Any]) -> dict[str, Any] | None:
@@ -289,33 +305,33 @@ def start(core: Any, route: tuple[str | None, str | None], body: dict[str, Any])
     and cannot go on as it was, the new one uses each answer of it whose request would be the same. `restart: true`
     leaves the stopped run: the body is written again, and only what does not depend on the body is used again. That
     wish holds until a body is written. The claims of any earlier run are used while their request would be the same.
+
+    `consent` holds the plan the person saw, also with `standing: true`, which only says who gave the permission. The
+    plan is made again here under the lock, and a run that would differ from what was shown is refused.
     """
-    shown = _plan(core, route, body)
-    if not shown["ok"]:
-        return shown
+    target, language = _target(core, body), _language(body)
+    if not target["ok"]:
+        return target
     library = core.library
     with _LOCK:
-        mine = [
-            j for j in store.jobs(library).values() if (j["key"], j["language"]) == (shown["key"], shown["language"])
-        ]
+        mine = [j for j in store.jobs(library).values() if (j["key"], j["language"]) == (target["key"], language)]
         live = next((j for j in mine if j["id"] in _LIVE), None)
         if live is not None:
             return {"ok": True, "job": job_view(live)}
-        ids = [s["id"] for s in shown["sources"]]
-        router, provider = core.router, str(shown["provider"])
+        router, chain = core.router, None
         if body.get("standing") is True:
-            router, provider, models, refused = standing_runs.handbook(core, ids)
+            router, provider, chain, refused = standing_runs.handbook(core, target["ids"])
             if refused:
                 return refused
-            if (provider, models) != (shown["provider"], shown["chain"]):  # the size follows the model that answers
-                shown = _plan(core, (provider, next(iter(models), None)), body, models)
-                if not shown["ok"]:
-                    return shown
-        else:
-            problem = _consent_problem(body.get("consent"), shown)
-            if problem:
-                return problem
-            models = consented_models(body["consent"], shown["model"], shown["chain"]) or []
+            route = provider, next(iter(chain), None)
+        shown = _plan(core, route, body, chain)
+        if not shown["ok"]:
+            return shown
+        problem = _consent_problem(body.get("consent"), shown)
+        if problem:
+            return problem
+        ids, provider = [s["id"] for s in shown["sources"]], str(shown["provider"])
+        models = consented_models(body["consent"], shown["model"], shown["chain"]) or []
         last = mine[-1] if mine else None
         stopped = last if last is not None and _resumable(last) else None
         restart = body.get("restart") is True
@@ -851,7 +867,7 @@ def overview(core: Any, route: tuple[str | None, str | None], body: dict[str, An
     The handbook to show is the newest complete one. A newer one that is not complete is named apart, and shown only
     when there is no complete one.
     """
-    shown = _plan(core, route, body)
+    shown, standing = _offered(core, route, body)
     if "key" not in shown:
         return shown
     library = core.library
@@ -868,6 +884,7 @@ def overview(core: Any, route: tuple[str | None, str | None], body: dict[str, An
     return {
         "ok": True,
         "preview": {k: v for k, v in shown.items() if k != "room"},
+        "standing": standing,
         "handbook": view(core, best) if best else None,
         "newer_partial": {k: newer[k] for k in brief} if newer else None,
         "versions": [{k: h[k] for k in brief} for h in versions],

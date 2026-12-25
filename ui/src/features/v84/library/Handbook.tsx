@@ -5,9 +5,9 @@ import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { Spinner } from '../../../components/Spinner'
-import { engineName, LOCAL, modelName, providerName } from '../../../lib/engineName'
+import { engineName, modelName, providerName } from '../../../lib/engineName'
 import {
-  RuntimeHttpError, runtimeHandbook, runtimeHandbookJob, runtimeHandbookStart, runtimeStanding,
+  RuntimeHttpError, runtimeHandbook, runtimeHandbookJob, runtimeHandbookStart,
   type HandbookDocument, type HandbookJob, type HandbookOverview, type HandbookPreview, type StandingState,
 } from '../../../lib/runtimeApi'
 import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
@@ -44,7 +44,6 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
   const [failed, setFailed] = useState(false)
   const [job, setJob] = useState<HandbookJob | null>(null)
   const [plan, setPlan] = useState<Press | null>(null)
-  const [standing, setStanding] = useState<StandingState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reading, setReading] = useKeptFlag('reading')
@@ -86,34 +85,22 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
     } catch (err) {
       const code = err instanceof RuntimeHttpError ? err.code || 'failed' : 'no_contact'
       // The grant went off, or does not cover every source: this run asks for its own consent.
-      if (covered && (code === 'standing_off' || code === 'standing_uncovered')) { setStanding(null); setPlan(press); return }
+      const uncovered = code === 'standing_off' || code === 'standing_uncovered'
       setPlan(null)
-      setError(code === 'standing_stopped' ? autoGrowthReason(t, language, { reason: (err as RuntimeHttpError).reason ?? 'other', until: null }) : t([`handbook.startError.${code}`, 'handbook.startError.failed']))
+      if (!uncovered) setError(code === 'standing_stopped' ? autoGrowthReason(t, language, { reason: (err as RuntimeHttpError).reason ?? 'other', until: null }) : t([`handbook.startError.${code}`, 'handbook.startError.failed']))
       if (code === 'standing_stopped') window.dispatchEvent(new Event('sai:library'))
       const next = await load()
-      if (code === 'consent_mismatch' && next && next.job?.state !== 'RUNNING') setPlan(press)
+      if ((uncovered || code === 'consent_mismatch') && next && next.job?.state !== 'RUNNING') setPlan(press)
     } finally { setBusy(false) }
-  }
-  const send = async (kind: Press, covered: boolean, shown: HandbookPreview) => {
-    // Under the grant the request carries no plan for the runtime to compare, so it is compared here.
-    if (covered) {
-      setBusy(true)
-      const next = await load()
-      setBusy(false)
-      if (!next || !samePlan(next.preview, shown)) return
-    }
-    await start(kind, covered, shown)
   }
   // A run shows its plan first. Only the missing steps of a stopped one were agreed to already, so under the grant
   // that press goes on at once.
   const press = async (kind: Press) => {
     setBusy(true); setError(null)
-    const [now, next] = await Promise.all([runtimeStanding().catch(() => null), load()])
+    const next = await load()
     setBusy(false)
     if (!next || next.job?.state === 'RUNNING') return
-    const grant = now?.on ? now : null
-    setStanding(grant)
-    const covered = grant && !grant.paused && grant.provider === next.preview.provider
+    const covered = next.standing && !next.standing.paused
     if (kind === 'continue' && covered && next.job && goesOn(next.job, next.preview)) void start(kind, true, next.preview)
     else setPlan(kind)
   }
@@ -129,7 +116,7 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
     </section>
   )
 
-  const { preview, handbook } = data
+  const { preview, standing, handbook } = data
   const running = job?.state === 'RUNNING'
   const blocked = preview.ok ? null : preview.error ?? 'other'
   // A page that could not be read again may hide a run at work, so it offers none.
@@ -155,7 +142,7 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
       {running && job && <Running job={job} unread={misses > 0} />}
       {!running && job?.resumable && <Stopped job={job} same={goesOn(job, preview)} calls={preview.calls ?? 0} idle={idle} busy={busy} onPress={(kind) => void press(kind)} />}
       {error && <p className="lerr" role="alert" data-testid="v85-handbook-error">{error}</p>}
-      {plan && ready && <Plan preview={preview} standing={standing} busy={busy} onCancel={() => setPlan(null)} onSend={(covered) => void send(plan, covered, preview)} />}
+      {plan && ready && <Plan preview={preview} standing={standing} busy={busy} onCancel={() => setPlan(null)} onSend={(covered) => void start(plan, covered, preview)} />}
       {handbook ? <>
         <Condition handbook={handbook} newer={data.newer_partial} title={(id) => titleOf(t, handbook, id)}>{handbook.stale_reason && again(t('handbook.again'))}</Condition>
         <div className="libacts">
@@ -258,14 +245,12 @@ function Plan({ preview, standing, busy, onCancel, onSend }: {
   }
   const cancel = <Button variant="text" disabled={busy} onClick={onCancel}>{t('library.cancel')}</Button>
   if (standing?.paused) return <div><StandingPaused problem={standing.problem} /><div className="opts">{cancel}</div></div>
-  const other = Boolean(standing?.provider && standing.provider !== preview.provider)
-  const provider = other ? standing?.provider : preview.provider
-  const engine = providerName(provider, undefined, other ? null : preview.model)
-  const chain = other ? '' : (preview.chain ?? []).map(modelName).filter((name) => name && !engine.includes(name)).join(t('library.listSep'))
+  const engine = providerName(preview.provider, undefined, preview.model, !preview.local)
+  const chain = (preview.chain ?? []).map(modelName).filter((name) => name && !engine.includes(name)).join(t('library.listSep'))
   const rows = preview.sources ?? []
   return (
     <div className="lconsent" data-testid="v85-handbook-plan">
-      <small>{t(provider === LOCAL ? 'handbook.plan.local' : 'library.consentLeaves')}</small>
+      <small>{t(preview.local ? 'handbook.plan.local' : 'library.consentLeaves')}</small>
       {changed && <p className="lerr" role="status" data-testid="v85-handbook-plan-changed">{t('handbook.plan.changed')}</p>}
       <p data-testid="v85-handbook-plan-engine">
         {t('handbook.plan.engine', { engine: [engine, chain].filter(Boolean).join(' · '), calls: preview.calls })}
@@ -276,7 +261,6 @@ function Plan({ preview, standing, busy, onCancel, onSend }: {
       </ul>
       {rows.some((s) => s.shown !== 'whole') && <p data-testid="v85-handbook-plan-partly">{t('handbook.plan.partly')}</p>}
       {!!preview.answers && <p>{t('handbook.plan.answers', { count: preview.answers })}</p>}
-      {other && <p>{t('handbook.plan.other')}</p>}
       {standing
         ? <p>{t('handbook.plan.standing')}</p>
         : <label className="tg"><Checkbox data-testid="v85-handbook-agree" checked={agree} onChange={setAgree} /> {t('handbook.plan.agree')}</label>}

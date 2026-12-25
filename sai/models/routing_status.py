@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any, cast
 
-from sai.models.base import configured_now
+from sai.models.base import LOOPBACK, configured_now
 from sai.models.provider_chain import ANSWERED_LAST, LIBRARY_LEAVES_OUT, LIBRARY_ROUTE
 from sai.models.route_health import check_reason
 from sai.models.routing_state import RouterState
@@ -112,7 +112,7 @@ class RouterStatus(RouterState):
                 "provider": name,
                 "model": model,
                 "egress_host": host,
-                "external": host not in (None, "127.0.0.1", "localhost", "::1"),
+                "external": host is not None and host not in LOOPBACK,
             }
         return None
 
@@ -190,7 +190,7 @@ class RouterStatus(RouterState):
                 "provider": name,
                 "model": (avail or found)[0],
                 "egress_host": host,
-                "external": host not in (None, "127.0.0.1", "localhost", "::1"),
+                "external": host is not None and host not in LOOPBACK,
                 **({"chain": list(models)} if chain else {}),
             }
 

@@ -5,6 +5,9 @@ from typing import Any
 
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderStatus
 
+#: The hosts that are this computer. Text sent to any other host leaves it, whatever the provider is called.
+LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
+
 
 def configured_now(provider: Any) -> bool:
     """Whether a routing decision may use this provider. A provider with a login answers configured() from its

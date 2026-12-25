@@ -17,6 +17,11 @@ it('names a custom local engine by the model the person set, and 本機模型 wh
   expect(engineName('local_openai_compatible', '')).toBe('本機模型')
 })
 
+it('does not call a custom service 本機 when its host is another computer', () => {
+  expect(providerName('local_openai_compatible', undefined, 'qwen2.5:7b', true)).toBe('qwen2.5:7b')
+  expect(providerName('local_openai_compatible', undefined, '', true)).toBe('自訂的模型服務')
+})
+
 it('keeps a provider with no label and an empty route readable', () => {
   expect(engineName('anthropic', 'claude-x')).toBe('Claude · claude-x')
   expect(engineName('someday', null)).toBe('someday')
