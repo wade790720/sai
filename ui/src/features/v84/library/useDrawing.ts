@@ -14,7 +14,11 @@ export function useDrawing(content: string): Drawing {
   const [drawing, setDrawing] = useState(NOTHING)
   const next = useRef<() => void>(undefined)
   useEffect(() => {
-    const worker = new Worker(new URL('./originalParts.worker.ts', import.meta.url), { type: 'module' })
+    let worker: Worker
+    try { worker = new Worker(new URL('./originalParts.worker.ts', import.meta.url), { type: 'module' }) } catch {
+      const failed = window.setTimeout(() => setDrawing({ ...NOTHING, done: true, plain: 'failed' }))
+      return () => window.clearTimeout(failed)
+    }
     let timer: number | undefined
     const stop = () => { window.clearTimeout(timer); worker.terminate() }
     const giveUp = (plain: Plain) => { stop(); setDrawing({ ...NOTHING, done: true, plain }) }
@@ -35,7 +39,7 @@ export function useDrawing(content: string): Drawing {
     worker.onerror = (e) => { e.preventDefault(); giveUp('failed') }
     next.current = () => ask(null)
     ask(content)
-    return stop
+    return () => { stop(); setDrawing(NOTHING) }
   }, [content])
   useEffect(() => {
     if (!drawing.places.length || drawing.done) return

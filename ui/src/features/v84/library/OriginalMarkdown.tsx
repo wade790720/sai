@@ -84,7 +84,7 @@ const WHY = { length: 'library.src.textLong', table: 'library.src.textManyCells'
 
 /**
  * Markdown somebody else wrote. A worker reads it, and the page draws one part after the other, so no file stops the page.
- * Mount it again for another `content`. `onDrawn` runs when all of it is on the page.
+ * `onDrawn` runs when all of it is on the page.
  */
 export const DrawnInParts = memo(function DrawnInParts({ content, components, onDrawn }: { content: string; components?: Components; onDrawn?: () => void }) {
   const { t } = useTranslation('saiShell')

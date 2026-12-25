@@ -39,7 +39,7 @@
 .v84r .lmd.sai-prose,.v84r .lplain{max-width:720px;margin:0 auto}
 /* A text file or the text of a PDF, with its own spaces and line ends. */
 .v84r [data-testid="v85-original-text"],.v84r [data-testid="v85-original-text"] .lmd{font-size:var(--sai-fs-reading)}
-.v84r [data-n=lorig] .why{margin-bottom:var(--sai-space-14)}
+.v84r [data-n=lorig]>.why,.v84r [data-testid="v85-original-text"] .why{margin-bottom:var(--sai-space-14)}
 .v84r .lplain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;color:var(--t1)}
 /* A part off the screen gets no style and no layout, so adding a part does not make the browser go through the whole text again.
    The newest part is laid out for one frame first: `auto` keeps that height, so a search or a jump lands on its place. */

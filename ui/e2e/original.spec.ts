@@ -33,17 +33,48 @@ test('很長的 Markdown 原文分段畫出來，每一段都在', async ({ page
   }
 })
 
+/** What Ctrl+C puts on the clipboard for the selection of the page. */
+const copied = (page: Page) => page.evaluate(() => {
+  let got = ''
+  document.addEventListener('copy', (e) => { got = e.clipboardData?.getData('text/plain') ?? '' }, { once: true })
+  document.execCommand('copy')
+  return got
+})
+
 test('從很長的一行複製，不多出換行', async ({ page }) => {
   const line = '倉庫盤點。'.repeat(50_000)
   const text = `前面\n${line}\n\n後面`
   const original = await openOriginal(page, 'e2e 長行原文.txt', text)
-  const copied = await original.evaluate((box) => {
-    let got = ''
-    document.addEventListener('copy', (e) => { got = e.clipboardData?.getData('text/plain') ?? '' }, { once: true })
-    getSelection()!.selectAllChildren(box)
-    document.execCommand('copy')
-    return got
-  })
-  expect(copied.split('\n').map((l) => l.length)).toEqual([2, 250_000, 0, 2])
-  expect(copied === text).toBe(true)
+  await original.evaluate((box) => getSelection()!.selectAllChildren(box))
+  const got = await copied(page)
+  expect(got.split('\n').map((l) => l.length)).toEqual([2, 250_000, 0, 2])
+  expect(got === text).toBe(true)
+})
+
+test('從很長的 Markdown 段落複製，字和空格都和原文一樣', async ({ page }) => {
+  const sentence = 'The warehouse counts its stock every week and writes the result into the log of that week.'
+  const original = await openOriginal(page, 'e2e 長段落.md', [
+    `${sentence} **bold words** and \`code\` here. `.repeat(150),
+    `${sentence} `.repeat(150),
+    `${sentence}\n`.repeat(150),
+  ].map((paragraph) => paragraph.trim()).join('\n\n'))
+  const paragraphs = original.locator('p')
+  await expect(paragraphs).toHaveCount(3)
+  const borders = await original.locator('.lpiece + .lpiece').evaluateAll((all) => all.map((next) => [/\s$/.test(next.previousElementSibling!.textContent!), /^\s/.test(next.textContent!)].join()))
+  expect(borders).toEqual(expect.arrayContaining(['true,false', 'false,true']))
+  for (const i of [0, 1, 2]) for (const [from, to] of [[0, 0], [7, 5], [-7, -5]]) {
+    // From inside the first piece to inside the last one, and the other way round.
+    const text = await paragraphs.nth(i).evaluate((p, [from, to]) => {
+      const texts: Text[] = []
+      const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) texts.push(walk.currentNode as Text)
+      const first = texts[0], last = texts.at(-1)!
+      const ends: [Text, number, Text, number] = [first, Math.abs(from), last, last.length - Math.abs(to)]
+      if (from < 0) getSelection()!.setBaseAndExtent(ends[2], ends[3], ends[0], ends[1])
+      else getSelection()!.setBaseAndExtent(...ends)
+      return String(getSelection()!.getRangeAt(0)).replace(/\s+/g, ' ')
+    }, [from, to])
+    expect(text.length).toBeGreaterThan(13_000)
+    expect(await copied(page)).toBe(text)
+  }
 })

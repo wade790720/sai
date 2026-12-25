@@ -10,6 +10,7 @@ import { PartsWorker } from '../../../test/partsWorker'
 import { DrawnInParts, OriginalMarkdown } from './OriginalMarkdown'
 import { partsOf } from './originalParts'
 import { PlainText } from './PlainText'
+import { piecesOf } from './textPieces'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -115,6 +116,28 @@ it('a parser that breaks leaves the whole text', async () => {
   expect(plain()?.textContent).toBe('# 一\n\n二')
 })
 
+it('a browser that starts no worker shows the whole text', async () => {
+  vi.stubGlobal('Worker', class { constructor() { throw new DOMException('blocked', 'SecurityError') } })
+  await draw('# 一\n\n二')
+  expect([plain()?.textContent, why()]).toEqual(['# 一\n\n二', '這份原文的排版做不出來，所以只顯示文字。'])
+})
+
+it('another text takes the place of the one before it', async () => {
+  await draw('舊的')
+  await draw('新的')
+  expect(drawn()?.textContent).toBe('新的')
+})
+
+it('the copy without cuts works on after one of two texts leaves', () => {
+  const live = new Set<unknown>()
+  vi.spyOn(document, 'addEventListener').mockImplementation((type, listener) => { if (type === 'copy') live.add(listener) })
+  vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener) => { if (type === 'copy') live.delete(listener) })
+  act(() => root.render(<><PlainText key="a" text="甲" /><PlainText key="b" text="乙" /></>))
+  act(() => root.render(<PlainText key="b" text="乙" />))
+  vi.restoreAllMocks()
+  expect(live.size).toBe(1)
+})
+
 it('leaving the page stops the parser', async () => {
   const terminate = vi.fn()
   vi.stubGlobal('Worker', class { postMessage() {} terminate = terminate })
@@ -147,5 +170,19 @@ it.each([20_000, 400_000])('a plain text of %i characters shows every one of the
   const text = `${MIXED.repeat(size / 6)}\n${'第一行。\r\n\r\n'.repeat(size / 16)}`
   await act(async () => { root.render(<PlainText text={text} />) })
   expect(plain()?.textContent).toBe(text)
+  expect(plain()!.children.length).toBeGreaterThan(1)
   expect(Math.max(...[...plain()!.children].map((c) => c.textContent!.length))).toBeLessThanOrEqual(5000)
+})
+
+it.each([
+  ['an English paragraph after a sentence', 'The warehouse counts its stock every week. '.repeat(300), /[.] $/],
+  ['words without a sentence end after a space', 'warehouse stock '.repeat(800), /\w $/],
+  ['a line of emoji between two', `字${'👨‍👩‍👧'.repeat(2500)}`, /👨‍👩‍👧$/],
+  ['letters with an accent after the accent', `字${'e\u0301'.repeat(6001)}`, /e\u0301$/],
+  ['flags after a flag', `${'字'.repeat(4999)}${'🇹🇼'.repeat(3)}`, /字$/],
+])('cuts %s', (_, text, end) => {
+  const pieces = piecesOf(text)
+  expect(pieces.length).toBeGreaterThan(1)
+  expect(pieces.join('')).toBe(text)
+  for (const piece of pieces.slice(0, -1)) expect(piece).toMatch(end)
 })
