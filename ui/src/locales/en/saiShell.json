@@ -276,6 +276,7 @@
       "textLong": "This original is very long, so its text is shown without formatting.",
       "textManyCells": "The tables in this original have a very large number of cells, so its text is shown without formatting.",
       "textKept": "The stored original file was not found. This is the text kept at import, and a part may be missing.",
+      "textHidden": "This page has text it does not normally show. The original below includes it.",
       "details": "Details",
       "detail": {
         "kind": "Type",
@@ -304,6 +305,7 @@
       "learned": "What Sai learned here",
       "moreConcepts": "{{count}} more",
       "siblings": "Other sources in this region",
+      "siblingsMore": "{{count}} more, see all",
       "refine": "Make notes",
       "refineConsent": "Source \"{{title}}\" will be sent to {{provider}}, model chain: {{chain}}. At most {{calls}} calls this time. Only for these notes; no other provider and no outside search.",
       "refineAgree": "I agree to send the above to the model",

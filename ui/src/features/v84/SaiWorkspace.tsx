@@ -532,7 +532,7 @@ function Frame() {
       weekly: { load: (week) => runtimeWeeklyReview(week), write: runtimeWriteWeeklySummary },
       library: {
         mount: (el, route) => { setLibHost(el); setLibRoute(route) },
-        crumbs: (route) => crumbs(route, { tree: libRef.current.tree, source: libRef.current.source }, shellT),
+        crumbs: (route) => crumbs(route, libRef.current, shellT),
         gone: (route) => gone(route, libRef.current),
         around: (route) => around(route, { tree: libRef.current.tree, sources: libRef.current.sources, failed: libRef.current.failed }),
         proposals: () => libRef.current.proposals.length,

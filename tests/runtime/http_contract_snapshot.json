@@ -2817,7 +2817,6 @@
      "cited_by": [],
      "concepts": [],
      "content_hash": "null",
-     "figures": [],
      "id": "str",
      "imported_at": "str",
      "ocr": "null",
@@ -2939,6 +2938,7 @@
    "body": {
     "cut": "bool",
     "format": "str",
+    "hidden_text": "bool",
     "kept_at_import": "bool",
     "left_out": "number",
     "ok": "bool",

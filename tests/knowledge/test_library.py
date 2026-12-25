@@ -100,7 +100,6 @@ def test_region_groups_counts_and_search(tmp_path: Path):
     assert detail["original"]["uri"] is None
     assert detail["original"]["location"] == "LOCAL_FILE"
     assert detail["active"] is False
-    assert detail["figures"][0]["alt"] == "附圖"
     assert (detail["primary_region"], detail["also_in"]) == (None, [])
     assert detail["source_folder"] == "課/週/章"
     loose = next(item for path, item in staged.items() if path.endswith("loose.html"))
@@ -360,19 +359,10 @@ def test_unstamped_staging_belongs_only_to_the_default_workspace(tmp_path: Path)
     assert _rows(other) == []
 
 
-def test_figure_sources_and_foreign_domains_stay_inside(tmp_path: Path):
+def test_foreign_domains_stay_inside(tmp_path: Path):
     domains = DomainCandidateStore(persist=False)
     placements = DomainPlacementStore(persist=False)
     library = Library(WS, root=tmp_path / "knowledge", placements=placements, domains=domains)
-    marked = _source("source.ingest.figs", "圖", metadata={"figures": [
-        {"src": "file:///C:/secret.png", "path": "課/a.jpg", "alt": "好"},
-        {"src": "https://cdn.example/a.png", "path": "C:/Users/secret.png", "alt": "網"},
-    ]})
-    library.add(marked)
-    figures = library.page(marked.id)["figures"]
-    assert figures[0]["src"] is None and figures[0]["path"] == "課/a.jpg" and figures[0]["alt"] == "好"
-    assert figures[1]["src"] == "https://cdn.example/a.png" and figures[1]["path"] is None
-
     foreign = domains.form_or_reinforce(
         workspace_id="workspace.other", label="別人的領域", observation=_observation("obs-foreign"),
     )

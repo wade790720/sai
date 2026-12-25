@@ -118,7 +118,8 @@ def _too_big_to_draw(markdown: str) -> str:
 def _library_text(h: Handler, core: Any, library: Any, source_id: str) -> None:
     """GET /v1/library/sources/{id}/text: the original as text, for the allowed UI origin only; it writes nothing.
     A text, Markdown or HTML upload comes from its stored bytes, HTML as Markdown; `kept_at_import` says those bytes
-    are gone and this is what import kept, and `too_big_to_draw` says why Markdown or HTML comes as plain text instead.
+    are gone and this is what import kept, `hidden_text` says some of the HTML is text the page does not show, and
+    `too_big_to_draw` says why Markdown or HTML comes as plain text instead.
     A PDF is always the text kept at import: `left_out` counts the header, footer, page number and menu lines import
     dropped, `cut` says it passed the reader's limit, and `pages_without_text` lists the pages nothing was read from
     (import records 50 at most)."""
@@ -138,6 +139,7 @@ def _library_text(h: Handler, core: Any, library: Any, source_id: str) -> None:
         "cut": False,
         "pages_without_text": [],
         "kept_at_import": False,
+        "hidden_text": False,
         "too_big_to_draw": "",
     }
 
@@ -150,14 +152,17 @@ def _library_text(h: Handler, core: Any, library: Any, source_id: str) -> None:
     found = _library_original_file(core, source_id) if from_bytes else None
     if found is not None:
         stored = found[0].read_bytes().decode("utf-8")
-        answer(*(whole_page(stored) if html else (stored, stored)))
+        plain = stored
+        if html:
+            stored, plain, body["hidden_text"] = whole_page(stored)
+        answer(stored, plain)
         return
     path = library._staged.file(source_id, "normalized.txt")
     text = path.read_text(encoding="utf-8") if path is not None else library._text(source_id)
     warnings = [str(w) for w in _staged_json(library, source_id, "manifest.json").get("warnings") or []]
     body["left_out"] = int(_staged_json(library, source_id, "boilerplate.json").get("removed_lines") or 0)
     body["cut"] = any(w.startswith(PDF_CUT) for w in warnings)
-    empty = next((w for w in warnings if w.startswith(PDF_EMPTY_PAGES)), "")
+    empty = next((w for w in warnings if PDF_EMPTY_PAGES in w), "")  # a scan's says "scanned" before it
     body["pages_without_text"] = [int(n) for n in re.findall(r"\d+", empty)]
     body["kept_at_import"] = from_bytes
     answer(import_text_as_markdown(text) if html else text, text)
@@ -308,7 +313,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         return
     rest = unquote(path[len(prefix) :])
     if rest.endswith("/delete"):
-        source_id = rest[: -len("/delete")].strip("/")
+        source_id = rest[: -len("/delete")]
         if not source_id or "/" in source_id or "\\" in source_id:
             h._json(404, {"ok": False, "error": "not_found"})
             return
@@ -332,7 +337,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         h._json(200, {"ok": True, **result})
         return
     if method == "POST" and rest.endswith("/deactivate"):
-        source_id = rest[: -len("/deactivate")].strip("/")
+        source_id = rest[: -len("/deactivate")]
         if library.head(source_id) is None:
             h._json(404, {"ok": False, "error": "not_found"})
             return
@@ -340,7 +345,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         h._json(200, {"ok": True, "source_id": source_id, "off": True})
         return
     if method == "POST" and rest.endswith("/region"):
-        source_id = rest[: -len("/region")].strip("/")
+        source_id = rest[: -len("/region")]
         if not source_id or "/" in source_id or "\\" in source_id:
             h._json(404, {"ok": False, "error": "not_found"})
             return
@@ -358,7 +363,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         h._json(200, {"ok": True, **moved})
         return
     if method == "POST" and rest.endswith("/title"):
-        source_id = rest[: -len("/title")].strip("/")
+        source_id = rest[: -len("/title")]
         if not source_id or "/" in source_id or "\\" in source_id:
             h._json(404, {"ok": False, "error": "not_found"})
             return
@@ -380,7 +385,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
     if rest.endswith("/refine"):
         from sai.runtime import refine as refine_mod
 
-        source_id = rest[: -len("/refine")].strip("/")
+        source_id = rest[: -len("/refine")]
         reorg = getattr(core, "library_reorg", None)
         if not source_id or "/" in source_id or "\\" in source_id or library.head(source_id) is None or reorg is None:
             h._json(404, {"ok": False, "error": "not_found"})
@@ -431,23 +436,27 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         h._json(status, result)
         return
     if method == "GET" and rest.endswith("/original"):
-        _library_original(h, core, library, rest[: -len("/original")].strip("/"))
+        _library_original(h, core, library, rest[: -len("/original")])
         return
     if method == "GET" and rest.endswith("/text"):
-        _library_text(h, core, library, rest[: -len("/text")].strip("/"))
+        _library_text(h, core, library, rest[: -len("/text")])
         return
     if method == "GET" and rest.endswith("/passage"):
         segment_id = (qs.get("segment_id") or [""])[0]
-        _library_passage(h, library, rest[: -len("/passage")].strip("/"), segment_id)
+        _library_passage(h, library, rest[: -len("/passage")], segment_id)
         return
     if method == "GET" and "/" not in rest:
         detail = library.page(rest)
         if detail is None:
             h._json(404, {"ok": False, "error": "not_found"})
             return
-        stored = _library_original_file(core, rest)
-        detail["original"]["file"] = stored is not None
-        ext = os.path.splitext(stored[1])[1].lower() if stored is not None else ""
+        try:
+            stored = _library_original_file(core, rest)
+            name = stored[1] if stored is not None else ""
+        except CollectionBusy:  # the page opens, and the original can be asked for again
+            name = str(library._find_source(rest).uri)
+        detail["original"]["file"] = bool(name)
+        ext = os.path.splitext(name)[1].lower()
         detail["original"]["markdown"] = ext in {".md", ".markdown"}
         detail["aliases"] = h.srv._alias_names(core, rest)
         detail["auto_growth"] = core.auto_growth.source_view(rest)

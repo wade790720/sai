@@ -31,9 +31,11 @@ import { engineName, modelName, providerName } from '../../../lib/engineName'
 
 function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
   const { t } = useTranslation('saiShell')
+  const empty = (ocr.pages ?? []).filter((p) => !p.text).map((p) => p.page)
   return (
     <div data-testid="v85-source-ocr">
       <p className="why">{t('library.ocr.by', { route: engineName(ocr.provider, ocr.model) })}</p>
+      {empty.length > 0 && <p className="why" data-testid="v85-original-no-text-pages">{t('library.src.textNoPages', { pages: empty.join(t('library.src.pageComma')) })}</p>}
       {ocr.pages?.length
         ? ocr.pages.map((p) => (
           <div key={p.page} data-testid="v85-source-ocr-page">
@@ -49,6 +51,7 @@ function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
 }
 
 const CONCEPTS_SHOWN = 8
+const SIBLINGS_SHOWN = 4
 
 /** What Sai took from this source, as names that open the concept. No 對/不對 here: Sai acts, the concept page corrects. */
 function ConceptLinks({ concepts }: { concepts: LibraryPage['concepts'] }) {
@@ -213,12 +216,14 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
         )}
         {siblings.length > 0 && (
           <More title={t('library.src.siblings')} data-n="lsibs">
-            <div className="lrows">{siblings.slice(0, 4).map((s) => <SourceRow key={s.id} s={s} />)}</div>
+            <div className="lrows">{siblings.slice(0, SIBLINGS_SHOWN).map((s) => <SourceRow key={s.id} s={s} />)}</div>
+            {place && siblings.length > SIBLINGS_SHOWN && <p className="why"><Link data-go={`shelf:${place.key}`}>{t('library.src.siblingsMore', { count: siblings.length - SIBLINGS_SHOWN })}</Link></p>}
           </More>
         )}
         <Details page={page} leftOut={original.text?.left_out ?? 0} />
       </div>
       {!!page.unread_chars && <p className="why" data-testid="v85-source-unread">{t('library.unread', { n: page.unread_chars })}</p>}
+      {original.text?.hidden_text && <p className="why" data-testid="v85-original-hidden">{t('library.src.textHidden')}</p>}
       <OriginalBody load={page.ocr ? null : original}>
         {page.ocr && <OcrText ocr={page.ocr} />}
       </OriginalBody>

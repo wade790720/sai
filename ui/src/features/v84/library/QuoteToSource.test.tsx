@@ -43,7 +43,7 @@ function stub(over: { claims?: TopicClaim[]; passage?: ReturnType<typeof json>; 
     if (url.endsWith('/text')) return json({ ok: true, format: 'text', text: '', left_out: 0, cut: false })
     if (url.includes('/v1/essence')) return json({ essence: over.essence ?? null })
     if (url.endsWith('/v1/library/sources/web%3Ax%2Fy')) {
-      return json({ source: { id: 'web:x/y', title: '年報.html', original_title: '年報.html', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: Boolean(over.markdown) }, concepts: [], candidates: [], citation_count: 0, cited_by: [], figures: [], primary_region: null, also_in: [], source_folder: '', active: true, imported_at: '2026-11-05T00:00:00Z', unread_chars: 0, revisions: [], refs: [] } })
+      return json({ source: { id: 'web:x/y', title: '年報.html', original_title: '年報.html', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: Boolean(over.markdown) }, concepts: [], candidates: [], citation_count: 0, cited_by: [], primary_region: null, also_in: [], source_folder: '', active: true, imported_at: '2026-11-05T00:00:00Z', unread_chars: 0, revisions: [], refs: [] } })
     }
     return json({ ok: false, error: 'not_found' }, 404)
   }))
@@ -270,7 +270,7 @@ describe('the source page', () => {
   it('is the same source for the breadcrumb and the question box with or without a segment', () => {
     expect(routeId('web%3Ax%2Fy?segment.0002')).toBe('web:x/y')
     const found = crumbs({ view: 'src', shelf: null, source: 'web%3Ax%2Fy?segment.0002', domain: null },
-      { tree: null, source: (id) => (id === 'web:x/y' ? { title: '年報.html', primary_region: null } : undefined) }, ((k: string) => k) as never)
+      { tree: null, sources: null, source: (id) => (id === 'web:x/y' ? { title: '年報.html', primary_region: null } : undefined) }, ((k: string) => k) as never)
     expect(found[0].label).toBe('年報.html')
   })
 })

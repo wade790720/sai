@@ -118,9 +118,10 @@ export async function runtimeLibraryPassage(id: string, segmentId: string): Prom
 /**
  * A source's original as text; an HTML file comes as Markdown. `cut`: a PDF past the reader's limit. `left_out`: header, footer and menu
  * lines import dropped. `pages_without_text`: PDF pages nothing was read from, 50 at most. `kept_at_import`: the stored file is gone.
- * `too_big_to_draw`: why Markdown or HTML comes as plain text; empty when it is drawn.
+ * `too_big_to_draw`: why Markdown or HTML comes as plain text; empty when it is drawn. `hidden_text`: some of the HTML is text the page
+ * does not show.
  */
-export interface SourceText { text: string; format: 'text' | 'markdown' | 'pdf' | 'image'; left_out: number; cut: boolean; pages_without_text: number[]; kept_at_import: boolean; too_big_to_draw: '' | 'length' | 'table' }
+export interface SourceText { text: string; format: 'text' | 'markdown' | 'pdf' | 'image'; left_out: number; cut: boolean; pages_without_text: number[]; kept_at_import: boolean; hidden_text: boolean; too_big_to_draw: '' | 'length' | 'table' }
 
 export async function runtimeLibraryText(id: string): Promise<SourceText> {
   return fetchJson<SourceText>(`/v1/library/sources/${encodeURIComponent(id)}/text`)

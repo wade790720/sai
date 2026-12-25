@@ -85,6 +85,8 @@ class _Parser(HTMLParser):
         self.row: list[bool] | None = None
         self.table_rows = 0
         self.skip_stack: list[str] = []
+        self.skipping: Counter[str] = Counter()
+        self.drawings = 0
         self.main_depth = 0
         self.main_tag: str | None = None
         self.in_title = False
@@ -105,6 +107,18 @@ class _Parser(HTMLParser):
         self.moved_in_open_divs: list[_MovedLabels] = []
         self.labels: list[tuple[str, bool]] = []
         self.labels_in_div = 0
+
+    def _skip(self, tag: str) -> None:
+        self.skip_stack.append(tag)
+        self.skipping[tag] += 1
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """In HTML the slash of <script /> means nothing: up to </script> is code. Only a drawing closes it at once."""
+        self.handle_starttag(tag, attrs)
+        if tag == "script" and not self.drawings:
+            self.set_cdata_mode(tag)
+        else:
+            self.handle_endtag(tag)
 
     def _open_container(self, tag: str) -> None:
         start = len(self.blocks)
@@ -202,10 +216,12 @@ class _Parser(HTMLParser):
         if a.get("id"):
             self.ids.append(a["id"])
         if tag == "script":
-            self.scripts.append((a.get("type", ""), []))
+            # A browser runs the file src names and never the code between the tags.
+            self.scripts.append(("src" if "src" in a else a.get("type", ""), []))
+        self.drawings += tag == "svg"
         if self.skip_stack:
             if tag not in _VOID:
-                self.skip_stack.append(tag)
+                self._skip(tag)
             return
         hidden = "hidden" in a or a.get("aria-hidden", "").lower() == "true"
         role = a.get("role", "").lower()
@@ -213,7 +229,7 @@ class _Parser(HTMLParser):
         layout = tag in self.skip and not (tag == "header" and self.main_depth)
         if tag not in _VOID and (layout or hidden or role in ("navigation", "banner", "contentinfo")):
             self._flush()
-            self.skip_stack.append(tag)
+            self._skip(tag)
             return
         if self.document:
             if tag == "img":
@@ -270,10 +286,13 @@ class _Parser(HTMLParser):
         if tag == "title":
             self.in_title = False
             return
+        self.drawings -= tag == "svg" and self.drawings > 0
         if self.skip_stack:
-            if tag in self.skip_stack:
-                while self.skip_stack and self.skip_stack.pop() != tag:
-                    pass
+            while self.skipping[tag]:
+                closed = self.skip_stack.pop()
+                self.skipping[closed] -= 1
+                if closed == tag:
+                    break
             return
         if self.row is not None and tag in _BLOCK:
             if tag in ("tr", "table"):
@@ -367,6 +386,41 @@ _OWN_LINE = frozenset(
 )
 _HTML_SPACE = re.compile(r"[ \t\n\r\f]+")
 _MARKDOWN = re.compile(r"[!-/:-@\[-`{-~]")
+#: An address Markdown can draw as a link that shows itself.
+_AUTOLINK = re.compile(r"(?:https?:|mailto:)[^\s<>|\\\x00-\x1f]+", re.IGNORECASE)
+#: A place in the page itself, code or the data of a file: not where a link leads.
+_NO_ADDRESS = re.compile(r"#|javascript:|data:", re.IGNORECASE)
+_NOT_DRAWN = re.compile(r"(?:^|;)\s*display\s*:\s*none", re.IGNORECASE)
+#: A second one ends the first, so what follows <p hidden> is not in it.
+_ONE_AT_A_TIME = frozenset({"p", "li", "dt", "dd", "option", "tr", "td", "th"})
+_ROMAN = (
+    (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"),
+    (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
+)  # fmt: skip
+
+
+@dataclass
+class _Numbered:
+    """An open <ol>. A reversed one without a start counts down from its number of items, known when it ends."""
+
+    type: str
+    step: int
+    next: int
+    from_end: bool
+    items: int = 0
+
+
+@dataclass
+class _Link:
+    address: str
+    blocks_before: int
+    buf_before: int
+
+
+@dataclass
+class _Hidden:
+    tag: str
+    depth: int = 1
 
 
 class _WholePage(_Parser):
@@ -376,7 +430,13 @@ class _WholePage(_Parser):
     def __init__(self) -> None:
         super().__init__(_NOT_TEXT, True)
         self.in_pre = False
-        self.lists: list[int | None] = []
+        self.lists: list[_Numbered | None] = []
+        self.numbers: list[tuple[int, _Numbered | None, str]] = []
+        self.link: _Link | None = None
+        self.links_in_code: list[str] = []
+        self.picture = ""
+        self.hidden: _Hidden | None = None
+        self.hidden_text = False
 
     def _take_labels(self, level: int) -> None:
         """A line above a heading stays above it."""
@@ -396,6 +456,63 @@ class _WholePage(_Parser):
         if text.strip():
             self.blocks.append((self.prefix + text, False))
             self.prefix = ""
+        self.blocks += [(link, False) for link in self.links_in_code]
+        self.links_in_code = []
+
+    def _end_link(self) -> None:
+        """Writes where a link leads after its words, or in their place when they are the address. Code stays as it
+        is, so its links follow it."""
+        link, self.link = self.link, None
+        if link is None:
+            return
+        same_block = len(self.blocks) == link.blocks_before
+        words = _HTML_SPACE.sub(" ", "".join(self.buf[link.buf_before :]) if same_block else "").strip()
+        if self.in_pre:
+            words = _escape(words)
+        shown = f"<{link.address}>" if _AUTOLINK.fullmatch(link.address) else _escape(link.address)
+        if self.in_pre:
+            self.links_in_code.append(f"{words} ({shown})".lstrip())
+        elif words == _escape(link.address):
+            self.buf[link.buf_before :] = [shown]
+        elif words != _escape(link.address.removeprefix("mailto:")):
+            self.buf.append(f" ({shown})")
+
+    def _number_item(self, ol: _Numbered, attrs: list[tuple[str, str | None]]) -> str:
+        """The mark of a list item, as a place in self.numbers: the first number of a reversed list comes last."""
+        ol.items += 1
+        own = _number(attrs, "value")
+        if own is not None:
+            ol.next, ol.from_end = own, False
+        self.numbers.append((ol.next, ol if ol.from_end else None, dict(attrs).get("type") or ol.type))
+        ol.next += ol.step
+        return f"\0{len(self.numbers) - 1}\0\\. "
+
+    def numbered(self, text: str) -> str:
+        def mark(found: re.Match[str]) -> str:
+            number, counted, kind = self.numbers[int(found[1])]
+            return _list_mark(number + (counted.items if counted else 0), kind)
+
+        return re.sub("\0([0-9]+)\0", mark, text)
+
+    def _watch_hidden(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Whether the page has text a browser does not draw at first: hidden, display:none on the tag itself, a
+        template or a closed dialog. What a style sheet or a script hides cannot be told from here."""
+        if self.hidden and tag == self.hidden.tag and tag not in _ONE_AT_A_TIME:
+            self.hidden.depth += 1
+        elif self.hidden and (
+            tag == self.hidden.tag or (self.hidden.tag == "p" and tag != "br" and tag in _BLOCK | _OWN_LINE)
+        ):
+            self.hidden = None
+        if self.hidden or tag in _VOID or tag in _NOT_TEXT:
+            return
+        a = dict(attrs)
+        if (
+            "hidden" in a
+            or tag == "template"
+            or (tag == "dialog" and "open" not in a)
+            or _NOT_DRAWN.search(a.get("style") or "")
+        ):
+            self.hidden = _Hidden(tag)
 
     def _own_line(self, tag: str) -> None:
         if self.in_pre:
@@ -407,10 +524,18 @@ class _WholePage(_Parser):
             self._flush()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if not self.skip_stack:
+            self._watch_hidden(tag, attrs)
         attrs = [(k, v) for k, v in attrs if k not in ("hidden", "aria-hidden", "role")]
         if self.skip_stack:
             super().handle_starttag(tag, attrs)
             return
+        if tag == "source":
+            self.picture = self.picture or _first_picture(attrs)
+        elif tag == "img" and (dict(attrs).get("src") or "data:").strip().startswith("data:"):
+            attrs = [*attrs, ("src", _first_picture(attrs) or self.picture)]
+        elif tag == "a":
+            self._end_link()
         if tag in _OWN_LINE or (self.in_pre and tag in _BLOCK):
             self._own_line(tag)
         if self.in_pre and tag in _BLOCK:
@@ -421,19 +546,32 @@ class _WholePage(_Parser):
         super().handle_starttag(tag, attrs)
         if tag == "img" and not self.in_pre:
             self.buf[at:] = [_escape(t) for t in self.buf[at:]]
+        elif tag == "a":
+            address = re.sub(r"[\t\n\r]", "", dict(attrs).get("href") or "").strip()
+            if address and not _NO_ADDRESS.match(address):
+                self.link = _Link(address, len(self.blocks), len(self.buf))
         elif tag == "pre":
             self.in_pre = True
         elif tag in ("ul", "ol", "menu"):
-            self.lists.append(_number(attrs, "start", 1) if tag == "ol" else None)
-        elif tag == "li" and self.lists and self.lists[-1] is not None:
-            n = _number(attrs, "value", self.lists[-1])
-            self.lists[-1] = n + 1
+            a, start = dict(attrs), _number(attrs, "start")
+            back = "reversed" in a
+            first = (0 if back else 1) if start is None else start
+            ol = _Numbered(a.get("type") or "", -1 if back else 1, first, back and start is None)
+            self.lists.append(ol if tag == "ol" else None)
+        elif tag == "li" and self.lists and (numbered := self.lists[-1]):
+            mark = self._number_item(numbered, attrs)
             if self.row is None:
-                self.prefix = f"{n}\\. "
+                self.prefix = mark
             else:
-                self.buf.append(f"{n}\\. ")
+                self.buf.append(mark)
 
     def handle_endtag(self, tag: str) -> None:
+        if not self.skip_stack and self.hidden and tag == self.hidden.tag:
+            self.hidden.depth -= 1
+            if not self.hidden.depth:
+                self.hidden = None
+        if not self.skip_stack and tag == "a":
+            self._end_link()
         if not self.skip_stack and self.in_pre and tag in _BLOCK and tag != "pre":
             self._own_line(tag)
             return
@@ -442,6 +580,8 @@ class _WholePage(_Parser):
             return
         if tag == "pre":
             self.in_pre = False
+        elif tag == "picture":
+            self.picture = ""
         elif tag in _OWN_LINE:
             self._own_line(tag)
         if tag in ("ul", "ol", "menu") and self.lists:
@@ -450,14 +590,42 @@ class _WholePage(_Parser):
             self.prefix = ""
 
     def handle_data(self, data: str) -> None:
-        if not (self.skip_stack or self.in_title or self.in_pre):
-            data = _escape(_HTML_SPACE.sub(" ", data))
+        if not (self.skip_stack or self.in_title):
+            self.hidden_text |= bool(self.hidden and data.strip())
+            if not self.in_pre:
+                data = _escape(_HTML_SPACE.sub(" ", data))
         super().handle_data(data)
 
+    def close(self) -> None:
+        HTMLParser.close(self)
+        self._end_link()
+        super().close()
 
-def _number(attrs: list[tuple[str, str | None]], name: str, default: int) -> int:
+
+def _number(attrs: list[tuple[str, str | None]], name: str) -> int | None:
     value = dict(attrs).get(name) or ""
-    return int(value) if re.fullmatch(r"-?[0-9]{1,9}", value) else default
+    return int(value) if re.fullmatch(r"-?[0-9]{1,9}", value) else None
+
+
+def _list_mark(number: int, kind: str) -> str:
+    """What a browser draws for this number in a list of this type; a number the type cannot write stays a number."""
+    word = ""
+    if kind in ("a", "A") and number > 0:
+        while number:
+            number, letter = divmod(number - 1, 26)
+            word = chr(ord("a") + letter) + word
+    elif kind in ("i", "I") and 0 < number < 4000:
+        for value, letters in _ROMAN:
+            word += letters * (number // value)
+            number %= value
+    else:
+        return str(number)
+    return word.upper() if kind.isupper() else word
+
+
+def _first_picture(attrs: list[tuple[str, str | None]]) -> str:
+    """The first address in srcset: "a.png 1x, b.png 2x"."""
+    return ((dict(attrs).get("srcset") or "").lstrip(" \t\n\r\f,").split(maxsplit=1) or [""])[0].rstrip(",")
 
 
 def _escape(text: str) -> str:
@@ -487,18 +655,20 @@ def import_text_as_markdown(text: str) -> str:
     return "  \n".join(lines)
 
 
-def whole_page(html: str) -> tuple[str, str]:
-    """The text of an HTML file for a person to read as the original (SAI-727), as Markdown and as plain text.
-    Raises when the page cannot be parsed to its end, so a part never passes for the whole."""
-    html = html.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+def whole_page(html: str) -> tuple[str, str, bool]:
+    """The text of an HTML file for a person to read as the original (SAI-727), as Markdown and as plain text, and
+    whether some of it is text the page does not show. Raises when the page cannot be parsed to its end, so a part
+    never passes for the whole."""
+    html = html.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").replace("\0", "")
     parser = _WholePage()
     parser.feed(html)
     parser.close()
-    blocks = [t for t, _ in parser.blocks]
+    blocks = [parser.numbered(t) for t, _ in parser.blocks]
     plain = [t if t.startswith("```") else re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", t) for t in blocks]
     scripts = _script_text(parser, html, plain).blocks
     markdown = [_with_header(t) if t.startswith("|") else t for t in blocks]
-    return "\n\n".join([*markdown, *map(import_text_as_markdown, scripts)]), "\n\n".join([*plain, *scripts])
+    drawn = "\n\n".join([*markdown, *map(import_text_as_markdown, scripts)])
+    return drawn, "\n\n".join([*plain, *scripts]), parser.hidden_text
 
 
 def extract_page(

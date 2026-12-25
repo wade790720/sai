@@ -145,7 +145,7 @@ describe('search line, breadcrumb and dates', () => {
   it('builds the steps after 「檔案庫」 for each screen', () => {
     const source = (id: string) => (id === 'a' ? { title: 'SPEC.yaml', primary_region: SYS } : id === 'u' ? { title: '收據', primary_region: null } : undefined)
     const at = (view: 'lib' | 'shelf' | 'src' | 'reorg', shelf: string | null = null, s: string | null = null) =>
-      crumbs({ view, shelf, source: s, domain: null }, { tree, source }, t)
+      crumbs({ view, shelf, source: s, domain: null }, { tree, sources: null, source }, t)
     expect(at('lib')).toEqual([])
     expect(at('shelf', 'dom_sys')).toEqual([{ label: '系統', route: 'shelf:dom_sys' }])
     expect(at('shelf', UNPLACED_KEY)).toEqual([{ label: '未歸屬', route: 'shelf:unplaced' }])
@@ -154,6 +154,17 @@ describe('search line, breadcrumb and dates', () => {
     expect(at('src', null, 'u')).toEqual([{ label: '未歸屬', route: 'shelf:unplaced' }, { label: '收據', route: 'src:u' }])
     expect(at('src', null, 'gone')).toEqual([{ label: '來源', route: 'src:gone' }])
     expect(at('reorg')).toEqual([{ label: '整理提議', route: 'doc:reorg' }])
+  })
+
+  it('names an old address of a source kept as its original by the source, right below its region', () => {
+    const kept = src({ id: 'a', title: '收據', refined: null, original_only: { id: 'rf_a', stale: false, as_is: true } })
+    const noted = src({ id: 'b', title: '年報', refined: { id: 'rf_b', stale: false } })
+    const ctx = { tree, sources: [kept, noted], source: () => undefined }
+    const route = (refined: string) => ({ view: 'refined' as const, shelf: null, source: null, domain: null, refined })
+    expect(crumbs(route('rf_a'), ctx, t)).toEqual([{ label: '收據', route: 'refined:rf_a' }])
+    expect(crumbs(route('rf_b'), ctx, t)).toEqual([{ label: '筆記', route: 'refined:rf_b' }])
+    expect(around(route('rf_a'), ctx)).toEqual({ shelf: 'dom_sys', first: null, refined: 'rf_a', source: null, ready: true })
+    expect(around(route('rf_b'), ctx).source).toBe('b')
   })
 
   it('gives − and + their Library targets: the region of a page, the first source of a region, the refined document of a source, the source of a refined document', () => {
@@ -203,7 +214,7 @@ describe('on a language switch', () => {
     expect(searchLine(1, null, t)).toBe('Found 1 source')
     expect(searchLine(3, { q: 'Workspace', terms: ['Workspace', '工作區'], fallback: 'query_rewrite', rewritten: true }, t))
       .toBe('Found 3 sources · Search widened with synonyms: Workspace → 工作區')
-    expect(crumbs({ view: 'shelf', shelf: UNPLACED_KEY, source: null, domain: null }, { tree, source: () => undefined }, t)).toEqual([{ label: 'Unplaced', route: 'shelf:unplaced' }])
+    expect(crumbs({ view: 'shelf', shelf: UNPLACED_KEY, source: null, domain: null }, { tree, sources: null, source: () => undefined }, t)).toEqual([{ label: 'Unplaced', route: 'shelf:unplaced' }])
   })
 })
 

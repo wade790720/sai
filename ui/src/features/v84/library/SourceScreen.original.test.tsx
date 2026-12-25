@@ -13,7 +13,7 @@ import type { LibraryStore } from './useLibraryData'
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body })
 const PAGE = {
   id: 'a', title: '盤點筆記', original_title: '盤點筆記', source_kind: 'ARTICLE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: false },
-  concepts: [], candidates: [], citation_count: 0, cited_by: [], figures: [], primary_region: null, also_in: [], source_folder: 'reports/倉庫',
+  concepts: [], candidates: [], citation_count: 0, cited_by: [], primary_region: null, also_in: [], source_folder: 'reports/倉庫',
   active: true, imported_at: '2026-11-05T00:00:00Z', aliases: [], unread_chars: 0, revisions: [],
 }
 const lib = {
@@ -93,9 +93,7 @@ it('an HTML original, which the runtime sends as escaped Markdown, shows its cod
 
 it('opening a source puts no address of its pictures where the browser would fetch it, and keeps the link', async () => {
   const pixel = 'http://tracker.test/pixel.png?reader=42'
-  await draw({ format: 'markdown', text: `前面\n\n[圖：追蹤圖](${pixel})\n\n![圖](${pixel})\n\n<img src="${pixel}">\n` }, {
-    figures: [{ src: pixel, path: null, alt: '追蹤圖', present: false }, { src: 'http://127.0.0.1:8787/v1/status', path: null, alt: '', present: false }],
-  })
+  await draw({ format: 'markdown', text: `前面\n\n[圖：追蹤圖](${pixel})\n\n![圖](${pixel})\n\n<img src="${pixel}">\n` })
   expect(host.querySelectorAll('img, picture, video, iframe, object, embed, link, [src], [srcset], [poster], [style*="url("]')).toHaveLength(0)
   expect(shown()?.querySelector(`a[href="${pixel}"]`)?.textContent).toBe('圖：追蹤圖')
 })
@@ -216,4 +214,48 @@ it('a source in use keeps 問這份 as its main button', async () => {
   await draw({ format: 'text', text: '清點' })
   expect(host.querySelector('.d-btn-primary')?.getAttribute('data-testid')).toBe('v85-ask')
   expect(host.querySelector('[data-testid="v85-refine-open"]')).toBeTruthy()
+})
+
+it('the address of a link of an HTML original can be read and opened, and one on the same site can be read', async () => {
+  await draw({ format: 'markdown', text: '見說明 (<https://example.com/a_b?x=1&y=2>)和第二章 (ch2\\.html)。\n\n|  |\n| --- |\n| 甲 (<https://example.com/c>) |' })
+  expect([...shown()!.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    ['https://example.com/a_b?x=1&y=2', 'https://example.com/a_b?x=1&y=2'], ['https://example.com/c', 'https://example.com/c'],
+  ])
+  expect(shown()?.querySelector('p')?.textContent).toBe('見說明 (https://example.com/a_b?x=1&y=2)和第二章 (ch2.html)。')
+})
+
+it('says that a web page has text it does not show, only when it has some', async () => {
+  const line = () => host.querySelector('[data-testid="v85-original-hidden"]')?.textContent
+  await draw({ format: 'markdown', text: '前面', hidden_text: true })
+  expect(line()).toBe('這個網頁有平常不會顯示的文字，下面的原文也列出來了。')
+  act(() => root.unmount())
+  root = createRoot(document.createElement('div'))
+  await draw({ format: 'markdown', text: '前面', hidden_text: false })
+  expect(line()).toBeUndefined()
+})
+
+it('names the pages of a scan without text, once, and not when every page was read', async () => {
+  const line = () => host.querySelector('[data-testid="v85-original-no-text-pages"]')?.textContent
+  const ocr = (texts: string[]) => ({ provider: 'p', model: 'm', text: texts.join(''), pages: texts.map((text, i) => ({ page: i + 1, text })) })
+  await draw(null, { ocr: ocr(['前面', '', '後面', '']) })
+  expect(line()).toContain('第 2、4 頁沒有讀到文字')
+  act(() => root.unmount())
+  root = createRoot(document.createElement('div'))
+  await draw(null, { ocr: ocr(['前面', '後面']) })
+  expect(line()).toBeUndefined()
+})
+
+it('lists four other sources of the region, says how many more there are and opens the region with all of them', async () => {
+  const row = (n: number) => ({ id: `s${n}`, title: `來源 ${n}`, primary_region: null, also_in: [], source_folder: '', active: true, refined: null })
+  const link = () => host.querySelector('[data-n="lsibs"] [data-go^="shelf:"]')
+  const rows = () => host.querySelectorAll('[data-n="lsibs"] .lrows > *').length
+  lib.sources = [1, 2, 3, 4, 5, 6].map(row) as unknown as LibraryStore['sources']
+  await draw({ format: 'text', text: '前面' })
+  expect([rows(), link()?.textContent, link()?.getAttribute('data-go')]).toEqual([4, '還有 2 份，看全部', 'shelf:unplaced'])
+  act(() => root.unmount())
+  root = createRoot(document.createElement('div'))
+  lib.sources = [1, 2, 3, 4].map(row) as unknown as LibraryStore['sources']
+  await draw({ format: 'text', text: '前面' })
+  expect([rows(), link()]).toEqual([4, null])
+  lib.sources = []
 })

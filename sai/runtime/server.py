@@ -12,6 +12,7 @@ from typing import IO, Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from sai import erase
+from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.models import call_log, provider_settings, usage
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
@@ -213,7 +214,10 @@ class SaiRuntimeHandler(RuntimeTransport):
         if route is None:
             self._json(404, {"ok": False, "error": "not_found"})
             return
-        route(self, core, method, path, qs, data)
+        try:
+            route(self, core, method, path, qs, data)
+        except CollectionBusy as exc:
+            self._json(exc.status, exc.payload())
 
     def _library_route(self, core: SaiCore, method: str, path: str, data: dict[str, Any] | None = None) -> None:
         library._library_route(self, core, method, path, data)
@@ -276,7 +280,7 @@ def _alias_route(h: Handler, core: Any, library: Any, rest: str, data: dict[str,
     """POST /v1/library/sources/{id}/aliases: the one route where a person adds a name for a source."""
     from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasError
 
-    source_id = rest[: -len("/aliases")].strip("/")
+    source_id = rest[: -len("/aliases")]
     if not source_id or "/" in source_id or "\\" in source_id:
         h._json(404, {"ok": False, "error": "not_found"})
         return

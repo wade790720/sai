@@ -21,7 +21,7 @@ const CAP: StandingState = { on: true, paused: true, problem: { reason: 'token_b
 const REGION = { id: 'dom_sys', name: '系統' }
 const source = {
   id: 'a', title: 'a.md', source_kind: 'FILE', summary: '', original: { uri: null, location: 'LOCAL_FILE', file: true, markdown: false },
-  concepts: [], candidates: [], citation_count: 0, cited_by: [], figures: [], primary_region: REGION, also_in: [], source_folder: '',
+  concepts: [], candidates: [], citation_count: 0, cited_by: [], primary_region: REGION, also_in: [], source_folder: '',
   active: true, imported_at: '2026-11-05T00:00:00Z', aliases: [], unread_chars: 0, revisions: [],
 }
 const refined = { v: 2, id: 'ref_1', sources: [{ id: 'a', content_hash: 'h1' }], pipeline: 'refine/2', mode: 'rebuild', provider: 'qwen', model: 'qwen-a', status: 'SUCCEEDED' }

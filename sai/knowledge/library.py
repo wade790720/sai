@@ -65,31 +65,6 @@ def _declared_workspace(source: Any) -> str | None:
     return None
 
 
-def _relative_figure_path(value: Any) -> str | None:
-    if not isinstance(value, str):
-        return None
-    text = value.replace("\\", "/").strip()
-    parts = [part for part in text.split("/") if part not in ("", ".")]
-    if not parts or text.startswith("/") or ":" in parts[0] or ".." in parts:
-        return None
-    return "/".join(parts)
-
-
-def _public_figures(figures: Any) -> list[dict[str, Any]]:
-    from sai.runtime.safe_source import safe_url
-
-    published = []
-    for figure in figures or []:
-        if not isinstance(figure, dict):
-            continue
-        published.append({
-            **{key: value for key, value in figure.items() if key not in ("src", "path")},
-            "src": safe_url(figure.get("src")),
-            "path": _relative_figure_path(figure.get("path")),
-        })
-    return published
-
-
 def source_folder(source: Any) -> str:
     """The folder the original was imported from (來源資料夾). A fact about the original, not a class."""
     meta = getattr(source, "metadata", None) or {}
@@ -620,9 +595,6 @@ class Library:
             "candidates": candidates,
             "citation_count": len(citing),
             "cited_by": self._cited_rows(citing[:CITED_BY_LIMIT]),
-            "figures": _public_figures(
-                (getattr(source, "metadata", None) or {}).get("figures") if source is not None else None
-            ),
             **_regions(regions, source_id),
             "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),

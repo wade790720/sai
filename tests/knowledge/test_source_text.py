@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -10,8 +11,11 @@ import pytest
 
 from sai.attachments.extract import extract_pdf
 from sai.attachments.models import AttachmentLimits
+from sai.connectors.web.extract import extract_page, whole_page
+from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.knowledge.library import Library
 from tests.knowledge.test_library_delete import _serve
+from tests.knowledge.test_sai683_import_edges import _held_by_another_program
 from tests.knowledge.test_source_revisions import PAGES, _drop, _setup, _sid
 from tests.test_living_004r1 import WS
 from tests.test_runtime_chat_003b import make_pdf
@@ -30,8 +34,8 @@ def served(monkeypatch, tmp_path: Path):
     httpd.shutdown()
 
 
-def _text(base: str, source_id: str, headers: dict[str, str] | None = None) -> tuple[int, dict]:
-    url = f"{base}/v1/library/sources/{urllib.parse.quote(source_id, safe='')}/text"
+def _text(base: str, source_id: str, headers: dict[str, str] | None = None, part: str = "/text") -> tuple[int, dict]:
+    url = f"{base}/v1/library/sources/{urllib.parse.quote(source_id, safe='')}{part}"
     request = urllib.request.Request(url, headers={"Origin": UI} if headers is None else headers)
     try:
         with urllib.request.urlopen(request, timeout=30) as resp:
@@ -228,3 +232,185 @@ def test_a_deleted_or_unknown_source_and_another_site_get_nothing(served, tmp_pa
     other = _sid(_drop(service, {"d/b.txt": "二。\n".encode()})["d/b.txt"])
     core.library = Library("workspace.other", root=tmp_path / "other", staging_root=tmp_path / "s")
     assert _text(base, other) == (404, {"ok": False, "error": "not_found"})
+
+
+@pytest.mark.parametrize(
+    ("page", "shown"),
+    [
+        pytest.param(
+            '<p>見<a href="https://example.com/a_b?x=1&amp;y=2">說明</a>和<a href="ch2.html">第二章</a>。</p>',
+            r"見說明 (<https://example.com/a_b?x=1&y=2>)和第二章 (ch2\.html)。",
+            id="after-the-words",
+        ),
+        pytest.param('<a href="https://example.com/">https://example.com/</a>', "<https://example.com/>", id="once"),
+        pytest.param('<a href="mailto:a@example.com">a@example.com</a>', r"a\@example\.com", id="mail-once"),
+        pytest.param(
+            '<a href="#s1">第一節</a><a name="s1">錨</a><a href="javascript:go()">鈕</a><a href="data:text/plain,x">檔</a>',
+            "第一節錨鈕檔",
+            id="no-address-outside-the-page",
+        ),
+        pytest.param('<a href="b.html"><h3>題</h3><p>內文</p></a>', "### 題\n\n內文\n\n(b\\.html)", id="around-blocks"),
+        pytest.param("<a href=1.html>一<a href=2.html>二", r"一 (1\.html)二 (2\.html)", id="never-closed"),
+        pytest.param(
+            '<table><tr><th>欄</th></tr><tr><td><a href="https://x.test/a|b">甲</a></td></tr></table>',
+            "| 欄 |\n| --- |\n| 甲 (https\\:\\/\\/x\\.test\\/a\\|b) |",
+            id="in-a-table",
+        ),
+        pytest.param(
+            '<pre>x = <a href="str.html">str</a>(1)</pre><p>後</p>',
+            "```\nx = str(1)\n```\n\nstr (str\\.html)\n\n後",
+            id="below-the-code",
+        ),
+    ],
+)
+def test_an_html_original_shows_the_address_of_a_link(served, page: str, shown: str):
+    assert _html(served, page)["text"] == shown
+
+
+@pytest.mark.parametrize(
+    "picture",
+    [
+        '<img srcset="a.png 1x, b.png 2x" alt="圖一">',
+        '<img src="data:image/gif;base64,R0lGOD" srcset=" a.png 1x" alt="圖一">',
+        '<picture><source srcset="a.png 400w, b.png"><source srcset="c.webp"><img alt="圖一"></picture>',
+    ],
+)
+def test_an_html_original_names_a_picture_that_has_only_a_srcset(served, picture: str):
+    page = f'<p>前{picture}後</p><p><img src="d.png" srcset="e.png 2x"><img alt="無"></p>'
+    assert _html(served, page)["text"].replace("\\", "") == "前 [圖：圖一](a.png) 後\n\n[圖：](d.png) [圖：無]"
+
+
+@pytest.mark.parametrize(
+    ("attrs", "marks"),
+    [
+        ("", "1 2 3 4"),
+        ('type="a"', "a b c d"),
+        ('type="A" start="26"', "Z AA AB AC"),
+        ('type="i" start="3"', "iii iv v vi"),
+        ('type="I" start="1998"', "MCMXCVIII MCMXCIX MM MMI"),
+        ('type="a" start="0"', "0 a b c"),
+        ("reversed", "4 3 2 1"),
+        ('reversed type="i"', "iv iii ii i"),
+        ('reversed start="10"', "10 9 8 7"),
+    ],
+)
+def test_a_numbered_list_keeps_the_marks_of_the_page(served, attrs: str, marks: str):
+    page = f"<ol {attrs}><li>項<li>項<ul><li>細</ul><li><p>項</p><li>項</ol><p>完</p>"
+    lines = _html(served, page)["text"].split("\n\n")
+    assert [line for line in lines if line != "- 細"] == [*[f"{m}\\. 項" for m in marks.split()], "完"]
+
+
+def test_a_list_item_with_its_own_number_or_type_keeps_it(served):
+    page = "<ol reversed><li>一<li value=9>二<li type=a>三</ol><table><tr><td><ol reversed><li>甲<li>乙</ol></td></tr></table>"
+    text = _html(served, page)["text"]
+    assert text.startswith("3\\. 一\n\n9\\. 二\n\nh\\. 三\n\n") and "2\\. 甲 1\\. 乙" in text
+
+
+@pytest.mark.parametrize(
+    ("page", "hidden"),
+    [
+        ("<p>甲</p>", False),
+        ("<div hidden>乙</div>", True),
+        ('<p style="color:red; DISPLAY : none">乙</p>', True),
+        ("<template><p>乙</p></template>", True),
+        ("<dialog>乙</dialog>", True),
+        ("<dialog open>乙</dialog>", False),
+        ("<div hidden> <script>const a = '乙';</script></div>乙", False),
+        ("<div hidden><div></div></div>乙", False),
+        ("<p hidden><p>乙</p>", False),
+        ("<p hidden><div>乙</div>", False),
+        ("<ul><li hidden><li>乙</ul>", False),
+        ('<span aria-hidden="true">乙</span><input hidden>乙', False),
+        ('<p style="--display:none">乙</p>', False),
+        ("<pre hidden>乙</pre>", True),
+    ],
+)
+def test_only_an_html_original_with_hidden_text_says_so(served, page: str, hidden: bool):
+    assert _html(served, f"<p>前面的一段。</p>{page}")["hidden_text"] is hidden
+
+
+def test_a_text_original_has_no_hidden_text(served):
+    _core, service, base = served
+    assert _text(base, _sid(_drop(service, {"d/a.md": b"<div hidden>a</div>"})["d/a.md"]))[1]["hidden_text"] is False
+
+
+@pytest.mark.parametrize(
+    "script", ["<script src=x />", "<script/>", "<svg><path/></svg><script src=x />", "<div><script src=x /></div>"]
+)
+def test_text_after_a_self_closed_script_stays_out_as_in_a_browser(script: str):
+    quote = "這一句話只寫在沒有關上的程式標籤後面，瀏覽器不會顯示它。"
+    page = f"<p>前面的一段。</p>{script}<p>{quote}</p>const a = ['{quote}'];"
+    for rest, shown in (("", False), ("</script><p>最後</p>", True)):
+        for text in (extract_page(page + rest, document=True).text, *whole_page(page + rest)[:2]):
+            assert "前面的一段。" in text and ("最後" in text) is shown
+            assert quote not in text or script == "<script/>", text
+
+
+def test_a_self_closed_script_in_a_drawing_ends_at_once():
+    page = "<svg><script href=x /><text>圖說</text></svg><p>後面</p>"
+    assert whole_page(page)[1] == "圖說\n\n後面"
+    assert extract_page(page, document=True).text == "後面"
+
+
+DEEP = 20_000
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        pytest.param("<noscript>" * DEEP + "</noscript>" * DEEP, id="noscript"),
+        pytest.param("<noscript>" * DEEP + "</p>" * DEEP, id="noscript-and-other-end-tags"),
+        pytest.param("<svg>" + "<g>" * DEEP + "</i>" * DEEP + "</svg>", id="drawing"),
+        pytest.param("<a href=b.html>甲" * DEEP, id="links"),
+        pytest.param("<ol reversed><li>甲" * DEEP + "</ol>" * DEEP, id="reversed-lists"),
+        pytest.param("<div hidden>" * DEEP + "</div>" * DEEP, id="hidden"),
+        pytest.param("<img srcset='" + "," * DEEP + "'>" + "<picture><source srcset='a 1x'>" * DEEP, id="srcset"),
+        pytest.param("<script src=x />" * DEEP, id="scripts"),
+    ],
+)
+def test_twenty_thousand_nested_tags_are_read_in_linear_time(page: str):
+    for read in (lambda html: extract_page(html, document=True), whole_page):
+        spent = []
+        for _ in range(3):  # the best of three: other work on the machine can slow one
+            start = time.process_time()
+            read(page)
+            spent.append(time.process_time() - start)
+        assert min(spent) <= 3  # an idle machine needs under 1; closing tags one by one took 7 to 51
+
+
+@pytest.mark.parametrize("part", ["", "/text", "/original", "/passage?segment_id=s", "/delete", "/refine"])
+@pytest.mark.parametrize("bad", ["a\0b", "a" * 5000, "字" * 200])
+def test_an_id_no_file_can_have_is_not_found(served, part: str, bad: str):
+    assert _text(served[2], f"source.ingest.{bad}", part=part) == (404, {"ok": False, "error": "not_found"})
+
+
+@pytest.mark.parametrize("part", ["", "/text", "/original", "/passage?segment_id=s", "/delete", "/refine"])
+@pytest.mark.parametrize("slash", ["{}/", "/{}"])
+def test_an_id_with_a_slash_at_its_end_is_not_that_source(served, part: str, slash: str):
+    _core, service, base = served
+    sid = _sid(_drop(service, {"d/a.txt": "一。\n".encode()})["d/a.txt"])
+    assert _text(base, slash.format(sid), part=part) == (404, {"ok": False, "error": "not_found"})
+
+
+def test_a_held_import_record_is_busy_and_not_a_missing_original(served, monkeypatch):
+    core, service, base = served
+    item = _drop(service, {"d/a.md": "# 一\n".encode()})["d/a.md"]
+    sid = _sid(item)
+    uri = core.library._find_source(sid).uri
+    record = service._state_path(uri.removeprefix("collection:").partition("/")[0])
+    service._parsed.clear()
+    with monkeypatch.context() as held:
+        _held_by_another_program(held, record)
+        answers = [_text(base, sid, part=part) for part in ("/text", "/original")]
+        page = _text(base, sid, part="")[1]["source"]
+        with pytest.raises(CollectionBusy):
+            service.original(core.workspace_id, uri)
+    assert [(status, body["error"]) for status, body in answers] == [(503, "collection_busy")] * 2
+    assert (page["original"]["file"], page["original"]["markdown"]) == (True, True)
+    assert _text(base, sid)[1]["text"] == "# 一\n"
+
+
+def test_a_source_page_carries_no_field_for_pictures_no_screen_shows(served):
+    _core, service, base = served
+    sid = _sid(_drop(service, {"d/a.html": b"<p>a</p><img src=b.png>"})["d/a.html"])
+    assert "figures" not in _text(base, sid, part="")[1]["source"]

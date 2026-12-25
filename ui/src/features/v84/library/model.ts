@@ -260,9 +260,14 @@ export function searchLine(found: number, meta: LibrarySearchMeta | null, t: TFu
   return extra.length ? `${head} · ${t('library.searchLine.widenedWith', { q: meta.q, terms: extra.join(t('library.listSep')) })}` : `${head} · ${t('library.searchLine.widened')}`
 }
 
+/** The source of a refined document's address; one kept as its original has no note, only an old address. */
+const refinedOf = <S extends Pick<LibrarySource, 'refined' | 'original_only'>>(sources: readonly S[] | null, id: string) =>
+  sources?.find((s) => (s.refined ?? s.original_only)?.id === id)
+
 /** Breadcrumb steps after 「檔案庫」. */
 export function crumbs(route: LibraryRoute, ctx: {
   tree: LibraryTree | null
+  sources: readonly Pick<LibrarySource, 'title' | 'refined' | 'original_only'>[] | null
   source: (id: string) => ({ title: string } & Pick<SourcePlace, 'primary_region'>) | undefined
 }, t: TFunction): { label: string; route: string }[] {
   const name = (place: Place) => place.region?.name ?? t('library.unplaced')
@@ -280,17 +285,18 @@ export function crumbs(route: LibraryRoute, ctx: {
     ]
   }
   if (route.view === 'refined' && route.refined) {
-    return [{ label: t('library.crumb.refined'), route: `refined:${route.refined}` }]
+    const kept = refinedOf(ctx.sources, route.refined)
+    return [{ label: kept?.original_only ? kept.title : t('library.crumb.refined'), route: `refined:${route.refined}` }]
   }
   return []
 }
 
-type AroundSource = Pick<LibrarySource, 'id' | 'refined'> & Pick<SourcePlace, 'primary_region' | 'source_folder'>
+type AroundSource = Pick<LibrarySource, 'id' | 'refined' | 'original_only'> & Pick<SourcePlace, 'primary_region' | 'source_folder'>
 
 /**
  * What − and + need from the Library for one page, all as route keys: the region page a source or refined document
  * sits in, a region page's first source as the page lists it, a source's refined document and a refined document's
- * source. Null while unknown.
+ * source. The address of a source kept as its original stands for that source, so it has no other. Null while unknown.
  * `ready` is false until the Library has loaded, so − can wait instead of skipping a level. A failed load counts as
  * ready with nothing known, so − falls back to the star map instead of waiting forever.
  */
@@ -311,8 +317,8 @@ export function around(route: LibraryRoute, ctx: { tree: LibraryTree | null; sou
     return s ? { ...out, shelf: home(s), refined: s.refined?.id ?? null } : out
   }
   if (route.view === 'refined' && route.refined) {
-    const s = sources.find((x) => x.refined?.id === route.refined)
-    return s ? { ...out, shelf: home(s), refined: route.refined, source: routeKey(s.id) } : out
+    const s = refinedOf(sources, route.refined)
+    return s ? { ...out, shelf: home(s), refined: route.refined, source: s.original_only ? null : routeKey(s.id) } : out
   }
   return out
 }

@@ -218,6 +218,16 @@ def test_read_images_reads_a_scanned_pdf_and_the_source_page_shows_its_pages(ser
     assert [(p["page"], p["text"]) for p in page["ocr"]["pages"]] == [(n, "掃描頁上的字 PAGEWORD") for n in (1, 2, 3)]
 
 
+def test_the_original_text_of_a_scan_names_its_pages_without_text(served) -> None:
+    core, base = served
+    cid = core.collections.create(core.workspace_id, "")["id"]
+    core.collections.add_file(cid, core.workspace_id, "scan.pdf", feed(scanned()))
+    core.collections.inventory(cid, core.workspace_id)
+    item = by_path(core.collections.read_images(cid, core.workspace_id, snap))["scan.pdf"]
+    sid = f"source.ingest.{item['run_id']}"
+    assert http("GET", f"{base}/v1/library/sources/{sid}/text")[1]["pages_without_text"] == [2]
+
+
 def test_collection_service_retries_a_scan_whose_reading_failed(tmp_path: Path) -> None:
     svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
     cid = svc.create(WS, "")["id"]

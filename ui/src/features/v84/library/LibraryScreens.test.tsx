@@ -134,7 +134,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     }
     if (url.includes('/v1/library/sources/')) return json({ source: {
       id: 'a', title: 'SPEC.yaml', source_kind: 'FILE', summary: '開頭', original: { uri: null, location: opts.location ?? 'LOCAL_FILE', file: true, markdown: Boolean(opts.markdown) },
-      concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: opts.citedBy?.count ?? 12, cited_by: opts.citedBy?.rows ?? [], figures: [],
+      concepts: [{ id: 'c1', title: '系統邊界', kind: 'concept', status: 'CONFIRMED' }], candidates: [], citation_count: opts.citedBy?.count ?? 12, cited_by: opts.citedBy?.rows ?? [],
       primary_region: REGION, also_in: [OTHER], source_folder: 'specs', active: true, imported_at: '2026-11-05T00:00:00Z', aliases: ['規格書'], unread_chars: opts.unread ?? 0,
       revisions: [{ id: 'a0', revision: 1, content_hash: 'h0', imported_at: '2026-10-01T00:00:00Z', current: false }, { id: 'a', revision: 2, content_hash: 'h1', imported_at: '2026-11-05T00:00:00Z', current: true }],
       ...opts.page,

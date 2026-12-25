@@ -221,7 +221,8 @@ class CollectionService:
         """The stored bytes of one collection file, by its source uri `collection:<id>/<path>`.
 
         Returns (blob path, file name), or None when the uri is not a collection file,
-        the collection belongs to another workspace, or the blob is gone.
+        the collection belongs to another workspace, or the blob is gone. A state file another
+        program holds is CollectionBusy: nobody can tell yet whether the blob is there.
         """
         if not isinstance(uri, str) or not uri.startswith("collection:"):
             return None
@@ -230,6 +231,8 @@ class CollectionService:
             return None
         try:
             state = self._read_only(collection_id, workspace_id)
+        except CollectionBusy:
+            raise
         except CollectionError:
             return None
         files = state.get("files") or {}

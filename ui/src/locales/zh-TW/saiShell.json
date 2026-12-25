@@ -276,6 +276,7 @@
       "textLong": "這份原文很長，所以只顯示文字，沒有排版。",
       "textManyCells": "這份原文的表格共有很多格，所以只顯示文字，沒有排版。",
       "textKept": "找不到存下來的原檔。這裡是匯入時留下的文字，可能少了一部分。",
+      "textHidden": "這個網頁有平常不會顯示的文字，下面的原文也列出來了。",
       "details": "詳細資料",
       "detail": {
         "kind": "類型",
@@ -304,6 +305,7 @@
       "learned": "從這份學到的",
       "moreConcepts": "還有 {{count}} 個",
       "siblings": "同區域的其他來源",
+      "siblingsMore": "還有 {{count}} 份，看全部",
       "refine": "整理成筆記",
       "refineConsent": "來源「{{title}}」會送到 {{provider}}，模型鏈：{{chain}}。這一次最多呼叫 {{calls}} 次。只用在這一次整理，不會改用其他服務，也不會到外面找別的內容。",
       "refineAgree": "我同意把上面寫的內容送給模型",

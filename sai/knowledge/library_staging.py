@@ -22,15 +22,14 @@ def _run_id(source_id: str) -> str | None:
     return run_id
 
 
-def _inside(root: Path, *parts: str) -> Path | None:
+def _file_inside(root: Path, *parts: str) -> Path | None:
+    """That file, or None. An id comes from an address, so it can hold a null character or be longer than a name."""
     try:
         base = root.resolve()
         path = base.joinpath(*parts).resolve()
-    except OSError:
+        return path if base in path.parents and path.is_file() else None
+    except (OSError, ValueError):
         return None
-    if path != base and base not in path.parents:
-        return None
-    return path
 
 
 def read_bundle_source(path: Path) -> Source | None:
@@ -61,8 +60,8 @@ class StagedSources:
     def _owner(self, run_id: str) -> str | None:
         if run_id in self._owners:
             return self._owners[run_id]
-        path = _inside(self.root, run_id, "manifest.json")
-        if path is None or not path.is_file():
+        path = _file_inside(self.root, run_id, "manifest.json")
+        if path is None:
             return None
         try:
             manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -79,8 +78,7 @@ class StagedSources:
         run_id = _run_id(source_id)
         if run_id is None or (self._owner(run_id) or DEFAULT_WORKSPACE_ID) != self.workspace_id:
             return None
-        path = _inside(self.root, run_id, name)
-        return path if path is not None and path.is_file() else None
+        return _file_inside(self.root, run_id, name)
 
     def source(self, source_id: str) -> Source | None:
         path = self.file(source_id, "staged_bundle.yaml")

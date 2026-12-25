@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 from sai.knowledge import archive_export as archive_module
 from sai.knowledge.archive_export import ArchiveExport
+from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore
 from tests.knowledge.test_archive_export import WS, _core_with_source, _files, _region, _settle, _source
@@ -40,6 +41,19 @@ def test_attach_detach_and_reject_outside_the_library_update_the_folder(tmp_path
     core.domain_candidates.reject(region, workspace_id=WS)
     _settle(export)
     assert _files(root) == {f"{archive_module.UNPLACED}/a.txt": b"aaa"}
+
+
+def test_a_held_import_record_never_replaces_the_original_with_a_stand_in(tmp_path: Path):
+    _core, export, _region_id = _core_with_source(tmp_path)
+    export.update(enabled=True, path=str(tmp_path / "out"))
+
+    def busy(_source):
+        raise CollectionBusy("col_a.json")
+
+    export.read_upload = busy
+    export.sync()
+    assert _files(tmp_path / "out") == {"舊名/a.txt": b"aaa"}
+    assert export.status()["last_error"]
 
 
 def _hold_the_debounce(monkeypatch) -> threading.Event:

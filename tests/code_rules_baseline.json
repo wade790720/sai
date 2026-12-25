@@ -182,7 +182,7 @@
   "mypy:index tests/knowledge/test_derivative_staleness.py": 19,
   "mypy:index tests/knowledge/test_ingest_clean_001.py": 1,
   "mypy:index tests/knowledge/test_lib_ideal_004_support.py": 2,
-  "mypy:index tests/knowledge/test_library.py": 27,
+  "mypy:index tests/knowledge/test_library.py": 26,
   "mypy:index tests/knowledge/test_library_delete.py": 10,
   "mypy:index tests/knowledge/test_long_document_understanding.py": 3,
   "mypy:index tests/knowledge/test_refined_as_is.py": 24,
