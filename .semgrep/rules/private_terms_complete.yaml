@@ -1,0 +1,111 @@
+rules:
+  - id: private-terms-store-unreadable
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A store of private text could not be read and the function goes on without it, so its words can reach the web
+      search provider. Return None or raise here: the caller then sends no search (PRIVATE_TERMS_UNAVAILABLE). SAI-549.
+    metadata:
+      incident: >-
+        SAI-549 (c25e2f51, 2026-12-09): the claim store could not be read, the run only logged it, and the search went
+        out without its terms on the block list.
+    # Not found: a bare except, contextlib.suppress, a try with finally, and a function with another name. A handler
+    # that sets a flag and returns None later is refused: return None in the handler.
+    paths:
+      include:
+        - /sai/
+    patterns:
+      - pattern-inside: |
+          def $FUNC(...):
+              ...
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: ^_private_
+      - pattern-either:
+          - pattern: |
+              try:
+                  ...
+              except $ERROR:
+                  ...
+          - pattern: |
+              try:
+                  ...
+              except $ERROR as $EXC:
+                  ...
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR:
+              ...
+              return None
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR:
+              ...
+              raise ...
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR as $EXC:
+              ...
+              return None
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR as $EXC:
+              ...
+              raise ...
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR:
+              ...
+              raise $E from $C
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR as $EXC:
+              ...
+              raise
+      - pattern-not: |
+          try:
+              ...
+          except $ERROR as $EXC:
+              ...
+              raise $E from $C
+  - id: private-terms-cut-short
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This list stops at a number of rows, so the words of the older ones are not on the block list and can reach the
+      web search provider. Pass limit=sys.maxsize. SAI-748.
+    metadata:
+      incident: >-
+        SAI-748 (776ab25b, 2026-12-26): only the last 500 research requests and 200 personal items were on the block
+        list, and an older private word reached the search provider.
+    paths:
+      include:
+        - /sai/
+    patterns:
+      - pattern-inside: |
+          def $FUNC(...):
+              ...
+      - metavariable-regex:
+          metavariable: $FUNC
+          regex: ^_private_
+      # Each of these takes a limit, so the advice works. A list or list_all call without one is not found: some stores
+      # return every row then, some stop at a default, and the call looks the same.
+      - pattern-either:
+          - pattern: $STORE.list_active(...)
+          - pattern: $STORE.list_recent(...)
+          - pattern: $STORE.list(..., limit=$ROWS, ...)
+          - pattern: $STORE.list_all(..., limit=$ROWS, ...)
+      - pattern-not: $STORE.$LIST(..., limit=sys.maxsize, ...)
+      - pattern-not: $STORE.$LIST(..., limit=None, ...)

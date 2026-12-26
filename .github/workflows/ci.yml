@@ -98,12 +98,17 @@ jobs:
       - name: Semgrep (fails only on ERROR findings the pushed commits add)
         # uvx keeps semgrep and its pins out of the test venv. --metrics=off and no token: rules are downloaded,
         # nothing is uploaded to semgrep.dev.
+        # .semgrep/ holds this project's own rules, each from one incident. Its examples break the rules on purpose, so
+        # --exclude leaves them out of the scan. --test runs the rules on them first: a rule that stopped matching
+        # leaves the scan green.
         run: >
+          uvx --from semgrep==1.161.0 semgrep --test --metrics=off .semgrep &&
           uvx --from semgrep==1.161.0 semgrep scan --metrics=off --error --severity ERROR
           --baseline-commit "$SCAN_BASE"
           --config p/python --config p/typescript --config p/react --config p/owasp-top-ten --config p/secrets
+          --config .semgrep
           --exclude node_modules --exclude '.venv*' --exclude data --exclude dist
-          --exclude .claude/skills/verify/artifacts
+          --exclude .claude/skills/verify/artifacts --exclude .semgrep
       - name: gitleaks (secrets in the pushed commits)
         # A pinned release checked against its published sha256. .gitleaks.toml allows the fake keys under tests/.
         run: |

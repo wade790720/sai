@@ -1,0 +1,58 @@
+rules:
+  - id: document-text-in-use
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This sends Library text through the runtime's own router, so a source the person turned off, deleted or
+      called Personal can still leave this computer. Wrap the router first: StillInUse(router, library, source_ids),
+      RowsInUse or PromptInUse from sai/knowledge/taken_away.py. They ask again before each request. A class
+      that wraps it in __init__ keeps it under another name than router. SAI-725.
+    metadata:
+      incident: >-
+        SAI-725 (e5bde5df, 2026-12-24): the Library sent text of sources the person had taken away.
+      covers: >-
+        A send whose router is read from an owner (core.router, self.router) in the same function. In the code before
+        the fix that is the two sends of organising in library_jobs.py.
+      misses: >-
+        The other paths of SAI-725 (refining, essence, the handbook, the claim check) and those of SAI-737: there the
+        router comes in as a parameter or from another attribute. Also a send through a helper or a method kept in a
+        variable, and a module outside paths.include. Tests cover the paths that exist today.
+    # Only the modules that send the text of sources. Chat, letters and research build their prompts elsewhere.
+    paths:
+      include:
+        - /sai/knowledge/
+        - /sai/runtime/essence*.py
+        - /sai/runtime/handbook*.py
+        - /sai/runtime/refine*.py
+        - /sai/runtime/standing_runs.py
+        - /sai/runtime/understand.py
+        - /sai/runtime/growth_service.py
+    mode: taint
+    pattern-sources:
+      - pattern: $OWNER.router
+      - pattern: getattr($OWNER, "router", ...)
+    pattern-sanitizers:
+      # The guards of sai/knowledge/taken_away.py: StillInUse, RowsInUse, PromptInUse. A new one keeps the ending.
+      - patterns:
+          - pattern: $GUARD(...)
+          - metavariable-regex:
+              metavariable: $GUARD
+              regex: ^(.*\.)?\w+InUse$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $ROUTER.generate_request(...)
+              - pattern: $ROUTER.generate(...)
+          - focus-metavariable: $ROUTER
+      - patterns:
+          - pattern-either:
+              - pattern: sai.models.provider_chain.library_call($ROUTER, ...)
+              - pattern: sai.models.provider_chain.library_call(..., router=$ROUTER, ...)
+              - pattern: sai.models.provider_chain.bound_call($ROUTER, ...)
+              - pattern: sai.models.provider_chain.bound_call(..., router=$ROUTER, ...)
+              - pattern: sai.models.provider_chain.walk($ROUTER, ...)
+              - pattern: sai.models.provider_chain.walk(..., router=$ROUTER, ...)
+              - pattern: sai.models.provider_chain.walk_json($ROUTER, ...)
+              - pattern: sai.models.provider_chain.walk_json(..., router=$ROUTER, ...)
+              - pattern: support.model_check($ROUTER, ...)
+          - focus-metavariable: $ROUTER

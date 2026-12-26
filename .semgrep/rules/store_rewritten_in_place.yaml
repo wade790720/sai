@@ -1,0 +1,47 @@
+rules:
+  - id: store-rewritten-in-place
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This rewrites a stored file in place. If Sai stops halfway, the old content is gone and the new one is cut off.
+      Write to a temporary file in the same folder, then os.replace(tmp, path), as _write_bundle in
+      sai/knowledge/workspace_store.py does. AUDIT-002, SAI-619.
+    metadata:
+      incident: >-
+        AUDIT-002 (8f52afca, 2026-10-30): a concept merge wrote the live Knowledge bundle in place.
+        SAI-619 (3871a9e8, 2026-12-17): read-now trimmed its source log in place.
+    paths:
+      include:
+        - /sai/
+      exclude:
+        # docs_source.py edits this repository's own documents, which git keeps.
+        - /sai/docs_source.py
+        # pipeline.py writes each file once, into the folder of a new import run.
+        - /sai/knowledge/ingestion/pipeline.py
+    # Found: a file rewritten from its own text, and YAML written to a path that a store looked up with .get(). A path
+    # that comes in as a parameter or is put together is not found: it can be a new file or a temporary one.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  $OLD = <... $PATH.read_text(...) ...>
+                  ...
+              - pattern: $PATH.write_text(<... $OLD ...>, ...)
+          - patterns:
+              - pattern-inside: |
+                  $PATH = $STORE.get(...)
+                  ...
+              - pattern: $PATH.write_text(<... yaml.safe_dump(...) ...>, ...)
+      # The written file is then moved or handed on, so it is the temporary one.
+      - pattern-not-inside: |
+          $PATH.write_text(...)
+          ...
+          $PATH.replace(...)
+      - pattern-not-inside: |
+          $PATH.write_text(...)
+          ...
+          $PATH.rename(...)
+      - pattern-not-inside: |
+          $PATH.write_text(...)
+          ...
+          $PUBLISH($PATH, ...)

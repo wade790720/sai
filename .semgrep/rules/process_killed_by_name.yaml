@@ -1,0 +1,56 @@
+rules:
+  - id: process-killed-by-name
+    languages: [python, typescript, javascript]
+    severity: ERROR
+    message: >-
+      This stops every process with that name, also the person's running Sai. Keep the PID of the process you started
+      and stop that one: taskkill /PID <pid> /T /F on Windows, os.kill(pid, signal.SIGTERM) or child.kill() elsewhere.
+      Incident of 2026-10-24.
+    metadata:
+      incident: >-
+        2026-10-24: taskkill /F /IM python.exe stopped the Owner's Sai on port 8787. scripts/agent_guard.py checks what
+        an agent types, not what a program in this repository runs.
+    # ui/src runs in the browser, which cannot stop a process.
+    paths:
+      include:
+        - /sai/
+        - /scripts/
+        - /ui/scripts/
+        - /ui/e2e/
+        - /ui/*.ts
+        - /.claude/skills/
+      exclude:
+        # The guard holds these commands as the patterns it refuses.
+        - /scripts/agent_guard.py
+    # A rule for several languages reads its patterns as one of them, and a Python list is not a JavaScript array. So
+    # the rule looks at the text of an argument that starts with a bracket.
+    # Not found: a command built from variables or f-strings, a tuple, pkill behind a path, sudo or another command,
+    # Get-Process piped to Stop-Process, psutil, and a helper that starts the process under another name.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: $RUN(..., "$TEXT", ...)
+              - metavariable-regex:
+                  metavariable: $TEXT
+                  regex: ^(pkill|killall)\s(?!.*(-P|-F|--parent|--pidfile)\b)|(?i:^.*\btaskkill\b.*/im\b|^.*\bstop-process\b.*-(name|processname)\b)
+          - patterns:
+              - pattern: $RUN("taskkill", $ARGS, ...)
+              - metavariable-regex:
+                  metavariable: $ARGS
+                  regex: (?i)^\[[^\]]*['"]/im['"]
+          - patterns:
+              - pattern-either:
+                  - pattern: $RUN("pkill", $ARGS, ...)
+                  - pattern: $RUN("killall", $ARGS, ...)
+              - metavariable-regex:
+                  metavariable: $ARGS
+                  regex: ^\[(?![^\]]*['"](-P|-F|--parent|--pidfile)['"])
+          - patterns:
+              - pattern: $RUN(..., $ARGS, ...)
+              - metavariable-regex:
+                  metavariable: $ARGS
+                  regex: ^\[\s*['"](pkill|killall)['"](?![^\]]*['"](-P|-F|--parent|--pidfile)['"])|(?i:^\[[^\]]*\btaskkill\b[^\]]*/im\b|^\[[^\]]*\bstop-process\b[^\]]*-(name|processname)\b)
+      # Only calls that start a process: a printed sentence or shutil.which("pkill") stops nothing.
+      - metavariable-regex:
+          metavariable: $RUN
+          regex: ^(.*\.)?(run|Popen|call|check_call|check_output|system|spawn(Sync)?|exec(File)?(Sync)?)$
