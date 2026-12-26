@@ -13,7 +13,9 @@ reported.
 
 Each file is copied to <name>.<date-time>.purge-backup before it is rewritten.
 A run never overwrites the backup of an earlier run. The rewrite goes through
-a .tmp + rename so an interruption cannot leave a half-written store.
+a .tmp + rename so an interruption cannot leave a half-written store. Every
+store is checked before the first one is rewritten, so a plan or a record that
+stops the run stops it with no store changed.
 
 Usage:
     python scripts/purge_records.py --plan plan.json            # dry run
@@ -44,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sai.backup import require_runtime_stopped
 from sai.paths import get_sai_root
-from scripts.cleanup_test_data import guard_write_root
+from scripts.cleanup_test_data import Refused, guard_write_root
 
 TARGETS: dict[str, tuple[str, Callable[[dict[str, Any]], str | None]]] = {
     "outcomes": ("data/outcomes/outcomes.jsonl", lambda r: r.get("id")),
@@ -82,6 +84,7 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
 
     total_removed = 0
     problems: list[str] = []
+    rewrites: list[tuple[Path, list[str]]] = []
 
     for key, ids in plan.items():
         wanted = set(ids or [])
@@ -98,7 +101,17 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
         keep = [raw for raw, obj in rows if not (obj and id_of(obj) in wanted)]
         removed = len(rows) - len(keep)
         seen = {id_of(obj) for _raw, obj in rows if obj and id_of(obj) in wanted}
-        missing = sorted(wanted - seen)
+        try:
+            missing = sorted(wanted - seen)
+        except TypeError:
+            odd = [
+                m for m in wanted - seen if not all(isinstance(v, str) for v in (m if isinstance(m, tuple) else (m,)))
+            ]
+            shape = " (message id, workspace_id)" if key == "message_annotations" else ""
+            raise Refused(
+                f"{key}: ids with an empty or non-text part are mixed with complete ones. "
+                f"No store was changed. The ids{shape}: {sorted(odd, key=repr)}"
+            ) from None
         if missing and key not in DERIVED:
             problems.append(f"{key}: {len(missing)} id(s) not found — {missing[:4]}")
 
@@ -107,23 +120,26 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
         print(f"  {key:19} {len(rows):5} rows -> {len(keep):5}   removing {removed}{note}")
         total_removed += removed
 
-        if apply and removed:
-            while True:  # the Windows clock can give two runs the same microsecond
-                backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
-                try:
-                    with backup.open("xb") as f:
-                        f.write(path.read_bytes())
-                    break
-                except FileExistsError:
-                    continue
-            tmp = path.with_suffix(path.suffix + ".tmp")
-            tmp.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
-            tmp.replace(path)
+        if removed:
+            rewrites.append((path, keep))
 
     if problems:
         print("\nNOTES:")
         for p in problems:
             print(f"  - {p}")
+
+    for path, keep in rewrites if apply else []:
+        while True:  # the Windows clock can give two runs the same microsecond
+            backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
+            try:
+                with backup.open("xb") as f:
+                    f.write(path.read_bytes())
+                break
+            except FileExistsError:
+                continue
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
+        tmp.replace(path)
     return total_removed
 
 
