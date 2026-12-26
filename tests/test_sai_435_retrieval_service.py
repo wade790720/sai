@@ -24,6 +24,7 @@ from sai import retrieval_server
 from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.retrieval_server import fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
+from sai.runtime import server as srv
 from sai.runtime.retrieval_service import RetrievalService
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid, _retriever
 
@@ -108,8 +109,10 @@ def _until(check, seconds: float = 20):
 
 
 def _wait_for(engine, state: str) -> str:
-    _until(lambda: retrieval_service.probe(engine) == state)
-    return retrieval_service.probe(engine)
+    deadline = time.monotonic() + 20
+    while (seen := retrieval_service.probe(engine)) != state and time.monotonic() < deadline:
+        time.sleep(0.1)
+    return seen
 
 
 def test_ensure_starts_the_server_on_loopback_a_second_runtime_attaches_and_stop_ends_it(stub) -> None:
@@ -311,8 +314,6 @@ def test_at_boot_the_server_starts_only_when_this_root_holds_a_usable_retrieval_
 
 
 def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(stub, tmp_path, monkeypatch) -> None:
-    from sai.runtime import server as srv
-
     core = _core(tmp_path, MockEmbedding())
     engine = _local()
     _retriever(core).service = service = RetrievalService(engine)
@@ -341,7 +342,9 @@ def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(s
         assert retrieval_service.probe(engine) == "free", "reading the consent starts nothing"
         call("POST", "/v1/library/grants", {"consent": {k: view[k] for k in ("purpose", "provider", "models", "egress_host")}})
         assert _wait_for(engine, "ours") == "ours"
-        _until(lambda: not call("GET", "/v1/library/retrieval")["index"]["pending"])
+        deadline = time.monotonic() + 20
+        while call("GET", "/v1/library/retrieval")["index"]["pending"] and time.monotonic() < deadline:
+            time.sleep(0.2)
         assert call("GET", "/v1/library/retrieval")["index"] == {"rows": 3, "pending": 0}, "the first build ran"
     finally:
         httpd.shutdown()
@@ -518,8 +521,6 @@ def test_a_server_that_dies_before_it_answers_is_a_failure_with_its_reason_and_a
 
 
 def test_over_http_the_grant_installs_a_retry_needs_the_grant_and_a_revoke_ends_the_install(clean, no_start, tmp_path, monkeypatch) -> None:
-    from sai.runtime import server as srv
-
     ran = tmp_path / "ran"
     clean["steps"] = [("torch", f"import time; open({str(ran)!r}, 'w').close(); time.sleep(60)")]
     core = _core(tmp_path, MockEmbedding())
@@ -1047,7 +1048,6 @@ def test_a_grant_from_before_the_download_notice_goes_on_with_a_python_that_exis
 
 
 def test_the_library_benchmark_says_which_python_is_missing_and_installs_nothing(clean, no_install, tmp_path, monkeypatch) -> None:
-    from sai.runtime import server as srv
     from scripts import library_benchmark as bench
 
     core = _core(tmp_path, MockEmbedding())
