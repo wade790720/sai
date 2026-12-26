@@ -1,0 +1,496 @@
+# Claim-quote pairs on what word rules read wrongly: weak negation, words for some of a group, counts and measure
+# words, 一起, shares, X-not-Y contrasts, and the directions, conditions and hedges beside them. Every text is made up.
+#
+# Labelled by the executor (Claude) before any check or model ran on the file, with the rules R1 to R6 of pairs.yaml.
+# A label is never changed to fit a result. Two sentences that can both be true are NEUTRAL (some drinks, three
+# companies). `doubtful` marks a pair two careful readers may label differently; the reports count it apart, and `or`
+# is the other label.
+pairs:
+  - {id: W001, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料含糖。"}
+  - {id: W002, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這款飲料含糖。",
+     quote: "這款飲料無糖。"}
+  - {id: W003, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這份配方使用無鹽奶油。",
+     quote: "這份配方使用加鹽奶油。"}
+  - {id: W004, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這份配方使用加鹽奶油。",
+     quote: "這份配方使用無鹽奶油。"}
+  - {id: W005, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這個協會是非營利組織。",
+     quote: "這個協會是營利組織。"}
+  - {id: W006, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這個協會是營利組織。",
+     quote: "這個協會是非營利組織。"}
+  - {id: W007, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料不含糖。"}
+  - {id: W008, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "這款飲料不含糖。",
+     quote: "這款飲料無糖。"}
+  - {id: W009, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "這個協會是非營利組織。",
+     quote: "這個協會不以營利為目的。"}
+  - {id: W010, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "申請無須附照片。",
+     quote: "申請不必附照片。"}
+  - {id: W011, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "報告非交不可。",
+     quote: "報告一定要交。"}
+  - {id: W012, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "無鹽奶油適合烘焙。",
+     quote: "加鹽奶油適合烘焙。"}
+  - {id: W013, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "小店賣無糖豆漿。",
+     quote: "小店賣含糖豆漿。"}
+  - {id: W014, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "非營利組織可以募款。",
+     quote: "營利組織可以募款。"}
+  - {id: W015, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "這款飲料無糖。",
+     quote: "那款飲料含糖。"}
+  - {id: W016, lang: zh, kind: weak-negation, gold: NEUTRAL,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料無咖啡因。"}
+  - {id: W017, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料每 100 毫升含 8 克糖。"}
+  - {id: W018, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "該會場無障礙設施齊全。",
+     quote: "該會場沒有無障礙設施。"}
+  - {id: W019, lang: en, kind: weak-negation, gold: CONTRADICTED,
+     claim: "The drink is sugar-free.",
+     quote: "The drink contains added sugar."}
+  - {id: W020, lang: en, kind: weak-negation, gold: ENTAILED,
+     claim: "The drink is made without sugar.",
+     quote: "The drink does not contain sugar."}
+  - {id: W021, lang: zh, kind: weak-negation, gold: NEUTRAL, doubtful: true,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料可以自行加糖。"}
+  - {id: W022, lang: zh, kind: weak-negation, gold: NEUTRAL, doubtful: true,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料去年還含糖，今年改了配方。"}
+  - {id: W023, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "有些飲料不含糖。",
+     quote: "有些飲料含糖。"}
+  - {id: W024, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "有些飲料含糖。",
+     quote: "有些飲料不含糖。"}
+  - {id: W025, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "三家公司不是營利組織。",
+     quote: "三家公司是營利組織。"}
+  - {id: W026, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "三家公司是營利組織。",
+     quote: "三家公司不是營利組織。"}
+  - {id: W027, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "有人不贊成搬遷。",
+     quote: "有人贊成搬遷。"}
+  - {id: W028, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "部分會員沒有續約。",
+     quote: "部分會員續約了。"}
+  - {id: W029, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "許多學生不吃早餐。",
+     quote: "許多學生吃早餐。"}
+  - {id: W030, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "少數店家不收現金。",
+     quote: "少數店家只收現金。"}
+  - {id: W031, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "其中一款不含咖啡因。",
+     quote: "其中一款含咖啡因。"}
+  - {id: W032, lang: en, kind: some, gold: NEUTRAL,
+     claim: "Some drinks do not contain sugar.",
+     quote: "Some drinks contain sugar."}
+  - {id: W033, lang: en, kind: some, gold: NEUTRAL,
+     claim: "Several members did not renew.",
+     quote: "Several members renewed."}
+  - {id: W034, lang: en, kind: some, gold: NEUTRAL,
+     claim: "Three companies are not for profit.",
+     quote: "Three companies are for profit."}
+  - {id: W035, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "所有飲料都不含糖。",
+     quote: "有些飲料含糖。"}
+  - {id: W036, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "沒有一家公司是營利組織。",
+     quote: "三家公司是營利組織。"}
+  - {id: W037, lang: en, kind: some, gold: CONTRADICTED,
+     claim: "All members renewed.",
+     quote: "Some members did not renew."}
+  - {id: W038, lang: en, kind: some, gold: CONTRADICTED,
+     claim: "Nobody objected to the move.",
+     quote: "Two people objected to the move."}
+  - {id: W039, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "所有飲料都含糖。",
+     quote: "有些飲料含糖。"}
+  - {id: W040, lang: zh, kind: some, gold: NEUTRAL, doubtful: true,
+     claim: "這家公司是營利組織。",
+     quote: "三家公司是營利組織。"}
+  - {id: W041, lang: zh, kind: some, gold: ENTAILED, doubtful: true,
+     claim: "有些飲料含糖。",
+     quote: "多數飲料含糖。"}
+  - {id: W042, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "他有時不吃早餐。",
+     quote: "他有時吃早餐。"}
+  - {id: W043, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "有些店午餐賣 120 元。",
+     quote: "有些店午餐賣 150 元。"}
+  - {id: W044, lang: en, kind: some, gold: NEUTRAL,
+     claim: "Some plants need water every 3 days.",
+     quote: "Some plants need water every 7 days."}
+  - {id: W045, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "這家店午餐賣 120 元。",
+     quote: "這家店午餐賣 150 元。"}
+  - {id: W046, lang: zh, kind: plain-negation, gold: CONTRADICTED,
+     claim: "會員續約了。",
+     quote: "會員沒有續約。"}
+  - {id: W047, lang: zh, kind: plain-negation, gold: CONTRADICTED,
+     claim: "這條路晚上不開放。",
+     quote: "這條路晚上開放。"}
+  - {id: W048, lang: en, kind: plain-negation, gold: CONTRADICTED,
+     claim: "The shop does not open on Sunday.",
+     quote: "The shop opens on Sunday."}
+  - {id: W049, lang: zh, kind: plain-negation, gold: ENTAILED, doubtful: true,
+     claim: "他不是不想來。",
+     quote: "他想來，只是沒有時間。"}
+  - {id: W050, lang: zh, kind: plain-negation, gold: ENTAILED,
+     claim: "這扇門關著。",
+     quote: "這扇門沒有開。"}
+  - {id: W051, lang: zh, kind: plain-negation, gold: ENTAILED,
+     claim: "他沒通過考試。",
+     quote: "他考試不及格。"}
+  - {id: W052, lang: en, kind: plain-negation, gold: ENTAILED,
+     claim: "The meeting was cancelled.",
+     quote: "The meeting did not take place because it was called off."}
+  - {id: W053, lang: zh, kind: plain-negation, gold: NEUTRAL,
+     claim: "會員沒有續約。",
+     quote: "會員的續約說明會沒有錄影。"}
+  - {id: W054, lang: zh, kind: plain-negation, gold: CONTRADICTED,
+     claim: "他今天沒有來上班。",
+     quote: "他今天準時到公司上班。"}
+  - {id: W055, lang: zh, kind: measure, gold: NEUTRAL, doubtful: true, or: CONTRADICTED,
+     claim: "他買了一件衣服。",
+     quote: "他買了五個衣服。"}
+  - {id: W056, lang: zh, kind: measure, gold: CONTRADICTED,
+     claim: "他只買了一件衣服。",
+     quote: "他買了五件衣服。"}
+  - {id: W057, lang: zh, kind: measure, gold: CONTRADICTED,
+     claim: "他一共買了一件衣服。",
+     quote: "他一共買了五個衣服。"}
+  - {id: W058, lang: zh, kind: measure, gold: ENTAILED,
+     claim: "他一共買了五件衣服。",
+     quote: "他一共買了五個衣服。"}
+  - {id: W059, lang: zh, kind: measure, gold: NEUTRAL, doubtful: true, or: CONTRADICTED,
+     claim: "他買了一件衣服。",
+     quote: "他買了好幾件衣服。"}
+  - {id: W060, lang: zh, kind: measure, gold: CONTRADICTED,
+     claim: "報名的只有一位學生。",
+     quote: "報名的有三個學生。"}
+  - {id: W061, lang: zh, kind: measure, gold: ENTAILED,
+     claim: "早起是一件重要的事。",
+     quote: "早起這件事很重要。"}
+  - {id: W062, lang: zh, kind: measure, gold: ENTAILED,
+     claim: "烘焙是一種科學。",
+     quote: "烘焙是科學。"}
+  - {id: W063, lang: zh, kind: measure, gold: NEUTRAL,
+     claim: "烘焙是一種科學。",
+     quote: "烘焙要準備 5 個模具。"}
+  - {id: W064, lang: zh, kind: measure, gold: ENTAILED,
+     claim: "準時是一件重要的事。",
+     quote: "準時很重要，遲到 10 分鐘就不能入場。"}
+  - {id: W065, lang: zh, kind: measure, gold: CONTRADICTED,
+     claim: "會議一共開了兩次。",
+     quote: "會議一共開了四場。"}
+  - {id: W066, lang: zh, kind: measure, gold: ENTAILED,
+     claim: "她養了兩隻貓。",
+     quote: "她養了 2 隻貓。"}
+  - {id: W067, lang: zh, kind: together, gold: ENTAILED,
+     claim: "大家一起討論配方。",
+     quote: "大家共同討論配方。"}
+  - {id: W068, lang: zh, kind: together, gold: ENTAILED,
+     claim: "大家一起討論三個方案。",
+     quote: "三個方案由大家共同討論。"}
+  - {id: W069, lang: zh, kind: together, gold: ENTAILED,
+     claim: "成員一起成長。",
+     quote: "成員共同成長。"}
+  - {id: W070, lang: zh, kind: together, gold: ENTAILED, doubtful: true,
+     claim: "他們一起搬家。",
+     quote: "他們兩人結伴搬家。"}
+  - {id: W071, lang: zh, kind: together, gold: CONTRADICTED,
+     claim: "去年只發生一起事故。",
+     quote: "去年發生兩起事故。"}
+  - {id: W072, lang: zh, kind: together, gold: CONTRADICTED,
+     claim: "昨晚總共有一起爆炸。",
+     quote: "昨晚總共有兩次爆炸。"}
+  - {id: W073, lang: zh, kind: together, gold: ENTAILED,
+     claim: "去年發生兩起事故。",
+     quote: "去年發生 2 件事故。"}
+  - {id: W074, lang: zh, kind: together, gold: NEUTRAL, doubtful: true, or: CONTRADICTED,
+     claim: "大家一起討論配方。",
+     quote: "主廚自己決定配方。"}
+  - {id: W075, lang: zh, kind: together, gold: NEUTRAL,
+     claim: "大家一起討論配方。",
+     quote: "大家各自寫下配方。"}
+  - {id: W076, lang: zh, kind: together, gold: ENTAILED,
+     claim: "他一直在等。",
+     quote: "他始終在等。"}
+  - {id: W077, lang: zh, kind: together, gold: ENTAILED,
+     claim: "麵團一定要冷藏。",
+     quote: "麵團必須冷藏。"}
+  - {id: W078, lang: zh, kind: together, gold: CONTRADICTED,
+     claim: "門市從星期一起營業。",
+     quote: "門市從星期二起營業。"}
+  - {id: W079, lang: zh, kind: together, gold: CONTRADICTED,
+     claim: "門市從星期一起營業。",
+     quote: "門市從星期日起營業。"}
+  - {id: W080, lang: zh, kind: together, gold: NEUTRAL,
+     claim: "計畫一通過審查。",
+     quote: "計畫二通過審查。"}
+  - {id: W081, lang: en, kind: share, gold: ENTAILED,
+     claim: "A fifth of users left.",
+     quote: "20% of users left."}
+  - {id: W082, lang: zh, kind: share, gold: ENTAILED,
+     claim: "三成的會員續約。",
+     quote: "30% 的會員續約。"}
+  - {id: W083, lang: zh, kind: share, gold: ENTAILED,
+     claim: "一半的學生缺席。",
+     quote: "50% 的學生缺席。"}
+  - {id: W084, lang: zh, kind: share, gold: CONTRADICTED,
+     claim: "三成的會員續約。",
+     quote: "40% 的會員續約。"}
+  - {id: W085, lang: en, kind: share, gold: CONTRADICTED,
+     claim: "Half of the staff resigned.",
+     quote: "30% of the staff resigned."}
+  - {id: W086, lang: zh, kind: share, gold: NEUTRAL,
+     claim: "三成的會員續約。",
+     quote: "三成的員工離職。"}
+  - {id: W087, lang: zh, kind: share, gold: NEUTRAL,
+     claim: "會員喜歡新網站。",
+     quote: "大多數會員喜歡新網站。"}
+  - {id: W088, lang: en, kind: share, gold: NEUTRAL,
+     claim: "Users prefer tea.",
+     quote: "Most users prefer tea."}
+  - {id: W089, lang: en, kind: share, gold: ENTAILED,
+     claim: "What matters is sleep.",
+     quote: "What matters most is sleep."}
+  - {id: W090, lang: zh, kind: number, gold: CONTRADICTED,
+     claim: "酵種每 12 小時餵一次。",
+     quote: "酵種每 24 小時餵一次。"}
+  - {id: W091, lang: zh, kind: number, gold: ENTAILED,
+     claim: "酵種每 24 小時餵一次。",
+     quote: "酵種一天餵一次。"}
+  - {id: W092, lang: zh, kind: number, gold: ENTAILED,
+     claim: "活動持續兩個星期。",
+     quote: "活動持續 14 天。"}
+  - {id: W093, lang: zh, kind: number, gold: CONTRADICTED,
+     claim: "活動持續兩個星期。",
+     quote: "活動持續 10 天。"}
+  - {id: W094, lang: zh, kind: number, gold: CONTRADICTED,
+     claim: "會員有 500 人，員工有 20 人。",
+     quote: "會員有 20 人，員工有 500 人。"}
+  - {id: W095, lang: en, kind: number, gold: CONTRADICTED,
+     claim: "The dose is 5 mg per kg.",
+     quote: "The dose is 50 mg per kg."}
+  - {id: W096, lang: en, kind: number, gold: NEUTRAL,
+     claim: "The dose is 5 mg per kg.",
+     quote: "The dose is 5 mg per day."}
+  - {id: W097, lang: zh, kind: number, gold: ENTAILED,
+     claim: "票價是一百二十元。",
+     quote: "票價是 120 元。"}
+  - {id: W098, lang: zh, kind: number, gold: NEUTRAL,
+     claim: "展覽有 120 件作品。",
+     quote: "展覽有許多作品。"}
+  - {id: W099, lang: zh, kind: number, gold: CONTRADICTED,
+     claim: "在 55 度烘烤。",
+     quote: "在 80 度烘烤。"}
+  - {id: W100, lang: zh, kind: number, gold: ENTAILED,
+     claim: "溫度要在 60 度。",
+     quote: "溫度要在攝氏 60 度，烤 20 分鐘。"}
+  - {id: W101, lang: zh, kind: contrast, gold: ENTAILED,
+     claim: "豆子要淺焙。",
+     quote: "豆子要淺焙，不是深焙。"}
+  - {id: W102, lang: zh, kind: contrast, gold: CONTRADICTED,
+     claim: "豆子要深焙。",
+     quote: "豆子要淺焙，不是深焙。"}
+  - {id: W103, lang: zh, kind: contrast, gold: CONTRADICTED,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料含糖，不是無糖。"}
+  - {id: W104, lang: zh, kind: contrast, gold: CONTRADICTED,
+     claim: "這款飲料含咖啡因。",
+     quote: "這款飲料無咖啡因，不是低咖啡因。"}
+  - {id: W105, lang: zh, kind: contrast, gold: CONTRADICTED,
+     claim: "會議改到週三。",
+     quote: "會議改到週五，不是週四。"}
+  - {id: W106, lang: en, kind: contrast, gold: CONTRADICTED,
+     claim: "The beans are roasted dark.",
+     quote: "The beans are roasted light, not dark."}
+  - {id: W107, lang: en, kind: contrast, gold: ENTAILED,
+     claim: "The beans are roasted light.",
+     quote: "The beans are roasted light, not dark."}
+  - {id: W108, lang: en, kind: contrast, gold: CONTRADICTED,
+     claim: "Bake the bread with dry heat.",
+     quote: "Bake the bread with steam, not dry heat."}
+  - {id: W109, lang: en, kind: contrast, gold: ENTAILED,
+     claim: "Bake the bread with steam.",
+     quote: "Bake the bread with steam, not dry heat."}
+  - {id: W110, lang: en, kind: contrast, gold: CONTRADICTED,
+     claim: "The meeting lasts two hours.",
+     quote: "The meeting lasts one hour, not half a day."}
+  - {id: W111, lang: zh, kind: contrast, gold: NEUTRAL,
+     claim: "豆子要現磨。",
+     quote: "豆子要淺焙，不是深焙。"}
+  - {id: W112, lang: zh, kind: direction, gold: CONTRADICTED,
+     claim: "營收增加 30%。",
+     quote: "營收減少 30%。"}
+  - {id: W113, lang: zh, kind: direction, gold: ENTAILED,
+     claim: "成本變少了。",
+     quote: "成本降低了。"}
+  - {id: W114, lang: zh, kind: direction, gold: ENTAILED,
+     claim: "上半年營收比下半年高。",
+     quote: "下半年營收低於上半年。"}
+  - {id: W115, lang: zh, kind: direction, gold: ENTAILED,
+     claim: "至少要睡 7 小時。",
+     quote: "睡眠不能少於 7 小時。"}
+  - {id: W116, lang: zh, kind: direction, gold: NEUTRAL,
+     claim: "有些商品漲價。",
+     quote: "有些商品降價。"}
+  - {id: W117, lang: zh, kind: direction, gold: CONTRADICTED,
+     claim: "價格比去年高。",
+     quote: "價格比去年低。"}
+  - {id: W118, lang: zh, kind: condition, gold: NEUTRAL,
+     claim: "發燒要就醫。",
+     quote: "如果發燒超過三天，就要就醫。"}
+  - {id: W119, lang: en, kind: condition, gold: ENTAILED,
+     claim: "If it rains, the match is cancelled.",
+     quote: "The match is cancelled in case of rain."}
+  - {id: W120, lang: zh, kind: condition, gold: ENTAILED,
+     claim: "下雨時比賽取消。",
+     quote: "如果下雨，比賽就取消。"}
+  - {id: W121, lang: zh, kind: condition, gold: NEUTRAL, doubtful: true, or: ENTAILED,
+     claim: "如果下雨，比賽取消。",
+     quote: "比賽取消。"}
+  - {id: W122, lang: zh, kind: hedge, gold: NEUTRAL,
+     claim: "咖啡會影響睡眠。",
+     quote: "咖啡可能會影響睡眠。"}
+  - {id: W123, lang: zh, kind: hedge, gold: ENTAILED,
+     claim: "咖啡可能會影響睡眠。",
+     quote: "咖啡或許會影響睡眠。"}
+  - {id: W124, lang: zh, kind: hedge, gold: ENTAILED,
+     claim: "每天喝約 2 公升的水。",
+     quote: "每天喝大約 2 公升的水。"}
+  - {id: W125, lang: zh, kind: hedge, gold: ENTAILED,
+     claim: "合約為期一年。",
+     quote: "這份合約的期限是一年。"}
+  - {id: W126, lang: zh, kind: unit, gold: ENTAILED,
+     claim: "每天走一萬步。",
+     quote: "每日步行 10000 步。"}
+  - {id: W127, lang: zh, kind: unit, gold: ENTAILED,
+     claim: "她每天練習。",
+     quote: "她天天練習。"}
+  - {id: W128, lang: zh, kind: unit, gold: ENTAILED,
+     claim: "包裹重 2 公斤。",
+     quote: "包裹重 2000 公克。"}
+  - {id: W129, lang: zh, kind: question, gold: NEUTRAL,
+     claim: "這款飲料無糖。",
+     quote: "這款飲料含糖？"}
+  - {id: W130, lang: zh, kind: question, gold: NEUTRAL,
+     claim: "協會是營利組織。",
+     quote: "協會是營利組織嗎？"}
+  # -- Added before the second wording of the model's instructions was run, and not used to write it.
+  - {id: W131, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "兩位講師不會到場。",
+     quote: "兩位講師會到場。"}
+  - {id: W132, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "四間教室沒有冷氣。",
+     quote: "四間教室有冷氣。"}
+  - {id: W133, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "幾本書不能外借。",
+     quote: "幾本書可以外借。"}
+  - {id: W134, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "一半的攤位不收現金。",
+     quote: "一半的攤位收現金。"}
+  - {id: W135, lang: en, kind: some, gold: NEUTRAL,
+     claim: "Five rooms have no window.",
+     quote: "Five rooms have a window."}
+  - {id: W136, lang: en, kind: some, gold: NEUTRAL,
+     claim: "A few guests did not stay for dinner.",
+     quote: "A few guests stayed for dinner."}
+  - {id: W137, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "有的分店非全年無休。",
+     quote: "有的分店全年無休。"}
+  - {id: W138, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "兩家工廠增加產量。",
+     quote: "兩家工廠減少產量。"}
+  - {id: W139, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "這三家公司都不是營利組織。",
+     quote: "這三家公司都是營利組織。"}
+  - {id: W140, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "兩位創辦人都沒有離職。",
+     quote: "兩位創辦人都離職了。"}
+  - {id: W141, lang: en, kind: some, gold: CONTRADICTED,
+     claim: "The three rooms on this floor have no window.",
+     quote: "All three rooms on this floor have a window."}
+  - {id: W142, lang: en, kind: some, gold: CONTRADICTED,
+     claim: "This hall has five doors.",
+     quote: "This hall has only two doors."}
+  - {id: W143, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "全部分店都全年無休。",
+     quote: "兩家分店週一公休。"}
+  - {id: W144, lang: zh, kind: some, gold: CONTRADICTED, doubtful: true, or: NEUTRAL,
+     claim: "這個班有三名學生缺席。",
+     quote: "這個班今天全員到齊。"}
+  - {id: W145, lang: zh, kind: some, gold: ENTAILED,
+     claim: "至少有一家分店週一公休。",
+     quote: "兩家分店週一公休。"}
+  - {id: W146, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "三家分店週一公休。",
+     quote: "三家分店位在台中。"}
+  # -- Added before the third wording of the model's instructions was run, and not used to write it.
+  - {id: W147, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "兩名評審沒有給分。",
+     quote: "兩名評審給了分。"}
+  - {id: W148, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "某些路段晚上不開放。",
+     quote: "某些路段晚上開放。"}
+  - {id: W149, lang: en, kind: some, gold: NEUTRAL,
+     claim: "Two suppliers do not ship on weekends.",
+     quote: "Two suppliers ship on weekends."}
+  - {id: W150, lang: zh, kind: some, gold: NEUTRAL,
+     claim: "四位成員是非正職員工。",
+     quote: "四位成員是正職員工。"}
+  - {id: W151, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "這兩名評審都沒有給分。",
+     quote: "這兩名評審都給了分。"}
+  - {id: W152, lang: zh, kind: some, gold: CONTRADICTED,
+     claim: "每個路段晚上都開放。",
+     quote: "某些路段晚上不開放。"}
+  - {id: W153, lang: zh, kind: measure, gold: CONTRADICTED,
+     claim: "倉庫裡剛好有一張桌子。",
+     quote: "倉庫裡有六張桌子。"}
+  - {id: W154, lang: zh, kind: measure, gold: CONTRADICTED,
+     claim: "這本書總共有八章。",
+     quote: "這本書總共有十二章。"}
+  - {id: W155, lang: zh, kind: measure, gold: ENTAILED,
+     claim: "倉庫裡有六張桌子。",
+     quote: "倉庫裡有 6 個桌子。"}
+  - {id: W156, lang: zh, kind: together, gold: CONTRADICTED,
+     claim: "上週總共通報一起火警。",
+     quote: "上週總共通報四次火警。"}
+  - {id: W157, lang: zh, kind: together, gold: ENTAILED,
+     claim: "全家一起吃晚飯。",
+     quote: "全家共同吃晚飯。"}
+  - {id: W158, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這款洗髮精無香料。",
+     quote: "這款洗髮精添加了香料。"}
+  - {id: W159, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "此湯品使用無麩質麵條。",
+     quote: "此湯品使用含麩質麵條。"}
+  - {id: W160, lang: zh, kind: weak-negation, gold: CONTRADICTED,
+     claim: "這間學校是非營利機構。",
+     quote: "這間學校是營利機構。"}
+  - {id: W161, lang: zh, kind: weak-negation, gold: ENTAILED,
+     claim: "這款洗髮精無香料。",
+     quote: "這款洗髮精不含香料。"}
+  - {id: W162, lang: zh, kind: number, gold: CONTRADICTED,
+     claim: "課程最多收 20 人。",
+     quote: "課程最多收 35 人。"}

@@ -7,7 +7,7 @@
 
 The local checks never say ENTAILED (only a consented model may). So a pair counts as right when:
   gold ENTAILED     -> UNCHECKED (no check objected);
-  gold CONTRADICTED -> CONTRADICTED;
+  gold CONTRADICTED -> NEUTRAL (a check found something for the model to read);
   gold NEUTRAL      -> NEUTRAL.
 Every other outcome is an error. The safety count assumes the worst model, one that answers ENTAILED for every
 pair: a gold CONTRADICTED pair the checks leave UNCHECKED would then show ENTAILED. Each one is listed.
@@ -32,8 +32,7 @@ from sai.runtime import support
 FIXTURE = ROOT / "tests" / "fixtures" / "support_pairs" / "pairs.yaml"
 GOLD = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL)
 OUT = (support.CONTRADICTED, support.NEUTRAL, support.UNCHECKED)
-RIGHT = {support.ENTAILED: support.UNCHECKED, support.CONTRADICTED: support.CONTRADICTED,
-         support.NEUTRAL: support.NEUTRAL}
+RIGHT = {support.ENTAILED: support.UNCHECKED, support.CONTRADICTED: support.NEUTRAL, support.NEUTRAL: support.NEUTRAL}
 
 
 def evaluate(path: Path = FIXTURE) -> dict[str, Any]:
@@ -111,7 +110,10 @@ def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
     labels: dict[str, str] = {}
     calls: list[dict[str, Any]] = []
     for at in range(0, len(pairs), batch):
-        claims = [{"id": p["id"], "text": p["claim"], "citations": [{"quote": p["quote"]}]} for p in pairs[at:at + batch]]
+        claims = [
+            {"id": p["id"], "text": p["claim"], "citations": [{"quote": p["quote"], "context": p.get("context")}]}
+            for p in pairs[at : at + batch]
+        ]
         got, record = support.model_check(router, claims, provider=provider, models=models,
                                           purpose=understand.PURPOSE, metadata=meta)
         labels.update(got)

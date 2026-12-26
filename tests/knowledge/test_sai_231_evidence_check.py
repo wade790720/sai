@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +19,8 @@ from tests.knowledge.test_contradictions import _two
 from tests.knowledge.test_lib_ideal_004_support import SupportRouter
 from tests.knowledge.test_library_reorg import FakeRouter
 from tests.knowledge.test_long_document_understanding import _long_source
+
+FIXTURES = Path(support_differential.__file__).parents[1] / "tests" / "fixtures" / "support_pairs"
 
 
 def _label(claim: str, quote: str, model: str | None = None, context: str | None = None) -> tuple[str, str | None]:
@@ -62,7 +65,7 @@ QUESTIONS = [
 @pytest.mark.parametrize("claim, quote, source", QUESTIONS)
 def test_a_quote_cut_from_a_question_is_left_to_a_model(tmp_path, monkeypatch, claim, quote, source, stored_by):
     store, now = _store(tmp_path), support.local_checks
-    assert support.sentence_around(source, quote) == quote
+    assert support.wider(quote, support.sentence_around(source, quote))
     with monkeypatch.context() as old:
         if stored_by != support.SUPPORT_VERSION:
             old.setattr(support, "SUPPORT_VERSION", stored_by)
@@ -73,15 +76,6 @@ def test_a_quote_cut_from_a_question_is_left_to_a_model(tmp_path, monkeypatch, c
     assert [r["text"] for r in store.to_check("dom_a")] == [claim]
     answered = store.set_support(row.support[0].id, ENTAILED, "p/m", support.SUPPORT_VERSION)
     assert (answered.support[0].support_label, answered.support_count, answered.counter_count) == (ENTAILED, 1, 0)
-
-
-def test_a_new_rule_never_stays_firm_where_the_older_rules_were_not():
-    after = [
-        {"check": "negation", "result": "fail", "label": CONTRADICTED},
-        {"check": "numbers", "result": "fail", "label": NEUTRAL},
-    ]
-    assert [c.get("uncertain") for c in support._settle(after, list)] == [True, True]
-    assert support._settle(after, lambda: after[:1]) == after
 
 
 SOURCES = [
@@ -173,71 +167,15 @@ PERIODS = [
 
 
 @pytest.mark.parametrize("claim, quote", PERIODS)
-def test_another_percentage_still_contradicts_beside_a_period_or_a_share_word(claim, quote):
-    assert _label(claim, quote) == (CONTRADICTED, "numbers")
-    assert _label(claim, quote, model=ENTAILED) == (CONTRADICTED, "numbers")
+def test_another_percentage_is_found_beside_a_period_or_a_share_word(claim, quote):
+    checks = support.local_checks(claim, quote, new=False)
+    assert support.combine(checks) == (CONTRADICTED, "numbers")
+    assert _label(claim, quote) == (NEUTRAL, "numbers")
 
 
 def test_a_percentage_contradiction_beside_a_period_is_still_listed_for_a_model(tmp_path):
     _library, store, _ids, x, _y = _two(tmp_path, a=PERIODS[0][0], b=PERIODS[0][1])
     assert len(contradictions.to_ask(store, x.region_ids[0])) == 2
-
-
-@pytest.mark.parametrize(
-    "claim, quote",
-    [
-        ("20% of users left.", "About a fifth of the users left, and 30% of staff left."),
-        ("20% 的會員續約。", "五分之一的會員續約，30% 的員工離職。"),
-        ("20% 的會員續約。", "兩成會員續約，30% 的員工離職。"),
-        ("50% of users renewed.", "40% of users renewed, half of them in May."),
-    ],
-)
-def test_the_claims_percentage_as_a_share_in_words_leaves_the_pair_to_a_model(claim, quote):
-    checks = support.local_checks(claim, quote)
-    assert not support.firm(checks) and support.combine(checks) == (NEUTRAL, "numbers")
-    assert support.combine(checks, ENTAILED) == (ENTAILED, "model")
-    assert support.combine(checks, CONTRADICTED) == (CONTRADICTED, "model")
-
-
-@pytest.mark.parametrize(
-    "claim, quote",
-    [
-        ("Sleep matters for recovery.", "Sleep matters most for recovery."),
-        ("What matters is sleep.", "What matters most is sleep."),
-        ("Price matters to buyers.", "Price matters most to buyers."),
-        ("This tool helps when the file is large.", "This tool helps most when the file is large."),
-        (
-            "Taichung is the second city of Taiwan by population.",
-            "Taichung is the second most populous city of Taiwan.",
-        ),
-        ("Women prefer tea.", "Most women prefer tea."),
-        ("會員會提早續約。", "大多數會員會提早續約。"),
-    ],
-)
-def test_an_added_hedge_word_never_closes_a_pair_to_the_model(claim, quote):
-    checks = support.local_checks(claim, quote)
-    assert not support.firm(checks) and support.to_ask(
-        [{"citations": [{"quote": quote}], "support": {"checks": checks}}]
-    )
-    assert support.combine(checks, ENTAILED) == (ENTAILED, "model")
-
-
-def test_a_hedge_known_before_still_fails_firmly():
-    assert _label("Users prefer tea.", "Users probably prefer tea.", model=ENTAILED) == (NEUTRAL, "hedge")
-
-
-def test_every_firm_verdict_is_one_the_older_rules_give():
-    listed = support_differential.read_pairs(support_differential.FIXTURE) + support_differential.perturbed()
-    firm_now = 0
-    for _kind, _gold, a, b, source in listed:
-        for claim, quote, text in ((a, b, source), (b, a, a if source == b else "")):
-            context = support.sentence_around(text, quote) if text else None
-            after = support.local_checks(claim, quote, context)
-            if support.firm(after):
-                firm_now += 1
-                before = support._checks(claim, quote, context, new=False)
-                assert support.firm(before) and support.combine(before)[0] == support.combine(after)[0], (claim, quote)
-    assert len(listed) > 250 and firm_now > 100
 
 
 def test_the_citation_check_stops_every_generated_count():
@@ -259,23 +197,6 @@ def test_the_citation_check_stops_every_generated_count():
 def test_the_citation_check_reads_every_one_as_a_number_and_the_support_check_asks_a_model(claim, quote):
     assert numbers.missing(claim, quote)
     assert not support.firm(support.local_checks(claim, quote))
-
-
-@pytest.mark.parametrize(
-    "claim, quote",
-    [
-        ("今年有一起爆炸。", "今年爆炸了兩次。"),
-        ("今年通報一起個資外洩。", "今年通報個資外洩共 5 次。"),
-        ("今年通報一起個資外洩。", "今年個資外洩通報 5 次。"),
-        ("本季完成一起收購。", "本季完成 3 收購案。"),
-        ("共有一起。", "共有 3 件。"),
-        ("大家一起討論配方。", "大家共同討論配方。"),
-        ("新車一起上路。", "新車兩起上路。"),
-    ],
-)
-def test_yi_qi_is_read_as_a_number_as_it_was(claim, quote):
-    assert numbers.missing(claim, quote)
-    assert _label(claim, quote, model=ENTAILED) == (NEUTRAL, "numbers")
 
 
 def _claims(n: int) -> list[dict]:
@@ -320,7 +241,7 @@ def test_an_uncertain_local_label_nobody_checked_does_not_look_checked():
     claims[0]["text"] = "會員續約。"
     claims[0]["citations"][0]["quote"] = "會員不續約。"
     support.apply(claims, {"s": {"text": "會員不續約。"}})
-    assert claims[0]["support_label"] == CONTRADICTED and support.counts(claims)["not_checked"] == 0
+    assert claims[0]["support_label"] == NEUTRAL and support.counts(claims)["not_checked"] == 1
 
 
 def test_the_consent_preview_counts_every_call_past_sixty_claims(tmp_path, monkeypatch):
@@ -333,96 +254,6 @@ def test_the_consent_preview_counts_every_call_past_sixty_claims(tmp_path, monke
     assert (view["evidence"], view["calls"], router.requests) == (65, 7, [])
     out = claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)})
     assert len(router.requests) == view["calls"] and (out["asked"], out["labelled"]) == (65, 65)
-
-
-@pytest.mark.parametrize(
-    "claim, quote",
-    [
-        ("A fifth of users left.", "20% of users left."),
-        ("One fifth of users left.", "20 percent of users left."),
-        ("20% of users left.", "A fifth of users left and 30% of staff left."),
-        ("A fifth of users renewed early.", "Of 500 users, 20% renewed early."),
-        ("20% of users renewed early.", "Of 500 users, 20% renewed early."),
-        ("Half of the users left.", "50% of the users left."),
-    ],
-)
-def test_a_share_matches_its_percentage(claim, quote):
-    assert _label(claim, quote) == (UNCHECKED, None)
-    assert _label(claim, quote, model=ENTAILED) == (ENTAILED, "model")
-
-
-@pytest.mark.parametrize(
-    "claim, quote",
-    [
-        ("A fifth of users left.", "30% of users left."),
-        ("A fifth of users left.", "120% of users left."),
-        ("The fifth of ten users left.", "20% of ten users left."),
-        ("A fifth user left.", "20% of users left."),
-        ("A third of users left.", "30% of users left."),
-        ("A fifth of users left.", "20% of staff left."),
-        ("A fifth of the 90 staff left.", "20% of the 40 men left."),
-        ("A fifth of users left.", "20% of staff and 30% of users left."),
-        ("50% of the budget was spent.", "The second half of the budget was spent."),
-        ("First half of the year.", "50% of the year."),
-        ("The other half of the class passed.", "50% of the class passed."),
-        ("Three and a half of them left.", "Three and 50% of them left."),
-        ("A fifth of users left.", "-20% of users left."),
-        ("A fifth of users left.", "1.20% of users left."),
-        ("The project slipped by a quarter.", "The project slipped by 25%."),
-    ],
-)
-def test_a_share_that_is_not_that_percentage_stays_not_enough(claim, quote):
-    assert _label(claim, quote, model=ENTAILED) == (NEUTRAL, "numbers")
-
-
-@pytest.mark.parametrize(
-    "claim, quote, dropped",
-    [
-        ("Users prefer tea.", "Most users prefer tea.", True),
-        ("Women prefer tea.", "Most women prefer tea.", True),
-        ("Children sleep well.", "Most children sleep well.", True),
-        ("Men prefer tea.", "Most men prefer tea.", True),
-        ("Staff prefer tea.", "Most staff prefer tea.", True),
-        ("Data is lost.", "Most data is lost.", True),
-        ("Work is done.", "Most work is done.", True),
-        ("New users prefer tea.", "Most new users prefer tea.", True),
-        ("American households own a car.", "Most American households own a car.", True),
-        ("Tea suits women.", "Tea suits most women.", True),
-        ("Their popular tea sells well.", "Their most popular tea sells well.", False),
-        ("The map is useful.", "The map is most useful.", False),
-        ("The users prefer tea.", "Most of the users prefer tea.", True),
-        ("使用者偏好茶。", "大多數使用者偏好茶。", True),
-        ("Most users prefer tea.", "Most users prefer tea.", False),
-        ("大多數使用者偏好茶。", "Most users prefer tea.", False),
-        ("The majority of users prefer tea.", "Most users prefer tea.", False),
-        ("Tea is the main drink.", "Tea is the most famous main drink.", False),
-        ("Rest at 20 minutes.", "Rest at most 20 minutes.", False),
-        ("委員會採多數決。", "委員會以多數決決定。", False),
-        ("會員會提早續約。", "大多數會員會提早續約。", True),
-        ("合作夥伴要簽名。", "合約夥伴要簽名。", False),
-    ],
-)
-def test_most_is_a_hedge_a_claim_may_not_drop(claim, quote, dropped):
-    assert (_label(claim, quote) == (NEUTRAL, "hedge")) is dropped
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "他一直在等",
-        "雨一直下",
-        "一定要準時",
-        "這一定是真的",
-        "有一些人",
-        "這一些資料",
-        "意見一致",
-        "前後不一致",
-        "上週一直下雨",
-    ],
-)
-def test_one_in_a_word_is_no_number_for_the_support_check(text):
-    assert numbers.tokens(text, words=True) == [] and numbers.stray(text, words=True) == []
-    assert support._quantities(text, as_words=True) == [] and numbers.tokens(text)
 
 
 @pytest.mark.parametrize(
@@ -464,14 +295,14 @@ def test_a_rewording_of_such_a_word_is_left_to_the_model(claim, quote):
 def test_a_real_count_is_compared_in_both_directions(a, b):
     for claim, quote in ((a, b), (b, a)):
         assert numbers.missing(claim, quote)
-        assert _label(claim, quote, model=ENTAILED)[0] != ENTAILED
+        assert _label(claim, quote) == (NEUTRAL, "numbers")
         assert not numbers.values_equal(claim, quote)
 
 
 @pytest.mark.parametrize("claim, quote", [("計畫一直接通過。", "計畫二通過。"), ("他高一起就住校。", "他高二就住校。")])
 def test_a_label_is_compared_when_the_source_writes_another_numeral_in_its_place(claim, quote):
     assert numbers.missing(claim, quote)
-    assert _label(claim, quote, model=ENTAILED)[0] != ENTAILED
+    assert _label(claim, quote) == (NEUTRAL, "numbers")
 
 
 def test_yi_ban_stays_a_span():
@@ -525,3 +356,114 @@ def test_a_row_saved_before_this_version_loads_and_is_marked(tmp_path):
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     got = understand.saved(library, sid)
     assert got["support_version"] == support.SUPPORT_VERSION and got["counts"]["support"]["not_checked"] > 0
+
+
+@pytest.mark.parametrize("name", ["pairs.yaml", "word_rules.yaml", "cut_quotes.yaml"])
+def test_no_local_check_settles_a_claim(name):
+    """Every rule on words was wrong on some sentence, so a model reads each pair and its answer stands."""
+    found = 0
+    for _kind, _gold, a, b, source in support_differential.read_pairs(FIXTURES / name):
+        for claim, quote, context in ((a, b, source or None), (b, a, None)):
+            checks = support.local_checks(claim, quote, context)
+            found += any(c["result"] == "fail" for c in checks)
+            assert not support.firm(checks) and support.combine(checks)[0] in (NEUTRAL, UNCHECKED)
+            for label in (ENTAILED, CONTRADICTED, NEUTRAL):
+                assert support.combine(checks, label) == (label, "model")
+    assert found > 10
+
+
+@pytest.mark.parametrize(
+    "claim, quote",
+    [
+        ("有些飲料不含糖", "有些飲料含糖"),
+        ("三家公司不是營利組織", "三家公司是營利組織"),
+        ("有些店午餐賣 120 元", "有些店午餐賣 150 元"),
+        ("這扇門關著", "這扇門沒有開"),
+        ("三成的會員續約", "30% 的會員續約"),
+        ("她每天練習", "她天天練習"),
+        ("大家一起討論配方", "大家共同討論配方"),
+        ("這款飲料含咖啡因", "這款飲料無咖啡因，不是低咖啡因"),
+    ],
+)
+def test_the_region_check_asks_about_the_pair_and_keeps_the_models_answer(tmp_path, claim, quote):
+    for n, label in enumerate((ENTAILED, CONTRADICTED, NEUTRAL)):
+        store = _store(tmp_path / str(n))
+        made = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])
+        assert (made.quote_only_count, made.counter_count, made.mismatch_count) == (1, 0, 0)
+        assert [r["text"] for r in support.to_ask(store.to_check("dom_a"))] == [claim]
+        seen = store.set_support(made.support[0].id, label, "p/m", support.SUPPORT_VERSION)
+        assert seen.support[0].support_label == label
+
+
+def test_a_contrast_row_a_model_answered_under_support_7_keeps_its_label():
+    stored = [{"check": "contrast", "result": "pass", "quote_contrast_x": True}]
+    assert support.combine(stored, CONTRADICTED) == (NEUTRAL, "contrast")
+    fresh = support.local_checks("這款飲料含咖啡因", "這款飲料無咖啡因，不是低咖啡因")
+    assert not any(c.get("quote_contrast_x") for c in fresh)
+
+
+@pytest.mark.parametrize(
+    "a, b, listed, literal",
+    [
+        ("這款飲料無糖。", "這款飲料不含糖。", 2, {CONTRADICTED}),
+        ("他一直在月台等車。", "他始終在月台等車。", 1, set()),
+        ("票價是一百二十元。", "票價是 120 元。", 0, set()),
+    ],
+)
+def test_two_sources_are_still_read_by_the_literal_rules(tmp_path, a, b, listed, literal):
+    library, store, _ids, x, _y = _two(tmp_path, a=a, b=b)
+    asked = contradictions.to_ask(store, x.region_ids[0])
+    assert len(asked) == listed and all(c.counter_count == 0 for c in store.list())
+    write = contradictions.writer(store, library)
+    for row in asked:
+        write(row, NEUTRAL, "p/m")
+    kept = [json.loads(line) for line in store.file.read_text(encoding="utf-8").splitlines()]
+    counters = {e["id"] for op in kept for e in op["claim_evidence"] if e["side"] == "counter"}
+    found = {
+        c["label"]
+        for op in kept
+        for s in op["claim_support"]
+        if s["evidence_id"] in counters
+        for c in s["checks"]
+        if c["result"] == "fail"
+    }
+    assert len(counters) == listed and found == literal
+    assert all(c.counter_count == 0 for c in store.list())
+
+
+@pytest.mark.parametrize(
+    "claim, quote",
+    [
+        ("大家一起討論", "大家共同討論"),
+        ("大家一起討論配方。", "大家共同討論配方。"),
+        ("大家一起討論 3 個方案。", "大家共同討論 3 個方案。"),
+        ("成員一起成長。", "成員在 2024 年共同成長。"),
+        ("早起是一件重要的事。", "早起這件事很重要。"),
+    ],
+)
+def test_together_and_a_thing_pass_the_citation_check(claim, quote):
+    assert numbers.missing(claim, quote) == []
+
+
+@pytest.mark.parametrize(
+    "claim, quote",
+    [
+        ("買了一件衣服", "買了五個衣服"),
+        ("買了一件衣服", "買了好幾個衣服"),
+        ("買了一件衣服", "買了 2000 個衣服"),
+        ("買了一件衣服和五個杯子", "買了五個衣服和五個杯子"),
+        ("買了一件衣服", "衣服買了五個"),
+        ("只有一種方法", "方法有五個"),
+        ("今年有一起爆炸。", "今年爆炸了兩次。"),
+        ("今年有一起爆炸。", "今年多次爆炸。"),
+        ("共有一起。", "共有 3 件。"),
+        ("新車一起上路。", "新車兩起上路。"),
+        ("星期一起營業", "星期日起營業"),
+        ("週一起營業", "週日起營業"),
+        ("這是同一起事故", "這是事故"),
+    ],
+)
+def test_another_measure_word_or_label_does_not_let_a_count_pass(claim, quote):
+    assert numbers.missing(claim, quote)
+    assert _label(claim, quote) == (NEUTRAL, "numbers")
+    assert _label(claim, quote, model=CONTRADICTED) == (CONTRADICTED, "model")

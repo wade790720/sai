@@ -1,0 +1,39 @@
+{
+  "id": "ADR-140",
+  "title": "Only a model settles whether a quote supports a claim: a local check names a reason to read the pair and never closes it",
+  "status": "accepted",
+  "date": "2026-12-27",
+  "spec_version": "0.78",
+  "area": "runtime",
+  "context": "SAI-734. The local checks compare words: negation, direction, unit, condition, hedge and numbers. A firm failure closed the pair, so no model read it. ADR-137 had already opened the pairs a check called CONTRADICTED in the claim store, but a firm NEUTRAL still closed them, and Understand showed the firm result. SAI-231 tried five times to make the rules safe with exceptions and each new sentence broke one. On 162 made-up pairs about these words, the local results alone called 27 pairs CONTRADICTED that are not, 3 of them pairs where the quote entails the claim, and kept 48 pairs from the model.",
+  "decision": "(1) In the support check every local failure is an uncertain NEUTRAL. It says why the pair should be read, and it stands only until a model has answered. No local rule gives CONTRADICTED, closes a pair or changes a model's label. (2) This holds for all six checks, not only negation and numbers, because each of them was wrong on some labelled pair. (3) The contrast rule is gone: a model's CONTRADICTED beside an X, not Y quote stands. A row a model answered under the old rule keeps its label. (4) No local rule may be added that settles a claim. A rule that finds one more reason to read a pair is allowed. (5) A quote can be cut out of a sentence that guesses, denies or sets a condition. The model is sent the source sentence around the quote, marked as context, when it says more than the quote, and the preview says so. When a check found a hedge or a condition in a sentence that cannot be shown to the model, ENTAILED is read as NEUTRAL. (6) Two sources set against each other are still chosen by the literal results of the older rules (local_checks with new=False), because there they only choose which pairs are asked about, and only a model's answer counts. (7) The citation check has no model behind it, so it stays literal and strict: another measure word does not let a count pass. The 一 of 一起 is read as a word only when the source holds no count the claim lacks. A date (5 月, 這幾年) is no count on either side. (8) Consent works as before: only the region check the person starts sends claims, the preview counts every call, and a run makes no more than that.",
+  "consequences": [
+    "A region's support check lists more pairs: those a local rule had closed. The preview shows the number",
+    "Understand sends nothing to a model, so its support labels are UNCHECKED or an uncertain NEUTRAL, all marked not_checked",
+    "A model that is wrong is no longer stopped by a word rule. Measured on the 162 pairs: codex-default gave no false ENTAILED and no false CONTRADICTED in three runs; Groq gpt-oss-120b gave 11 false CONTRADICTED and no false ENTAILED in one run, mostly on some members of a group (three companies are / are not for profit). On the 145 older pairs a false CONTRADICTED is more frequent than before: with codex-default 1 before and 5 and 6 after in two runs, with Groq 3 before and 9 after in one. P109, P123 and P139 were already there. The new ones are P48 and P49 (a month against a day, a week against a day), P118, P132 and P133 (一起 against two, three and five cases) and, with Groq alone, P59 (one stop against two). On these the old local rule was right by the label: it gave NEUTRAL and kept the pair from the model.",
+    "cut_quotes.yaml holds 32 quotes cut out of a longer sentence. Groq gpt-oss-120b with the sentence: 4, 3 and 2 misjudged in three runs, no false ENTAILED. The same model without the sentence, one run: 24 misjudged, 22 of them a false ENTAILED. The numbers of codex-default were measured before the instructions about the context were added; its quota was used up, so it is unmeasured with them. Groq with them, one run of the 162 pairs in another order: 15 misjudged, 14 a false CONTRADICTED, against 11 and 11 before; one run each does not show whether the instructions or chance made the difference.",
+    "Stored rows are not rewritten. A row without a model's answer is read by today's rules",
+    "A count of one that a claim adds to a source without any number (一起事故) passes the literal citation check; the support check asks a model about it"
+  ],
+  "checked_against": [
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-087",
+    "ADR-088",
+    "ADR-110",
+    "ADR-112",
+    "ADR-132",
+    "ADR-134",
+    "ADR-135",
+    "ADR-137",
+    "ADR-138"
+  ],
+  "replaces": [
+    "ADR-088 point 3, only 'a failure gives CONTRADICTED or NEUTRAL': a failure is an uncertain NEUTRAL",
+    "ADR-088 point 5, only 'the final label is the lowest of the model label and every firm local result': the model's label is the final label",
+    "ADR-137 consequence for Understand (ADR-088 kept a firm local CONTRADICTED there): no reader keeps one",
+    "ADR-112 point 3, only 'a local CONTRADICTED is only a reason to ask the model': every local failure is"
+  ],
+  "acceptance_note": "Written by the executor of SAI-734 from the ticket's done conditions. That the rule covers all six checks, and not only negation and numbers, is the executor's reading of the measurements; the Owner may revise it."
+}

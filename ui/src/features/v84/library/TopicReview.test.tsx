@@ -585,7 +585,7 @@ describe('contradictions', () => {
     expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET'])
     await click(el.querySelector('[data-testid="v85-contra-ask"]'))
     expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET', 'GET'])
-    expect(el.querySelector('[data-testid="v85-contra-consent"]')?.textContent).toContain('2 組「主張和另一份來源的引文」')
+    expect(el.querySelector('[data-testid="v85-contra-consent"]')?.textContent).toContain('2 組「主張、另一份來源的引文和引文所在的原文句子」')
     await click(el.querySelector('[data-testid="v85-contra-agree"]'))
     await click(el.querySelector('[data-testid="v85-contra-go"]'))
     const sent = calls.find((c) => c.method === 'POST')

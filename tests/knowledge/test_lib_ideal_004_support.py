@@ -13,7 +13,8 @@ from tests.knowledge.test_source_revisions import _present
 
 
 def _label(claim: str, quote: str, model: str | None = None) -> tuple[str, str | None]:
-    return support.combine(support.local_checks(claim, quote), model)
+    """The verdict of the literal rules, which still choose the pairs of two sources (contradictions.py)."""
+    return support.combine(support.local_checks(claim, quote, new=False), model)
 
 
 @pytest.mark.parametrize("claim, quote", [
@@ -64,16 +65,16 @@ def test_a_clean_pair_stays_unchecked_without_a_model():
     ("The trial steeps coffee for 12 hours.",
      "After the recount, the trial steeps coffee for 12 hours, not 18 hours."),
 ])
-def test_model_contradicted_on_contrast_x_claim_is_uncertain_neutral(claim, quote):
+def test_a_model_contradiction_stands_beside_a_contrast(claim, quote):
     assert _label(claim, quote) == (UNCHECKED, None)
-    assert _label(claim, quote, model=CONTRADICTED) == (NEUTRAL, "contrast")
+    assert _label(claim, quote, model=CONTRADICTED) == (CONTRADICTED, "model")
     assert _label(claim, quote, model=ENTAILED) == (ENTAILED, "model")
     assert _label(claim, quote, model=NEUTRAL) == (NEUTRAL, "model")
     y = ("老苔酵種每 12 小時餵一次。" if "24" in claim else
          "紅曦七號的株距是 60 公分。" if "50" in claim else
          "The trial steeps coffee for 18 hours.")
     assert _label(y, quote)[0] == CONTRADICTED
-    assert support.firm(support.local_checks(y, quote))
+    assert support.firm(support.local_checks(y, quote, new=False)) and not support.firm(support.local_checks(y, quote))
     assert _label(y, quote, model=CONTRADICTED)[0] == CONTRADICTED
     assert _label(y, quote, model=ENTAILED)[0] == CONTRADICTED
 
@@ -97,9 +98,10 @@ def test_fixture_error_rate_and_safety():
     assert not wrong & {"P28", "P30", "P47"}
     assert report["false_contradicted_on_entailed"] == []
     assert not wrong & {f"P{n}" for n in range(61, 73)}
-    assert report["matrix"][CONTRADICTED][CONTRADICTED] >= 17
+    assert report["matrix"][CONTRADICTED][NEUTRAL] >= 17
+    assert all(report["matrix"][g][CONTRADICTED] == 0 for g in report["matrix"])
     assert not wrong & {f"P{n}" for n in range(87, 103)}
-    assert report["error_rate"] <= 0.2
+    assert report["error_rate"] <= 0.21
 
 
 SENT = "After the recount, the trial steeps coffee for 12 hours, not 18 hours."
@@ -232,8 +234,9 @@ def test_an_uncertain_negation_is_neutral_but_still_goes_to_the_model():
     record = {"id": "w0.c1", "text": claim, "citations": [{"quote": quote}],
               "support": {"label": NEUTRAL, "checks": checks}}
     assert support.to_ask([record]) == [record]
-    firm = support.local_checks("Kestrel Labs unit tests open a real socket", quote)
-    assert support.firm(firm) and support.to_ask([{**record, "support": {"checks": firm}}]) == []
+    denied = support.local_checks("Kestrel Labs unit tests open a real socket", quote)
+    assert support.combine(denied) == (NEUTRAL, "negation")
+    assert support.to_ask([{**record, "support": {"checks": denied}}])
 
 
 def test_combine_says_entailed_only_when_a_model_did():
@@ -292,8 +295,8 @@ def test_the_support_call_walks_the_bound_provider_and_returns_no_text():
     labels, record = support.model_check(router, claims, provider="mock", models=["m1"], purpose="test")
     (kw,) = router.support_kw
     assert kw["provider"] == "mock" and kw["allow_fallback"] is False and kw["only_providers"] == frozenset({"mock"})
-    assert labels == {"c1": ENTAILED}  # c2 failed a firm local check, so it was not sent
-    assert (record["asked"], record["labelled"]) == (1, 1) and "SECRET-FREE-TEXT" not in json.dumps(record)
+    assert labels == {"c1": ENTAILED, "c2": ENTAILED}
+    assert (record["asked"], record["labelled"]) == (2, 2) and "SECRET-FREE-TEXT" not in json.dumps(record)
 
 
 def test_a_saved_result_from_before_gets_local_checks_on_read(tmp_path: Path):

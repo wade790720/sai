@@ -6,16 +6,18 @@
 Neither label means "true". ENTAILED means only "a consented model read the quote as saying the claim, and no
 local check objected"; it says nothing about the world.
 
-- Local checks run first, with no model. Each one can only lower support, never raise it:
-  negation, direction, unit, condition, hedge, numbers. A failed check gives CONTRADICTED or NEUTRAL.
+- Local checks run first, with no model: negation, direction, unit, condition, hedge, numbers. They look for words, so a
+  failed check is only a reason to read the pair: an uncertain NEUTRAL that stands until a model has answered. No local
+  check settles a claim, because every such rule was wrong on some sentence (some drinks are sugar-free / some drinks
+  contain sugar, three tenths / 30%).
 - With no model check the label is UNCHECKED, never ENTAILED.
 - A model check runs only under the understand consent (ADR-081), on the consented provider and its model chain
   (ADR-087). Its answer may hold only claim ids and labels; nothing else from it is read or stored.
-- The final label is the lowest of the model label and every local result: CONTRADICTED < NEUTRAL < ENTAILED.
-  `set_by` names the check (or "model") that set it.
-- Contrast exception (LIB-IDEAL-004-CONTRAST-001): when the quote has an "X, not Y" contrast and the claim is
-  about X (every claim clause pairs as kind K), a model CONTRADICTED with no firm local failure is treated as
-  uncertain NEUTRAL (`set_by` = contrast). Local checks still never raise a label to ENTAILED.
+- A model's label is the final label. `set_by` is "model", or the check that found something while no model has answered.
+- A quote cut out of a longer sentence is sent with that sentence (wider), so the model sees the hedge or the condition
+  the checks saw. When a check found one that cannot be shown to the model, the pair never reaches ENTAILED.
+- Two sources set against each other (contradictions.py) and rows an older version stored can still hold a firm result;
+  see local_checks and combine.
 """
 
 from __future__ import annotations
@@ -26,13 +28,14 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from sai.cognition.grounding import find_quote, normalize
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.fence import FENCE_RULE, fence
 
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/7"
+SUPPORT_VERSION = "support/8"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
@@ -98,27 +101,12 @@ _CONDITION = re.compile(
     re.IGNORECASE,
 )
 _NOT_CONDITION = re.compile(r"\bwhen it comes to\b|\bif you ask me\b|如果你問我的話", re.IGNORECASE)
-#: "most" counts part of a group before a noun phrase (most women, in most cases), but it also follows a verb or an
-#: ordinal (matters most, the second most populous), so a pair that only it fails is uncertain (_settle). It is not read
-#: after an article, a possessive or a form of be (the most famous, its most popular, is most useful) or in "at most".
-_MOST = (
-    r"(?<!\bthe )(?<!\bat )(?<!\ba )(?<!\bmy )(?<!\bits )(?<!\bour )(?<!\bhis )(?<!\bher )(?<!\byour )(?<!\btheir )"
-    r"(?<!'s )(?<!’s )(?<!\bis )(?<!\bare )(?<!\bwas )(?<!\bwere )(?<!\bbe )\bmost(?=\s+[a-z\d])"
-)
-_HEDGE_EN = (
-    r"may|might|could|perhaps|probably|possibly|likely|unlikely|seems?|appears?|suggests?|roughly|"
-    r"(?:about|around)(?=\s*[\d$])|approximately|usually|often|sometimes|unclear|uncertain"
-)
-_HEDGE_ZH = "可能|也許|或許|大概|大約|似乎|好像|看來|推測|通常|往往|有時|不確定|不清楚"
 _HEDGE = re.compile(
-    rf"\b(?:{_HEDGE_EN}|majority)\b|{_MOST}|大多數|多數(?!決)|大部[分份]|{_HEDGE_ZH}|"
-    r"(?<![續合簽預節公條契邀解違履])約(?![會定束談])",
+    r"\b(?:may|might|could|perhaps|probably|possibly|likely|unlikely|seems?|appears?|suggests?|roughly|"
+    r"(?:about|around)(?=\s*[\d$])|approximately|usually|often|sometimes|unclear|uncertain)\b|"
+    r"可能|也許|或許|大概|大約|似乎|好像|看來|推測|通常|往往|有時|不確定|不清楚|約",
     re.IGNORECASE,
 )
-#: The hedges before most, majority, 大多數, 多數 and 大部分 joined and 約 stopped counting inside 續約 and 合約. Only
-#: a hedge of this list can fail the hedge check firmly (_settle), and claim_guard reads this list: a claim's key does
-#: not move with the added words.
-_HEDGE_WAS = re.compile(rf"\b(?:{_HEDGE_EN})\b|{_HEDGE_ZH}|約", re.IGNORECASE)
 
 #: A rate's denominator: 5 mg/kg, per week, a day, every day, daily, 每天. "every 12 hours" and 每 12 小時 are a
 #: frequency, not a rate: the numbers check reads them.
@@ -152,6 +140,8 @@ UNITS = {
     **{w: "times" for w in ("times", "次")}, **{w: "stop" for w in ("stop", "stops", "級")},
 }
 _SENTENCE_END = re.compile(r"[。！？；!?;\n]|\.(?:\s|$)")
+_ASKS = re.compile(r"[?？]")
+_MARKS = re.compile(r"[!?！？]+")
 _CLAUSE_END = re.compile(r"[，;；：。!?！？\n]|,(?!\d)|(?<!\d):|:(?!\d)|\.(?:\s|$)")  # 30:1 and 1,205 stay whole
 _CLAIM_PARTS = re.compile(r"[，;；：。!?！？\n、]|,(?!\d)|\band\b", re.IGNORECASE)
 _NUMERAL_PART =set(".,:/~-–—至到比點") | set(" ")
@@ -256,14 +246,12 @@ def _pair(clause: str, kept: list[str], contrast: list[str], same: bool) -> dict
             "conditioned": (before + " , " + kept[at]) if before else kept[at], "frame": 0}
 
 
-def _quantities(text: str, as_words: bool = False) -> list[tuple[str, str | None]]:
+def _quantities(text: str) -> list[tuple[str, str | None]]:
     """(number, unit) of every number span: 12 hours -> (12, hour), 攝氏 6 度 -> (6, °c), one third -> (one third, None).
 
-    The number is the span's numerals and joiners; the unit is the next word when it is in UNITS, else None. The 一 of
-    一直, 一定, 一些 and 一致 is a number unless `as_words` is set: pairing clauses and the claim guard read it as they
-    always did, and only the numbers check reads those words as words."""
+    The number is the span's numerals and joiners; the unit is the next word when it is in UNITS, else None."""
     out: list[tuple[str, str | None]] = []
-    for first, last, _span in numbers._analyse(text or "", as_words)[0]:
+    for first, last, _span in numbers._analyse(text or "")[0]:
         raw, size = (text or "")[first:].lower(), last - first + 1
         if any(numbers.is_numeral(ch) for ch in raw[:size]):
             i = 0
@@ -284,111 +272,55 @@ def _quantities(text: str, as_words: bool = False) -> list[tuple[str, str | None
     return out
 
 
-#: A clause that opens with a share of something: a fifth of users, half of the budget. Only there is the share the
-#: whole amount: the second half of, three and a half of and nearly a fifth of are other amounts, and by a quarter may be
-#: three months. A third is no whole percent.
-_SHARE = re.compile(
-    r"(?:^|(?<=[,;:.]\s))\s*(?:(?:an?|one)[ -](half|quarter|fifth|tenth)|(half))(?=\s+of\s+(?:the\s+)?(?!the\b)([a-z]+))",
-    re.IGNORECASE,
-)
-_PERCENT = {
-    "half": "50",
-    "quarter": "25",
-    "fifth": "20",
-    "tenth": "10",
-    "二分之一": "50",
-    "四分之一": "25",
-    "五分之一": "20",
-    "十分之一": "10",
-    **{f"{n}成": f"{i}0" for i, n in enumerate("一二三四五六七八九", 1)},
-    "兩成": "20",
-}
-#: A share standing as an amount of its own: a fifth, half of at a clause start, 五分之一, 兩成. Not the second half of,
-#: 第一成長 or 十二成員.
-_SHARE_IN_WORDS = re.compile(
-    r"\b(?:an?|one)[ -](half|quarter|fifth|tenth)\b|(?:^|(?<=[,;:.]\s))(half) of\b|([二四五十]分之一)|"
-    rf"(?<![{numbers._NUM}第])([一二兩三四五六七八九]成)",
-    re.IGNORECASE,
-)
-
-
-def _shares_as(text: str, other: str) -> str:
-    """`text` with a share that opens a clause written as the percentage of the same word that opens a clause of `other`:
-    a fifth of users -> 20% of users, for "20% of users" and "Of 500 users, 20%". Any other share stays as written."""
-
-    def percent(m: re.Match[str]) -> str:
-        value, word = _PERCENT[(m.group(1) or m.group(2)).lower()], m.group(3)
-        amount = rf"({value}\s*(?:%|percent\b|per cent\b))"
-        same = re.search(
-            rf"(?:^|[,;:.]\s)\s*(?:{amount}\s+of\s+(?:the\s+)?{word}\b"
-            rf"|of\s+(?:the\s+)?(?:\d[\d,]*\s+)?{word}\s*,\s*{amount}(?!\s+of\b))",
-            other,
-            re.IGNORECASE,
-        )
-        return f" {same.group(1) or same.group(2)}" if same else m.group(0)
-
-    return _SHARE.sub(percent, text)
-
-
 def _digits(value: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", value))
 
 
-#: A number, its % sign and the word right after it: 2 次輕鬆跑 -> (2, , 輕鬆), 25% needs -> (25, %, needs).
+#: A number and the word right after it: 2 次輕鬆跑 -> (2, 輕鬆), 25% needs -> (25, needs).
 _NUMBER_WORD = re.compile(
-    r"(\d+(?:[.,:/]\d+)*)\s*(?:(%)|[A-Za-z°µ]{1,3}\b|[一-鿿](?=[一-鿿]{2}))?\s*"
+    r"(\d+(?:[.,:/]\d+)*)\s*(?:%|[A-Za-z°µ]{1,3}\b|[一-鿿](?=[一-鿿]{2}))?\s*"
     r"(?:of\s+)?([A-Za-z]{3,}|[一-鿿]{2})"
 )
 
 
-def _moved(claim: str, quote: str, signs: bool) -> tuple[str, str] | None:
-    """A merged number: the quote ties the claim's word to another number, and the claim's number to another word.
-    With `signs`, a count and a percentage of one word are no such pair: 20% of users / Of 500 users, 20% renewed."""
-    pairs = [(m.group(1), m.group(2), m.group(3).lower()) for m in _NUMBER_WORD.finditer(quote)]
+def _moved(claim: str, quote: str) -> tuple[str, str] | None:
+    """A merged number: the quote ties the claim's word to another number, and the claim's number to another word."""
+    pairs = [(m.group(1), m.group(2).lower()) for m in _NUMBER_WORD.finditer(quote)]
     for m in _NUMBER_WORD.finditer(claim):
-        value, sign, word = m.group(1), m.group(2), m.group(3).lower()
-        if any(v == value and w == word for v, _s, w in pairs):
+        value, word = m.group(1), m.group(2).lower()
+        if (value, word) in pairs:
             continue
-        if any(w == word and (s == sign or not signs) and v != value for v, s, w in pairs) and any(
-            v == value and w != word for v, _s, w in pairs
-        ):
+        if any(w == word and v != value for v, w in pairs) and any(v == value and w != word for v, w in pairs):
             return CONTRADICTED, f"the quote ties {word} to another number than {value}"
     return None
 
 
-def _numbers(claim: str, quote: str, new: bool) -> tuple | None:
+def _numbers(claim: str, quote: str) -> tuple | None:
     """(label, detail) when a number of the claim is not the quote's, else None. A third item True marks it uncertain.
 
     Held: the quote has the same number with the same unit, or one side names no known unit. The same number with
     another known unit is NEUTRAL (5 mg / 5 g). Another number with the same unit is CONTRADICTED (12 小時 /
     24 小時), unless the two share a figure (55 度 / 55 到 65 度: a point and a range, NEUTRAL). A numeral the
-    span reader could not read is NEUTRAL (fail closed).
-
-    With `new`, 一直, 一定, 一些 and 一致 are words unless the quote gives a reason to count them
-    (numbers.uncounted), and another percentage in the quote is only uncertain when the quote also gives the claim's
-    percentage as a share in words (20% against a fifth ... 30%): the share may be the amount the claim means."""
-    theirs = _quantities(quote, new)
-    for ch in numbers.stray(claim, new):
+    span reader could not read is NEUTRAL (fail closed). A soft span (understand_numbers) may count nothing, as the 一
+    of 一件事 and 一起討論, so it is only uncertain."""
+    theirs = _quantities(quote)
+    for ch in numbers.stray(claim):
         return NEUTRAL, f"unread numeral {ch}"
-    counted = numbers.uncounted(claim, quote) if new else []
-    worst: tuple | None = next(((NEUTRAL, f"the quote counts what the claim's {w} may count") for w in counted), None)
-    shares = (
-        {_PERCENT[next(g for g in m.groups() if g).lower()] for m in _SHARE_IN_WORDS.finditer(quote)} if new else set()
-    )
-    skip = numbers.forgiven(claim, quote, None, new)
-    for span, (value, unit) in zip(numbers.tokens(claim, new), _quantities(claim, new)):
+    worst: tuple | None = None
+    skip, soft = numbers.forgiven(claim, quote), set(numbers.soft(claim))
+    for span, (value, unit) in zip(numbers.tokens(claim), _quantities(claim)):
         if skip[span]:
             skip[span] -= 1
             continue
         same = [u for v, u in theirs if v == value]
         if any(u is None or unit is None or u == unit for u in same):
             continue
-        if same:
-            found: tuple = (NEUTRAL, f"{value} has another unit in the quote: {unit} vs {'/'.join(sorted(set(same)))}")
+        if span in soft:
+            found: tuple = (NEUTRAL, f"the quote counts what the claim's {span[:2]} may count", True)
+        elif same:
+            found = (NEUTRAL, f"{value} has another unit in the quote: {unit} vs {'/'.join(sorted(set(same)))}")
         elif unit and any(u == unit and not (_digits(v) & _digits(value)) for v, u in theirs):
-            if unit != "%" or value not in shares:
-                return CONTRADICTED, f"another value for {unit}: {value} {unit}"
-            found = (NEUTRAL, f"the quote may give {value}% as a share in words", True)
+            return CONTRADICTED, f"another value for {unit}: {value} {unit}"
         else:
             found = (NEUTRAL, f"number not in the quote: {value}{' ' + unit if unit else ''}")
         if worst is None or (len(worst) > 2 and len(found) == 2):  # a firm result outranks an uncertain one
@@ -403,28 +335,8 @@ def _after_cue(text: str) -> str:
     return plain[m.start():] if m else ""
 
 
-def _settle(after: list[dict[str, Any]], before: Callable[[], list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """The one place that lets through the rules `new` turns on in _checks: a weak cue against a plain denial, shares,
-    most and the other added hedges, and the 一 of 一直, 一定, 一些 and 一致. `after` holds the checks with those
-    rules, `before()` the checks without.
-
-    No such rule creates a firm verdict. A firm failure in `after` stands only where the older rules give the same
-    firm label; otherwise each firm failure becomes an uncertain NEUTRAL, and a model reads the pair. A hand-written
-    cue is wrong too often for more: 非得 means must, 本公司 and 該公司 are two companies, the third quarter is no
-    share, and 這款飲料含糖 may be cut from a question."""
-    if not firm(after):
-        return after
-    was = before()
-    if firm(was) and combine(was)[0] == combine(after)[0]:
-        return after
-    return [
-        {**c, "label": NEUTRAL, "uncertain": True} if c.get("result") == "fail" and not c.get("uncertain") else c
-        for c in after
-    ]
-
-
 def _negation(
-    clause: str, pair: dict[str, Any], kept: list[str], multi: bool, sibling_agrees: bool, new: bool
+    clause: str, pair: dict[str, Any], kept: list[str], multi: bool, sibling_agrees: bool
 ) -> tuple[str, str, bool] | None:
     """(label, detail, uncertain) of one claim clause against the quote clause it pairs with, or None.
 
@@ -452,9 +364,6 @@ def _negation(
         return NEUTRAL, "another clause of the claim restates this quote clause", True
     if multi and any(_negated(p) == mine and _words(p) & _words(clause) for p in kept if p not in pair["close"]):
         return NEUTRAL, "the claim clause may pair with another quote clause", True
-    # 無糖 / 不含糖 and 無須 / 不必 say the same, and 非去不可 denies nothing
-    if new and _weak(clause) != _weak(pair["best"]):
-        return NEUTRAL, "one side may deny with a weak cue what the other denies plainly", True
     return CONTRADICTED, ("only the claim is negated" if mine else "only the quote is negated"), False
 
 
@@ -469,16 +378,40 @@ def _unsure_of_bie(
 
 
 def local_checks(claim: str, quote: str, context: str | None = None, new: bool = True) -> list[dict[str, Any]]:
-    """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}. A firm
-    result is one the checks gave before support/7 too: the rules _settle names only make a result uncertain. With
-    `new` False those rules are off, and two sources set against each other are read this way (contradictions.py)."""
+    """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}. Each failure is
+    an uncertain NEUTRAL: a model reads the pair, and its label stands.
+
+    With `new` False the result keeps the firm verdicts of the older versions. Two sources set against each other are
+    read this way, to choose which pairs a model is asked about (contradictions.py)."""
+    checks = _checks(claim, quote, context)
     if not new:
-        return _checks(claim, quote, context, new=False)
-    return _settle(_checks(claim, quote, context, new=True), lambda: _checks(claim, quote, context, new=False))
+        return checks
+    checks = [_open(c) for c in checks]
+    if not context or normalize(quote) in normalize(context):
+        return checks
+    in_quote = {c["check"] for c in _checks(claim, quote, None) if c.get("result") == "fail"}
+    return [
+        {**c, "not_shown": True}
+        if c["check"] in ("hedge", "condition") and c.get("result") == "fail" and c["check"] not in in_quote
+        else c
+        for c in checks
+    ]
 
 
-def _checks(claim: str, quote: str, context: str | None, new: bool) -> list[dict[str, Any]]:
-    """The checks of local_checks, with (`new`) or without the rules _settle names.
+def wider(quote: str, context: str | None) -> str | None:
+    """The source sentence around `quote` when it says more than the quote or asks it, else None. The model is shown it."""
+    inner, outer = normalize(quote), normalize(context or "")
+    asks = _ASKS.search(context or "") and not _ASKS.search(quote)
+    return context if inner and inner in outer and (inner != outer or asks) else None
+
+
+def _open(check: dict[str, Any]) -> dict[str, Any]:
+    """The same check, left to a model when it failed."""
+    return {**check, "label": NEUTRAL, "uncertain": True} if check.get("result") == "fail" else check
+
+
+def _checks(claim: str, quote: str, context: str | None) -> list[dict[str, Any]]:
+    """The checks of local_checks with their firm verdicts.
 
     `quote` is the raw source text the citation covers; `context` is the source sentence that holds it. Claim and
     context are split into clauses the same way (_parts): contrast clauses ("X, not Y") on either side are never
@@ -512,7 +445,7 @@ def _checks(claim: str, quote: str, context: str | None, new: bool) -> list[dict
             o is not c and op["kind"] == "K" and op["best"] == p["best"] and _negated(o) == _negated(p["best"])
             for o, op, _oq in pairs)
 
-    put("negation", [_unsure_of_bie(_negation(c, p, kept, multi, agrees(c, p), new), c, p) for c, p, _q in pairs])
+    put("negation", [_unsure_of_bie(_negation(c, p, kept, multi, agrees(c, p)), c, p) for c, p, _q in pairs])
 
     def flip(c: str, best: str) -> tuple[str, str] | None:
         a, b = _directions(c), _directions(best)
@@ -540,28 +473,22 @@ def _checks(claim: str, quote: str, context: str | None, new: bool) -> list[dict
         cond = None
     put("condition", [cond])
     bests = " , ".join(dict.fromkeys(p["best"] for _c, p, _q in about_k))
-    hedge = _HEDGE if new else _HEDGE_WAS
     put(
         "hedge",
         [
             (NEUTRAL, "the claim drops a hedge of the quote")
-            if about_k and hedge.search(bests) and not hedge.search(claim_k)
+            if about_k and _HEDGE.search(bests) and not _HEDGE.search(claim_k)
             else None
         ],
     )
     q_text = _strip_bound(" , ".join(q_kept))
     k_claim = _strip_bound(" , ".join(c for c, _p, q in pairs if q["kind"] == "K"))
-    shares = (_shares_as(k_claim, q_text), _shares_as(q_text, k_claim)) if new else (k_claim, q_text)
-    found = [_moved(k_claim, q_text, new) or _numbers(*shares, new)] if k_claim.strip() else []
+    found = [_moved(k_claim, q_text) or _numbers(k_claim, q_text)] if k_claim.strip() else []
     y_claim = " , ".join(c for c, _p, q in pairs if q["kind"] == "Y")
     if y_claim:
-        got = _numbers(_strip_bound(y_claim), " , ".join(q_contrast + [q_text]), new)
+        got = _numbers(_strip_bound(y_claim), " , ".join(q_contrast + [q_text]))
         found.append((NEUTRAL, *got[1:]) if got else None)
     put("numbers", found)
-    # P66/P67: a marker for combine, never itself a fail and never ENTAILED.
-    if q_contrast and about_k and all(q["kind"] == "K" for _c, _p, q in pairs):
-        out.append({"check": "contrast", "result": "pass", "quote_contrast_x": True,
-                    "detail": "quote has an X, not Y contrast; the claim is about X"})
     return out
 
 
@@ -569,9 +496,10 @@ def combine(checks: list[dict[str, Any]], model_label: str | None = None) -> tup
     """(support_label, set_by). A firm local result and the model label can only lower each other; an uncertain
     result counts only while no model label exists. ENTAILED comes only from a model that said ENTAILED.
 
-    When the quote has an X, not Y contrast, the claim is about X (`quote_contrast_x`), and there is no firm
-    local failure, a model CONTRADICTED is demoted to NEUTRAL with set_by contrast. The model may have read
-    the denied Y as a contradiction of the affirmed X. This never creates ENTAILED."""
+    Until support/8 a check could carry `quote_contrast_x`, which turns a model's CONTRADICTED into NEUTRAL. No check
+    writes it now; it is read so that a row a model answered back then keeps its label.
+
+    A `not_shown` check found a hedge or a condition in the source that the model did not see: ENTAILED is NEUTRAL then."""
     label, by = (model_label, "model") if model_label in _RANK else (None, None)
     for check in checks:
         got = check.get("label")
@@ -582,6 +510,8 @@ def combine(checks: list[dict[str, Any]], model_label: str | None = None) -> tup
     if (label == CONTRADICTED and by == "model" and not firm(checks)
             and any(c.get("quote_contrast_x") for c in checks)):
         label, by = NEUTRAL, "contrast"
+    if label == ENTAILED and (hidden := next((c for c in checks if c.get("not_shown")), None)):
+        label, by = NEUTRAL, hidden["check"]
     if label is None:
         return UNCHECKED, None
     if label == ENTAILED and not (by == "model" and model_label == ENTAILED):
@@ -594,7 +524,7 @@ def unsettled(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     with a local CONTRADICTED goes to the model, so every failed check of it is an uncertain NEUTRAL until then."""
     if not any(c.get("label") == CONTRADICTED for c in checks):
         return checks
-    return [{**c, "label": NEUTRAL, "uncertain": True} if c.get("result") == "fail" else c for c in checks]
+    return [_open(c) for c in checks]
 
 
 def firm(checks: list[dict[str, Any]]) -> bool:
@@ -603,18 +533,31 @@ def firm(checks: list[dict[str, Any]]) -> bool:
 
 
 def sentence_around(text: str, quote: str) -> str | None:
-    """The sentence(s) of `text` that hold `quote` (raw source text), bounded; None when it is not found."""
-    at = text.find(quote) if quote else -1
-    if at < 0:
+    """The sentence(s) of `text` that hold `quote` (raw source text), bounded, with a closing question
+    mark; None when it is not found."""
+    found = find_quote(text, quote)
+    if found is None:
         return None
+    at, end = found
     start = max([m.end() for m in _SENTENCE_END.finditer(text, max(0, at - 400), at)] or [max(0, at - 400)])
-    stop = _SENTENCE_END.search(text, at + len(quote))
-    return text[start:stop.start() if stop else min(len(text), at + len(quote) + 400)].strip()
+    stop = _SENTENCE_END.search(text, end)
+    if stop is None:
+        return text[start : end + 400].strip()
+    marks = _MARKS.match(text, stop.start())
+    last = marks.end() if marks and _ASKS.search(marks.group()) else stop.start()
+    return text[start:last].strip()
+
+
+def context_of(library: Any, ref: Any) -> str | None:
+    """The source sentence around the quote of an evidence `ref`. A row stored without it is looked up in the source."""
+    if ref.context or library is None or ref.origin == "research":
+        return ref.context
+    return sentence_around(library._text(ref.source_id), ref.quote)
 
 
 def assess(claim: dict[str, Any], segment_text: str | None = None) -> dict[str, Any]:
     """The local support record of one claim and its first citation. Never changes the claim's quote label. `not_checked`
-    marks a claim whose meaning nothing has settled: no model has read it and no local check failed for certain."""
+    marks a claim no model has read."""
     cite = (claim.get("citations") or [{}])[0]
     quote = cite.get("quote") or ""
     if not quote:
@@ -636,7 +579,7 @@ def assess(claim: dict[str, Any], segment_text: str | None = None) -> dict[str, 
         "checks": checks,
         "model": None,
         "citation": 0,
-        **({"not_checked": True} if not firm(checks) else {}),
+        "not_checked": True,
         "basis": BASIS,
         "version": SUPPORT_VERSION,
     }
@@ -656,14 +599,21 @@ def apply(claims: list[dict[str, Any]], by_id: dict[str, Any]) -> None:
 
 #: The most claims scripts/eval_support.py puts in one call.
 MAX_MODEL_CLAIMS = 60
-MODEL_OUTPUT_TOKENS = 1500
+#: Holds the model's reasoning too: gpt-oss-120b used 1,850 tokens of it on ten pairs and answered nothing at 1,500.
+MODEL_OUTPUT_TOKENS = 3000
 SUPPORT_SYSTEM = (
     "You get numbered claims, each with a quote from a document. For each one, say only what the quote says about "
-    "the claim. Reply with JSON only, exactly this shape: "
+    "the claim. A row may also hold a context: the source sentence the quote was cut from. Read the quote as it is meant "
+    "there. The context can limit what the quote says and never adds to it. When the context only guesses, asks, reports, "
+    "doubts or denies what the quote says, or ties it to a condition, and the claim leaves that out, the quote does not "
+    "say the claim, even when both are the same words. Reply with JSON only, exactly this shape: "
     '{"labels": [{"id": "<claim id>", "label": "ENTAILED | CONTRADICTED | NEUTRAL"}]}. '
-    "ENTAILED: the quote alone says the claim, with the same negation, direction, numbers, units, conditions and "
-    "hedges. CONTRADICTED: the quote says something that cannot be true together with the claim. NEUTRAL: anything "
-    "else, including a claim that says more than the quote. Never judge whether the claim is true in the world. "
+    "ENTAILED: the quote, read that way, says the claim, with the same negation, direction, numbers, units, conditions "
+    "and hedges. CONTRADICTED: the quote says something that cannot be true together with the claim. NEUTRAL: anything "
+    "else, including a claim that says more than the quote. When the claim "
+    "and the quote each speak of some members of a group without naming them (some, several, three shops), both can "
+    "be true: NEUTRAL. A quote that gives another count or amount of the same thing never entails the claim. "
+    "Never judge whether the claim is true in the world. "
     "Use only the ids given. Write nothing else. " + FENCE_RULE
 )
 
@@ -672,8 +622,13 @@ def model_prompt(claims: list[dict[str, Any]]) -> str:
     def single_line(text: Any) -> str:
         return " ".join(str(text).split())
 
-    rows = [f"{c['id']}\n  claim: {single_line(c['text'])}\n  quote: {single_line(c['citations'][0]['quote'])}" for c in claims]
-    return "CLAIMS:\n" + fence("CLAIMS", "\n".join(rows))
+    def row(c: dict[str, Any]) -> str:
+        cite = c["citations"][0]
+        around = wider(cite["quote"], cite.get("context"))
+        lines = [str(c["id"]), f"  claim: {single_line(c['text'])}", f"  quote: {single_line(cite['quote'])}"]
+        return "\n".join([*lines, f"  context: {single_line(around)}"] if around else lines)
+
+    return "CLAIMS:\n" + fence("CLAIMS", "\n".join(row(c) for c in claims))
 
 
 def parse_labels(text: Any, ids: set[str]) -> dict[str, str]:
@@ -748,7 +703,7 @@ def model_check(
 
 
 def counts(claims: list[dict[str, Any]]) -> dict[str, int]:
-    """Claims by support label. `not_checked` counts those with no model answer and no firm local failure."""
+    """Claims by support label. `not_checked` counts those with no model answer."""
     return {
         **{label.lower(): sum(1 for c in claims if c.get("support_label") == label) for label in LABELS},
         "not_checked": sum(1 for c in claims if (c.get("support") or {}).get("not_checked")),
@@ -781,7 +736,7 @@ def claim_guard(text: str) -> dict[str, Any]:
             "negated": _negated(plain),
             "directions": directions,
             "conditions": _conditions(plain),
-            "hedged": bool(_HEDGE_WAS.search(plain)),
+            "hedged": bool(_HEDGE.search(plain)),
             "times": times,
             "ok": True,
         }
@@ -811,9 +766,11 @@ __all__ = [
     "assess",
     "claim_guard",
     "combine",
+    "context_of",
     "local_checks",
     "model_check",
     "parse_labels",
     "sentence_around",
     "unsettled",
+    "wider",
 ]

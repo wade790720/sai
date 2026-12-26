@@ -471,8 +471,7 @@ class ClaimStore:
             return self._askable(self._load())
 
     def to_check(self, region_id: str) -> builtins.list[dict[str, Any]]:
-        """The evidence the support check asks about: on an askable claim of this region, current wording, counted
-        quote_only (awaits_model)."""
+        """What the support check asks about: quote_only (awaits_model), current wording, an askable claim of the region."""
         with self._lock:
             state = self._load()
             rows: Any = []
@@ -482,6 +481,7 @@ class ClaimStore:
                         checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state)
                         rows.append({"id": ev.id, "claim_id": c.id, "text": c.text,
                                      "citations": [{"quote": ev.ref.quote}], "support": {"checks": checks}})
+                        rows[-1]["citations"][0]["context"] = support.context_of(self.library, ev.ref)
         return rows
 
     def integrity(self) -> dict[str, int]:

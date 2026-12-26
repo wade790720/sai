@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import re
 import threading
-from collections import Counter
 from pathlib import Path
 from typing import Literal
 
@@ -232,7 +231,7 @@ def test_only_a_model_makes_a_quote_a_counter(tmp_path):
     store = _store(tmp_path)
     c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%")], [OK])
     ev = c.support[0].id
-    assert support.combine(support.local_checks("成本降低 30%", "成本增加 30%"))[0] == "CONTRADICTED"
+    assert support.combine(support.local_checks("成本降低 30%", "成本增加 30%")) == ("NEUTRAL", "direction")
     assert (c.support_count, c.quote_only_count, c.counter_count) == (0, 1, 0)
     c = store.set_support(ev, "CONTRADICTED", "prov/model", support.SUPPORT_VERSION)
     assert (c.support[0].support_label, c.support[0].set_by, c.counter_count) == ("CONTRADICTED", "model", 1)
@@ -240,11 +239,11 @@ def test_only_a_model_makes_a_quote_a_counter(tmp_path):
     assert (c.support[0].support_label, c.support_count, c.counter_count) == ("ENTAILED", 1, 0)
 
 
-def test_a_firm_neutral_is_a_mismatch_and_an_uncertain_one_is_quote_only(tmp_path):
+def test_only_a_model_makes_a_mismatch(tmp_path):
     store = _store(tmp_path)
-    firm = store.propose("喝水會降低成本", [_ref("s1", "如果流程標準化，會降低成本")], [OK])
-    assert firm.support[0].set_by == "condition" and (firm.mismatch_count, firm.quote_only_count) == (1, 0)
-    modelled = store.set_support(firm.support[0].id, "NEUTRAL", "prov/model", support.SUPPORT_VERSION)
+    unread = store.propose("喝水會降低成本", [_ref("s1", "如果流程標準化，會降低成本")], [OK])
+    assert unread.support[0].set_by == "condition" and (unread.mismatch_count, unread.quote_only_count) == (0, 1)
+    modelled = store.set_support(unread.support[0].id, "NEUTRAL", "prov/model", support.SUPPORT_VERSION)
     assert modelled.mismatch_count == 1
     unsure = store.propose("價格較不穩定", [_ref("s2", "價格穩定，供應不穩定")], [OK])
     label = unsure.support[0]
@@ -268,7 +267,7 @@ def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_fil
     before = store.file.read_text(encoding="utf-8")
     monkeypatch.setattr(support, "SUPPORT_VERSION", "support/999")
     again = store.get(c.id)[0]
-    assert again.support[0].support_label == "NEUTRAL" and again.support[0].support_version == "support/7"
+    assert again.support[0].support_label == "NEUTRAL" and again.support[0].support_version == "support/8"
     assert store.file.read_text(encoding="utf-8") == before
 
 
@@ -276,7 +275,8 @@ def test_a_mismatch_saved_under_support_5_is_rechecked_with_the_sai_605_number_r
     store = _store(tmp_path)
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/5")
-        old.setattr(support.numbers, "forgiven", lambda *_: Counter())
+        firm = [{"check": "numbers", "result": "fail", "label": "NEUTRAL"}]
+        old.setattr(support, "local_checks", lambda *_a, **_k: firm)
         c = store.propose("先做好一件事。", [_ref("s1", "先把這件事做好。", context="先把這件事做好。")], [OK])
         assert c.mismatch_count == 1 and c.support[0].support_label == "NEUTRAL"
     before = store.file.read_text(encoding="utf-8")
@@ -291,6 +291,7 @@ def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_p
     store = _store(tmp_path)
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/4")
+        old.setattr(support, "local_checks", lambda c, q, context=None, new=True: support._checks(c, q, context))
         pattern = support._NOT_NEGATION.pattern
         old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|") :], re.IGNORECASE))
         c = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])

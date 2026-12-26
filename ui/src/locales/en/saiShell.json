@@ -580,8 +580,8 @@
       "support": {
         "ask": "Ask the model to check the claims…",
         "title": "Ask the model to check the claims",
-        "what_one": "Sai will send {{count}} item to {{to}}: a claim with its quote, a claim of this region, or a close claim of another region. The model first picks out claims that may mean the same, then says whether a quote states its claim and whether two claims mean the same. It is used for this one check only.",
-        "what_other": "Sai will send {{count}} items to {{to}}: claims with their quotes, the claims of this region, and close claims of other regions. The model first picks out claims that may mean the same, then says whether each quote states its claim and whether each pair means the same. It is used for this one check only.",
+        "what_one": "Sai will send {{count}} item to {{to}}: a claim with its quote and the source sentence around the quote, a claim of this region, or a close claim of another region. The model first picks out claims that may mean the same, then says whether a quote states its claim and whether two claims mean the same. It is used for this one check only.",
+        "what_other": "Sai will send {{count}} items to {{to}}: claims with their quotes and the source sentence around each quote, the claims of this region, and close claims of other regions. The model first picks out claims that may mean the same, then says whether each quote states its claim and whether each pair means the same. It is used for this one check only.",
         "none": "Nothing needs checking. Every quote and every close pair was checked, or the local check already has a result.",
         "askN_one": "Ask the model to check the claims ({{count}} item)",
         "askN_other": "Ask the model to check the claims ({{count}} items)",
@@ -592,8 +592,8 @@
       "contradiction": {
         "ask": "Ask the model to find possible conflicts…",
         "title": "Find possible conflicts",
-        "what_one": "Sai will send {{count}} pair of \"a claim and a quote from another source\" to {{to}} and ask whether the two sides conflict. It is used for this one check only.",
-        "what_other": "Sai will send {{count}} pairs of \"a claim and a quote from another source\" to {{to}} and ask whether the two sides conflict. It is used for this one check only.",
+        "what_one": "Sai will send {{count}} pair of \"a claim, a quote from another source and the source sentence around it\" to {{to}} and ask whether the two sides conflict. It is used for this one check only.",
+        "what_other": "Sai will send {{count}} pairs of \"a claim, a quote from another source and the source sentence around it\" to {{to}} and ask whether the two sides conflict. It is used for this one check only.",
         "none": "No pair needs checking. Every related claim was checked, or the local check already has a result.",
         "askN_one": "Find possible conflicts ({{count}} pair)",
         "askN_other": "Find possible conflicts ({{count}} pairs)",

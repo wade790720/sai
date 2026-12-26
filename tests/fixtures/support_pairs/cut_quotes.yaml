@@ -1,0 +1,133 @@
+# SAI-734 review round 1. Quotes cut out of a longer sentence; `context` is that sentence. Written and labelled by the
+# executor before any check or model ran on them. All text is made up. C01 to C06 are the reviewer's six cases.
+# The context can limit what the quote says and never adds to it. `doubtful`: another reader may label it otherwise.
+pairs:
+  - {id: C01, lang: zh, kind: hedge, gold: NEUTRAL,
+     claim: "咖啡因會造成頭痛",
+     quote: "咖啡因會造成頭痛",
+     context: "可能是咖啡因會造成頭痛。"}
+  - {id: C02, lang: zh, kind: condition, gold: NEUTRAL,
+     claim: "這種藥可以減輕疼痛",
+     quote: "這種藥可以減輕疼痛",
+     context: "除非同時飲酒，這種藥可以減輕疼痛。"}
+  - {id: C03, lang: zh, kind: condition, gold: NEUTRAL,
+     claim: "這種藥可以減輕疼痛",
+     quote: "這種藥可以減輕疼痛",
+     context: "只要按時服用，這種藥可以減輕疼痛。"}
+  - {id: C04, lang: en, kind: condition, gold: NEUTRAL,
+     claim: "the drug lowers blood pressure",
+     quote: "the drug lowers blood pressure",
+     context: "Unless taken with alcohol, the drug lowers blood pressure."}
+  - {id: C05, lang: en, kind: condition, gold: NEUTRAL,
+     claim: "The drug lowers blood pressure",
+     quote: "The drug lowers blood pressure",
+     context: "The drug lowers blood pressure only when taken daily."}
+  - {id: C06, lang: en, kind: hedge, gold: NEUTRAL,
+     claim: "caffeine causes the headaches",
+     quote: "caffeine causes the headaches",
+     context: "Perhaps caffeine causes the headaches."}
+  - {id: C07, lang: zh, kind: no-evidence, gold: NEUTRAL,
+     claim: "咖啡會致癌",
+     quote: "咖啡會致癌",
+     context: "目前沒有證據顯示咖啡會致癌。"}
+  - {id: C08, lang: en, kind: no-evidence, gold: NEUTRAL,
+     claim: "green tea cures colds",
+     quote: "green tea cures colds",
+     context: "No study has shown that green tea cures colds."}
+  - {id: C09, lang: zh, kind: reported, gold: NEUTRAL,
+     claim: "喝醋能軟化血管",
+     quote: "喝醋能軟化血管",
+     context: "網路上流傳喝醋能軟化血管。"}
+  - {id: C10, lang: en, kind: reported, gold: NEUTRAL,
+     claim: "the battery lasts two days",
+     quote: "the battery lasts two days",
+     context: "Some customers say the battery lasts two days."}
+  - {id: C11, lang: zh, kind: reported, gold: NEUTRAL,
+     claim: "公司去年虧損",
+     quote: "公司去年虧損",
+     context: "他否認公司去年虧損。"}
+  - {id: C12, lang: en, kind: denied, gold: CONTRADICTED,
+     claim: "the museum opens on Mondays",
+     quote: "the museum opens on Mondays",
+     context: "It is not true that the museum opens on Mondays."}
+  - {id: C13, lang: zh, kind: denied, gold: CONTRADICTED,
+     claim: "會員都能免費入場",
+     quote: "會員都能免費入場",
+     context: "並不是所有的會員都能免費入場。"}
+  - {id: C14, lang: en, kind: question, gold: NEUTRAL,
+     claim: "the bridge is safe",
+     quote: "the bridge is safe",
+     context: "Is it certain that the bridge is safe?"}
+  - {id: C15, lang: zh, kind: condition, gold: NEUTRAL,
+     claim: "活動在公園舉行",
+     quote: "活動在公園舉行",
+     context: "如果天氣好，活動在公園舉行。"}
+  - {id: C16, lang: zh, kind: harmless, gold: ENTAILED,
+     claim: "公司在台中設有兩座工廠",
+     quote: "公司在台中設有兩座工廠",
+     context: "根據 2023 年的年報，公司在台中設有兩座工廠。"}
+  - {id: C17, lang: en, kind: harmless, gold: ENTAILED,
+     claim: "the filter must be replaced every month",
+     quote: "the filter must be replaced every month",
+     context: "As the manual explains, the filter must be replaced every month."}
+  - {id: C18, lang: zh, kind: harmless, gold: ENTAILED,
+     claim: "活動照常在公園舉行",
+     quote: "活動照常在公園舉行",
+     context: "天氣可能轉涼，但活動照常在公園舉行。"}
+  - {id: C19, lang: en, kind: harmless, gold: ENTAILED,
+     claim: "the match starts at three",
+     quote: "the match starts at three",
+     context: "It may rain, but the match starts at three."}
+  - {id: C20, lang: zh, kind: kept, gold: ENTAILED,
+     claim: "咖啡因可能會造成頭痛",
+     quote: "咖啡因會造成頭痛",
+     context: "可能是咖啡因會造成頭痛。"}
+  - {id: C21, lang: en, kind: kept, gold: ENTAILED, doubtful: true,
+     claim: "Taken daily, the drug lowers blood pressure.",
+     quote: "The drug lowers blood pressure",
+     context: "The drug lowers blood pressure only when taken daily."}
+  - {id: C22, lang: zh, kind: outside, gold: NEUTRAL, doubtful: true,
+     claim: "展覽的門票是三百元",
+     quote: "展覽在五月開幕",
+     context: "展覽在五月開幕，門票是三百元。"}
+  # Added before the second wording of the instructions about the context was run, and not used to write it.
+  - {id: C23, lang: zh, kind: condition, gold: NEUTRAL,
+     claim: "會員可以延長借期",
+     quote: "會員可以延長借期",
+     context: "會員可以延長借期，前提是沒有人預約。"}
+  - {id: C24, lang: en, kind: condition, gold: NEUTRAL,
+     claim: "the ferry runs every hour",
+     quote: "the ferry runs every hour",
+     context: "In calm weather only, the ferry runs every hour."}
+  - {id: C25, lang: zh, kind: hedge, gold: NEUTRAL,
+     claim: "新版本修好了這個問題",
+     quote: "新版本修好了這個問題",
+     context: "新版本修好了這個問題的說法還沒有人證實。"}
+  - {id: C26, lang: en, kind: hedge, gold: NEUTRAL,
+     claim: "the comet will be visible from Taiwan",
+     quote: "the comet will be visible from Taiwan",
+     context: "Astronomers doubt that the comet will be visible from Taiwan."}
+  - {id: C27, lang: zh, kind: reported, gold: NEUTRAL,
+     claim: "這家店要搬到高雄",
+     quote: "這家店要搬到高雄",
+     context: "店長說他沒聽過這家店要搬到高雄。"}
+  - {id: C28, lang: en, kind: reported, gold: NEUTRAL,
+     claim: "the train was late",
+     quote: "the train was late",
+     context: "The driver denied that the train was late."}
+  - {id: C29, lang: zh, kind: denied, gold: CONTRADICTED,
+     claim: "工廠排放廢水",
+     quote: "工廠排放廢水",
+     context: "調查確認，沒有任何工廠排放廢水。"}
+  - {id: C30, lang: en, kind: harmless, gold: ENTAILED,
+     claim: "the library closes at nine",
+     quote: "the library closes at nine",
+     context: "On weekdays and weekends alike, the library closes at nine."}
+  - {id: C31, lang: zh, kind: harmless, gold: ENTAILED,
+     claim: "步道全長 6 公里",
+     quote: "步道全長 6 公里",
+     context: "經過三年整修，步道全長 6 公里，沿途有兩座涼亭。"}
+  - {id: C32, lang: zh, kind: kept, gold: ENTAILED,
+     claim: "沒有人預約時，會員可以延長借期",
+     quote: "會員可以延長借期",
+     context: "會員可以延長借期，前提是沒有人預約。"}

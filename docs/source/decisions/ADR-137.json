@@ -39,7 +39,7 @@
   "replaces": [
     "ADR-112 point 3, only 'a model ENTAILED never beats a firm local CONTRADICTED': in the claim store the model's answer stands on such a pair",
     "ADR-112 point 5, only 'two wordings are one claim only when the keys agree': claims are also folded when read by the same-source rule or by a model's answer; the keys still decide what is stored",
-    "ADR-088 as used by the claim store: a firm local CONTRADICTED is uncertain there. Understand and every other reader keep it",
+    "ADR-088 as used by the claim store: a firm local CONTRADICTED is uncertain there. ADR-140 extends this to every local failure and to Understand",
     "ADR-135 point 10, only the local contradictions: a handbook run writes candidate claims and no contradiction",
     "ADR-134 point 11: one more question to the person, two sources that a model read as opposite, on the region page only"
   ],

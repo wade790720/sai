@@ -1,35 +1,36 @@
 """Compare the local support checks of the working tree with those of an older revision, pair by pair.
 
-    python scripts/support_differential.py [--base 6f0b5035] [--random N] [--seed S] [PAIRS ...]
+    python scripts/support_differential.py [--base REV] [--random N] [--stores N] [--seed S] [PAIRS ...]
 
-The fixture (tests/fixtures/support_pairs/pairs.yaml) and the built-in perturbed pairs always run. PAIRS adds text
+The base is origin/main unless --base names another revision. The fixtures (tests/fixtures/support_pairs/*.yaml) and
+the built-in perturbed pairs always run. PAIRS adds text
 files with one `kind|gold|claim|quote` or `kind|gold|claim|quote|source` per line, gold E, C, N or ? and # for a
 comment. `source` is the text the quote was cut from; each side reads the sentence around the quote with its own
 sentence_around. Every pair also runs with claim and quote swapped. --random adds N made-up pairs, each a claim
-against a quote cut from a source of three sentences (random_pairs); only their faults are printed. No model, no
-network; the base comes from git.
+against a quote cut from a source of three sentences (random_pairs); the first --stores of them (default 500) also run
+through a claim store and as two sources. Every pair whose result differs from the base is printed with the reason. No
+model, no network; the base comes from git.
 
-A firm verdict is one no model can change: a local check failed and is not marked uncertain. The rule is that a firm
-verdict of the working tree is the same firm verdict in the base, with no exception. The run fails on:
+A firm verdict is one no model can change: a local check failed and is not marked uncertain. A base verdict that became
+uncertain is allowed: a model then reads the pair. The run fails on:
 
   new firm      the working tree is firm and the base was not;
   other firm    both are firm with different labels;
-  stored        a row the base stored reads firm in the working tree with another verdict than in the base. Checked
-                twice: the working tree's checks on the sentence the base cut from the source, and, for the listed
-                pairs, a claim store the base tree wrote and each tree then read (stored_rows);
-  citation      the literal number check (understand_numbers.missing) answers differently;
+  stored        a claim store the base wrote reads firm in the working tree with another verdict than in the base
+                (stored_rows);
+  citation      the literal number check (understand_numbers.missing) lets through a number the base stopped, other than
+                the 一 of 一起, or lets 一起 through beside a quote that holds a number the claim lacks;
   guard         claim_guard reads the claim or the quote differently;
-  base drift    the working tree's own copy of the old rules (support._checks(..., new=False)) differs from the base;
+  old rules     two sources are read (local_checks with new=False) with a firm verdict the base did not give there;
   sources       of the two texts, each the one sentence of a source of its own, the working tree counts a counter
                 that no model called a contradiction (every listed pair is answered NEUTRAL), or its
                 contradictions.to_ask leaves out a pair that the base tree listed or wrote by itself (ADR-137).
-
-A base verdict that became uncertain is allowed: a model then reads the pair.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import importlib
 import io
 import itertools
@@ -46,8 +47,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-BASE = "6f0b5035"
-FIXTURE = ROOT / "tests" / "fixtures" / "support_pairs" / "pairs.yaml"
+BASE = "origin/main"
+FIXTURES = sorted((ROOT / "tests" / "fixtures" / "support_pairs").glob("*.yaml"))
 RANK = {"CONTRADICTED": 0, "NEUTRAL": 1}
 GOLD = {"ENTAILED": "E", "CONTRADICTED": "C", "NEUTRAL": "N"}
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -408,6 +409,22 @@ def firm_row(result: dict[str, Any]) -> list[Any]:
     return [[result["read"][n], result["answered"][n]] for n in firm]
 
 
+def closed_by(checks: list[dict[str, Any]]) -> str:
+    """The firm failures of a result, in words: which rule closed the pair to a model."""
+    return "; ".join(
+        f"{c['check']} {c['label']} ({c['detail']})"
+        for c in checks
+        if c.get("result") == "fail" and not c.get("uncertain")
+    )
+
+
+def citation_fault(opened: list[str], claim: str, quote: str, numbers: Any) -> bool:
+    """True when the literal check lets through more than the 一 of 一起 beside a quote with no number of its own."""
+    mine = {v for span in numbers.tokens(claim) for v, _after in numbers._values(span)}
+    others = [v for span in numbers.tokens(quote) for v, after in numbers._values(span) if after not in set("年月日")]
+    return bool(opened) and (any(not s.startswith("一起") for s in opened) or any(v not in mine for v in others))
+
+
 def compare(
     pairs: list[Pair],
     base: tuple[Any, Any],
@@ -416,51 +433,54 @@ def compare(
     kept: dict[tuple[str, str, str], tuple[Any, Any]],
 ) -> tuple[list[str], dict[str, int]]:
     rows: list[str] = []
-    seen = {"pairs": 0, "base firm": 0, "head firm": 0, "became uncertain": 0}
-    faults = {"new firm": 0, "other firm": 0, "stored": 0, "citation": 0, "guard": 0, "base drift": 0, "sources": 0}
-    old_rules = getattr(head[0], "_checks", None)
+    seen = collections.Counter({"pairs": 0, "base firm": 0, "head firm": 0, "became uncertain": 0})
+    faults = dict.fromkeys(("new firm", "other firm", "stored", "citation", "guard", "old rules", "sources"), 0)
     assert base[0] is not head[0] and base[1] is not head[1]
     for kind, gold, claim, quote, source in dict.fromkeys(pairs):
         context = [side.sentence_around(source, quote) if source else None for side in (base[0], head[0])]
         was = base[0].local_checks(claim, quote, context[0])
         now = head[0].local_checks(claim, quote, context[1])
         before, after = firm_label(was), firm_label(now)
-        found = []
+        found, why = [], []
+        if before != after:
+            why.append(f"left to a model, closed before by {closed_by(was)}" if not after else closed_by(now))
         if after and after != before:
             found.append("other firm" if before else "new firm")
-        on_read = firm_label(head[0].local_checks(claim, quote, context[0]))
+        old = [side.local_checks(claim, quote, c, new=False) for side, c in zip((base[0], head[0]), context)]
+        if firm_label(old[0]) != firm_label(old[1]):
+            why.append(f"two sources: {closed_by(old[0]) or 'open'} -> {closed_by(old[1]) or 'open'}")
+            if firm_label(old[1]):
+                found.append("old rules")
         in_store = kept.get((claim, quote, source))
-        if (on_read and on_read != before) or (in_store and firm_row(in_store[1]) not in ([], firm_row(in_store[0]))):
-            found.append("stored")
-        if base[1].missing(claim, quote) != head[1].missing(claim, quote):
-            found.append("citation")
+        if in_store and in_store[0] != in_store[1]:
+            why.append(f"store: {json.dumps(in_store[0])} -> {json.dumps(in_store[1])}")
+            if firm_row(in_store[1]) not in ([], firm_row(in_store[0])):
+                found.append("stored")
+        stopped = [side.missing(claim, quote) for side in (base[1], head[1])]
+        if stopped[0] != stopped[1]:
+            opened = [s for s in stopped[0] if s not in stopped[1]]
+            why.append(f"citation: missing {stopped[0]} -> {stopped[1]}")
+            seen["citation opened" if opened else "citation stopped"] += 1
+            if citation_fault(opened, claim, quote, head[1]):
+                found.append("citation")
         if any(base[0].claim_guard(text) != head[0].claim_guard(text) for text in (claim, quote)):
             found.append("guard")
-        if old_rules and old_rules(claim, quote, context[1], new=False) != was:
-            found.append("base drift")
-        if (claim, quote) in between and not same_or_asked(*between[claim, quote]):
-            found.append("sources")
+        if (claim, quote) in between:
+            left, right = between[claim, quote]
+            if left != right:
+                why.append(f"as two sources: listed {len(left['listed'])} -> {len(right['listed'])}")
+            if not same_or_asked(left, right):
+                found.append("sources")
         seen["pairs"] += 1
         seen["base firm"] += bool(before)
         seen["head firm"] += bool(after)
         seen["became uncertain"] += bool(before and not after)
         for fault in found:
             faults[fault] += 1
-        mark = "FAIL " + ", ".join(found) if found else "ok" if before == after else "changed"
-        if kind == "random" and not found:
+        if not found and not why:
             continue
-        rows.append(
-            f"{mark} | {kind} | {gold} | {claim} | {quote} | {source!r} | base {before or '-'} | head {after or '-'}"
-        )
-        if in_store and "stored" in found:
-            rows += [
-                f"    {name} {json.dumps(got, ensure_ascii=False)}" for name, got in zip(("base", "head"), in_store)
-            ]
-        if "sources" in found:
-            rows += [
-                f"    {name} {json.dumps(got, ensure_ascii=False)}"
-                for name, got in zip(("base", "head"), between[claim, quote])
-            ]
+        mark = "FAIL " + ", ".join(found) if found else "changed"
+        rows.append(f"{mark} | {kind} | {gold} | {claim} | {quote} | {source!r} | {' | '.join(why)}")
     counts = {**seen, "source pairs": len(between), "stores": len(kept), **faults}
     return rows, {**counts, "violations": sum(faults.values())}
 
@@ -469,6 +489,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--base", default=BASE)
     parser.add_argument("--random", type=int, default=0, help="add this many made-up pairs")
+    parser.add_argument("--stores", type=int, default=500, help="made-up pairs that also run through the stores")
     parser.add_argument("--seed", type=int, default=231)
     parser.add_argument(
         "--rows-of", type=Path, help="print source_rows or stored_rows of PAIRS (JSON) for the sai in this folder"
@@ -488,7 +509,7 @@ def main() -> int:
         got = source_rows(asked) if args.mode == "sources" else stored_rows(asked, args.pairs[1], args.mode)
         print(json.dumps(got, ensure_ascii=False))
         return 0
-    listed = read_pairs(FIXTURE) + perturbed() + [p for path in args.pairs for p in read_pairs(path)]
+    listed = [p for path in (*FIXTURES, *args.pairs) for p in read_pairs(path)] + perturbed()
     pairs = listed + [
         (kind, gold if gold == "C" else "?", quote, claim, claim if source == quote else "")
         for kind, gold, claim, quote, source in listed
@@ -497,8 +518,10 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as folder:
         trees = (base_tree(args.base, Path(folder)), ROOT)
-        between, kept = sources(listed, trees), stored(pairs, trees)
-        pairs += random_pairs(args.random, args.seed)
+        made_up = random_pairs(args.random, args.seed)
+        some = made_up[: args.stores]
+        between, kept = sources(listed + some, trees), stored(pairs + some, trees)
+        pairs += made_up
         rows, counts = compare(
             pairs, base_modules(args.base, Path(folder)), (support, understand_numbers), between, kept
         )

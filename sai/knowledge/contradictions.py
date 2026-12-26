@@ -101,8 +101,15 @@ def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
         if differs(a.text, b.text):
             continue
         checks = support.unsettled(support.local_checks(a.text, ev.ref.quote, ev.ref.context, new=False))
-        rows.append({"id": _pair_id(a, ev.id), "text": a.text, "citations": [{"quote": ev.ref.quote}],
-                     "support": {"checks": checks}, "pair": (a.id, ev)})
+        rows.append(
+            {
+                "id": _pair_id(a, ev.id),
+                "text": a.text,
+                "citations": [{"quote": ev.ref.quote, "context": support.context_of(store.library, ev.ref)}],
+                "support": {"checks": checks},
+                "pair": (a.id, ev),
+            }
+        )
     return [r for r in rows if support.to_ask([r])]
 
 

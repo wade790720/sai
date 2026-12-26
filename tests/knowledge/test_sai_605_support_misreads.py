@@ -10,7 +10,8 @@ from sai.runtime.support import CONTRADICTED, ENTAILED, NEUTRAL, UNCHECKED
 
 
 def _label(claim: str, quote: str, model: str | None = None) -> tuple[str, str | None]:
-    return support.combine(support.local_checks(claim, quote), model)
+    """The verdict of the literal rules, which still choose the pairs of two sources (contradictions.py)."""
+    return support.combine(support.local_checks(claim, quote, new=False), model)
 
 
 @pytest.mark.parametrize("text", ["大家參與討論", "人參茶", "一併處理"])
@@ -108,7 +109,7 @@ def test_a_correct_rewording_reaches_the_model(claim, quote):
     ],
 )
 def test_real_differences_still_lower_support(claim, quote):
-    assert _label(claim, quote, model=ENTAILED) == (NEUTRAL, "numbers")
+    assert _label(claim, quote) == (NEUTRAL, "numbers")
     assert numbers.missing(claim, quote)
 
 

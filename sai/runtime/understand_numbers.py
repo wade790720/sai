@@ -19,16 +19,14 @@ A numeral that is no number where it stands makes no span (see _NOT_A_NUMBER): �
 (參與) and the 一 of 一併. Digits right after an ASCII word and a dash are one code span with that word
 (living-002a, gpt-5); after pre, post, mid, top, over or under they are a plain number (post-2008).
 
-The support check alone (support.py, `words`) reads the 一 of 一直, 一定, 一些 and 一致 as part of a word, and only
-to leave a pair to a model. Both rules below read it as a numeral, like the 一 of 一起: a label written another way
-would pass (選項一直接採用 against 第二個選項直接採用), 一起 counts cases as often as it means together (一起爆炸 against
-爆炸了兩次), and no model stands behind these rules.
-
-A soft span is a code span whose digits are no year, 兩者, or 一 before 件 段 種 遍 with no 第, 只, 僅, 只有, 僅有 or 唯有
-before it (一件事 means "a thing", 只有一種 means "only one"). A claim's soft span is forgiven when the text it is
-checked against gives no reason to compare it (see forgiven): LIVING-002A against a text with no living code and no
-number value the claim lacks, 一件事 against 這件事. GPT-5 against GPT 4, type-2 against 第一型, early-2020 against
-2021 and 一遍 against 好幾遍 are still compared.
+A soft span is a code span whose digits are no year, 兩者, or 一 before 件 段 種 遍 起 with nothing before it that makes it
+a count or a label (_COUNTED): 一件事 means "a thing", 一起討論 means "discuss together", but 只有一種 means "only one"
+and 星期一起 "from Monday". A claim's soft span is forgiven when the text it is checked against gives no reason to
+compare it (see forgiven): LIVING-002A against a text with no living code and no number value the claim lacks, 一件事
+against 這件事, 一起討論 against 共同討論. GPT-5 against GPT 4, type-2 against 第一型, early-2020 against 2021, 一件衣服
+against 五個衣服 and 一起爆炸 against 爆炸了兩次 are still compared. The word 一起 is told from the count by the numbers
+of the other text alone, so a claim that adds "one case" to a text without any number passes here; a model reads the
+meaning (support.py). The 一 of 一直, 一定, 一些 and 一致 stays a numeral.
 
 Up to three spaces may separate the parts. A span longer than 32 characters is cut to 32 characters plus a
 digest of the whole span, so it matches only itself. Every step is one left-to-right pass.
@@ -86,21 +84,16 @@ conceptual scorecard latency""".split())
 _NOT_NUMERALS = frozenset("什")
 _NUM = "".join(sorted(_EXTRA_NUMERALS))
 _NOT_A_NUMBER = re.compile(rf"(?<![{_NUM}])參(?![{_NUM}])|(?<![{_NUM}])一(?=併)")
-#: The 一 of 一直, 一定, 一些, 一致, for the support check (`words`). After 第, a weekday or a label it stays a numeral.
-#: 一般 is left out on purpose. Lists of number-free words hid real counts (第五週, 每週兩次), so the reader once dropped
-#: every such list, 一般 included. 一般 stays a span because it limits what is said (一般成人, 一般為 12 小時): a claim
-#: that adds it says something else than its source. 一起 is left out too: no guard told its count from its adverb.
-_ONE_IN_A_WORD = re.compile(
-    rf"(?<![{_NUM}第唯單同統專])(?<!星期)(?<!禮拜)(?<!分之)(?<!方案)(?<!階段)(?<!步驟)(?<!版本)(?<!類型)"
-    r"(?<![從自由][大高國初小])(?:(?<![週周])|(?=一(?:定(?![期時於案])|直(?![接達播到])|些)))"
-    r"一(?=([直定些致]))"
-)
+#: 一般 is a span on purpose. Lists of number-free words hid real counts (第五週, 每週兩次), so the reader once dropped
+#: every such list, 一般 included. 一般 stays because it limits what is said (一般成人, 一般為 12 小時): a claim that adds
+#: it says something else than its source.
 _HYPHEN_PREFIXES = frozenset({"pre", "post", "mid", "top", "over", "under"})
 _CODE = re.compile(r"([a-z]+)-([0-9]+)")
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
 _CODE_WORD = re.compile(r"(?<![a-z])([a-z]+)[-\s]?(?=[0-9])")
-_VAGUE_COUNT = re.compile(r"[幾多數]([件段種遍])")
-_COUNTED = re.compile(r"(?:第|只|僅|只有|僅有|唯有)$")
+_VAGUE_COUNT = re.compile(r"[多數][件段種遍起個次名場筆宗樁例項條]|幾(?![乎何]|個?[年月日天])")
+#: What makes the 一 after it a count (只一件, 同一起) or a label (週一, 星期一, 初一, 高一).
+_COUNTED = re.compile(r"(?:[第只僅同單共週周期拜初高]|只有|僅有|唯有)$")
 _MASK = "\x00"
 
 
@@ -282,12 +275,8 @@ def _number_stem(word: str) -> bool:
 
 
 @lru_cache(maxsize=16384)
-def _analyse(
-    text: str, words: bool = False
-) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...], tuple[str, ...]]:
-    """(spans, stray items, soft spans). With `words` the 一 of 一直, 一定, 一些 and 一致 is no numeral where it reads as
-    part of the word (_ONE_IN_A_WORD). Only the support check asks for that, for the rules support._settle lets
-    through."""
+def _analyse(text: str) -> tuple[tuple[tuple[int, int, str], ...], tuple[str, ...], tuple[str, ...]]:
+    """(spans, stray items, soft spans)."""
     chars: list[str] = []
     origin: list[int] = []
     source = text or ""
@@ -297,7 +286,6 @@ def _analyse(
             chars.append(c)
             origin.append(index)
     raw = _NOT_A_NUMBER.sub(_MASK, "".join(chars))
-    raw = _ONE_IN_A_WORD.sub(_MASK, raw) if words else raw
     found = _scan(raw)
     covered = bytearray(len(raw) + 1)
     for start, end, _span in found:
@@ -329,9 +317,11 @@ def _is_soft(raw: str, s0: int, span: str) -> bool:
     code = _CODE.match(span)
     if code:
         return code.group(1) not in _HYPHEN_PREFIXES and not _YEAR.fullmatch(code.group(2))
-    return span.startswith("兩者") or (
-        span[:1] == "一" and span[1:2] in "件段種遍" and len(span) > 1 and not _COUNTED.search(raw[max(0, s0 - 2) : s0])
-    )
+    return span.startswith("兩者") or (_is_measured(span) and not _COUNTED.search(raw[max(0, s0 - 2) : s0]))
+
+
+def _is_measured(span: str) -> bool:
+    return span[:1] == "一" and span[1:2] != "" and span[1] in "件段種遍起"
 
 
 def _key(span: str) -> str:
@@ -349,37 +339,31 @@ def absent(claim: str, held: list[str], other: str) -> list[str]:
     return out + [f"unread numeral {ch}" for ch in stray(claim)]
 
 
-def uncounted(claim: str, other: str) -> list[str]:
-    """For the support check: the claim's 一直, 一定, 一些 or 一致 that hold no number there (`words`) while `other`,
-    without the same word, counts with its second character, or writes another numeral where the claim has the 一
-    (計畫一直接 / 計畫二): the 一 may be a label after all, so it is not supported."""
-    plain, mine = _normalize(other), _normalize(claim)
-    counted = {_key(s) for s in tokens(other, True)}
-    words = [(f"一{m.group(1)}", mine[max(0, m.start() - 1) : m.start()]) for m in _ONE_IN_A_WORD.finditer(mine)]
-    return sorted(
-        {
-            w
-            for w, before in words
-            if w not in plain and (w[1] in counted or (before and re.search(rf"{re.escape(before)}[{_NUM}]", plain)))
-        }
-    )
-
-
-def forgiven(claim: str, other: str, held: list[str] | None = None, words: bool = False) -> Counter:
+def forgiven(claim: str, other: str, held: list[str] | None = None) -> Counter:
     """The claim's soft spans that `other` gives no reason to compare. A code is compared when `other` writes its
     word before a number (gpt-4, gpt 4, gpt4) or holds a number value the claim does not (type-2 against 第一型).
-    A 19xx or 20xx year and a number before 年, 月 or 日 hold no such value, and 第二型 holds type-2's 2. A measure
-    word is compared when `other` has it in a span or after 幾, 多 or 數 (好幾遍)."""
-    held = tokens(other, words) if held is None else held
+    A 19xx or 20xx year and a number before 年, 月 or 日 hold no such value, and 第二型 holds type-2's 2. 一件, 一起 and
+    the like are compared when `other` holds any number but one with the character after it (5 個), or a word such as
+    好幾個, more often than the claim does: another measure word is no reason to let 一件衣服 pass for 五個衣服. A date
+    counts on neither side: 5 月 in the claim says nothing about 5 個, and 這幾年 is no count."""
+    held = tokens(other) if held is None else held
     plain = unicodedata.normalize("NFKC", other or "").lower()
-    keys = {_key(s) for s in held} | set(_CODE_WORD.findall(plain)) | set(_VAGUE_COUNT.findall(plain))
-    mine = {v for s in tokens(claim, words) for v, _after in _values(s)}
-    extra = any(
-        v not in mine and not _YEAR.fullmatch(v) and not (after and after in "年月日")
-        for s in held
-        for v, after in _values(s)
+    keys = {_key(s) for s in held} | set(_CODE_WORD.findall(plain))
+    claimed = [pair for s in tokens(claim) for pair in _values(s)]
+    theirs = [pair for s in held for pair in _values(s) if not (pair[1] and pair[1] in "年月日")]
+    coded = any(v not in {mine for mine, _after in claimed} and not _YEAR.fullmatch(v) for v, _after in theirs)
+    vague = Counter(_VAGUE_COUNT.findall(plain)) - Counter(_VAGUE_COUNT.findall(_normalize(claim)))
+    counted = bool(vague or Counter(pair for pair in theirs if pair[0] not in ("1", "one")) - Counter(claimed))
+    return Counter(
+        s
+        for s in soft(claim)
+        if _key(s) not in keys and not (coded and _CODE.match(s)) and not (counted and _is_measured(s))
     )
-    return Counter(s for s in _analyse(claim or "", words)[2] if _key(s) not in keys and not (extra and _CODE.match(s)))
+
+
+def soft(text: str) -> tuple[str, ...]:
+    """The soft spans of `text`, in reading order."""
+    return _analyse(text or "")[2]
 
 
 _DIGIT = {**{c: i for i, c in enumerate("〇一二三四五六七八九")}, "零": 0, "兩": 2, "两": 2}
@@ -414,15 +398,15 @@ def _values(span: str) -> list[tuple[str, str]]:
     return runs or [(span, "")]
 
 
-def tokens(text: str, words: bool = False) -> list[str]:
+def tokens(text: str) -> list[str]:
     """Every number span in `text`, in reading order."""
-    return [span for _first, _last, span in _analyse(text or "", words)[0]]
+    return [span for _first, _last, span in _analyse(text or "")[0]]
 
 
-def stray(text: str, words: bool = False) -> list[str]:
+def stray(text: str) -> list[str]:
     """What no span covers but carries a number: a character with a Unicode numeric value (Ⅲ, whose NFKC form is the
     letters iii) or an ASCII word built on a number word (tenths). Fail closed: such an item is never supported."""
-    return list(_analyse(text or "", words)[1])
+    return list(_analyse(text or "")[1])
 
 
 def spans_in(text: str, start: int, end: int) -> list[str]:
