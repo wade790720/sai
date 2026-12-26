@@ -200,24 +200,22 @@ def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path)
     for name, src in (("alpha", alpha_txt), ("beta", beta_txt)):
         staging = tmp_path / f"staging_{name}"
         run_ingestion(
-            IngestionRequest(
-                source_path=str(src), requested_destination_scope=scope, run_id=f"run-{name}"
-            ),
+            IngestionRequest(source_path=str(src), requested_destination_scope=scope, run_id="run-shared"),
             staging_root=staging,
         )
-        bundles[name] = promote_bundle(
-            f"run-{name}",
-            destination_scope=scope,
-            staging_root=staging,
-            workspace_root=workspace_root,
-        )
+        # The source id comes from the run id, the bundle id from the folder's name.
+        run_dir = (staging / "run-shared").rename(staging / f"run-{name}")
+        bundles[name] = promote_bundle(run_dir, destination_scope=scope, workspace_root=workspace_root)
+
+    assert bundles["alpha"].id != bundles["beta"].id
+    assert [s.id for s in bundles["alpha"].sources] == [s.id for s in bundles["beta"].sources]
 
     store = WorkspaceKnowledgeStore(persist_dir=workspace_root)
     retriever = KnowledgeRetriever(store)
-    items = retriever.retrieve(request_text="BETAUNIQUE astronomy", workspace_id=scope.id)
+    items = retriever.retrieve(request_text="ALPHAUNIQUE gardening BETAUNIQUE astronomy", workspace_id=scope.id)
 
     by_bundle = {b.id: name for name, b in bundles.items()}
-    assert any("BETAUNIQUE" in item.excerpt for item in items)
+    assert {item.bundle_id for item in items} == set(by_bundle)
     for item in items:
         assert item.bundle_id is not None
         claimed = by_bundle[item.bundle_id]
@@ -237,7 +235,8 @@ def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path)
     assert alpha_segments and beta_segments
     assert "ALPHAUNIQUE" in " ".join(s.text for s in alpha_segments)
     assert "BETAUNIQUE" in " ".join(s.text for s in beta_segments)
-    assert "BETAUNIQUE" not in " ".join(s.text for s in alpha_segments)
+    assert "BETAUNIQUE" not in " ".join(s.text for s in alpha_segments), "beta segments returned for alpha"
+    assert "ALPHAUNIQUE" not in " ".join(s.text for s in beta_segments), "alpha segments returned for beta"
 
 
 def test_f09_local_only_never_reaches_a_cloud_provider() -> None:
