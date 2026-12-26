@@ -124,7 +124,7 @@ class Library:
         #: The route the person chose for each SHA-256, knowledge or personal, and when.
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
         #: Those of these SHA-256 whose file a Drive import without one can be made from, or None (HeldOriginals).
-        self.drive_original: Callable[[dict[str, Any], Iterable[str]], set[str] | None] = lambda _metadata, _shas: None
+        self.drive_original: Callable[[Any, Iterable[str]], set[str] | None] = lambda _source, _shas: None
         self.picked: dict[str, frozenset[str]] = {}  # what `keep_original` was told since the start
         self.archive_export: Any = None
 

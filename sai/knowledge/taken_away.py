@@ -67,7 +67,7 @@ class _Originals:
                 self._same_text.setdefault(str(meta.get("content_hash")), set()).add(sha)
         return picked.union(
             self._same_text.get(str(source.metadata.get("content_hash") or ""), ()),
-            self._library.drive_original(source.metadata, self._held.values()) or (),
+            self._library.drive_original(source, self._held.values()) or (),
         )
 
 

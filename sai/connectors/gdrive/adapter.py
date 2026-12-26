@@ -16,6 +16,7 @@ import hashlib
 import io
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from itertools import accumulate
 from pathlib import Path
 from typing import Any
 
@@ -83,24 +84,39 @@ def read_text(mime: str, raw: bytes) -> str:
     return raw.decode("utf-8" if mime == GOOGLE_DOC else "utf-8-sig", errors="replace")
 
 
+def _line_ends(text: str) -> set[int]:
+    """How many words stand before each line break."""
+    return set(accumulate(len(line.split()) for line in text.splitlines()))
+
+
 class HeldOriginals:
     """Finds the files from the computer that an older Drive import is a copy of. That import kept no SHA-256, but it
     kept the size of the file and the hash of its text: a held file of that size, read the way a Drive import reads
-    it, gives the same hash. It asks Google nothing."""
+    it, gives the same hash. The text of a PDF may also have the same words with fewer line breaks than the
+    normalized text the import kept: older pypdf versions put each cell of a table on its own line, and version 7 joins
+    the cells of a row, so a real pair only loses line breaks. Where one version has a space and another has none, the
+    two do not match and the Drive copy stays in use, because "陳美 玉珍" (two cells) and "陳美玉珍" (one) can be two
+    documents. Accepted: another file of equal size with the same words and one more line can match. It asks Google
+    nothing."""
 
-    def __init__(self, blob_path: Callable[[str], Path]) -> None:
+    def __init__(self, blob_path: Callable[[str], Path], kept_file: Callable[[str, str], Path | None]) -> None:
         self._blob_path = blob_path
+        self._kept_file = kept_file
         self._sizes: dict[str, str] = {}
-        self._hashes: dict[tuple[str, str], str] = {}
+        self._texts: dict[tuple[str, str], str] = {}
 
-    def __call__(self, metadata: dict[str, Any], shas: Iterable[str]) -> set[str]:
+    def __call__(self, source: Any, shas: Iterable[str]) -> set[str]:
+        metadata = source.metadata
         size, mime = str(metadata.get("gdrive_size") or ""), str(metadata.get("gdrive_mime_type") or "")
         found: set[str] = set()
         if not size or not metadata.get("content_hash"):
             return found
         for sha in dict.fromkeys(shas):
             try:
-                if self._size(sha) == size and self._hash(sha, mime) == metadata["content_hash"]:
+                if self._size(sha) != size:
+                    continue
+                text = self._text(sha, mime)
+                if text and (content_sha256(text) == metadata["content_hash"] or self._reread(source.id, mime, text)):
                     found.add(sha)
             except (OSError, ValueError, MemoryError):  # a file that is locked now is tried again the next time
                 continue
@@ -111,14 +127,21 @@ class HeldOriginals:
             self._sizes[sha] = str(self._blob_path(sha).stat().st_size)
         return self._sizes[sha]
 
-    def _hash(self, sha: str, mime: str) -> str:
-        if (sha, mime) not in self._hashes:
+    def _reread(self, source_id: str, mime: str, text: str) -> bool:
+        kept = self._kept_file(source_id, "normalized.txt") if mime == PDF else None
+        if kept is None:
+            return False
+        old = kept.read_text(encoding="utf-8")
+        return old.split() == text.split() and _line_ends(text) <= _line_ends(old)
+
+    def _text(self, sha: str, mime: str) -> str:
+        if (sha, mime) not in self._texts:
             raw = self._blob_path(sha).read_bytes()
             try:
-                self._hashes[sha, mime] = content_sha256(normalize_text(read_text(mime, raw)))
+                self._texts[sha, mime] = normalize_text(read_text(mime, raw))
             except DriveError:
-                self._hashes[sha, mime] = ""
-        return self._hashes[sha, mime]
+                self._texts[sha, mime] = ""
+        return self._texts[sha, mime]
 
 
 class DriveAdapter:

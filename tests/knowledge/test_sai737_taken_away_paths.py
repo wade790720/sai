@@ -4,21 +4,24 @@ point 7). The tests read the text that was sent."""
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import time
 from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from sai.connectors.gdrive import DriveAdapter
+from sai import changes
+from sai.connectors.gdrive import DriveAdapter, adapter
 from sai.knowledge import library_reorg, vector_index
 from sai.knowledge.ingestion.stored import Choices
 from sai.knowledge.taken_away import keep_original
 from sai.models.embedding import Embedded, Reranked
-from sai.runtime import hints
+from sai.runtime import hints, letter, weekly
 from sai.runtime.hybrid_retriever import HybridRetriever
 from sai.runtime.routes import gdrive
 from tests.knowledge.test_auto_growth import drain, turn_on
@@ -380,14 +383,17 @@ def test_the_planned_region_names_are_not_shown_once_a_source_they_came_from_is_
 @pytest.mark.parametrize("how", WAYS)
 @pytest.mark.parametrize("which", ["letter", "weekly"])
 def test_the_letter_and_the_weekly_summary_do_not_name_what_was_taken_away(
-    server: Any, sent: Sent, how: str, which: str
+    server: Any, sent: Sent, monkeypatch: pytest.MonkeyPatch, how: str, which: str
 ) -> None:
     _core, base = server
+    start = datetime.now(timezone.utc)
+    monkeypatch.setattr(changes, "_now", lambda: start.isoformat(timespec="seconds"))
+    for reader in (letter, weekly):
+        monkeypatch.setattr(reader, "_now", lambda: start + timedelta(seconds=2))
     cid, sid = _grown(server)
     add(base, {"排班.txt": PLAIN})
     take(server, how, cid, sid)
     sent.clear()
-    time.sleep(1.1)  # the letter covers whole seconds
     if which == "letter":
         http("GET", f"{base}/v1/letter/today")
     else:
@@ -474,13 +480,100 @@ def test_a_choice_reaches_an_older_drive_copy_that_was_read_differently(
     assert sent == []
 
 
+#: Made-up PDFs, and the text the Drive reader got from each with two older pypdf versions.
+READINGS = json.loads(
+    (Path(__file__).parents[1] / "fixtures/pdf_text_by_pypdf_version.json").read_text(encoding="utf-8")
+)
+OLDER = ["6.16.1", "6.21.4"]
+
+
+def _read_before(
+    base: str, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, file: str, version: str
+) -> tuple[bytes, str]:
+    """The bytes of a made-up PDF, and the older Drive import that this pypdf version read."""
+    body = base64.b64decode(READINGS[file]["pdf"])
+    with monkeypatch.context() as before:
+        before.setattr(adapter, "pdf_text", lambda _data: READINGS[file][version])
+        return body, _older_pick(base, drive, body, size=str(len(body)))
+
+
+@pytest.mark.parametrize("version", OLDER)
+@pytest.mark.parametrize("file", ["zh-table", "heading-table"])
+def test_a_choice_reaches_an_older_drive_copy_that_another_pypdf_read_with_other_spaces(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, file: str, version: str
+) -> None:
+    core, base = server
+    body, old = _read_before(base, drive, monkeypatch, file, version)
+    cid, mine = _by_hand(base, body)
+    assert reachable(core) == {old, mine}
+
+    take(server, "deleted", cid, mine)
+
+    assert reachable(core) == set() and core.library.taken_away([old, mine]) == {old, mine}
+
+
+@pytest.mark.parametrize("how", CHOICES)
+@pytest.mark.parametrize("version", OLDER)
+@pytest.mark.parametrize("file", ["invoice", "stock", "roster", "guests", "lines"])
+def test_a_choice_on_one_table_leaves_the_drive_import_of_another_table_in_use(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, file: str, version: str, how: str
+) -> None:
+    """The two files have the same size and the same characters in order. Invoice: one pen at 23, twelve pens at 3.
+    Stock: the row without a quantity is 鋼筆1 in one file and 墨水1 in the other. Roster: 陳美玉珍 has the early shift,
+    or 陳美 has it and 玉珍 the late one. Guests and lines: the last word of line 1 starts line 2 in the other file."""
+    core, base = server
+    theirs, old = _read_before(base, drive, monkeypatch, f"{file}-b", version)
+    body = base64.b64decode(READINGS[f"{file}-a"]["pdf"])
+    assert len(body) == len(theirs)
+    cid, mine = _by_hand(base, body)
+
+    _take_book(server, how, cid, mine)
+
+    assert reachable(core) == {old}
+
+
+@pytest.mark.parametrize("mime, name", [("text/plain", "b.txt"), ("text/markdown", "b.md")])
+def test_a_text_file_on_drive_is_a_copy_only_when_its_text_is_equal(
+    server: Any, drive: FakeDrive, mime: str, name: str
+) -> None:
+    core, base = server
+    here, there = "藍鯨價目表\n鋼筆 一支\n".encode(), "藍鯨價目表\n鋼筆\n一支\n".encode()
+    old = _older_pick(base, drive, there, size=str(len(there)), mime=mime, name=name)
+    cid, mine = _by_hand(base, here, "a" + name[1:])
+    take(server, "deleted", cid, mine)
+    assert len(here) == len(there) and reachable(core) == {old}
+
+
+def test_without_its_kept_text_an_older_drive_copy_is_tied_by_equal_text_only(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, base = server
+    body, old = _read_before(base, drive, monkeypatch, "zh-table", "6.21.4")
+    core.library._staged.file(old, "normalized.txt").unlink()
+    cid, mine = _by_hand(base, body)
+    take(server, "deleted", cid, mine)
+    assert reachable(core) == {old}
+
+
+@pytest.mark.parametrize("version", OLDER)
+def test_an_older_drive_copy_with_a_space_that_this_pypdf_does_not_read_stays_in_use(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
+    """An accepted miss: 12 元 before and 12元 now look the same as one cell and two cells."""
+    core, base = server
+    body, old = _read_before(base, drive, monkeypatch, "zh-gaps", version)
+    cid, mine = _by_hand(base, body)
+    take(server, "deleted", cid, mine)
+    assert reachable(core) == {old}
+
+
 @pytest.mark.parametrize("known", ["picked again", "never picked again"])
 def test_bytes_called_personal_before_the_older_drive_copy_was_known_to_hold_them_leave(
     server: Any, sent: Sent, drive: FakeDrive, known: str
 ) -> None:
     core, base = server
     old = _older_pick(base, drive, size=None if known == "picked again" else str(len(NUMBERED)))
-    known_later, core.library.drive_original = core.library.drive_original, lambda _metadata, _shas: None
+    known_later, core.library.drive_original = core.library.drive_original, lambda _source, _shas: None
     cid, mine = _by_hand(base)
     _take_book(server, "personal", cid, mine)
     assert reachable(core) == {old}

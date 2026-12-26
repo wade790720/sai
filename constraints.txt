@@ -98,7 +98,7 @@ pygments==2.21.0
     #   rich
 pyjwt==2.15.1
     # via mcp
-pypdf==6.21.4
+pypdf==7.4.2
     # via sai (pyproject.toml)
 pypdfium2==5.15.2
     # via sai (pyproject.toml)
