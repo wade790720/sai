@@ -298,6 +298,7 @@ function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKin
     .filter(([, n]) => n > 0).map(([o, n]) => t('library.check.outcomeN', { label: label(o), count: n })).join(t('library.listSep'))
   const unit = t(`library.check.${kind}.unit`, { count: rec.asked })
   const noLabel = rec.error === 'EMPTY_ANSWER' || rec.error === 'not_json'
+  const tooMany = rec.error === 'named_too_many'
   return (
     <div className="lcheck" data-testid={`${id}-result`}>
       <p className="why" data-testid={`${id}-last`}>{rec.asked
@@ -306,9 +307,11 @@ function CheckResult({ rec, kind }: { rec: ClaimCheckRecord; kind: ClaimCheckKin
       {rec.cancelled && <p className="why" data-testid={`${id}-cancelled`}>{t('library.check.cancelled', { n: rec.calls, total: rec.planned_calls })}</p>}
       {kind === 'contradiction' && !rec.error && !rec.cancelled && !rec.not_checked && !rec.results.some((r) => r.outcome === 'opposite') &&
         <p className="why" data-testid={`${id}-none-found`}>{t('library.check.contradiction.noneFound')}</p>}
-      {rec.error && !(rec.labelled && noLabel) && <p className="lerr" role="alert">{rec.labelled
-        ? t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })
-        : t('library.check.error.model_failed')}</p>}
+      {rec.error && !(rec.labelled && noLabel) && <p className="lerr" role="alert">{tooMany
+        ? t('library.check.error.named_too_many')
+        : rec.labelled
+          ? t('library.check.stopped', { n: rec.calls, total: rec.planned_calls })
+          : t('library.check.error.model_failed')}</p>}
       {Boolean(rec.not_checked) && <p className="why" role="status" data-testid={`${id}-not-checked`}>{t('library.check.notChecked', { count: rec.not_checked, unit: t(`library.check.${kind}.unit`, { count: rec.not_checked }) })}</p>}
       {rec.results.length > 0 && <>
         <small>{t('library.check.jumpHint')}</small>

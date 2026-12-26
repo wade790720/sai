@@ -16,6 +16,7 @@ from tests.knowledge.test_library_reorg import FILES, FakeRouter, _core, _setup
 
 
 def _region_with_claims(tmp_path, texts):
+    """The claims were shown together before, so a check asks about their quotes only."""
     library, _s, ids, _v = _setup(tmp_path, FILES)
     a = ids["note.html"]
     (rid,) = regions(library, "護理")
@@ -24,7 +25,9 @@ def _region_with_claims(tmp_path, texts):
                                    "support": [{"source_id": a, "quote": "血壓 高血壓 護理 評估"}]} for t in texts],
                         "stances": []}, ensure_ascii=False)
     essence.respond(_core(library, FakeRouter(reply)), {"region_id": rid, "language": "zh-TW"})
-    return library, ClaimStore.for_library(library), rid
+    store = ClaimStore.for_library(library)
+    store.wordings().add_named(texts, [], "p/m")
+    return library, store, rid
 
 
 def _wait(store, job_id):
@@ -370,8 +373,9 @@ def test_a_cancel_before_the_first_batch_appends_no_row_and_keeps_the_last_check
     first = claim_check.run(store, router, ROUTE, {"region_id": region_id, "consent": _consent(view)})
     before = claim_check.last(store, region_id)
     assert before and first["ok"]
-    row = claim_check._execute(store, router, ROUTE, region_id, view, [{"id": "x", "text": "t", "quote": "q"}],
-                               "support", stop=lambda: True)
+    row = claim_check._execute(
+        store, router, ROUTE, region_id, view, [{"id": "x", "together": {"k": "t"}}], "support", stop=lambda: True
+    )
     assert (row["cancelled"], row["calls"]) == (True, 0)
     assert claim_check.last(store, region_id) == before
 

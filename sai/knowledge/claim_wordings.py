@@ -1,19 +1,23 @@
 """Which claim wordings a model read as saying the same (ADR-137).
 
-The Owner-started support check of a region also asks about pairs of related claims, one row each way: does the
-wording of B say claim A. Two wordings are the same only when a model said ENTAILED both ways. ClaimStore.read then
+The Owner-started support check of a region first shows a model the region's claims together and lets it name the ones
+that may say the same (`to_name`, `name_same`): two wordings of one thought often share no word. Naming merges nothing.
+It then asks about each named pair, and about pairs of related claims, one row each way: does the wording of B say
+claim A. Two wordings are the same only when a model said ENTAILED both ways. ClaimStore.read then
 folds them into one claim; no claim row is rewritten. The person can say that two wordings are not the same. That
 answer holds in both directions, wins over any model's, and the pair is not asked about again.
 
-`claim_wordings.jsonl` beside the claim store keeps one row per answer and direction. It holds keys, not text.
+`claim_wordings.jsonl` beside the claim store keeps one row per answer and direction, and one row (kind "named") per
+answer that named claims, so the same claims are not shown together twice. It holds keys, not text.
 """
 
 from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import datetime, timezone
+from itertools import combinations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -22,12 +26,29 @@ from pydantic import BaseModel, ValidationError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claim_meaning import normalize_claim_text, related
 from sai.knowledge.claim_models import SupportLabel, sha
+from sai.model_json import first_object
+from sai.models.provider_chain import NOT_JSON, used_up, walk
+from sai.models.schema import Capability, ModelRequest
 from sai.runtime import support
+from sai.runtime.fence import FENCE_RULE, fence
 
 if TYPE_CHECKING:
     from sai.knowledge.claims import Claim
 
 FILE_NAME = "claim_wordings.jsonl"
+#: The most claims one call names from. A longer region is shown in halves, every half with every other.
+NAME_AT_ONCE = 120
+#: The most pairs one answer may name. The preview counts one row per claim shown, so 60 pairs asked both ways are all
+#: the rows a full list of 120 gets. A model named 28 pairs at most in the lists tried (SAI-740).
+NAMED_AT_MOST = NAME_AT_ONCE // 2
+TOO_MANY = "named_too_many"
+NAME_SYSTEM = (
+    "You get numbered claims. Put together the claims that may say the same thing in other words, also when they share "
+    "no word. Each group is checked again later, so name a group when you are not sure. Leave out claims that only "
+    "share a topic, or that give another number, condition or advice. Reply with JSON only, exactly this shape: "
+    '{"groups": [[1, 2]]}. Use only the numbers given. With no such claims the list is empty. Write nothing else. '
+    + FENCE_RULE
+)
 
 
 class WordingRow(BaseModel):
@@ -41,8 +62,74 @@ class WordingRow(BaseModel):
     by: Literal["sai", "owner"] = "sai"
 
 
+class NamedRow(BaseModel):
+    """One answer to `name_same`: the claims the model saw together, and the groups it named."""
+
+    v: Literal[1] = 1
+    kind: Literal["named"] = "named"
+    workspace_id: str
+    claims: list[str]
+    groups: list[list[str]]
+    model: str
+    at: str
+
+
+def name_prompt(texts: Sequence[str]) -> str:
+    return "CLAIMS:\n" + fence("CLAIMS", "\n".join(f"{n}. {' '.join(t.split())}" for n, t in enumerate(texts, 1)))
+
+
+def name_same(
+    router: Any,
+    texts: Sequence[str],
+    *,
+    provider: str,
+    models: list[str],
+    purpose: str,
+    metadata: dict[str, Any] | None,
+    before: Callable[[str | None], str | None],
+) -> tuple[list[list[int]], dict[str, Any]]:
+    """One call, sent as support.model_check sends its own: the groups of `texts` (by index) that may say the same, and
+    the call record with an `error` when no usable answer came."""
+    request = ModelRequest(
+        prompt=name_prompt(texts),
+        system=NAME_SYSTEM,
+        capability=Capability.FAST.value,
+        temperature=0,
+        max_tokens=support.MODEL_OUTPUT_TOKENS,
+        metadata={"purpose": purpose, **(metadata or {})},
+    )
+    try:
+        response, attempts, stop = walk(
+            router, request, provider=provider, models=models, task_type=purpose, before=before
+        )
+    except Exception as exc:
+        return [], {"error": type(exc).__name__}
+    record: dict[str, Any] = {"answered_model": getattr(response, "model", None)}
+    if stop:
+        return [], {**record, "error": stop}
+    if response.status != "ok" or getattr(response, "error", None) or response.provider != provider:
+        code = getattr(response, "error_code", None) or "provider_error"
+        return [], {**record, "error": "model_chain_used_up" if used_up(response, attempts) else code}
+    groups = (first_object(response.text or "") or {}).get("groups")
+    known = range(1, len(texts) + 1)
+    if not isinstance(groups, list) or not all(
+        isinstance(g, list) and all(type(n) is int and n in known for n in g) for g in groups
+    ):
+        return [], {**record, "error": NOT_JSON}
+    named = [sorted({n - 1 for n in g}) for g in groups]
+    if len({pair for g in named for pair in combinations(g, 2)}) > NAMED_AT_MOST:
+        return [], {**record, "error": TOO_MANY}
+    return [g for g in named if len(g) > 1], record
+
+
 def _key(text: str) -> str:
     return sha(normalize_claim_text(text))[:16]
+
+
+def to_compare(claims: Sequence[Claim], region_id: str) -> dict[str, str]:
+    """The claims of this region as {key: text}. A claim that repeats another is left out: the one it is folded into
+    stands for it."""
+    return {_key(c.text): c.text for c in claims if region_id in c.region_ids and not c.fold_into}
 
 
 class Wordings:
@@ -52,13 +139,27 @@ class Wordings:
         self.path, self.workspace_id = path, workspace_id
         self._labels: dict[tuple[str, str], str] = {}
         self._apart: set[tuple[str, str]] = set()
+        self._named_raw: list[dict[str, Any]] = []
         for raw in read_jsonl_safe(path)[0]:
+            if raw.get("kind") == "named":
+                self._named_raw.append(raw)
+                continue
             try:
                 row = WordingRow.model_validate(raw)
             except ValidationError:
                 continue
             if row.workspace_id == workspace_id:
                 self._take(row)
+
+    def _named(self) -> Iterator[NamedRow]:
+        """Checked only when a check is planned or runs: every read of the claims loads this file."""
+        for raw in self._named_raw:
+            try:
+                row = NamedRow.model_validate(raw)
+            except ValidationError:
+                continue
+            if row.workspace_id == self.workspace_id:
+                yield row
 
     def _take(self, row: WordingRow) -> None:
         if row.by == "owner":
@@ -84,6 +185,33 @@ class Wordings:
         )
         append_jsonl_line(self.path, json.dumps(row.model_dump(mode="json")))
         self._take(row)
+
+    def add_named(self, texts: Sequence[str], groups: Iterable[Iterable[int]], model: str) -> set[str]:
+        """Keeps one answer of `name_same`. Returns the named pairs, as the `wording` of their rows in `to_ask`."""
+        keys = [_key(text) for text in texts]
+        row = NamedRow(
+            workspace_id=self.workspace_id,
+            claims=keys,
+            groups=[[keys[n] for n in group] for group in groups],
+            model=model,
+            at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        )
+        append_jsonl_line(self.path, json.dumps(row.model_dump(mode="json")))
+        self._named_raw.append(row.model_dump(mode="json"))
+        return {"|".join(sorted(pair)) for group in row.groups for pair in combinations(group, 2)}
+
+    def to_name(self, claims: Sequence[Claim], region_id: str) -> list[dict[str, str]]:
+        """The lists of claims of this region that a model has not seen together yet, each {key: text} for one call."""
+        texts = to_compare(claims, region_id)
+        seen: dict[str, set[str]] = {key: {key} for key in texts}
+        for row in self._named():
+            for key in row.claims:
+                if key in seen:
+                    seen[key].update(row.claims)
+        keys, half = list(texts), NAME_AT_ONCE // 2
+        halves = [keys[i : i + half] for i in range(0, len(keys), half)]
+        lists = [keys] if len(halves) < 3 else [[*one, *two] for one, two in combinations(halves, 2)]
+        return [{key: texts[key] for key in own} for own in lists if any(not seen[key].issuperset(own) for key in own)]
 
     def same(self, a: str, b: str) -> bool | None:
         """True or False once the two wordings are settled, None while an answer is missing."""
@@ -112,29 +240,43 @@ class Wordings:
         return linked(pair for pair in self._labels if self._same(*pair)), linked(self._apart)
 
     def to_ask(self, claims: Sequence[Claim], region_id: str) -> list[dict[str, Any]]:
-        """The unanswered directions between related claims of this region, in support.model_check's shape. Two
-        wordings with other numbers or another negation are two claims and are not asked about."""
+        """The unanswered directions between a claim of this region and one of any region that a model named together
+        or that share enough words, in support.model_check's shape. Of the second kind, two wordings with other numbers
+        or another negation are two claims and are not asked about. The second directions come after all first ones: when a model
+        said no to the first, the pair is settled and the second is not asked."""
         guards = [support.claim_guard(c.text) for c in claims]
         keys = [_key(c.text) for c in claims]
-        rows = []
+        at: dict[str, list[int]] = defaultdict(list)
+        for n, key in enumerate(keys):
+            at[key].append(n)
+        pairs = {
+            (min(n, m), max(n, m))
+            for row in self._named()
+            for group in row.groups
+            for one, two in combinations(group, 2)
+            for n in at.get(one, ())
+            for m in at.get(two, ())
+        }
         for n, m, _near in related([c.text for c in claims]):
+            if n < m and all(guards[n][part] == guards[m][part] for part in ("quantities", "negated")):
+                pairs.add((n, m))
+        first: dict[str, dict[str, Any]] = {}
+        second: dict[str, dict[str, Any]] = {}
+        for n, m in sorted(pairs):
             a, b = claims[n], claims[m]
-            if n > m or region_id not in {*a.region_ids, *b.region_ids}:
+            if region_id not in {*a.region_ids, *b.region_ids}:
                 continue
             if (a.fold_into or a.id) == (b.fold_into or b.id) or self._same(keys[n], keys[m]) is not None:
                 continue
-            if any(guards[n][part] != guards[m][part] for part in ("quantities", "negated")):
-                continue
-            for x, y, pair in ((a, b, (keys[n], keys[m])), (b, a, (keys[m], keys[n]))):
-                if pair not in self._labels:
-                    rows.append(
-                        {
-                            "id": sha("wording", *pair)[:16],
-                            "claim_id": x.id,
-                            "text": x.text,
-                            "citations": [{"quote": y.text}],
-                            "support": {"checks": []},
-                            "wording": "|".join(sorted(pair)),
-                        }
-                    )
-        return rows
+            for rows, x, y, pair in ((first, a, b, (keys[n], keys[m])), (second, b, a, (keys[m], keys[n]))):
+                row_id = sha("wording", *pair)[:16]
+                if pair not in self._labels and row_id not in first and row_id not in second:
+                    rows[row_id] = {
+                        "id": row_id,
+                        "claim_id": x.id,
+                        "text": x.text,
+                        "citations": [{"quote": y.text}],
+                        "support": {"checks": []},
+                        "wording": "|".join(sorted(pair)),
+                    }
+        return [*first.values(), *second.values()]

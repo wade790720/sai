@@ -740,6 +740,13 @@ describe('check buttons, progress and the kept result', () => {
     expect(alerts).toEqual(['模型沒有回答，標籤維持原樣。可以稍後再試。'])
   })
 
+  it('a check whose model named too many pairs says that Sai did not use the answer, and what is left', async () => {
+    stub([], { claims: [claim({})], last: { support: record({ error: 'named_too_many', not_checked: 3 }) } })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    expect(el.querySelector('[data-testid="v85-support-result"] [role="alert"]')?.textContent).toContain('Sai 沒有採用')
+    expect(el.querySelector('[data-testid="v85-support-not-checked"]')?.textContent).toContain('還有 3 項')
+  })
+
   it.each(['EMPTY_ANSWER', 'not_json'])('a check with a %s answer says how many were not checked, and never that it found nothing', async (error) => {
     const missed = { claim_id: 'clm_1', text: '成本降低 30%', quote: 'q', model_label: null, outcome: 'no_answer' } as const
     const none = record({ kind: 'contradictions', error, labelled: 0, not_checked: 1, results: [missed] })

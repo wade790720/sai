@@ -8,11 +8,14 @@ read again right before its call and before the next model of the chain (`_still
 away meanwhile (taken_away.py) is left out.
 
 A call that brought no label failed. Its rows stay unchecked and are not sent again in this run. After an empty or
-unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest;
-any other failure stops the run. Either way the check ends as failed and says how many items are `not_checked`.
+unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest.
+The same goes for an answer that names too many pairs. Any other failure stops the run. Either way the
+check ends as failed and says how many items are `not_checked`.
 
-The support check also asks which related claims of the region say the same (claim_wordings.py, ADR-137), two rows a
-pair under the same consent. Its result keeps one line per pair.
+The support check also asks which claims of the region say the same (claim_wordings.py, ADR-137) under the same consent.
+Its first calls show the claims together and get back which ones may; the pairs named there join the rows to ask, at most
+two rows a pair. What will be named is not known before, so the preview counts one row per claim shown, and a run never
+makes more calls than its preview said: what is left waits for the next check. The result keeps one line per pair.
 
 The contradiction check (`kind="contradictions"`) is the same flow over the pairs contradictions.to_ask selects;
 each answer is written as counter evidence and its label.
@@ -29,12 +32,13 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import datetime, timezone
 from typing import Any
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
+from sai.knowledge.claim_wordings import NAME_SYSTEM, TOO_MANY, name_prompt, name_same, to_compare
 from sai.knowledge.claims import ClaimError, ClaimStore
 from sai.models.provider_chain import NOT_JSON
 from sai.models.schema import ProviderErrorCode
@@ -65,10 +69,13 @@ def _to_ask(store: ClaimStore, region_id: str, kind: str) -> list[dict[str, Any]
     return [*store.to_check(region_id), *store.wordings().to_ask(store.askable(), region_id)]
 
 
-def _still_asked(store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The rows a model may still be asked about now: read again, so what left the Library since is gone."""
-    now = {r["id"]: r for r in _to_ask(store, region_id, kind)}
-    return [now[r["id"]] for r in rows if r["id"] in now]
+def _still_asked(
+    store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]], named: Collection[str] = ()
+) -> list[dict[str, Any]]:
+    """The rows a model may still be asked about now, and those of the pairs `named`: read again, so what left the
+    Library since is gone."""
+    ids = {r["id"] for r in rows}
+    return [r for r in _to_ask(store, region_id, kind) if r["id"] in ids or r.get("wording") in named]
 
 
 def _unless_changed(
@@ -78,9 +85,49 @@ def _unless_changed(
     return lambda _model: None if len(_still_asked(store, region_id, kind, rows)) == len(rows) else CHANGED
 
 
-def _items(rows: list[dict[str, Any]]) -> int:
-    """A quote or a pair is one item; a pair of wordings is two rows."""
-    return len({r.get("wording") or r["id"] for r in rows})
+def _split(asked: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    """The claims to show together, one {key: text} a call, and the rows to ask about."""
+    return [r["together"] for r in asked if "together" in r], [r for r in asked if "together" not in r]
+
+
+def _name(
+    store: ClaimStore, router: Any, shown: dict[str, Any], own: dict[str, str], metadata: dict[str, Any] | None
+) -> tuple[set[str], dict[str, Any] | None]:
+    """One call that names which claims of `own` may say the same, kept in claim_wordings. Returns the pairs named and
+    the call record, None when too few of the claims are left to compare."""
+
+    def left() -> dict[str, str]:
+        now = to_compare(store.askable(), shown["region_id"])
+        return {key: text for key, text in own.items() if key in now}
+
+    def unless_changed(count: int) -> Callable[[str | None], str | None]:
+        return lambda _model: None if len(left()) == count else CHANGED
+
+    while len(own := left()) > 1:
+        texts = list(own.values())
+        groups, record = name_same(
+            router,
+            texts,
+            provider=shown["provider"],
+            models=shown["models"],
+            purpose=PURPOSE,
+            metadata=metadata,
+            before=unless_changed(len(own)),
+        )
+        if record.get("error") == CHANGED:
+            continue
+        if record.get("error"):
+            return set(), record
+        model = record["answered_model"] or next(iter(shown["models"]), "")
+        if not model:
+            return set(), {**record, "error": "no_model_name"}
+        return store.wordings().add_named(texts, groups, f"{shown['provider']}/{model}"), record
+    return set(), None
+
+
+def _items(rows: list[dict[str, Any]], lists: list[dict[str, str]]) -> int:
+    """A quote, a pair or a claim to compare with the others is one item; a pair of wordings is two rows."""
+    return len({r.get("wording") or r["id"] for r in rows}) + len({key for own in lists for key in own})
 
 
 def _plan(
@@ -90,12 +137,18 @@ def _plan(
         raise ClaimError("scope_required", 400)
     provider, model = route
     asked = _to_ask(store, region_id, kind)
+    lists = store.wordings().to_name(store.askable(), region_id) if kind == "support" else []
     models = ([model] if model else understand.support_models(router, provider)) if provider else []
-    error = "no_model" if not provider else ("nothing_to_check" if not asked else None)
-    batches = _batches(asked)
-    # Sai has no price table (ADR-085 point 7): the estimate is in tokens, one per character, an upper bound.
-    tokens = sum(len(support.SUPPORT_SYSTEM) + len(support.model_prompt(b)) + support.MODEL_OUTPUT_TOKENS
-                 for b in batches)
+    error = "no_model" if not provider else ("nothing_to_check" if not asked and not lists else None)
+    shown_together = {key: text for own in lists for key, text in own.items()}
+    longest = max(shown_together.values(), key=len, default="")
+    unnamed = {"id": "0" * 16, "text": longest, "citations": [{"quote": longest}]}
+    batches = _batches([*asked, *[unnamed] * len(shown_together)])
+    # Sai has no price table (ADR-085 point 7): the estimate is in tokens, one per character of Sai's own
+    # text plus the longest answers. A provider can add its own text to a call, so it is not an upper bound.
+    tokens = sum(
+        len(support.SUPPORT_SYSTEM) + len(support.model_prompt(b)) + support.MODEL_OUTPUT_TOKENS for b in batches
+    ) + sum(len(NAME_SYSTEM) + len(name_prompt(list(own.values()))) + support.MODEL_OUTPUT_TOKENS for own in lists)
     view = {
         "ok": error is None,
         "error": error,
@@ -103,19 +156,19 @@ def _plan(
         "region_id": region_id,
         "provider": provider,
         "models": models,
-        "evidence": _items(asked),
-        "calls": len(batches),
+        "evidence": _items(asked, lists),
+        "calls": len(lists) + len(batches),
         "tokens_est": tokens,
         "price": None,
-        "scope": _scope([r["id"] for r in asked]),
+        "scope": _scope([*(r["id"] for r in asked), *shown_together]),
     }
-    return view, asked
+    return view, [*({"id": f"together-{n}", "together": own} for n, own in enumerate(lists)), *asked]
 
 
 def preview(
     store: ClaimStore, router: Any, route: tuple[str | None, str | None], region_id: str, kind: str = "support"
 ) -> dict[str, Any]:
-    """What a check would send and to whom. Sends nothing."""
+    """What a check would send and to whom; `calls` is the most it makes. Sends nothing."""
     return _plan(store, router, route, region_id, kind)[0]
 
 
@@ -176,13 +229,32 @@ def _execute(
     results: list[dict[str, Any]] = []
     pairs: dict[frozenset[str], dict[str, Any]] = {}
     answered, error, unread, calls, cancelled = "", None, None, 0, False
-    for batch in _batches(asked):
+    named: set[str] = set()
+    lists, asked = _split(asked)
+    unnamed = list(lists)
+    for own in lists:
         if stop and stop():
             cancelled = True
             break
-        batch = _still_asked(store, region_id, kind, batch)
-        if not batch:
-            continue
+        if progress:
+            progress(calls)
+        pairs_named, sent = _name(store, router, shown, own, metadata)
+        calls += sent is not None
+        failed = sent and sent.get("error")
+        if not failed:
+            named |= pairs_named
+            unnamed.remove(own)
+        elif failed in (*NO_LABEL, TOO_MANY):
+            unread = unread or failed
+        else:
+            error = failed
+            break
+    waiting = [] if error or cancelled else _still_asked(store, region_id, kind, asked, named)
+    while waiting and calls < shown["calls"]:
+        if stop and stop():
+            cancelled = True
+            break
+        batch, waiting = waiting[:BATCH], waiting[BATCH:]
         if progress:
             progress(calls)
         while True:
@@ -200,7 +272,7 @@ def _execute(
             batch = _still_asked(store, region_id, kind, batch)
         calls += 1
         if record.get("error") in NO_LABEL:
-            unread = record["error"]
+            unread = unread or record["error"]
         elif record.get("error"):
             error = record["error"]
             break
@@ -217,6 +289,8 @@ def _execute(
                 if label:
                     wordings.add(a, b, label, f"{provider}/{name}")
                 same = wordings.same(a, b)
+                if label and same is None:
+                    continue  # the other direction comes later, or waits for the next check
                 pairs[frozenset((a, b))] = {
                     "claim_id": row["claim_id"],
                     "text": a,
@@ -230,6 +304,7 @@ def _execute(
             elif label:
                 store.set_support(row["id"], label, f"{provider}/{name}", support.SUPPORT_VERSION)
             results.append(_result(row, label, kind))
+        waiting = _still_asked(store, region_id, kind, waiting)
     results.extend(pairs.values())
     if progress:
         progress(calls)
@@ -247,7 +322,7 @@ def _execute(
         "labelled": sum(1 for r in results if r["model_label"]),
         "results": results,
         "error": error or unread,
-        "not_checked": _items(_still_asked(store, region_id, kind, asked)),
+        "not_checked": _items(_still_asked(store, region_id, kind, asked, named), unnamed),
         "cancelled": cancelled,
     }
     if not (cancelled and calls == 0):

@@ -100,10 +100,11 @@ def test_the_next_model_is_not_asked_about_a_source_taken_away_while_the_first_r
         return support.NEUTRAL
 
     answers = _answers(label)
-    real, refused = answers.generate_request, list[str]()
+    real, refused, prompts = answers.generate_request, list[str](), list[str]()
 
     def refuse_first(request: Any, task_type: Any = None, **kw: Any) -> Any:
         if kw["model"] == "second":
+            prompts.append(request.prompt)
             return real(request, task_type, **kw)
         if not refused:
             check.take(how)
@@ -115,6 +116,7 @@ def test_the_next_model_is_not_asked_about_a_source_taken_away_while_the_first_r
     monkeypatch.setattr(answers, "generate_request", refuse_first)
     done = check.run(answers)
     assert refused
+    assert any(text in prompt for text in TAKEN for prompt in prompts) is (how == "nothing")
     assert set(check.asked) == {pair for pair in ASKED[kind] if how == "nothing" or not TAKEN & {*pair}}
     assert (done["error"], done["not_checked"]) == (None, 0)
 

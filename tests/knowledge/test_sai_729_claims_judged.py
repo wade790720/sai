@@ -9,6 +9,7 @@ from collections.abc import Callable
 import pytest
 
 from sai.knowledge import claim_check, claims, contradictions
+from sai.knowledge.claim_wordings import NAME_SYSTEM
 from sai.knowledge.claims import Claim, ClaimStore, EvidenceRef
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime import support
@@ -51,9 +52,11 @@ def _claim(store: ClaimStore, source: str, text: str, quote: str | None = None) 
 
 
 def _answers(label: Callable[[str, str], str]) -> FakeRouter:
-    """A model that labels each asked row from its claim and quote."""
+    """A model that labels each asked row from its claim and quote, and names no claims as the same."""
 
     def answer(request) -> str:
+        if request.system == NAME_SYSTEM:
+            return '{"groups": []}'
         lines = [line for line in request.prompt.splitlines()[1:] if line and not line.startswith("<<<")]
         rows = [
             (lines[n], lines[n + 1].removeprefix("  claim: "), lines[n + 2].removeprefix("  quote: "))
@@ -268,7 +271,7 @@ def test_a_withdrawn_source_is_never_sent_to_a_model(tmp_path):
     sent = [*store.to_check(rid), *contradictions.to_ask(store, rid)]
     texts = json.dumps([[r["text"], r["citations"]] for r in sent], ensure_ascii=False)
     assert COLD not in texts and AGAIN not in texts and WARM in texts
-    assert claim_check.preview(store, router, ROUTE, rid)["evidence"] == 2
+    assert claim_check.preview(store, router, ROUTE, rid)["evidence"] == 4  # two quotes, two claims to compare
 
 
 def _merged(tmp_path):
@@ -297,8 +300,8 @@ def test_a_source_deleted_during_a_check_is_not_in_a_later_call(tmp_path, monkey
     view = claim_check.preview(store, router, ROUTE, rid, kind)
     out = claim_check.run(store, router, ROUTE, {"region_id": rid, "consent": _consent(view)}, kind)["check"]
     assert view["calls"] > 1
-    assert [COLD in prompt for prompt in sent[1:]] == []
-    assert (out["calls"], out["not_checked"], out["error"]) == (1, 0, None)
+    assert not any(COLD in prompt for prompt in sent[1:])
+    assert (out["calls"], out["not_checked"], out["error"]) == (len(sent), 0, None)
 
 
 @pytest.mark.parametrize("reply", ["", "MOCK not json", '{"labels": []}'])

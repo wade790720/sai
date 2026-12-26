@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from sai.knowledge import claim_check
+from sai.knowledge.claim_wordings import NAME_SYSTEM
 from sai.knowledge.claims import ClaimError, ClaimStore
 from sai.runtime import essence
 from tests.knowledge.test_claim_store_library import _get, _post, _reply, _serve, regions
@@ -16,6 +17,8 @@ ROUTE = ("fakeprov", None)
 
 def _labels(label: str):
     def answer(request) -> str:
+        if request.system == NAME_SYSTEM:
+            return '{"groups": []}'
         ids = [line for line in request.prompt.splitlines()[1:] if line and not line.startswith((" ", "<<<"))]
         return json.dumps({"labels": [{"id": i, "label": label} for i in ids]})
     return answer
