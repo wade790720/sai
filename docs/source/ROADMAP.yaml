@@ -9,7 +9,7 @@
 # state_key points into CURRENT_STATE.json, which stays the implementation truth.
 
 spec_version: '0.18'
-last_updated: '2026-12-22'
+last_updated: '2026-12-27'
 source_task: ROADMAP-V3 + horizons (Owner approved the version plan 2026-10-26); atlas decisions 2026-10-29 (ADR-084, ADR-085); v2 replanned 2026-11-08 (Owner, every screen real)
 scenarios:
   - id: S01
@@ -162,6 +162,7 @@ nodes:
       - {text: "「收起來」與「刪除」", state: todo}
       - {text: "概念引用的快照在附件過期後留著：編號不再被當成金鑰（#359）", state: done, ticket: SAI-529, version: "v2"}
       - {text: "清理不會刪掉正在上傳的檔案和同步成長用的快照；再次成長也留住新檔案的快照（#367）", state: done, ticket: SAI-531, version: "v2"}
+      - {text: "讀 PDF 的子程序自己設記憶體上限，設不了就不讀；伺服器不再用 Python 文件說可能卡住的做法。Windows 不變", state: done, ticket: SAI-775, version: "v2.5"}
   - id: read-now
     title: 即讀連結（Read-Now）
     layer: intake
@@ -252,6 +253,7 @@ nodes:
       - {text: "對話略過持續拒絕的路線；被拒的金鑰標記整個服務商，存新金鑰就解除", state: done, ticket: SAI-582, version: "v2"}
       - {text: "每次呼叫記下所屬回合與階段，一個回合的改寫、檢索、生成串得起來", state: done, ticket: SAI-627}
       - {text: "設定頁的順序是決定供應者順序的唯一規則，拿掉沒有作用的路由規則", state: done, ticket: SAI-715, version: "v2.5"}
+      - {text: "Windows 上用 Python 3.13 時，啟動後不再等好幾秒才有本機模型可用；原因是每個模型請求都重新載入憑證，現在只載入一次。剛啟動約 1 秒內送出的問題仍可能說沒有模型", state: done, ticket: SAI-772, version: "v2.5"}
   - id: providers
     title: 模型供應商
     layer: reasoning
@@ -645,7 +647,7 @@ nodes:
       - {text: "跨主題的矛盾寫成反證", state: half, ticket: SAI-200}
       - {text: "正反問句（能不能、是不是）不算否定", state: done, ticket: SAI-440}
       - {text: "引文檢查拿不準的主張交給模型，不再有 60 條上限，沒檢查到的會標示；本機的新規則只會把判定改成不確定", state: done, ticket: SAI-231, version: "v2.5"}
-      - {text: "弱否定（無糖、非營利）和量詞由模型判斷", state: todo, ticket: SAI-734, version: "v2.5"}
+      - {text: "引文有沒有支持主張，只由你同意過的模型判斷，本機的字詞規則不再下結論，截短的引文會連原句一起送。代價是有些說法會被誤標成矛盾，例如「每月 5 毫克」和「每天 5 毫克」；最後的指示還沒用 ChatGPT 量過", state: done, ticket: SAI-734, version: "v2.5"}
   - id: prediction-ledger
     title: 預測帳本
     layer: knowledge
@@ -949,6 +951,7 @@ nodes:
       - {text: "刪除全部資料等到每個開著這份資料的 Sai 都關掉；每次啟動先拿 start.lock", state: done, ticket: SAI-578, version: "v2"}
       - {text: "覆蓋還原看每個 Sai 的鎖，不只 8787，還原途中 Sai 不會啟動", state: done, ticket: SAI-579, version: "v2"}
       - {text: "網頁、字幕、PDF、附件裡埋的指令：替現有圍欄補回歸測試，漏洞一併修", state: done, ticket: SAI-629, version: "v2.5"}
+      - {text: "清除紀錄的腳本先檢查全部檔案，有問題就停下，什麼都不改，並列出是哪些紀錄。開始改寫後磁碟出錯，仍可能只改完一部分，每個改過的檔案都有備份", state: done, ticket: SAI-773, version: "v2.5"}
   - id: permissions
     title: 權限與 Guardian
     layer: platform
@@ -1008,6 +1011,10 @@ nodes:
       - {text: "「關於你」截圖等寫作結束才拍，寫作快慢不影響結果", state: done, ticket: SAI-752, version: "v2.5"}
       - {text: "畫面上能按的東西都能只用鍵盤操作，讀螢幕軟體也認得；12 條無障礙規則打開，新的問題會讓 CI 失敗", state: done, ticket: SAI-767, version: "v2.5"}
       - {text: "舊的程式碼檢查問題從 1961 筆降到 190 筆，測試檔歸零；研究抓網頁時逾時的那次不會再開到下一個連結", state: done, ticket: SAI-766, version: "v2.5"}
+      - {text: "CI 多了五條 Sai 自己的檢查，各對應一次出過的事，例如送出你拿走的檔案、用名稱停掉程式；新增同樣的寫法會讓 CI 失敗，每條看不到的寫法寫在規則檔裡", state: done, ticket: SAI-768, version: "v2.5"}
+      - {text: "CI 用到的外部動作都固定在確定的版本，兩個有高風險漏洞的套件（pypdf、es-toolkit）已換新。還沒完成：Pillow 的漏洞沒有修好的版本，每週的安全檢查仍是紅的，要不要先忽略這一筆等 Owner 決定", state: half, ticket: SAI-769, version: "v2.5"}
+      - {text: "列出介面裡沒人用的程式：91 筆逐一判斷，真正能整個刪掉的只有 3 個型別。只出報告，沒有刪東西", state: done, ticket: SAI-770, version: "v2.5"}
+      - {text: "兩份資料的來源編號相同時，測試會抓到文字混在一起；以前把這道過濾拿掉，測試照樣通過", state: done, ticket: SAI-774, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1338,6 +1345,7 @@ nodes:
       - {text: "網頁檔的原文列出連結網址，並照檔案的編號顯示清單；掃描 PDF 先寫哪幾頁沒有文字；匯入紀錄檔被占用時說讀不到，不說找不到", state: done, ticket: SAI-743, version: "v2.5"}
       - {text: "回答已送達的整理批次，Sai 不會自己再送一次；按下「整理」前寫出有幾批可能已付費", state: done, ticket: SAI-736, version: "v2.5"}
       - {text: "自動整理依存下來的狀態決定要不要再整理：重新啟用、工作停下或檔案恢復可讀之後，不用再加新檔案；Sai 重開後，中斷的整理會接著跑，沒有模型可用時先等", state: done, ticket: SAI-738, version: "v2.5"}
+      - {text: "開著自動整理時，同意之後加入的檔案一定會排進整理，同意之前已在使用的不會；改看同意當時記下的清單，不看檔案時間。例外：按下同意時正在匯入的檔案仍會送出；更新前剛好中斷的匯入當成舊的，不自動整理", state: done, ticket: SAI-771, version: "v2.5"}
       - {text: "透過執行中的 Sai 移除 21 份 Sai 專案文件，重做商業策略的跨書整理；備份放在 repo 之外，沒有改程式", state: done, ticket: SAI-724, version: "v2.5"}
   - id: essence-synthesis
     title: 跨書整理
@@ -1425,6 +1433,7 @@ nodes:
       - {text: "反例這一側列出所有反例，筆數等於「反例 n」", state: done, ticket: SAI-439}
       - {text: "主張由 Sai 自己判斷，不再逐條確認；主張卡只有「不對」和「詳細資料」", state: done, ticket: SAI-729, version: "v2.5"}
       - {text: "同一個意思的主張併成一條，可以分開；模型確認兩份來源說法相反時才問你，一次一組", state: done, ticket: SAI-729, version: "v2.5"}
+      - {text: "寫法不同、意思相同的主張，檢查時也會送去問模型，兩個方向都說相同才合併。自編的 20 對相同主張每次至少合併 13 對，20 對不同的沒有併錯；這是最後改寫指示之前的結果，超過 120 條主張的區域還沒用真模型跑完", state: done, ticket: SAI-740, version: "v2.5"}
       - {text: "主題摘要的版本（Summary Versioning）", state: done, ticket: SAI-303}
       - {text: "Claim 資料模型（knowledge/models.py）", state: done}
       - {text: "主張層級的證據評估（ADR-056）", state: done}

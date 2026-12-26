@@ -75,7 +75,7 @@ Humans explore the same system visually at `/?view=docs` (dev build).
 
 ## Dead-code scan when a milestone closes (architect)
 
-This is not part of a ticket. When a milestone closes, the architect runs `vulture sai --min-confidence 80` (Python) and `npx knip` (in `ui`). Check each hit by hand before deleting: dynamic imports, routes and test fixtures give false positives. Delete in one cleanup PR, and log the scan in LOG.
+This is not part of a ticket. When a milestone closes, the architect runs `vulture sai --min-confidence 80` (Python) and Knip (in `ui`). Run Knip with the command and config in `docs/reports/2026-12-27-sai-770-knip.md`; a plain `npx knip` writes into `ui/node_modules/.cache`. Check each hit by hand before deleting: dynamic imports, routes and test fixtures give false positives. Delete in one cleanup PR, and log the scan in LOG.
 
 ## Logging helper
 
