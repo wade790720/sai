@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -27,7 +27,7 @@ SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 class AnthropicProvider(ModelProvider):
     name = "anthropic"
-    capabilities = {
+    capabilities: ClassVar[set[str]] = {
         Capability.GENERAL.value,
         Capability.REASONING.value,
         Capability.CODING.value,

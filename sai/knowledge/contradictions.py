@@ -27,7 +27,9 @@ _PERIODS = re.compile(
     r"[春夏秋冬](?:天|季)|早上|上午|中午|下午|傍晚|晚上|夜間|夜裡|白天|凌晨|清晨|平日|週末|周末|假日|工作日|"
     r"(?:週|周|星期|禮拜)[一二三四五六日天]|"
     r"\b(?:spring|summer|autumn|fall|winter|morning|afternoon|evening|night|weekdays?|weekends?|"
-    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b", re.I)
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b",
+    re.IGNORECASE,
+)
 
 
 def differs(a: str, b: str) -> str | None:

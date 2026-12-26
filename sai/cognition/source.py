@@ -80,7 +80,7 @@ class SourceEnvelope(BaseModel):
         return text
 
     @model_validator(mode="after")
-    def _exactly_one_content(self) -> "SourceEnvelope":
+    def _exactly_one_content(self) -> SourceEnvelope:
         has_inline = bool(self.content and self.content.strip())
         has_ref = bool(self.content_ref and str(self.content_ref).strip())
         if has_inline == has_ref:
@@ -91,7 +91,7 @@ class SourceEnvelope(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _external_identity_is_complete(self) -> "SourceEnvelope":
+    def _external_identity_is_complete(self) -> SourceEnvelope:
         if self.provider not in _LOCAL_PROVIDERS and not (self.external_id or "").strip():
             raise ValueError(f"{self.provider.value} sources require external_id")
         return self

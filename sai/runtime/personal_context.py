@@ -14,11 +14,12 @@ import hashlib
 import json
 import re
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
 from sai.changes import PERSONAL_CONTEXT_CHANGED, record_change
@@ -124,7 +125,7 @@ class PersonalContextItem:
 _CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at", "confirmed_claim")
 
 
-def _claim_key(item: "PersonalContextItem") -> str:
+def _claim_key(item: PersonalContextItem) -> str:
     """F-B1: what a person confirms is this assertion. Runs of whitespace and
     the category's letter case are not part of it; any other change to
     category, title or content is (no Unicode folding: 10⁶ is not 106)."""
@@ -133,7 +134,7 @@ def _claim_key(item: "PersonalContextItem") -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _confirmation_holds(item: "PersonalContextItem") -> bool:
+def _confirmation_holds(item: PersonalContextItem) -> bool:
     meta = item.metadata
     if "confirmed_by" not in meta:
         return False

@@ -33,7 +33,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from typing import Any
+from typing import Any, ClassVar
 
 from sai.models.base import ModelProvider
 from sai.models.errors import RETIRED, classify
@@ -228,7 +228,7 @@ LOGIN_REASON = {
 
 class CodexCliProvider(ModelProvider):
     name = "codex_subscription"
-    capabilities = {
+    capabilities: ClassVar[set[str]] = {
         Capability.GENERAL.value,
         Capability.REASONING.value,
         Capability.CODING.value,

@@ -38,10 +38,11 @@ import queue
 import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 
@@ -281,7 +282,7 @@ class ReflexShadow:
         self.path = path
         self._configured = configured or JevProvider.configured
         self.records: list[dict[str, Any]] = []
-        self._q: "queue.Queue[tuple]" = queue.Queue(QUEUE_MAX)
+        self._q: queue.Queue[tuple] = queue.Queue(QUEUE_MAX)
         self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
         self.dropped = 0
@@ -380,8 +381,18 @@ class ReflexShadow:
         return self._submit("domain_placement", {"knowledge": text}, q, sorted(baseline), run_id, input_hash,
                             switch="jev_domain_shadow", parse=_placed)
 
-    def _submit(self, kind: str, state: Any, questions: dict, baseline: Any, run_id: str, input_hash: str, *,
-                switch: str = "jev_shadow", parse: Callable[[dict], tuple] = None) -> bool:
+    def _submit(
+        self,
+        kind: str,
+        state: Any,
+        questions: dict,
+        baseline: Any,
+        run_id: str,
+        input_hash: str,
+        *,
+        switch: str = "jev_shadow",
+        parse: Callable[[dict], tuple] | None = None,
+    ) -> bool:
         if not self.active(switch):
             return False
         try:

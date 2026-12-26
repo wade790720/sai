@@ -688,7 +688,7 @@ def parse_proposal(raw: str) -> dict[str, Any]:
     """
     text = without_reasoning(raw)
     # A JSON string cannot hold a raw newline, so a fence that starts a line is never inside the answer.
-    if fence := re.search(r"^\s*```(?:json)?\s*(?=\{)", text, re.M):
+    if fence := re.search(r"^\s*```(?:json)?\s*(?=\{)", text, re.MULTILINE):
         text = text[fence.end() :]
     data = only_object(text)
     if data is None:
@@ -764,7 +764,6 @@ __all__ = [
     "EXTRACTION_MAX_OUTPUT_TOKENS",
     "EXTRACTION_ORIGINS",
     "EXTRACTION_PROMPT",
-    "extraction_system_prompt",
     "MAX_CHALLENGE",
     "MAX_CONCEPTS",
     "MAX_EVIDENCE",
@@ -777,6 +776,7 @@ __all__ = [
     "GrowthOutcome",
     "KnowledgeGrowthEngine",
     "build_extraction_prompt",
+    "extraction_system_prompt",
     "independence_key",
     "parse_proposal",
 ]

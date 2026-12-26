@@ -45,7 +45,7 @@ class GrowthDelta(BaseModel):
     concepts_challenged: int = 0
     galaxies_proposed: int = 0
 
-    def __add__(self, other: "GrowthDelta") -> "GrowthDelta":
+    def __add__(self, other: GrowthDelta) -> GrowthDelta:
         return GrowthDelta(
             **{
                 field: getattr(self, field) + getattr(other, field)

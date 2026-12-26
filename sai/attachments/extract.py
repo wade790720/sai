@@ -325,7 +325,9 @@ def extract_pdf(
     if sum(len(re.sub(r"\s", "", p)) for p in pages) < 4 * max(1, len(pages)):
         snap.status, snap.failure_code = NO_TEXT, "SCANNED_NO_TEXT"
         return _finish(snap, started)
-    parts, bounds, offset = [], [], 0
+    parts: list[str] = []
+    bounds: list[list[int]] = []
+    offset = 0
     for p in pages:
         if parts:
             offset += 2

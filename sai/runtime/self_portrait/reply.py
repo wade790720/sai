@@ -183,6 +183,7 @@ def merge(latest: PortraitVersion | None, draft: Draft, inputs: Inputs, checker:
         used_ids.add(new_id_)
         rev = 1
         if keep_id:
+            assert now is not None
             same = now.heading == heading and [s.id for s in now.sentences] == [s.id for s in sentences]
             rev = now.rev if same else now.rev + 1
         sai.append(Section(new_id_, heading, AUTHOR_SAI, rev, tuple(sentences)))

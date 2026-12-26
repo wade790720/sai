@@ -19,10 +19,11 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from sai.models.errors import refuses_the_key
 from sai.models.schema import ProviderErrorCode, error_category

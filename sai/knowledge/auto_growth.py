@@ -227,9 +227,9 @@ class AutoGrowth:
         """{reason, until} when nothing may be sent now, else None."""
         grant = self.grant()
         reason = self._grant_problem(grant)
-        if reason is None:
+        if reason is None and grant is not None:
             reason = _over(grant, self.used_tokens(grant) + 1)
-        if reason:
+        if reason or grant is None:
             return {"reason": reason, "until": None}
         hold = self._hold
         if hold is not None:
@@ -238,7 +238,7 @@ class AutoGrowth:
                 return {"reason": held, "until": until and datetime.fromtimestamp(until, timezone.utc).isoformat()}
         live = route(self.core.router, prefer_mock=self.core.prefer_mock)[1]
         for name in (_chain_of(step),) if step else (GROWTH, REFINE):
-            cooling = []
+            cooling: list[Any] = []
             for model in live[name] or grant["chains"][name]:
                 state = self.cooling(grant["provider"], model, name)
                 if state is None:
@@ -410,7 +410,7 @@ class AutoGrowth:
             "paused": paused,
             "paused_line": "自動整理已暫停" if paused else None,
             "uncertain": uncertain,
-            "grant": {**grant, "used_tokens": self.used_tokens(grant)} if on else None,
+            "grant": {**grant, "used_tokens": self.used_tokens(grant)} if on and grant is not None else None,
         }
 
     def turn_on(

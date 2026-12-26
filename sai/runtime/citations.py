@@ -292,8 +292,8 @@ MALFORMED_LEAK_RE = re.compile(
 # longer has it, but a thread can hold older answers that do, and a model copies
 # them. Rewritten into plain words rather than deleted, so the sentence still reads.
 READ_LABELS = (
-    (re.compile(r"\bstatus\s*=\s*METADATA_ONLY\b", re.I), "只取得標題與頻道"),
-    (re.compile(r"\bstatus\s*=\s*(?:READ|FAILED)\b", re.I), ""),
+    (re.compile(r"\bstatus\s*=\s*METADATA_ONLY\b", re.IGNORECASE), "只取得標題與頻道"),
+    (re.compile(r"\bstatus\s*=\s*(?:READ|FAILED)\b", re.IGNORECASE), ""),
     (re.compile(r"\bauthority\s*=\s*[A-Z_]+\b"), ""),
     (re.compile(r"\bverification\s*=\s*[A-Z_]+\b"), ""),
     (re.compile(r"\bMETADATA_ONLY\b"), "只取得標題與頻道"),
@@ -601,8 +601,8 @@ def finalize_citations(
 __all__ = [
     "HUMAN_SOURCE_TYPES",
     "build_citation_catalog",
-    "format_knowledge_for_prompt",
-    "strip_internal_syntax",
-    "humanize_read_labels",
     "finalize_citations",
+    "format_knowledge_for_prompt",
+    "humanize_read_labels",
+    "strip_internal_syntax",
 ]

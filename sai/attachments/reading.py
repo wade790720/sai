@@ -16,8 +16,9 @@ scan, a failure, or an image is named as unread, with the reason.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from sai.attachments.extract import NO_TEXT, READY, REASONS, Snapshot
 from sai.runtime.fence import FENCE_RULE, fence
@@ -28,7 +29,7 @@ UNREAD = "UNREAD"
 IMAGE = "IMAGE"
 
 CHUNK_CHARS = 1500
-_PAGE_MENTION = re.compile(r"第\s*(\d{1,3})\s*[頁页]|\bp(?:age|g|\.)?\s*(\d{1,3})\b", re.I)
+_PAGE_MENTION = re.compile(r"第\s*(\d{1,3})\s*[頁页]|\bp(?:age|g|\.)?\s*(\d{1,3})\b", re.IGNORECASE)
 
 
 @dataclass
@@ -50,7 +51,7 @@ IMAGE_REPS = {
 }
 
 
-def _body(snap: "Snapshot", rep: str) -> str:
+def _body(snap: Snapshot, rep: str) -> str:
     return snap.description if rep == "vision_description" else snap.text
 
 
@@ -191,6 +192,7 @@ def catalog_entries(reads: list[FileRead], start: int) -> list[dict[str, Any]]:
     for r in reads:
         if r.status != READ or not r.excerpts:
             continue
+        assert r.snapshot is not None
         image = bool(r.snapshot.vision)
         groups: list[list[Excerpt]] = (
             [[e] for e in r.excerpts] if r.snapshot.pages is not None or image else [r.excerpts]
@@ -272,6 +274,7 @@ def format_block(reads: list[FileRead], entries: list[dict[str, Any]], nonce: st
             lines.append(f"[NOT READ] Sai could not read the text of this file ({why}). Nothing about its content "
                          f"is known to you: say so plainly, do not guess from its name.\n{name}")
             continue
+        assert r.snapshot is not None
         snap = r.snapshot
         shown = sum(e.end - e.start for e in r.excerpts)
         if snap.pages is not None:
@@ -294,7 +297,7 @@ def format_block(reads: list[FileRead], entries: list[dict[str, Any]], nonce: st
     return "\n".join(lines)
 
 
-_MARK = re.compile(r"\[(S?)(\d+)\](?!\()", re.I)
+_MARK = re.compile(r"\[(S?)(\d+)\](?!\()", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[。！？!?\n]")
 
 

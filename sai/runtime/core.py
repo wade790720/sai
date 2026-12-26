@@ -5,7 +5,8 @@ from __future__ import annotations
 import contextvars
 import logging
 import os
-from typing import TYPE_CHECKING, Any, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from sai.attachments import AttachmentService
 from sai.cognition.growth_engine import GrowthOutcome
@@ -182,11 +183,11 @@ class SaiCore:
         persist_reflex: bool = False,
         attachments: AttachmentService | None = None,
         persist_attachments: bool = False,
-        research_store: "research_mod.ResearchStore" | None = None,
+        research_store: research_mod.ResearchStore | None = None,
         persist_research: bool = False,
         search_adapter: Any | None = None,
         search_config: dict[str, Any] | None = None,
-        search_budget: "search_mod.SearchBudget" | None = None,
+        search_budget: search_mod.SearchBudget | None = None,
         narratives: SelfNarrativeStore | None = None,
         persist_narratives: bool = False,
         about_you: AboutYouRepository | None = None,

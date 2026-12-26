@@ -55,9 +55,14 @@ CONSOLIDATE_OUTPUT_TOKENS = 4000
 _HEDGE = re.compile(
     r"\b(?:may|might|could|perhaps|probably|possibly|likely|unlikely|seems?|appears?|suggests?|roughly|"
     r"approximately|usually|often|sometimes|unclear|uncertain)\b|"
-    r"可能|也許|或許|大概|大約|似乎|好像|看來|推測|通常|往往|有時|不確定|不清楚", re.I)
-_CONDITION = re.compile(r"\b(?:if|unless|only when|only if|provided that|as long as)\b|"
-                        r"如果|假如|除非|只要|一旦|前提是", re.I)
+    r"可能|也許|或許|大概|大約|似乎|好像|看來|推測|通常|往往|有時|不確定|不清楚",
+    re.IGNORECASE,
+)
+_CONDITION = re.compile(
+    r"\b(?:if|unless|only when|only if|provided that|as long as)\b|"
+    r"如果|假如|除非|只要|一旦|前提是",
+    re.IGNORECASE,
+)
 FLAGS = ("hedged", "conditional", "ambiguous", "contradicted", "framed")
 
 MAP_SYSTEM = (
@@ -189,6 +194,7 @@ def _cite(item_text: str, segment_id: Any, quote: Any, by_id: dict[str, Any]) ->
     named = [by_id[wanted]] if wanted in by_id else []
     found = _segment_for_quote(named, q) or _segment_for_quote(list(by_id.values()), q)
     source_quote = None
+    reason: str | None
     if not q:
         reason = "no supporting quote given"
     elif found is None:
@@ -501,8 +507,10 @@ class _NameFinder:
                 t = self.link[t]
         return found
 PAIRS_OUTPUT_TOKENS = 2000
-_NEGATION = re.compile(r"\b(?:not|never|no|none|without|isn't|doesn't|don't|cannot)\b|不|沒有|未|無|非", re.I)
-_CONCLUSION = re.compile(r"\b(?:should|must|therefore|so|thus|hence|because|recommend)\b|應該|因此|所以|因為|建議|必須", re.I)
+_NEGATION = re.compile(r"\b(?:not|never|no|none|without|isn't|doesn't|don't|cannot)\b|不|沒有|未|無|非", re.IGNORECASE)
+_CONCLUSION = re.compile(
+    r"\b(?:should|must|therefore|so|thus|hence|because|recommend)\b|應該|因此|所以|因為|建議|必須", re.IGNORECASE
+)
 
 PAIRS_SYSTEM = (
     "You get numbered pairs of claims from one long document; the two claims of a pair come from different parts. "
@@ -650,7 +658,7 @@ def scope(source_id: str, content_hash: Any) -> str:
 
 #: Qwen families with a thinking mode on DashScope. Thinking ran a part past the 60 s timeout
 #: (measured 2026-10-29); this pipeline turns it off. qwen-max and others get no extra field.
-_QWEN_THINKING = re.compile(r"^qwen(?:[3-9]|-plus|-flash|-turbo)", re.I)
+_QWEN_THINKING = re.compile(r"^qwen(?:[3-9]|-plus|-flash|-turbo)", re.IGNORECASE)
 
 
 def resolved_model(router: Any, provider: str | None, model: str | None) -> str | None:

@@ -10,7 +10,8 @@ A connector source (a YouTube video) keeps `provider:external_id`.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Iterable
+from collections.abc import Callable, Iterable
+from typing import Any
 
 #: INTAKE-COLLECTION-001 stored `collection:<id>:<folder>`. That merged every
 #: document in one folder; LIB-IDEAL-004 reads such a key as the document root.

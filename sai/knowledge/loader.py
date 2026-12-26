@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
@@ -20,7 +20,7 @@ class KnowledgeLoadError(ValueError):
     pass
 
 
-PathLike = Union[str, Path]
+PathLike = str | Path
 
 
 def load_knowledge_bundle(

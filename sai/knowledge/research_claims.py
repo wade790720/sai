@@ -6,7 +6,7 @@ EvidenceRef.origin=research.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sai.knowledge.claim_meaning import proposal_sources
 from sai.knowledge.claims import FAILED, SUPPORTED, Claim, ClaimStore, EvidenceRef, ResearchBlock

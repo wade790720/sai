@@ -413,7 +413,7 @@ class ContextAssembler:
                         uri_by_source[source.id] = getattr(source, "uri", None)
                         kind = getattr(source, "source_kind", None)
                         kind_by_source[source.id] = (
-                            kind.value if hasattr(kind, "value") else str(kind) if kind else None
+                            kind.value if kind is not None and hasattr(kind, "value") else str(kind) if kind else None
                         )
                         metadata_by_source[source.id] = getattr(source, "metadata", None)
                 for item in items:
@@ -609,6 +609,7 @@ class ContextAssembler:
         )
         for r, share in zip(file_reads, shares[len(read_sources):]):
             if r.status == file_reading.READ:
+                assert r.snapshot is not None
                 r.excerpts = file_reading.select(r.snapshot, request.input, share)
         read_entries = catalog_entries(read_sources)
         read_block = format_read_block(read_sources, read_entries, budgets=shares[: len(read_sources)])

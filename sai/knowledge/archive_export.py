@@ -26,8 +26,9 @@ import stat as stat_module
 import threading
 import time
 import zipfile
+from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from sai.knowledge.ingestion.stored import CollectionBusy, record_of
 from sai.knowledge.library_lineage import imported_at
@@ -245,7 +246,7 @@ class ArchiveExport:
     """Workspace-scoped. `read_upload(source)` returns None or `(file name, content)`. Content is the bytes,
     or the path of a file whose bytes never change, such as a content-addressed blob."""
 
-    def __init__(self, library: Any, read_upload: Callable[[Any], tuple[str, "bytes | Path"] | None]) -> None:
+    def __init__(self, library: Any, read_upload: Callable[[Any], tuple[str, bytes | Path] | None]) -> None:
         self.library = library
         self.read_upload = read_upload
         self._lock = threading.Lock()
@@ -426,7 +427,7 @@ class ArchiveExport:
 
     def _planned(
         self, root_units: int = 0, ledger: dict[str, dict[str, str]] | None = None, unread: dict[str, str] | None = None
-    ) -> list[tuple[str, str, "_Original"]]:
+    ) -> list[tuple[str, str, _Original]]:
         """`unread`: source id to the name of its import record, for each one that cannot be read. A source found to
         be one is added to it and left out, and no other source gets its path in `ledger`. Without `unread` it is
         CollectionBusy."""
@@ -536,7 +537,7 @@ class _Sync:
         self.claimed_files: set[str] = set()
         self.claimed_folders: set[str] = set()
 
-    def run(self, planned: dict[str, tuple[str, "_Original"]], stays: Iterable[str] = ()) -> None:
+    def run(self, planned: dict[str, tuple[str, _Original]], stays: Iterable[str] = ()) -> None:
         """`stays`: sources outside the plan whose copies are neither removed nor written."""
         tracked = [row["rel"] for row in self.ledger.values()] + [row["rel"] for row in self.cleanup]
         _remove_temp_files(self.root, tracked + [rel for rel, _original in planned.values()])
@@ -580,7 +581,7 @@ class _Sync:
         if self.unsaved >= _SAVE_EVERY:
             self.save()
 
-    def _step(self, source_id: str, rel: str, original: "_Original") -> bool:
+    def _step(self, source_id: str, rel: str, original: _Original) -> bool:
         if not fits(self.root_units, rel):
             self.errors.append(f"路徑太長，沒有寫出：{rel}。請選一個較短的匯出資料夾路徑。")
             self._note_if_edited(source_id)
@@ -602,7 +603,7 @@ class _Sync:
             self._note_if_edited(source_id)
         return True
 
-    def _refresh(self, source_id: str, rel: str, original: "_Original") -> None:
+    def _refresh(self, source_id: str, rel: str, original: _Original) -> None:
         dest = contained(self.root, rel)
         data = original.data
         digest = _sha(data)
@@ -623,7 +624,7 @@ class _Sync:
         self.ledger[source_id] = _recorded(rel, digest, original, dest)
         self._wrote()
 
-    def _write_new(self, source_id: str, rel: str, original: "_Original") -> None:
+    def _write_new(self, source_id: str, rel: str, original: _Original) -> None:
         dest = contained(self.root, rel)
         data = original.data
         digest = _sha(data)
@@ -667,7 +668,7 @@ class _Sync:
         self.cleanup[:] = remaining
         self.save()
 
-    def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, "_Original"]]) -> str | None:
+    def _cycle(self, waiting: list[str], planned: dict[str, tuple[str, _Original]]) -> str | None:
         targets = {planned[sid][0].lower() for sid in waiting}
         for sid in waiting:
             entry = self.ledger.get(sid)
@@ -808,7 +809,7 @@ class _Original:
         self._data: bytes | None = None
 
     @classmethod
-    def of(cls, content: "bytes | Path") -> "_Original":
+    def of(cls, content: bytes | Path) -> _Original:
         if isinstance(content, (bytes, bytearray)):
             data = bytes(content)
             return cls(_sha(data), lambda: data)
@@ -848,7 +849,7 @@ def _regions_key(regions: Any) -> tuple:
 
 def _original_for(
     source: Any,
-    read_upload: Callable[[Any], tuple[str, "bytes | Path"] | None],
+    read_upload: Callable[[Any], tuple[str, bytes | Path] | None],
     library: Any,
     row: dict[str, Any] | None,
     titles: dict[str, Any],

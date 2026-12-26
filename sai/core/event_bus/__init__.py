@@ -3,10 +3,11 @@ from __future__ import annotations
 import logging
 import threading
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Callable, DefaultDict, List
+from typing import Any
 from uuid import uuid4
 
 logger = logging.getLogger("sai.event_bus")
@@ -32,9 +33,9 @@ Listener = Callable[[Event], None]
 
 class EventBus:
     def __init__(self) -> None:
-        self._listeners: DefaultDict[EventType, List[Listener]] = defaultdict(list)
-        self._any_listeners: List[Listener] = []
-        self._history: List[Event] = []
+        self._listeners: defaultdict[EventType, list[Listener]] = defaultdict(list)
+        self._any_listeners: list[Listener] = []
+        self._history: list[Event] = []
         self._lock = threading.Lock()
         self._max_history = 500
 
@@ -71,7 +72,7 @@ class EventBus:
                 logger.exception("Event listener failed for %s: %s", event_type, exc)
         return event
 
-    def history(self, limit: int = 50) -> List[Event]:
+    def history(self, limit: int = 50) -> list[Event]:
         with self._lock:
             return list(self._history[-limit:])
 

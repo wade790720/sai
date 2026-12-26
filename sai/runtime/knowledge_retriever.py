@@ -14,9 +14,10 @@ from __future__ import annotations
 import re
 import threading
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from itertools import combinations, groupby
-from typing import Any, Callable
+from typing import Any
 
 from sai.connectors.web.script_data import page_heading
 from sai.knowledge.independence import document_root
@@ -255,6 +256,7 @@ def to_passages(ranked: list[Ranked], request_text: str) -> list[Ranked]:
         if (*section, c.position) != expected:
             runs.append([])
         runs[-1].append(r)
+        assert c.position is not None
         expected = (*section, c.position + 1)
 
     for group in (g for run in runs for g in _group_short(run)):

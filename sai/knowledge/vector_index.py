@@ -29,9 +29,9 @@ import re
 import shutil
 import threading
 from array import array
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Sequence
 
 from sai.models.embedding import Embedded
 
@@ -184,6 +184,7 @@ class VectorIndex:
                 batch = in_use(todo[start : start + BATCH])
                 if not batch:
                     continue
+                assert embed is not None  # without it the range is empty
                 answer = embed([i.text for i in batch])
                 new = answer.vectors
                 if len(new) != len(batch) or any(len(v) != self.dim for v in new):

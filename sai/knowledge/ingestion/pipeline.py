@@ -6,7 +6,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 import yaml
 
@@ -40,7 +40,7 @@ from sai.knowledge.models import (
 )
 from sai.paths import get_sai_root
 
-PathLike = Union[str, Path]
+PathLike = str | Path
 
 
 class IngestionError(ValueError):

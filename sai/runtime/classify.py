@@ -9,22 +9,22 @@ _VALID = {c.value for c in Capability}
 _CODING = re.compile(
     r"\b(code|coding|bug|stack\s*trace|refactor|typescript|python|javascript|"
     r"function|compile|pytest|git\s+diff|api\s+endpoint)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _REASONING = re.compile(
     r"\b(why|trade-?off|decide|decision|compare|pros?\s+and\s+cons?|"
     r"risk|strategy|should\s+i)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _KNOWLEDGE = re.compile(
     r"\b(extract|claim|concept|knowledge|summarize\s+this\s+source|"
     r"ingest|ontology)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _VISUAL = re.compile(
     r"\b(layout|typography|color|palette|ui\s+design|visual\s+design|"
     r"mockup|spacing|brand)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 

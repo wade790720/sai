@@ -25,7 +25,7 @@ class SaiIdentity:
     )
 
     @classmethod
-    def load(cls) -> "SaiIdentity":
+    def load(cls) -> SaiIdentity:
         cfg = load_sai_config()
         runtime = cfg.get("runtime", {})
         project = cfg.get("project", {})

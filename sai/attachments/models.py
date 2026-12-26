@@ -110,7 +110,7 @@ class AttachmentRecord:
         return asdict(self)
 
     @staticmethod
-    def from_row(row: dict[str, Any]) -> "AttachmentRecord":
+    def from_row(row: dict[str, Any]) -> AttachmentRecord:
         known = {k: row[k] for k in AttachmentRecord.__dataclass_fields__ if k in row}
         return AttachmentRecord(**known)
 
@@ -146,9 +146,6 @@ class AttachmentError(Exception):
 
 
 __all__ = [
-    "AttachmentError",
-    "AttachmentLimits",
-    "AttachmentRecord",
     "EXPIRED",
     "KINDS",
     "LIMITS",
@@ -156,6 +153,9 @@ __all__ = [
     "REFERENCED",
     "REMOVED",
     "UPLOADED",
+    "AttachmentError",
+    "AttachmentLimits",
+    "AttachmentRecord",
     "byte_limit",
     "new_attachment_id",
     "now_iso",

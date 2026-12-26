@@ -245,13 +245,13 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
     spec_path = source / SPEC_FILE
     index = spec_index(spec_path)
     if index is not None:
-        named = []
+        listed = []
         for rel in index["sections"]:
             path = source / rel
             if not path.is_file():
                 errors.append(f"SPEC.yaml names a missing section file: {rel}")
                 continue
-            named.append(path.resolve())
+            listed.append(path.resolve())
             text = _read(path)
             keys = [m.group(1) for m in map(_TOP_KEY.match, text.splitlines()) if m]
             if len(keys) != 1 or _first_key(text) is None:
@@ -259,7 +259,7 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
             if not text.endswith("\n"):
                 errors.append(f"{rel}: must end with a newline")
         for path in sorted((source / "spec").rglob("*.yaml")):
-            if path.resolve() not in named:
+            if path.resolve() not in listed:
                 errors.append(f"{_rel(path, source)} is not listed in SPEC.yaml sections")
         if not errors:
             full = spec_text(spec_path)
@@ -272,7 +272,7 @@ def check_layout(source: Path) -> tuple[list[str], list[str]]:
     state_path = source / STATE_FILE
     data = _load_json(state_path)
     if isinstance(data, dict) and INDEX_KEY in data:
-        named = set()
+        named: set[Path] = set()
         for key, path in state_part_files(state_path).items():
             if not path.is_file():
                 errors.append(f"CURRENT_STATE.json names a missing file for '{key}': {_rel(path, source)}")
@@ -365,7 +365,7 @@ def always_on_rules(root: Path) -> list[Path]:
     out = []
     for path in sorted((root / ".cursor" / "rules").glob("*.mdc")):
         head = _read(path).split("---", 2)
-        if len(head) >= 3 and re.search(r"^alwaysApply:\s*true\s*$", head[1], re.M):
+        if len(head) >= 3 and re.search(r"^alwaysApply:\s*true\s*$", head[1], re.MULTILINE):
             out.append(path)
     return out
 

@@ -83,8 +83,8 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
                 claim = claim_mod.personal_context_get(core.personal_context, core.workspace_id, parts[2])
                 versions, integrity = [], zero
             else:
-                claim, rows, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
-                versions = [v.model_dump(mode="json") for v in rows]
+                claim, history, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
+                versions = [v.model_dump(mode="json") for v in history]
             _claims_integrity(integrity)
             h._json(
                 200, {"ok": True, "claim": claim.model_dump(mode="json"), "versions": versions, "integrity": integrity}

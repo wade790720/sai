@@ -22,7 +22,8 @@ from __future__ import annotations
 import logging
 import math
 import threading
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
@@ -119,7 +120,7 @@ def answer_ok(text: str) -> bool:
     return data is not None and _dicts(data.get("sections")) and _dicts(data.get("key_points") or [])
 
 
-def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Optional[dict[str, Any]]:
+def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> dict[str, Any] | None:
     """{"sections", "key_points"} of one answer, or None when it is not the asked shape."""
     if not answer_ok(text):
         return None
@@ -137,7 +138,7 @@ def parse_window(text: str, window: dict[str, Any], by_id: dict[str, Any]) -> Op
     return {"sections": sections, "key_points": [p for p in points if p]}
 
 
-def chain_for(router: Any, provider: Optional[str]) -> list[str]:
+def chain_for(router: Any, provider: str | None) -> list[str]:
     from sai.models.provider_chain import provider_chain
 
     if not provider:
@@ -145,7 +146,7 @@ def chain_for(router: Any, provider: Optional[str]) -> list[str]:
     return provider_chain(router, provider, Capability.FAST.value)
 
 
-def _window_chars(router: Any, provider: Optional[str], models: list[str]) -> int:
+def _window_chars(router: Any, provider: str | None, models: list[str]) -> int:
     """Characters of source text a call carries. The answer is a few lines, so the context of the chain sets the size."""
     size = essence.context_window(router, provider, models)
     if not size or size < essence.LARGE_WINDOW:
@@ -153,8 +154,9 @@ def _window_chars(router: Any, provider: Optional[str], models: list[str]) -> in
     return min(essence.CALL_CHARS, size // essence.WINDOW_SHARE)
 
 
-def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],
-            source_id: str, *, override: bool = False) -> dict[str, Any]:
+def preview(
+    library: Any, router: Any, route: tuple[str | None, str | None], source_id: str, *, override: bool = False
+) -> dict[str, Any]:
     """What a refine would do. On a gate hit without override: mode skipped, calls 0, the rule and the outline;
     `override_calls` is the call count 「仍要整理成筆記」 would make."""
     page = library.head(source_id)
@@ -191,8 +193,15 @@ def preview(library: Any, router: Any, route: tuple[Optional[str], Optional[str]
     return shown
 
 
-def _call(router: Any, system: str, prompt: str, provider: str, models: list[str],
-          charge: Callable[[], Optional[str]], lost_calls: Any) -> tuple[Any, list[dict[str, Any]], Optional[str]]:
+def _call(
+    router: Any,
+    system: str,
+    prompt: str,
+    provider: str,
+    models: list[str],
+    charge: Callable[[], str | None],
+    lost_calls: Any,
+) -> tuple[Any, list[dict[str, Any]], str | None]:
     from sai.models.provider_chain import walk_json
 
     metadata: dict[str, Any] = {"purpose": PURPOSE, "lost_calls": lost_calls}
@@ -213,9 +222,18 @@ def _new_id(source_id: str, content_hash: Any) -> str:
     return "ref_" + _digest(f"{source_id}\n{content_hash}\n{_now()}")
 
 
-def extract(library: Any, router: Any, source_id: str, *, provider: str,
-            models: list[str], force: bool = False, override: bool = False,
-            window_chars: Optional[int] = None, extra_calls: int = MAX_EXTRA_CALLS_PER_RUN) -> dict[str, Any]:
+def extract(
+    library: Any,
+    router: Any,
+    source_id: str,
+    *,
+    provider: str,
+    models: list[str],
+    force: bool = False,
+    override: bool = False,
+    window_chars: int | None = None,
+    extra_calls: int = MAX_EXTRA_CALLS_PER_RUN,
+) -> dict[str, Any]:
     if library.taken_away([source_id]):
         return {"ok": False, "error": "taken_away", "source_id": source_id}
     router = StillInUse(router, library, [source_id])
@@ -287,7 +305,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     calls: list[dict[str, Any]] = []
     answers: dict[int, dict[str, Any]] = {}
     lost: list[dict[str, Any]] = []
-    answered_model: Optional[str] = None
+    answered_model: str | None = None
     max_points = max(MIN_KEY_POINTS, math.ceil(MAX_KEY_POINTS / len(parts)))
     headed = has_headings(segments)
     system = system_prompt(max_points, headed)
@@ -295,7 +313,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     spare = extra_calls
     lost_calls = LostCalls()
 
-    def charge() -> Optional[str]:
+    def charge() -> str | None:
         nonlocal spare
         if spare <= 0:
             return "calls_used_up"
@@ -389,13 +407,13 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
     return {**result, "stale": False, "stale_reason": None}
 
 
-def _stale_reason(library: Any, source_id: str, draft: Draft) -> Optional[str]:
+def _stale_reason(library: Any, source_id: str, draft: Draft) -> str | None:
     if draft.pipeline != (AS_IS_PIPELINE if draft.mode == AS_IS else PIPELINE_VERSION):
         return "pipeline_changed"
     return "source_changed" if draft.content_hash != library.content_hash(source_id) else None
 
 
-def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
+def saved(library: Any, source_id: str) -> dict[str, Any] | None:
     shown = index_of(library).shown.get(source_id)
     if shown is None:
         return None
@@ -408,7 +426,7 @@ def saved(library: Any, source_id: str) -> Optional[dict[str, Any]]:
     }
 
 
-def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
+def by_id(library: Any, refined_id: str) -> dict[str, Any] | None:
     draft = index_of(library).by_id.get(refined_id)
     if draft is None:
         return None
@@ -418,9 +436,9 @@ def by_id(library: Any, refined_id: str) -> Optional[dict[str, Any]]:
     return {**found, "stale": reason is not None, "stale_reason": reason}
 
 
-def source_flags(library: Any, source_ids: list[str]) -> dict[str, Optional[dict[str, Any]]]:
+def source_flags(library: Any, source_ids: list[str]) -> dict[str, dict[str, Any] | None]:
     index = index_of(library)
-    out: dict[str, Optional[dict[str, Any]]] = {}
+    out: dict[str, dict[str, Any] | None] = {}
     for sid in source_ids:
         shown = index.shown.get(sid)
         out[sid] = (
@@ -579,8 +597,9 @@ def add_region_counts(library: Any, groups: list[dict[str, Any]]) -> None:
         group["refined"] = {"done": done, "total": len(group_ids)}
 
 
-def respond(library: Any, router: Any, route: tuple[Optional[str], Optional[str]],
-            source_id: str, body: dict[str, Any]) -> dict[str, Any]:
+def respond(
+    library: Any, router: Any, route: tuple[str | None, str | None], source_id: str, body: dict[str, Any]
+) -> dict[str, Any]:
     consent = body.get("consent")
     if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
         return {"ok": False, "error": "consent_required"}

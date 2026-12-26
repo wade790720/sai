@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -33,7 +33,7 @@ KEY_ROTATE = frozenset(
 class OpenAICompatibleProvider(ModelProvider):
     supports_images = True
     supports_stream = True
-    capabilities = {
+    capabilities: ClassVar[set[str]] = {
         Capability.GENERAL.value,
         Capability.FAST.value,
         Capability.CODING.value,

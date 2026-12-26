@@ -31,9 +31,10 @@ import json
 import re
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
@@ -394,7 +395,7 @@ def _verdict_tokens(value: Any) -> list[str] | None:
         return out
     if not isinstance(value, list):
         return None
-    out: list[str] = []
+    out = []
     for item in value:
         raw = item
         if isinstance(item, dict):

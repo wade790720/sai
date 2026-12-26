@@ -29,14 +29,14 @@ import unicodedata
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 from uuid import uuid4
 
 from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.paths import get_sai_root
 
-PathLike = Union[str, Path]
+PathLike = str | Path
 
 #: The only accepted supplier. Model output, imports and translations are not.
 HUMAN_SUPPLIED = "HUMAN_SUPPLIED"

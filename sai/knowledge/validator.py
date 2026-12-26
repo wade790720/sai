@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from sai.knowledge.models import (
     FORBIDDEN_KNOWLEDGE_CONTENT_SCOPES,

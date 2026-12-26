@@ -291,14 +291,14 @@ class DomainSignalStore:
 
 
 __all__ = [
-    "DomainSignal",
-    "DomainSignalStore",
-    "normalize_label",
-    "USER_NAMED",
-    "INFERRED",
-    "new_signal_id",
-    "is_archived",
+    "CANDIDATE_STATUS_OPEN",
     "GROWTH_CANDIDATE_KIND",
     "GROWTH_CANDIDATE_ORIGIN",
-    "CANDIDATE_STATUS_OPEN",
+    "INFERRED",
+    "USER_NAMED",
+    "DomainSignal",
+    "DomainSignalStore",
+    "is_archived",
+    "new_signal_id",
+    "normalize_label",
 ]

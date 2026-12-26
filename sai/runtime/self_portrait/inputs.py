@@ -199,7 +199,8 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
             block.append(f"[{code}] {text}")
         if block:
             lines += [label, *block]
-    guess_block, guess_used = [], 0
+    guess_block: list[str] = []
+    guess_used = 0
     for item in (i for i in active if not is_settled(i) and i.lifecycle != "REJECTED"):
         text = clip(f"{item.title}: {item.content}", ITEM_CHARS)
         if guess_used + len(text) > GUESS_CHARS:

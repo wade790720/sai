@@ -13,8 +13,9 @@ Every reader builds one `RegionIndex` per request, so the Library and the star m
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
 
@@ -153,8 +154,8 @@ def build_region_index(
 
 
 __all__ = [
-    "RegionIndex",
     "UNPLACED",
+    "RegionIndex",
     "build_region_index",
     "is_owner_placement",
     "region_holds_owner_placement",

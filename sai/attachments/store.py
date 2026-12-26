@@ -18,8 +18,9 @@ import secrets
 import tempfile
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path
-from typing import BinaryIO, Iterable
+from typing import BinaryIO
 
 from sai.attachments.models import AttachmentRecord
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe

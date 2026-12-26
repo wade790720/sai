@@ -36,6 +36,7 @@ that fails or has no recorded answer is never sent again in that job: the batche
 
 from __future__ import annotations
 
+import builtins
 import copy
 import json
 import logging
@@ -577,7 +578,7 @@ class LibraryJobs(_JobLoop):
         inputs = {**job["inputs"], "sources": [s for s in job["inputs"]["sources"] if s["id"] not in busy]}
         return self._save(job, state=PENDING, reason=None, batches=batches, inputs=inputs, cancel_requested_at=None)
 
-    def recover(self) -> list[str]:
+    def recover(self) -> builtins.list[str]:
         """After a restart: a RUNNING job resumes, unless its request was sent and has no answer. It and a job that
         waited go on without a person, so they also wait for a model that cannot answer yet."""
         changed = []
@@ -613,7 +614,7 @@ class LibraryJobs(_JobLoop):
         return self._save(job, state=WAITING_APPROVAL, reason=reason)
 
     @staticmethod
-    def _ambiguous(job: dict[str, Any], i: int) -> list[dict[str, Any]]:
+    def _ambiguous(job: dict[str, Any], i: int) -> builtins.list[dict[str, Any]]:
         return [{**b, "status": AMBIGUOUS, "reason": "ambiguous"} if n == i else b
                 for n, b in enumerate(job["batches"])]
 
@@ -676,7 +677,9 @@ class LibraryJobs(_JobLoop):
         state = SUCCEEDED if len(done) == len(job["batches"]) else PARTIAL if done else FAILED
         return self._save(job, state=state, reason=None if state == SUCCEEDED else "batches_failed", result=result)
 
-    def _covered_rows(self, job: dict[str, Any], ids: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    def _covered_rows(
+        self, job: dict[str, Any], ids: builtins.list[str]
+    ) -> tuple[builtins.list[dict[str, Any]], builtins.list[str]]:
         granted = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}
         rows = [r for r in self.reorg.catalogue(ids) if self.library.content_hash(r["id"]) == granted.get(r["id"])]
         sent = {r["id"] for r in rows}
@@ -685,7 +688,7 @@ class LibraryJobs(_JobLoop):
     def _usable_grant(self, job: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
         grant = self.get_grant(job["grant_id"])
         problem = self.grant_problem(grant)
-        if problem:
+        if problem or grant is None:
             return grant, problem
         router, provider = self.reorg.router, grant["provider"]
         eligible = router.eligible_providers() if router is not None else []
@@ -693,7 +696,7 @@ class LibraryJobs(_JobLoop):
             return grant, "provider_unavailable"
         return grant, "egress_host_changed" if egress_host(router, provider) != grant["egress_host"] else None
 
-    def _all_refused(self, provider: str, models: list[str]) -> list[dict[str, Any]]:
+    def _all_refused(self, provider: str, models: builtins.list[str]) -> builtins.list[dict[str, Any]]:
         """The attempts row of each model when none may be called now, else []."""
         router = self.reorg.router
         refused = [(m, router.route_refusal(provider, m)) for m in models] if hasattr(router, "route_refusal") else []
@@ -707,7 +710,7 @@ class LibraryJobs(_JobLoop):
             return end(reason=AMBIGUOUS)
         with self._lock:
             grant, problem = self._usable_grant(job)
-            if problem or self._all_refused(grant["provider"], grant_models(grant)):
+            if problem or grant is None or self._all_refused(grant["provider"], grant_models(grant)):
                 return job
             waiting = [b for b in job["batches"] if b["status"] == BATCH_PENDING]
             rows, skipped = self._covered_rows(job, [sid for b in waiting for sid in b["source_ids"]])
@@ -791,6 +794,7 @@ class LibraryJobs(_JobLoop):
             grant, problem = self._usable_grant(job)
             if problem:
                 return job, self._wait(job, problem)
+            assert grant is not None  # a missing grant is a problem
             provider, models = grant["provider"], grant_models(grant)
             if skipped_models := self._all_refused(provider, models):
                 codes = [row["error_code"] for row in skipped_models]
@@ -894,7 +898,7 @@ class LibraryJobs(_JobLoop):
         counted = _Counted(router, count)
         asking = RowsInUse(counted, self.library, rows, build)
         try:
-            response, attempts, stop, parsed = walk_json(
+            response, attempts, stop, _parsed = walk_json(
                 asking,
                 request,
                 provider=provider,
@@ -959,7 +963,7 @@ class LibraryJobs(_JobLoop):
         return self._batch(job, i, status=BATCH_FAILED, reason=READ_FAILED, calls=calls)
 
     def _write_batch(
-        self, job: dict[str, Any], i: int, rows: list[dict[str, Any]], skipped: list[str]
+        self, job: dict[str, Any], i: int, rows: builtins.list[dict[str, Any]], skipped: builtins.list[str]
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         parsed = parse((job.get("checkpoint") or {}).get("answers", {}).get(str(i), ""))
         if parsed is None:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from sai.models.base import ModelProvider
 from sai.models.schema import Capability, ModelResponse
@@ -8,7 +8,7 @@ from sai.models.schema import Capability, ModelResponse
 
 class MockProvider(ModelProvider):
     name = "mock"
-    capabilities = {
+    capabilities: ClassVar[set[str]] = {
         Capability.GENERAL.value,
         Capability.FAST.value,
         Capability.CODING.value,

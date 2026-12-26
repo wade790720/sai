@@ -12,9 +12,10 @@ import json
 import logging
 import threading
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from sai.core.event_bus import Event, EventBus, EventType, default_bus
 from sai.jsonl_store import append_jsonl_line

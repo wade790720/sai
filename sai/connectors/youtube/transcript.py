@@ -53,7 +53,7 @@ class TranscriptAuthority(str, Enum):
 
 #: What a method implies on its own. A provider may narrow this to UNKNOWN
 #: but never widen it to PLATFORM_VERIFIED.
-METHOD_DEFAULT_AUTHORITY: dict["TranscriptMethod", TranscriptAuthority] = {
+METHOD_DEFAULT_AUTHORITY: dict[TranscriptMethod, TranscriptAuthority] = {
     TranscriptMethod.USER_PROVIDED: TranscriptAuthority.USER_SUPPLIED,
     TranscriptMethod.LOCAL_SUBTITLE: TranscriptAuthority.USER_SUPPLIED,
     TranscriptMethod.UNOFFICIAL_AUTO: TranscriptAuthority.UNOFFICIAL,
@@ -290,6 +290,8 @@ def parse_srt(raw: str) -> list[TranscriptCue]:
             lines = lines[1:]
         if not lines:
             continue
+        start: float | None
+        end: float | None
         match = _SRT_TIME.search(lines[0])
         if match:
             start = _hms(*match.groups()[:4])
@@ -306,7 +308,7 @@ def parse_srt(raw: str) -> list[TranscriptCue]:
 
 def parse_vtt(raw: str) -> list[TranscriptCue]:
     cues: list[TranscriptCue] = []
-    body = re.sub(r"^WEBVTT.*?(\n\s*\n|\Z)", "", raw.replace("\r\n", "\n"), flags=re.S)
+    body = re.sub(r"^WEBVTT.*?(\n\s*\n|\Z)", "", raw.replace("\r\n", "\n"), flags=re.DOTALL)
     for chunk in re.split(r"\n\s*\n", body.strip()):
         lines = [ln for ln in chunk.split("\n") if ln.strip()]
         if not lines:

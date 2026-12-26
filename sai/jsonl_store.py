@@ -13,7 +13,7 @@ import os
 import shutil
 import threading
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 _log = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ def _append_lock(path: Path) -> threading.Lock:
         return lock
 
 
-def append_jsonl_line(path: Path, line: Union[str, bytes]) -> bool:
+def append_jsonl_line(path: Path, line: str | bytes) -> bool:
     """`append_jsonl_lines` for one record."""
     return append_jsonl_lines(path, [line])
 

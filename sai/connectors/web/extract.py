@@ -37,7 +37,7 @@ _NAMED_BY_HEADING = frozenset({"section", "article", "header"})
 _BODY_TEXT = frozenset({"ul", "ol", "li", "dl", "dt", "dd", "blockquote", "pre"})
 _CONTAINERS = _NAMED_BY_HEADING | _BODY_TEXT | {"div", "main"}
 MAX_LABEL_CHARS = 40
-_NOT_A_LABEL = re.compile(r"#{1,6} |- |> |\||\[圖|.*[。．.!！?？;；:：,，、…]$", re.S)
+_NOT_A_LABEL = re.compile(r"#{1,6} |- |> |\||\[圖|.*[。．.!！?？;；:：,，、…]$", re.DOTALL)
 _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _WS = re.compile(r"[ \t\r\f\v 　]+")
 
@@ -789,4 +789,4 @@ def _bounded(page: ExtractedPage, max_chars: int) -> ExtractedPage:
     return page
 
 
-__all__ = ["ExtractedPage", "MAX_TEXT_CHARS", "extract_page", "import_text_as_markdown", "whole_page"]
+__all__ = ["MAX_TEXT_CHARS", "ExtractedPage", "extract_page", "import_text_as_markdown", "whole_page"]

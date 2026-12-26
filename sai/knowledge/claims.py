@@ -13,6 +13,7 @@ Reading rebuilds the state from the file under the store lock; so does every wri
 
 from __future__ import annotations
 
+import builtins
 import json
 import logging
 import os
@@ -21,7 +22,7 @@ from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal, NamedTuple, Optional
+from typing import Any, Final, Literal, NamedTuple, Optional
 from uuid import uuid4
 
 from pydantic import Field
@@ -56,7 +57,9 @@ _log = logging.getLogger(__name__)
 FILE_NAME = "claim_ops.jsonl"
 MAX_TEXT = 400
 MAX_QUOTE = 300
-CANDIDATE, CONFIRMED, REJECTED, RETIRED, ARCHIVED = "candidate", "confirmed", "rejected", "retired", "archived"
+CANDIDATE: Final = "candidate"
+CONFIRMED: Final = "confirmed"
+REJECTED, RETIRED, ARCHIVED = "rejected", "retired", "archived"
 ACTIONS = ("confirm", "correct", "edit", "reject", "retire", "archive", "restore")
 REVIEW_EVENTS = frozenset({"confirmed", "reviewed", "corrected", "rejected", "retired"})
 SUPPORTED, FAILED = "SUPPORTED", "FAILED"
@@ -87,25 +90,25 @@ class ResearchBlock(ClaimModel):
 
     research_run_id: str
     claim_index: int
-    cite_id: Optional[str] = None
-    evidence_status: Optional[str] = None
-    evidence_scope: Optional[Literal["CURRENT_WORDING", "ORIGINAL_CLAIM_ONLY"]] = None
+    cite_id: str | None = None
+    evidence_status: str | None = None
+    evidence_scope: Literal["CURRENT_WORDING", "ORIGINAL_CLAIM_ONLY"] | None = None
     limitations: list[str] = Field(default_factory=list)
     unresolved: list[str] = Field(default_factory=list)
-    actor_basis: Optional[str] = None
-    by: Optional[Literal["user"]] = None
-    at: Optional[str] = None
+    actor_basis: str | None = None
+    by: Literal["user"] | None = None
+    at: str | None = None
 
 
 class EvidenceRef(ClaimModel):
     source_id: str
-    segment_id: Optional[str] = None
+    segment_id: str | None = None
     quote: str
     independence_key: str
-    source_rev: Optional[str] = None
-    context: Optional[str] = None
+    source_rev: str | None = None
+    context: str | None = None
     origin: Literal["essence", "contradiction", "conversation", "research"]
-    research: Optional[ResearchBlock] = None
+    research: ResearchBlock | None = None
 
 
 class ClaimEvidence(ClaimModel):
@@ -139,20 +142,20 @@ class EvidenceView(ClaimModel):
     ref: EvidenceRef
     quote_check: dict[str, Any]
     support_label: SupportLabel
-    set_by: Optional[str]
-    model_label: Optional[SupportLabel]
-    model: Optional[str]
+    set_by: str | None
+    model_label: SupportLabel | None
+    model: str | None
     support_version: str
-    source_rev: Optional[str]
+    source_rev: str | None
     current: bool
-    counted: Optional[Literal["support", "quote_only", "mismatch", "counter"]]
+    counted: Literal["support", "quote_only", "mismatch", "counter"] | None
     at: str
-    labeled_at: Optional[str] = None
+    labeled_at: str | None = None
     source_check: SourceCheck
 
 
 def derive_source_check(
-    library: Any, source_id: str, source_rev: Optional[str], shelves: dict[str, dict[str, Any]] | None = None
+    library: Any, source_id: str, source_rev: str | None, shelves: dict[str, dict[str, Any]] | None = None
 ) -> SourceCheck:
     """Compare the recorded revision with the library. Reads only.
 
@@ -192,7 +195,7 @@ class Claim(ClaimModel):
     mismatch_count: int
     counter_count: int
     at: str
-    evidence_at: Optional[str]
+    evidence_at: str | None
     #: Set by `read`: the listed claim that says the same, and the question this claim still asks.
     fold_into: str | None = None
     question: Question | None = None
@@ -216,7 +219,7 @@ def _clean_text(text: Any) -> str:
     return plain
 
 
-def awaits_model(checks: list[dict[str, Any]], model_label: Optional[str]) -> bool:
+def awaits_model(checks: list[dict[str, Any]], model_label: str | None) -> bool:
     """True while a model may still judge this quote: no model label yet and no firm local failure. The one
     condition behind the 「還沒檢查意思」 count and the list the support check asks about."""
     return model_label is None and not support.firm(checks)
@@ -235,7 +238,7 @@ class ClaimStore:
         self._lock = _lock_for(self.file)
 
     @classmethod
-    def for_library(cls, library: Any) -> "ClaimStore":
+    def for_library(cls, library: Any) -> ClaimStore:
         return cls(Path(library.file).parent / FILE_NAME, str(library.workspace_id), library=library)
 
     def _read_shelves(self) -> _Shelves:
@@ -266,7 +269,7 @@ class ClaimStore:
             apply_op(op, state)
         return state
 
-    def _checks(self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState) -> list[dict[str, Any]]:
+    def _checks(self, ev: ClaimEvidence, sup: ClaimSupport | None, state: ClaimState) -> list[dict[str, Any]]:
         """The stored checks, or today's when an older version stored them. A row a model has answered keeps the checks it
         was judged with: only a new check (set_support) may change its label, never a read. A literal contradiction
         is only a reason to ask the model (support.unsettled)."""
@@ -276,16 +279,14 @@ class ClaimStore:
             checks = self._local_checks(ev, state) or checks
         return support.unsettled(checks)
 
-    def _label(
-        self, ev: ClaimEvidence, sup: Optional[ClaimSupport], state: ClaimState
-    ) -> tuple[str, Optional[str], bool]:
+    def _label(self, ev: ClaimEvidence, sup: ClaimSupport | None, state: ClaimState) -> tuple[str, str | None, bool]:
         checks = self._checks(ev, sup, state)
         model_label = sup.model_label if sup else None
         label, by = support.combine(checks, model_label)
         return label, by, awaits_model(checks, model_label)
 
     @staticmethod
-    def _local_checks(ev: ClaimEvidence, state: ClaimState) -> Optional[list[dict[str, Any]]]:
+    def _local_checks(ev: ClaimEvidence, state: ClaimState) -> list[dict[str, Any]] | None:
         wording = next((v.text for v in state.versions.get(ev.claim_id, [])
                         if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
         return None if wording is None else ClaimStore._checks_of(wording, ev.ref)
@@ -296,7 +297,7 @@ class ClaimStore:
         read without the rules support/7 added, as that pass read the pair."""
         return support.local_checks(wording, ref.quote, ref.context, new=ref.origin != "contradiction")
 
-    def _bucket(self, ev: ClaimEvidence, label: str, open_: bool) -> Optional[str]:
+    def _bucket(self, ev: ClaimEvidence, label: str, open_: bool) -> str | None:
         if str(ev.quote_check.get("label")) != SUPPORTED:
             return None
         if label == support.CONTRADICTED:
@@ -309,7 +310,7 @@ class ClaimStore:
             return "quote_only"
         return "mismatch"
 
-    def _counter_ids(self, claim_id: str, state: ClaimState, keys: tuple[str, str], upto: Optional[int]) -> set[str]:
+    def _counter_ids(self, claim_id: str, state: ClaimState, keys: tuple[str, str], upto: int | None) -> set[str]:
         out = set()
         for ev in state.evidence_of.get(claim_id, []):
             if (ev.text_key, ev.guard_key) != keys:
@@ -321,7 +322,7 @@ class ClaimStore:
                 out.add(ev.id)
         return out
 
-    def _review(self, claim_id: str, state: ClaimState) -> str:
+    def _review(self, claim_id: str, state: ClaimState) -> Literal["none", "disputed"]:
         cur = state.current(claim_id)
         if cur is None or cur.status != CONFIRMED:
             return "none"
@@ -396,8 +397,9 @@ class ClaimStore:
              status: Optional[set[str]] = None, review: Optional[str] = None) -> list[Claim]:
         return self.read(region_id=region_id, status=status, review=review)[0]
 
-    def read(self, *, region_id: Optional[str] = None, status: Optional[set[str]] = None,
-             review: Optional[str] = None) -> tuple[list[Claim], dict[str, int]]:
+    def read(
+        self, *, region_id: str | None = None, status: set[str] | None = None, review: str | None = None
+    ) -> tuple[builtins.list[Claim], dict[str, int]]:
         """The listed claims and the integrity counters of the same read. `region_id` keeps the claims with
         evidence in that region, so a claim with evidence in two regions is listed under both. Every wording of a
         listed claim is listed too, so a region and the Library fold the same way."""
@@ -446,14 +448,14 @@ class ClaimStore:
         out = {sid for sid in ids if not self.library._visible(sid, read.shelves)} | self.library.taken_away(ids)
         return lambda ev: ev.ref.origin == "research" or ev.ref.source_id not in out
 
-    def get(self, claim_id: str) -> tuple[Claim, list[ClaimVersion], dict[str, int]]:
+    def get(self, claim_id: str) -> tuple[Claim, builtins.list[ClaimVersion], dict[str, int]]:
         """The claim, its versions and the integrity counters, all from one read."""
         read = self._read_shelves()
         with self._lock:
             state = self._load()
             return self._view(claim_id, state, read), list(state.versions.get(claim_id, [])), dict(state.integrity)
 
-    def all_wordings(self) -> list[str]:
+    def all_wordings(self) -> builtins.list[str]:
         with self._lock:
             return [v.text for rows in self._load().versions.values() for v in rows]
 
@@ -468,7 +470,7 @@ class ClaimStore:
         with self._lock:
             return self._askable(self._load())
 
-    def to_check(self, region_id: str) -> list[dict[str, Any]]:
+    def to_check(self, region_id: str) -> builtins.list[dict[str, Any]]:
         """The evidence the support check asks about: on an askable claim of this region, current wording, counted
         quote_only (awaits_model)."""
         with self._lock:
@@ -539,9 +541,7 @@ class ClaimStore:
                 return cur.id
         return None
 
-    def _match(
-        self, state: ClaimState, text_key: str, guard_key: str, *, exclude: Optional[str] = None
-    ) -> Optional[str]:
+    def _match(self, state: ClaimState, text_key: str, guard_key: str, *, exclude: str | None = None) -> str | None:
         for cid, rows in state.versions.items():
             cur = rows[-1]
             if (cid != exclude and cur.status != REJECTED and cur.text_key == text_key
@@ -567,7 +567,7 @@ class ClaimStore:
         refs: Iterable[EvidenceRef],
         quote_checks: Iterable[dict[str, Any]],
         at: str,
-    ) -> tuple[list[ClaimEvidence], list[ClaimSupport]]:
+    ) -> tuple[builtins.list[ClaimEvidence], builtins.list[ClaimSupport]]:
         evidence, supports = [], []
         for ref, check in zip(refs, quote_checks):
             ev_id = self._evidence_id(claim_id, side, keys, ref)
@@ -647,7 +647,7 @@ class ClaimStore:
             self._commit("propose", op_id, claims=versions, evidence=evidence, supports=supports)
             return self._view(claim_id, self._load(), self._read_shelves())
 
-    def live_match_id(self, statement: str) -> Optional[str]:
+    def live_match_id(self, statement: str) -> str | None:
         """Id of a live (not rejected) claim whose wording matches, else None."""
         text_key, _, guard_key = claim_keys(statement)
         with self._lock:
@@ -659,7 +659,7 @@ class ClaimStore:
         with self._lock:
             return self._meaning_match(self._load(), text, source_ids)
 
-    def find_research_claim(self, research_run_id: str, claim_index: int, statement: str) -> Optional[Claim]:
+    def find_research_claim(self, research_run_id: str, claim_index: int, statement: str) -> Claim | None:
         """The live claim that already holds this research proposal (same wording)."""
         text_key, _, guard_key = claim_keys(statement)
         with self._lock:
@@ -687,7 +687,7 @@ class ClaimStore:
             self.add_evidence_many([(claim_id, side, ref, quote_check)])
             return self._view(claim_id, self._load(), self._read_shelves())
 
-    def add_evidence_many(self, items: list[tuple[str, str, EvidenceRef, dict[str, Any]]]) -> list[str]:
+    def add_evidence_many(self, items: Sequence[tuple[str, str, EvidenceRef, dict[str, Any]]]) -> builtins.list[str]:
         """add_evidence for several (claim_id, side, ref, quote_check) in one read and one op line. Returns the
         ids of the evidence rows actually written; rows already in the store are left out."""
         if any(side not in ("support", "counter") for _c, side, _r, _q in items):
@@ -849,7 +849,7 @@ def counter_quote_check(source_text: str, quote: Any, *, source_id: str = "") ->
     nq = normalize(q)
     source = str(source_text or "")
     if len(nq) < MIN_QUOTE_CHARS or len(q) > MAX_QUOTE_CHARS:
-        reason: Optional[str] = "no usable quote"
+        reason: str | None = "no usable quote"
     elif nq not in normalize(source):
         reason = "the quote is not in the source"
     elif _framed(source, nq):
@@ -927,7 +927,7 @@ def _pc_claim(root_id: str, chain: list[Any], tenant_id: str) -> Claim:
                  evidence_at=head.updated_at if refs else None)
 
 
-def personal_context_claims(store: Any, workspace_id: str, category: Optional[str] = None) -> list[Claim]:
+def personal_context_claims(store: Any, workspace_id: str, category: str | None = None) -> list[Claim]:
     cat = str(category or "").upper()
     return [_pc_claim(root, chain, workspace_id) for root, chain in _pc_chains(store, workspace_id).items()
             if not cat or chain[-1].category == cat]
@@ -982,7 +982,8 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
 
 __all__ = [
     "ACTIONS",
-    "awaits_model",
+    "FILE_NAME",
+    "PERSONAL_SCOPE",
     "Claim",
     "ClaimError",
     "ClaimEvidence",
@@ -990,8 +991,7 @@ __all__ = [
     "ClaimStore",
     "EvidenceRef",
     "EvidenceView",
-    "FILE_NAME",
-    "PERSONAL_SCOPE",
+    "awaits_model",
     "counter_quote_check",
     "personal_context_act",
     "personal_context_claim_ids",

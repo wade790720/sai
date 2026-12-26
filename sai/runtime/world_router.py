@@ -320,7 +320,7 @@ def build_routing_prompt(
 
 def parse_routing_response(raw: str) -> dict[str, Any]:
     text = (raw or "").strip()
-    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
+    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.DOTALL)
     if fenced:
         text = fenced.group(1).strip()
     if not text.startswith("{"):
@@ -647,10 +647,10 @@ __all__ = [
     "PersonalWorldRouter",
     "WorldRouterInput",
     "WorldRouterOutcome",
-    "looks_transient",
-    "looks_sensitive",
-    "routing_system_prompt",
     "build_routing_prompt",
+    "looks_sensitive",
+    "looks_transient",
     "parse_routing_response",
+    "routing_system_prompt",
     "world_enabled_from_config",
 ]

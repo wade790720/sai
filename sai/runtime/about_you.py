@@ -212,7 +212,8 @@ class Section:
 
 def split_sections(markdown: str) -> list[Section]:
     sections: list[Section] = []
-    level, title, body = 0, "", []
+    level, title = 0, ""
+    body: list[str] = []
     fenced = False
 
     def close() -> None:

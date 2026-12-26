@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -26,7 +26,7 @@ SMOKE_PROMPT = "Reply with exactly: SAI_OK"
 
 class OpenAIProvider(ModelProvider):
     name = "openai"
-    capabilities = {
+    capabilities: ClassVar[set[str]] = {
         Capability.GENERAL.value,
         Capability.REASONING.value,
         Capability.CODING.value,

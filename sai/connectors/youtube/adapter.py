@@ -260,7 +260,7 @@ class TranscriptRequired(RuntimeError):
 
 __all__ = [
     "TranscriptRequired",
-    "transcript_variant",
     "YouTubeAdapter",
     "YouTubeImportResult",
+    "transcript_variant",
 ]

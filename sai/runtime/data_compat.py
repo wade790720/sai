@@ -10,8 +10,9 @@ one list that Settings (GET /v1/settings/data-skips), the format test
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from sai.changes import ChangeLogStore
 from sai.jsonl_store import newest_unreadable

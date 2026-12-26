@@ -294,8 +294,8 @@ def format_candidates(items: list[RecalledCandidate]) -> str:
 
 __all__ = [
     "CANDIDATE_EXCERPT_CHARS",
-    "MAX_CANDIDATES",
     "DEDUP_MIN_SCORE",
+    "MAX_CANDIDATES",
     "MIN_SCORE",
     "RECALLABLE_KINDS",
     "RECALLABLE_STATUSES",

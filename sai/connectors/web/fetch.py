@@ -41,7 +41,7 @@ USER_AGENT = (
     "Mozilla/5.0 (compatible; SaiReadNow/0.1; reads one page its user shared, no crawling)"
 )
 
-_META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)""", re.I)
+_META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)""", re.IGNORECASE)
 
 
 class FetchError(Exception):
@@ -289,7 +289,7 @@ def _decode_content(raw: bytes, encoding: str) -> bytes:
 
 def _charset(params: str, body: bytes) -> str:
     candidates = []
-    m = re.search(r"charset\s*=\s*\"?([A-Za-z0-9._:-]+)", params or "", re.I)
+    m = re.search(r"charset\s*=\s*\"?([A-Za-z0-9._:-]+)", params or "", re.IGNORECASE)
     if m:
         candidates.append(m.group(1))
     meta = _META_CHARSET.search(body[:4096])

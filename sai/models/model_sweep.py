@@ -14,8 +14,9 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable
+from typing import Any
 
 from sai.models.base import configured_now
 
@@ -160,4 +161,4 @@ class ModelSweep:
             }
 
 
-__all__ = ["ModelSweep", "SUCCESS_FRESH_S", "FAILURE_FRESH_S", "WORKERS"]
+__all__ = ["FAILURE_FRESH_S", "SUCCESS_FRESH_S", "WORKERS", "ModelSweep"]

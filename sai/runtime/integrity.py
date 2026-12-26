@@ -15,14 +15,14 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_dir_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.events import RuntimeEvent, RuntimeEventType
 
-PathLike = Union[str, Path]
+PathLike = str | Path
 
 TERMINAL_EVENT_TYPES = frozenset(
     {RuntimeEventType.CORE_RUN_COMPLETED.value, RuntimeEventType.CORE_RUN_FAILED.value}

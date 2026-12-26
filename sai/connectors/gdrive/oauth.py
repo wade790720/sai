@@ -23,7 +23,8 @@ import hashlib
 import secrets as pysecrets
 import threading
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlencode
 
 import httpx

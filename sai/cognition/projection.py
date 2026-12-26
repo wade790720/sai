@@ -10,7 +10,7 @@ confirm; `lifecycle_of()` names the difference.
 
 from __future__ import annotations
 
-from typing import Any, Union
+from typing import Any
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, grounding_status
 from sai.vocabulary import CONFIRMED_STATUS, REJECTED_STATUS
@@ -28,7 +28,7 @@ KNOWLEDGE_NODE_KINDS = frozenset(
 _REF_PREFIXES = ("concept.", "relation.", "evidence.", "galaxy.", "cand_")
 
 
-CandidateLike = Union[KnowledgeCandidate, dict[str, Any]]
+CandidateLike = KnowledgeCandidate | dict[str, Any]
 
 
 def _kind_of(candidate: CandidateLike) -> CandidateKind | None:
@@ -302,17 +302,17 @@ def project_receipt_created(
 
 __all__ = [
     "KNOWLEDGE_NODE_KINDS",
-    "LIFECYCLE_PROVISIONAL",
     "LIFECYCLE_CONFIRMED",
+    "LIFECYCLE_PROVISIONAL",
+    "display_title",
+    "growth_history_for",
+    "humanize_ref",
     "is_knowledge_node",
     "is_visible_universe_node",
     "lifecycle_of",
-    "humanize_ref",
-    "display_title",
     "object_ref",
-    "growth_history_for",
-    "recent_changes_summary",
     "project_knowledge_node",
     "project_knowledge_nodes",
     "project_receipt_created",
+    "recent_changes_summary",
 ]

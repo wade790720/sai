@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, ClassVar
 
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderStatus
 
@@ -18,7 +18,7 @@ def configured_now(provider: Any) -> bool:
 
 class ModelProvider(ABC):
     name: str = "base"
-    capabilities: set[str] = {Capability.GENERAL.value}
+    capabilities: ClassVar[set[str]] = {Capability.GENERAL.value}
 
     @abstractmethod
     def available(self) -> bool:

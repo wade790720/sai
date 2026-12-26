@@ -23,8 +23,9 @@ import json
 import logging
 import re
 import threading
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore, _moment
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -223,7 +224,7 @@ def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context
         mine = [r for r in store.rows(tenant_id) if r.get("date") == date]
         row = mine[-1] if mine else None
         questions = list(row.get("questions") or []) if row else []
-        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(questions):
+        if row is None or not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(questions):
             raise AnswerError("not_found", 404)
         question = questions[index]
         if question.get("context_id"):

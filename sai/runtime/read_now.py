@@ -36,10 +36,11 @@ import re
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, TypedDict
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sai.connectors.web.extract import extract_page
@@ -52,7 +53,7 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID
 MAX_URLS = 2
 PROMPT_CHARS = 12_000
 
-_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'`，。、；！？「」『』（）【】\[\]{}]+", re.I)
+_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'`，。、；！？「」『』（）【】\[\]{}]+", re.IGNORECASE)
 _TRAILING = ".,;:!?)]}>'\"…。，、；：！？）】」』"
 
 _READ_CUES = (
@@ -75,8 +76,8 @@ _NEGATION = ("不用看", "不要看", "別看", "别看", "不用讀", "不要�
 
 # R-001: quoted or pasted text is someone else's words. A URL or a cue there is
 # not the person asking Sai to read (「快看這篇 <url>」 inside a forwarded message).
-_QUOTE_LINE = re.compile(r"^[ \t]*[>＞].*$", re.M)
-_UNCLOSED = re.compile(r"[「『“\"].*", re.S)
+_QUOTE_LINE = re.compile(r"^[ \t]*[>＞].*$", re.MULTILINE)
+_UNCLOSED = re.compile(r"[「『“\"].*", re.DOTALL)
 _PASTE_INTRO = re.compile(
     r"(?:(?:這段|这段|這封|这封|這則|这则|一段|一封|一則|一则|以下|下面|底下|收到|傳來|传来|轉傳|转传|貼上|贴上)的?"
     r"(?:文字|話|话|內容|内容|訊息|讯息|簡訊|短信|留言|郵件|邮件|信|對話|对话|回覆|回复|e-?mail|mail)"
@@ -84,7 +85,7 @@ _PASTE_INTRO = re.compile(
     r"|說|说|寫道|写道|回覆|回复|引用|轉傳|转传|转发|轉貼|转贴"
     r"|-{3,}\s*(?:original|forwarded) message\s*-{3,}"
     r"|\b(?:wrote|said|says|replied|forwarded|fwd?|subject))[ \t]*(?:[：:]|\r?\n)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -96,7 +97,7 @@ _TARGET_CUE = re.compile(
     r"tl;?dr|re-?read|read again)(?:一下)?[ \t]*"
     r"(?:這篇|这篇|這個|这个|這則|这则|這頁|这页|以下|this(?:[ \t]+(?:article|post|link|page|video))?|the following)?"
     r"[ \t]*[：:]?\s*\Z",  # \Z, not $: $ also matches before a final newline
-    re.I,
+    re.IGNORECASE,
 )
 _UNIT_MARK = re.compile(r'(?<![\w/.\-])\d+(?:\.\d+)?"(?=[\s,.;:!?)\]]|$)')
 
@@ -230,6 +231,33 @@ class ReadSource:
         return data
 
 
+class _WebBase(TypedDict):
+    url: str
+    kind: str
+    host: str
+    ref: str
+    final_url: str
+    fetched_at: str
+    elapsed_ms: int
+    redirects: int
+    extraction: str
+    title: str | None
+    site_name: str | None
+    description: str | None
+
+
+class _YouTubeBase(TypedDict):
+    url: str
+    kind: str
+    host: str
+    ref: str
+    final_url: str
+    title: str | None
+    channel: str | None
+    fetched_at: str
+    warnings: list[str]
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -254,7 +282,7 @@ def link_kind(url: str) -> str:
 _SECRET_KEY = re.compile(
     r"^(?:.*[_-])?(token|secret|sig|signature|auth|authorization|password|passwd|pwd|session|sessionid|"
     r"sid|si|credential|credentials|jwt|apikey|key|code|ticket)$|^x-(?:amz|goog)-",
-    re.I,
+    re.IGNORECASE,
 )
 REDACTED = "REDACTED"
 
@@ -538,11 +566,20 @@ class ReadNowService:
                               failure_code=exc.code, failure=str(exc), fetched_at=_now())
         page = extract_page(fetched.text, content_type=fetched.content_type)
         final = redact_url(fetched.final_url)
-        base = dict(url=redact_url(normalized), kind="web", host=_host(fetched.final_url) or host,
-                    ref=web_ref(final), final_url=final,
-                    fetched_at=fetched.fetched_at, elapsed_ms=fetched.elapsed_ms,
-                    redirects=len(fetched.redirects), extraction=page.method,
-                    title=page.title, site_name=page.site_name, description=page.description)
+        base: _WebBase = dict(
+            url=redact_url(normalized),
+            kind="web",
+            host=_host(fetched.final_url) or host,
+            ref=web_ref(final),
+            final_url=final,
+            fetched_at=fetched.fetched_at,
+            elapsed_ms=fetched.elapsed_ms,
+            redirects=len(fetched.redirects),
+            extraction=page.method,
+            title=page.title,
+            site_name=page.site_name,
+            description=page.description,
+        )
         if len(page.text.strip()) < 40:
             return ReadSource(**base, status=FAILED, failure_code="NO_READABLE_TEXT",
                               failure="the page has no readable text without running its scripts")
@@ -556,10 +593,17 @@ class ReadNowService:
 
         meta_fn = self._youtube_metadata or YouTubeClient(timeout=6.0).metadata
         meta = meta_fn(video_id)
-        base = dict(url=redact_url(url), kind="youtube", host="youtube.com", ref=f"youtube:{video_id}",
-                    final_url=canonical_url(video_id), title=getattr(meta, "title", None),
-                    channel=getattr(meta, "channel_name", None), fetched_at=_now(),
-                    warnings=list(getattr(meta, "warnings", []) or []))
+        base: _YouTubeBase = dict(
+            url=redact_url(url),
+            kind="youtube",
+            host="youtube.com",
+            ref=f"youtube:{video_id}",
+            final_url=canonical_url(video_id),
+            title=getattr(meta, "title", None),
+            channel=getattr(meta, "channel_name", None),
+            fetched_at=_now(),
+            warnings=list(getattr(meta, "warnings", []) or []),
+        )
         transcript = self.transcript_lookup(video_id) or self.store.model_transcript(video_id)
         if transcript is None and self.model_transcript:
             transcript = self._model_transcript(video_id, base["warnings"])
@@ -749,14 +793,14 @@ __all__ = [
     "ReadNowService",
     "ReadNowStore",
     "ReadSource",
-    "catalog_entries",
     "cached_transcript",
+    "catalog_entries",
     "detect_read_intent",
     "find_urls",
     "format_read_block",
     "link_key",
     "link_kind",
-    "redact_url",
     "read_now_config",
+    "redact_url",
     "web_ref",
 ]

@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from sai.cognition.universe import UniverseRef
 from sai.model_json import only_object
@@ -194,14 +195,21 @@ class ResearchService:
             self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_STARTED,
                                 research_run_id=coord.run["research_run_id"], host=base["host"])
             try:
-                src = coord.bounded("fetch", lambda: self.core.read_now.read(item, run_id=run.run_id,
-                                                                        workspace_id=self.core.workspace_id))
+                # u=item: an abandoned fetch thread may first run after the loop has moved on.
+                src = coord.bounded(
+                    "fetch",
+                    lambda u=item: self.core.read_now.read(u, run_id=run.run_id, workspace_id=self.core.workspace_id),
+                )
             except research_mod.Stop as stop:
                 coord.stop_reason = stop.reason
                 self._research_record(coord, **base, failure_code=stop.reason, abandoned=True)
-                self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_FAILED,
-                                    research_run_id=coord.run["research_run_id"], host=base["host"],
-                                    failure_code=stop.reason)
+                self._research_emit(
+                    run,
+                    RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_FAILED,
+                    research_run_id=coord.run["research_run_id"],
+                    host=base["host"],
+                    failure_code=stop.reason,
+                )
                 coord.save()
                 continue
             if src.status == "FAILED":
@@ -269,8 +277,12 @@ class ResearchService:
         """The stored receipt; one for another route or without the Workspace
         permission is revoked here (ADR-066), so it can never re-arm by itself."""
         settings = getattr(self.core.router, "settings", None)
-        rec = settings.standing_consent(self.core.workspace_id) if hasattr(settings, "standing_consent") else None
-        if rec is None:
+        rec = (
+            settings.standing_consent(self.core.workspace_id)
+            if (settings is not None and hasattr(settings, "standing_consent"))
+            else None
+        )
+        if rec is None or settings is None:
             return None
         cfg = self.core.search_config
         if ((rec.get("provider"), rec.get("egress_host")) != (cfg.get("provider"), cfg.get("egress_host"))
@@ -776,6 +788,7 @@ class ResearchService:
         ordered = sorted(sources.values(), key=lambda x: rec["citations"][x["cite_id"]])
         refs = [s["source_ref"] or s["content_hash"] for s in ordered]
         support = supporting[0]["quote"] if supporting else None
+        provenance: dict[str, Any]
         if edited:
             provenance = {"origin": "USER_STATEMENT", "research_run_id": research_run_id,
                           "revised_from": {"claim": c["claim"], "support": support, "source_refs": refs}}

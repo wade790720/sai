@@ -17,8 +17,9 @@ and must never hop to the next model while the timed-out route is still cooling.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 from sai.models.schema import ProviderErrorCode
 
@@ -245,7 +246,7 @@ def _known_refusal(router: Any, provider: str, model: str | None) -> Any:
     from sai.models.schema import ModelResponse
 
     refuse = router.route_refusal(provider, model) if model and hasattr(router, "route_refusal") else None
-    if not refuse:
+    if not refuse or model is None:
         return None
     switch = refuse in CHAIN_SWITCH
     return ModelResponse(

@@ -34,8 +34,9 @@ from `GrowthOutcome.created` CONCEPT titles.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.growth_engine import GrowthOutcome, independence_key
@@ -475,10 +476,10 @@ def _names_label(label: str, texts: Iterable[tuple[str, str]]) -> str | None:
 
 
 __all__ = [
-    "DomainFormationService",
-    "FormationResult",
-    "MAX_DOMAINS",
-    "STRONG_SELF_CATEGORIES",
     "CANDIDATE_KIND",
     "CANDIDATE_STATUS_OPEN",
+    "MAX_DOMAINS",
+    "STRONG_SELF_CATEGORIES",
+    "DomainFormationService",
+    "FormationResult",
 ]

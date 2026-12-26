@@ -56,7 +56,7 @@ class SourceMaterial:
                 "segments": list(self.segments)}
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "SourceMaterial":
+    def from_dict(d: dict[str, Any]) -> SourceMaterial:
         page = d.get("page")
         return SourceMaterial(id=str(d.get("id")), ref=str(d.get("ref")), title=str(d.get("title") or ""),
                               authority=str(d.get("authority") or "UNKNOWN"), kind=str(d.get("kind") or ""),
@@ -77,7 +77,9 @@ def normalize(text: str) -> str:
 # after the quote ("..., but trials found no benefit") is missed.
 _FRAMING = re.compile(
     r"\b(?:claims?|claimed|alleges?|alleged|myths?|rumou?rs?|whether|if|insists?|insisted|supposedly|"
-    r"purportedly)\b|宣稱|聲稱|號稱|據說|傳言|謠言|迷思|是否|如果|假如|假設", re.I)
+    r"purportedly)\b|宣稱|聲稱|號稱|據說|傳言|謠言|迷思|是否|如果|假如|假設",
+    re.IGNORECASE,
+)
 _SENTENCE_END = re.compile(r"[.!?;。！？；\n]")
 
 
@@ -140,15 +142,15 @@ def check_support(
     found = [(m, part) for m in named for part in m.parts() if nq in normalize(part)]
     if not found:
         return None, f"the quote is not in {named[0].id}"
-    found = [m for m, part in found if not _framed(part, nq)]
-    if not found:
+    stated = [m for m, part in found if not _framed(part, nq)]
+    if not stated:
         return None, "the quote is framed in the source as a claim, myth, question or condition"
     missing = sorted(figures(claim) - figures(q))
     if missing:
         return None, f"figures not in the quote: {', '.join(missing[:5])}"
-    if len({m.page for m in found}) > 1:
-        return replace(found[0], id="|".join(m.id for m in found), page=None), None
-    return found[0], None
+    if len({m.page for m in stated}) > 1:
+        return replace(stated[0], id="|".join(m.id for m in stated), page=None), None
+    return stated[0], None
 
 
 def segment_id_for_quote(segments: list[Any], quote: Any) -> str | None:

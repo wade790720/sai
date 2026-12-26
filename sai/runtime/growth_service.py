@@ -8,10 +8,11 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterator
+from typing import Any
 
 from sai.cognition.candidates import (
     CandidateKind,
@@ -33,6 +34,7 @@ from sai.cognition.growth_engine import (
     build_extraction_prompt,
 )
 from sai.cognition.projection import (
+    CandidateLike,
     display_title,
     is_knowledge_node,
     project_knowledge_node,
@@ -483,7 +485,7 @@ class GrowthService:
         return self._node(updated)
 
     def _node(self, candidate: KnowledgeCandidate) -> dict[str, Any]:
-        peers = list(self.candidates.list(owner=self.ref, limit=sys.maxsize))
+        peers: list[CandidateLike] = list(self.candidates.list(owner=self.ref, limit=sys.maxsize))
         node = project_knowledge_node(candidate, all_candidates=peers)
         # LIB-IDEAL-004: versions of one document and an old folder ref count once.
         node["independent_source_count"] = len(self._resolver().candidate_refs(candidate))
@@ -522,4 +524,4 @@ class GrowthService:
             raise KeyError(candidate_id)
 
 
-__all__ = ["GrowthService", "growth_enabled_from_config", "MAX_EXISTING_CONTEXT"]
+__all__ = ["MAX_EXISTING_CONTEXT", "GrowthService", "growth_enabled_from_config"]

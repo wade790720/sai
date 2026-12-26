@@ -11,8 +11,9 @@ from __future__ import annotations
 import re
 from bisect import bisect
 from collections import Counter
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator, Mapping, Union
+from typing import Any
 
 MAX_DEPTH = 32
 SHORT = 40
@@ -64,11 +65,15 @@ _NOT_PROSE = re.compile(
     r"|(?:https?:|data:|mailto:|//|\.{0,2}/|[#.][a-z_-])\S*"
     r"|-?[\d.]+(?:px|em|rem|vh|vw|deg|ms)"
     r"|m\s?-?[\d.][mlhvcsqtaz\d\s.,-]*"
-    r"|[a-z]-[a-z\d-]+|[a-z\d]+(?:_[a-z\d]+)+", re.I | re.S)
+    r"|[a-z]-[a-z\d-]+|[a-z\d]+(?:_[a-z\d]+)+",
+    re.IGNORECASE | re.DOTALL,
+)
 _CODE = re.compile(
     r"=>|\bfunction\b[^.]{0,40}\(|\b(?:const|let|var)\s[\w{\[]|\breturn\b.{0,200};|\bimport\b.{0,200}\bfrom\b"
-    r"|\w\(.{0,200}\)\s?[;{]|[\w-]\s?:\s?[^;{}\n]{1,80};|\{ {0,8}\n|/>|&&|\|\||===", re.S)
-_VALUE = re.compile(r"(?!\s*(?:#|p\.|pp\.|頁|第|ch|rule|point))(?=.*\d).{1,20}", re.I)
+    r"|\w\(.{0,200}\)\s?[;{]|[\w-]\s?:\s?[^;{}\n]{1,80};|\{ {0,8}\n|/>|&&|\|\||===",
+    re.DOTALL,
+)
+_VALUE = re.compile(r"(?!\s*(?:#|p\.|pp\.|頁|第|ch|rule|point))(?=.*\d).{1,20}", re.IGNORECASE)
 _NON_LATIN = re.compile(r"[\u0370-\ud7af]+")
 
 _OPTION_KEYS = frozenset({"o", "opts", "options", "choices"})
@@ -77,7 +82,7 @@ _JUDGING_KEYS = frozenset({"good", "bad", "right", "wrong", "do", "dont", "true"
 _NUMBER_KEYS = frozenset({"n", "no", "num", "number", "ch", "chapter", "page", "year", "rank", "step"})
 #: A label the page's code writes on every item of a list, and names that say the same without a label.
 _MARK = re.compile(r"\W*(迷思|誤區|陷阱|地雷|反例|常見錯誤|錯誤示範|錯誤做法)\W*")
-_MARK_HINT = re.compile(r"myth|misconception|迷思|誤區", re.I)
+_MARK_HINT = re.compile(r"myth|misconception|迷思|誤區", re.IGNORECASE)
 _TAG = re.compile(r"<[^<>]*>")
 _EACH = (".forEach", ".map")
 _EACH_CALL = re.compile(r"(?<![\w$.])([\w$]{1,40})\.(?:forEach|map)\(")
@@ -96,7 +101,7 @@ _SET = re.compile(r"(?<![\w$.])([\w$]{1,40})\s*\+?=(?![=>])")
 _ROW_ID = re.compile(r"[A-Za-z]{1,3}\d+[a-z]?")
 _ENUM = re.compile(r"[a-z][a-z\d]*")
 
-Scalar = Union[str, int, float, bool, None]
+Scalar = str | int | float | bool | None
 
 
 @dataclass
@@ -108,14 +113,26 @@ class ScriptText:
 class _Frame:
     """One open bracket. `kind`: A array literal, O object literal, B code block, P any other, T `${`."""
 
-    __slots__ = ("kind", "start", "in_literal", "depth", "fields", "key", "in_key", "value", "state", "plus", "text",
-                 "named")
+    __slots__ = (
+        "depth",
+        "fields",
+        "in_key",
+        "in_literal",
+        "key",
+        "kind",
+        "named",
+        "plus",
+        "start",
+        "state",
+        "text",
+        "value",
+    )
 
-    def __init__(self, kind: str, start: int, parent: "_Frame" | None) -> None:
+    def __init__(self, kind: str, start: int, parent: _Frame | None) -> None:
         self.kind, self.start = kind, start
         literal = parent is not None and parent.kind in "AO"
-        self.in_literal = kind != "B" and parent is not None and (literal or parent.in_literal)
-        self.depth = parent.depth + 1 if literal and parent is not None else 1
+        self.in_literal: bool = kind != "B" and parent is not None and (literal or parent.in_literal)
+        self.depth: int = parent.depth + 1 if literal and parent is not None else 1
         self.fields: list[tuple[Any, Any]] = []
         self.next_slot()
 
@@ -420,7 +437,7 @@ def _number(raw: str, *, negative: bool) -> Scalar:
     if len(text) > 20:
         return None
     try:
-        value: Union[int, float] = int(text) if text.isdecimal() and text.isascii() else float(text)
+        value: int | float = int(text) if text.isdecimal() and text.isascii() else float(text)
     except ValueError:
         return None
     return -value if negative else value

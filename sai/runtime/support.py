@@ -49,7 +49,8 @@ _NOT_NEGATION = re.compile(
     r"\bnot only\b|\bno doubt\b|\bwithout (?:a )?doubt\b|\bnever mind\b|\bno matter\b|\bnothing but\b|"
     r"\bnone other than\b|\bcannot be anything but\b|\bnot un\w+|\bnot\s+(?!only\b)[^,.;]*?\bbut\b|"
     r"\b(?:rather than|instead of)\b[^,.;]*",
-    re.I)
+    re.IGNORECASE,
+)
 #: 別 is read as "don't" at a clause start or after a pronoun or 千萬, 可, 也, 就, 還, 都, 請 (你別再說了), or before a
 #: verb cue (老師別急著給建議). It also builds words (別有, 國家別, 之別, 更別說), so it never decides a firm
 #: CONTRADICTED on its own (_unsure_of_bie).
@@ -63,15 +64,20 @@ _BIE_CUE = re.compile(_BIE)
 _NEGATION = re.compile(
     r"\b(?:not|no|never|none|nothing|nobody|neither|nor|cannot)\b|n't\b|\bfails? to\b|\bfailed to\b|"
     r"不|沒有|沒|未|無法|勿|毋須|免|" + _BIE,
-    re.I,
+    re.IGNORECASE,
 )
 #: Cues that mostly build a word rather than negate the claim: without notice, 無人看守 (unmanned), 無糖, 非洲.
-_WEAK_NEGATION = re.compile(r"\bwithout\b|無(?!法)|非", re.I)
+_WEAK_NEGATION = re.compile(r"\bwithout\b|無(?!法)|非", re.IGNORECASE)
 #: A clause that only says what X is not ("X, not Y", 「X，不是 Y」, 「並非 Y，而是 X」): it never flips X.
-_CONTRAST_CLAUSE = re.compile(r"^\s*(?:(?:but\s+)?not\b|never\b|rather than\b|instead of\b|不是|而不是|並非|而非|不從|不用)", re.I)
-_INSTEAD_CLAUSE = re.compile(r"^\s*(?:而是|but rather\b)", re.I)
-_INNER_CONTRAST = re.compile(r"\b(?:rather than|instead of)\b[^,.;]*|(?:而不是|而非)[^，。；,;]*|並非[^，。；,;]*?(?=而是)|"
-                             r"\bnot\s+(?!only\b)[^,.;]*?(?=\bbut\b)", re.I)
+_CONTRAST_CLAUSE = re.compile(
+    r"^\s*(?:(?:but\s+)?not\b|never\b|rather than\b|instead of\b|不是|而不是|並非|而非|不從|不用)", re.IGNORECASE
+)
+_INSTEAD_CLAUSE = re.compile(r"^\s*(?:而是|but rather\b)", re.IGNORECASE)
+_INNER_CONTRAST = re.compile(
+    r"\b(?:rather than|instead of)\b[^,.;]*|(?:而不是|而非)[^，。；,;]*|並非[^，。；,;]*?(?=而是)|"
+    r"\bnot\s+(?!only\b)[^,.;]*?(?=\bbut\b)",
+    re.IGNORECASE,
+)
 
 _DIRECTIONS = (
     ("half", r"上半年|上半|前半|\bfirst half\b|\bh1\b", r"下半年|下半|後半|\bsecond half\b|\bh2\b"),
@@ -83,13 +89,15 @@ _DIRECTIONS = (
      r"至多|最多|不超過|不得超過|最高|\bat most\b|\bmaximum\b|\bno more than\b|\bup to\b"),
     ("time", r"之前|以前|事前|\bbefore\b|\bearlier\b|\bprior to\b", r"之後|以後|事後|\bafter\b|\blater\b"),
 )
-_DIRECTION_RE = tuple((g, re.compile(u, re.I), re.compile(d, re.I)) for g, u, d in _DIRECTIONS)
+_DIRECTION_RE = tuple((g, re.compile(u, re.IGNORECASE), re.compile(d, re.IGNORECASE)) for g, u, d in _DIRECTIONS)
 
 _CONDITION = re.compile(
     r"\b(?:if|unless|only if|only when|when|whenever|provided that|as long as|in case)\b|"
     r"\bonce(?=\s+(?:it|the|you|they|he|she|we|this|that|your|its|their)\b)|"
-    r"如果|假如|若|除非|只要|只有(?=[^，。；,;]*才)|一旦|前提是|的話|才能|才會", re.I)
-_NOT_CONDITION = re.compile(r"\bwhen it comes to\b|\bif you ask me\b|如果你問我的話", re.I)
+    r"如果|假如|若|除非|只要|只有(?=[^，。；,;]*才)|一旦|前提是|的話|才能|才會",
+    re.IGNORECASE,
+)
+_NOT_CONDITION = re.compile(r"\bwhen it comes to\b|\bif you ask me\b|如果你問我的話", re.IGNORECASE)
 #: "most" counts part of a group before a noun phrase (most women, in most cases), but it also follows a verb or an
 #: ordinal (matters most, the second most populous), so a pair that only it fails is uncertain (_settle). It is not read
 #: after an article, a possessive or a form of be (the most famous, its most popular, is most useful) or in "at most".
@@ -117,7 +125,9 @@ _HEDGE_WAS = re.compile(rf"\b(?:{_HEDGE_EN})\b|{_HEDGE_ZH}|約", re.IGNORECASE)
 _PER = re.compile(
     r"(?<=\d)\s*(?:[a-zµ°%]{1,6}\s*)?/\s*([a-z]+|公斤|小時|[天日週周月年人])|\bper\s+([a-z]+)|"
     r"\b(?:a|every)\s+(day|week|month|year|hour)\b|\b(daily|weekly|monthly|yearly|annually|hourly)\b|"
-    r"每\s*(公斤|小時|星期|個月|[天日週周月年人])", re.I)
+    r"每\s*(公斤|小時|星期|個月|[天日週周月年人])",
+    re.IGNORECASE,
+)
 _PER_GROUPS = {
     "day": "day", "days": "day", "d": "day", "daily": "day", "天": "day", "日": "day",
     "week": "week", "weeks": "week", "wk": "week", "weekly": "week", "週": "week", "周": "week", "星期": "week",
@@ -143,7 +153,7 @@ UNITS = {
 }
 _SENTENCE_END = re.compile(r"[。！？；!?;\n]|\.(?:\s|$)")
 _CLAUSE_END = re.compile(r"[，;；：。!?！？\n]|,(?!\d)|(?<!\d):|:(?!\d)|\.(?:\s|$)")  # 30:1 and 1,205 stay whole
-_CLAIM_PARTS = re.compile(r"[，;；：。!?！？\n、]|,(?!\d)|\band\b", re.I)
+_CLAIM_PARTS = re.compile(r"[，;；：。!?！？\n、]|,(?!\d)|\band\b", re.IGNORECASE)
 _NUMERAL_PART =set(".,:/~-–—至到比點") | set(" ")
 
 
@@ -748,7 +758,9 @@ def counts(claims: list[dict[str, Any]]) -> dict[str, int]:
 _TIME_WORDS = re.compile(
     r"目前|現在|如今|過去|以前|從前|以後|之後|當時|曾經|未來|今年|去年|明年|前年|上個月|這個月|下個月|"
     r"\b(?:currently|now|nowadays|previously|formerly|once|today|yesterday|tomorrow|this year|last year|next year|"
-    r"in the past|in the future)\b", re.I)
+    r"in the past|in the future)\b",
+    re.IGNORECASE,
+)
 _DATE_SHAPES = re.compile(r"\b(?:1[89]|20)\d{2}\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\d{1,4}\s*年|\d{1,2}\s*月|\d{1,2}\s*[日號]")
 _FULLWIDTH_DIGITS = {ord(ch): chr(ord("0") + i) for i, ch in enumerate("０１２３４５６７８９")} | {ord("％"): "%", ord("．"): "."}
 

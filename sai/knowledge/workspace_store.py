@@ -18,7 +18,7 @@ import threading
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
@@ -37,7 +37,7 @@ from sai.knowledge.models import Concept, KnowledgeBundle, KnowledgeScope, Knowl
 from sai.knowledge.validator import KnowledgeValidationError, validate_all
 from sai.paths import get_sai_root
 
-PathLike = Union[str, Path]
+PathLike = str | Path
 
 _MERGED_SOURCE_REFS = "merged_source_refs"
 

@@ -35,10 +35,11 @@ import shutil
 import sys
 import tempfile
 import threading
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any
 
 from sai.attachments.store import AttachmentStore, replace_when_free
 from sai.knowledge.independence import is_folder_key
@@ -91,6 +92,9 @@ from sai.knowledge.ingestion.stored import (
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.taken_away import left_out, personal_shas
+
+if TYPE_CHECKING:
+    from sai.knowledge.library import Library
 
 _log = logging.getLogger(__name__)
 
@@ -159,7 +163,7 @@ class CollectionService:
         self.blobs = AttachmentStore(root=self.root)
         self._lock = threading.RLock()
         self._releases: dict[str, threading.Lock] = {}
-        self.library = None
+        self.library: Library | None = None
         self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
         self.unread, self.held, self.known = self._kept.unread, self._kept.held, self._kept.known
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
@@ -348,6 +352,7 @@ class CollectionService:
         return entries
 
     def _store(self, stream: Callable[[Callable[[bytes], None]], int], limit: int) -> tuple[str, int]:
+        temp: Path | None
         temp, fh = self.blobs.open_temp()
         hasher = hashlib.sha256()
         seen = [0]
@@ -637,6 +642,7 @@ class CollectionService:
                 run = run_ingestion(request, staging_root=self.staging_root, ocr=ocr)
             except IngestionError as exc:
                 return {"status": UNREADABLE, "reason": exc.code or "unreadable", "message": str(exc)[:300]}
+        assert run.artifact_dir is not None  # set by run_ingestion, or just above
         text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
         if prior is not None:
             prior.setdefault(f"here:{sha}", {"run_id": run.run_id, "independence_key": key})
@@ -692,7 +698,7 @@ class CollectionService:
                 raise CollectionError(409, "inventory_required", "build the inventory first")
             files, root = _layout(state)
             scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=workspace_id)
-            gone = (
+            gone: set[str] = (
                 self.library.taken_away([f"source.ingest.{i.get('run_id')}" for i in state["items"]])
                 if self.library is not None
                 else set()

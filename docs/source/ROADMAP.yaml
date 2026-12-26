@@ -1007,6 +1007,7 @@ nodes:
       - {text: "提示用量的測試等背景建索引結束才讀數字，不再偶發失敗", state: done, ticket: SAI-749, version: "v2.5"}
       - {text: "「關於你」截圖等寫作結束才拍，寫作快慢不影響結果", state: done, ticket: SAI-752, version: "v2.5"}
       - {text: "畫面上能按的東西都能只用鍵盤操作，讀螢幕軟體也認得；12 條無障礙規則打開，新的問題會讓 CI 失敗", state: done, ticket: SAI-767, version: "v2.5"}
+      - {text: "舊的程式碼檢查問題從 1961 筆降到 190 筆，測試檔歸零；研究抓網頁時逾時的那次不會再開到下一個連結", state: done, ticket: SAI-766, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform

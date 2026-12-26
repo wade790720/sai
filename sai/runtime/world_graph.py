@@ -92,8 +92,8 @@ class PersonalWorldGraphService:
                 placements.append(p.to_safe_dict(resolver))
 
         placements_by_knowledge: dict[str, list[dict[str, Any]]] = {}
-        for p in placements:
-            placements_by_knowledge.setdefault(str(p["knowledge_ref"]), []).append(p)
+        for row in placements:
+            placements_by_knowledge.setdefault(str(row["knowledge_ref"]), []).append(row)
         index = self.region_index() if self.region_index is not None else None
         by_id = {c.id: c for c in all_candidates}
         for node in knowledge_nodes:

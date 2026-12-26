@@ -21,8 +21,8 @@ from urllib.parse import unquote, urlsplit
 #: text a person wrote (a message, a snippet, a quote) is never rewritten.
 URL_KEYS = frozenset({"url", "uri", "final_url", "source_url", "href", "link"})
 
-_HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.?)+$|^\[[0-9a-f:.]+\]$", re.I)
-_PATH_LIKE = re.compile(r"^(?:[a-z]:[\\/]|\\\\|//|/|~[\\/]|file:)", re.I)
+_HOST = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.?)+$|^\[[0-9a-f:.]+\]$", re.IGNORECASE)
+_PATH_LIKE = re.compile(r"^(?:[a-z]:[\\/]|\\\\|//|/|~[\\/]|file:)", re.IGNORECASE)
 
 
 def safe_url(value: Any) -> str | None:

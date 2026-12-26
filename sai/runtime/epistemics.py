@@ -154,13 +154,13 @@ def candidate_status_note(status: str) -> str:
 
 __all__ = [
     "Authority",
-    "VerificationState",
     "EpistemicProfile",
+    "VerificationState",
     "authority_for_source_metadata",
-    "verification_state_for",
-    "independence_key_for_source_metadata",
-    "source_label_for",
-    "profile_for_source",
-    "group_independence",
     "candidate_status_note",
+    "group_independence",
+    "independence_key_for_source_metadata",
+    "profile_for_source",
+    "source_label_for",
+    "verification_state_for",
 ]

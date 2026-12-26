@@ -63,12 +63,12 @@ class ProvenanceOrigin(str, Enum):
     ASSISTANT_INFERENCE = "ASSISTANT_INFERENCE"
     SOURCE_GROUNDED = "SOURCE_GROUNDED"
 
-    def coarse(self) -> "ProvenanceOrigin":
+    def coarse(self) -> ProvenanceOrigin:
         """The original three-value origin this refines."""
         return _COARSE_ORIGIN.get(self, self)
 
 
-_COARSE_ORIGIN: dict["ProvenanceOrigin", "ProvenanceOrigin"] = {}
+_COARSE_ORIGIN: dict[ProvenanceOrigin, ProvenanceOrigin] = {}
 
 
 class CognitiveProvenance(BaseModel):
@@ -105,7 +105,7 @@ class CognitiveProvenance(BaseModel):
     segment_id: str | None = None
 
     @model_validator(mode="after")
-    def _must_point_somewhere(self) -> "CognitiveProvenance":
+    def _must_point_somewhere(self) -> CognitiveProvenance:
         if not (self.run_id or self.source_refs or self.envelope_id):
             raise ValueError(
                 "provenance must name at least one of run_id, source_refs, envelope_id"

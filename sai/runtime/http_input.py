@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+from typing import Any
 
 KIB = 1024
 
@@ -167,5 +168,13 @@ def check_chat_input(text: str, limits: RuntimeInputLimits = LIMITS) -> None:
                         limit=limits.chat_input_chars)
 
 
-__all__ = ["BodyError", "LIMITS", "RuntimeInputLimits", "check_chat_input", "declared_length", "parse_json_object",
-           "read_body", "stream_body"]
+__all__ = [
+    "LIMITS",
+    "BodyError",
+    "RuntimeInputLimits",
+    "check_chat_input",
+    "declared_length",
+    "parse_json_object",
+    "read_body",
+    "stream_body",
+]

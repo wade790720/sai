@@ -70,7 +70,7 @@ class UniverseRef(BaseModel):
         return text
 
     @classmethod
-    def for_workspace(cls, workspace_id: str, *, owner_id: str = DEFAULT_OWNER_ID) -> "UniverseRef":
+    def for_workspace(cls, workspace_id: str, *, owner_id: str = DEFAULT_OWNER_ID) -> UniverseRef:
         return cls(
             owner_id=owner_id,
             workspace_id=workspace_id,
@@ -78,10 +78,10 @@ class UniverseRef(BaseModel):
         )
 
     @classmethod
-    def default(cls) -> "UniverseRef":
+    def default(cls) -> UniverseRef:
         return cls()
 
-    def matches(self, other: "UniverseRef") -> bool:
+    def matches(self, other: UniverseRef) -> bool:
         return (
             self.owner_id == other.owner_id
             and self.workspace_id == other.workspace_id
@@ -115,7 +115,7 @@ class PersonalUniverse(BaseModel):
     title: str = "Personal Universe"
 
     @classmethod
-    def resolve(cls, ref: UniverseRef | None = None) -> "PersonalUniverse":
+    def resolve(cls, ref: UniverseRef | None = None) -> PersonalUniverse:
         ref = ref or UniverseRef.default()
         return cls(id=ref.universe_id, owner_id=ref.owner_id, workspace_id=ref.workspace_id)
 

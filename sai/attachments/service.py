@@ -11,9 +11,10 @@ import logging
 import threading
 import time
 import unicodedata
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 from sai.attachments import extract, sniff
 from sai.attachments.lifecycle import Lifecycle

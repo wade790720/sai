@@ -19,11 +19,12 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
 from sai.changes import DOMAIN_ACCEPTED, DOMAIN_CREATED, DOMAIN_REJECTED, record_change
@@ -475,6 +476,6 @@ __all__ = [
     "DomainCandidateStore",
     "DomainObservation",
     "SupportKind",
-    "normalize_label",
     "new_domain_id",
+    "normalize_label",
 ]

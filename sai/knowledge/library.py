@@ -154,7 +154,7 @@ class Library:
         if getattr(scope, "id", None) != self.workspace_id:
             return []
         kind = getattr(scope, "kind", None)
-        kind_value = kind.value if hasattr(kind, "value") else str(kind or "")
+        kind_value = kind.value if kind is not None and hasattr(kind, "value") else str(kind or "")
         if kind_value != "workspace":
             return []
         added = []
@@ -965,4 +965,4 @@ def _kind_value(source: Any) -> str | None:
     return kind.value if isinstance(kind, SourceKind) else (str(kind) if kind else None)
 
 
-__all__ = ["Library", "SHELF_VERSION", "source_folder"]
+__all__ = ["SHELF_VERSION", "Library", "source_folder"]

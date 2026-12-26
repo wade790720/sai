@@ -23,7 +23,7 @@ CACHE_S = 600.0
 _NOT_CHAT = re.compile(
     r"whisper|tts|orpheus|playai|prompt-guard|safeguard|llama-guard|embed|moderation|rerank|"
     r"dall-e|gpt-image|image|wanx|audio|transcribe|realtime|search-preview",
-    re.I,
+    re.IGNORECASE,
 )
 ANTHROPIC_MODELS_URL = "https://api.anthropic.com/v1/models"
 

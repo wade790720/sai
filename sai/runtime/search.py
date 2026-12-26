@@ -36,10 +36,11 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Protocol
+from typing import Any, Protocol
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
@@ -137,8 +138,8 @@ def consent_from_request(
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _PHONE = re.compile(r"\+?\d[\d().-]{7,}\d")
-_PATH = re.compile(r"(?:[A-Za-z]:\\|\\\\|(?:^|\s)/(?:home|users|etc|var|tmp)/)", re.I)
-_URL = re.compile(r"https?://", re.I)
+_PATH = re.compile(r"(?:[A-Za-z]:\\|\\\\|(?:^|\s)/(?:home|users|etc|var|tmp)/)", re.IGNORECASE)
+_URL = re.compile(r"https?://", re.IGNORECASE)
 
 
 def _terms(text: str) -> set[str]:
@@ -345,7 +346,7 @@ class BraveSearchAdapter:
         if key is None:
             return SearchResponse("ERROR", billed=False, error_code="NOT_CONFIGURED")
         headers = {"Accept": "application/json", "X-Subscription-Token": key}
-        params = {"q": query, "count": self.count, "safesearch": "moderate"}
+        params: dict[str, str | int] = {"q": query, "count": self.count, "safesearch": "moderate"}
         try:
             with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False) as client:
                 r = client.get(self.URL, params=params, headers=headers)

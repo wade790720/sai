@@ -25,13 +25,13 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import math
 import os
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
@@ -450,10 +450,21 @@ def _reserve(store: ClaimStore, region_id: str, kind: str) -> dict[str, Any]:
         finished = [k for k, v in _jobs.items() if v["state"] != RUNNING]
         for key in finished[:max(0, len(finished) - KEEP_FINISHED)]:
             del _jobs[key]
-        item = {"id": uuid.uuid4().hex[:16], "file": str(store.file), "kind": kind, "region_id": region_id,
-                "state": RUNNING, "done": 0, "total": 0, "started": time.monotonic(), "ended": None,
-                "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "check": None,
-                "error": None, "cancel": False}
+        item: dict[str, Any] = {
+            "id": uuid.uuid4().hex[:16],
+            "file": str(store.file),
+            "kind": kind,
+            "region_id": region_id,
+            "state": RUNNING,
+            "done": 0,
+            "total": 0,
+            "started": time.monotonic(),
+            "ended": None,
+            "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "check": None,
+            "error": None,
+            "cancel": False,
+        }
         _jobs[item["id"]] = item
         return item
 
