@@ -8,6 +8,7 @@ from __future__ import annotations
 import dataclasses
 import io
 import json
+import os
 import subprocess
 import sys
 import time
@@ -196,6 +197,37 @@ def test_9_parser_timeout_and_crash_are_contained(tmp_path: Path, monkeypatch) -
         assert s.extract(rec).failure_code == "WORKER_FAILED" and s.cached_snapshot(rec) is None
     assert s.extract(rec).status == ex.READY
     assert not list((tmp_path / "att" / "snapshots").rglob("*.part"))
+
+
+def test_a_pdf_worker_over_its_memory_cap_is_stopped(tmp_path: Path) -> None:
+    cap = 256 * 1024 * 1024
+    limits = dataclasses.replace(LIMITS, pdf_worker_memory_bytes=cap)
+    small, big = tmp_path / "small.pdf", tmp_path / "big.pdf"
+    small.write_bytes(make_pdf(PAGES))
+    big.write_bytes(make_pdf(PAGES))
+    with big.open("r+b") as f:
+        f.truncate(cap + 1024 * 1024)
+    for blob in (small, big):
+        result, isolation = ex.run_pdf_worker(blob, limits)
+        isolation.pop("peak_memory_bytes", None)
+        assert isolation == {"process": True, "timeout_s": limits.pdf_timeout_s, "memory_limit": True}
+        if blob is small:
+            assert result["ok"] is True and len(result["pages"]) == len(PAGES)
+        else:
+            assert result == {"ok": False, "code": "PDF_TOO_COMPLEX"}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows caps the worker with a Job Object from outside")
+@pytest.mark.parametrize("rendered", [False, True])
+def test_a_pdf_worker_that_cannot_cap_its_memory_reads_nothing(tmp_path: Path, rendered: bool) -> None:
+    blob, out = tmp_path / "a.pdf", tmp_path / "out"
+    blob.write_bytes(make_pdf(PAGES))
+    out.mkdir()
+    limits = dataclasses.replace(LIMITS, pdf_worker_memory_bytes=2**70)  # setrlimit refuses it
+    result, isolation = ex.run_pdf_worker(blob, limits, render=(out, 400) if rendered else None)
+    assert result == {"ok": False, "code": "WORKER_FAILED"}
+    assert isolation["memory_limit"] is False
+    assert not list(out.iterdir())
 
 
 def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: Path) -> None:

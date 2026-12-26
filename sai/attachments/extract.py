@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from sai.attachments.models import LIMITS, AttachmentLimits, now_iso
+from sai.attachments.pdf_worker import NO_MEMORY_LIMIT
 from sai.attachments.store import replace_when_free
 
 EXTRACTOR = "sai-003b.1"
@@ -243,21 +244,20 @@ def _windows_job(pid: int, memory: int):
         return None
 
 
-def _posix_limits(memory: int):
-    def apply() -> None:
-        import resource
-
-        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
-
-    return apply
-
-
 def run_pdf_worker(
     blob: Path, limits: AttachmentLimits = LIMITS, render: tuple[Path, int] | None = None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """(worker result, what isolation was enforced). One child per document,
     killed on timeout; never raises. `render` (folder, long side px) renders the pages to PNG instead."""
-    cmd = [sys.executable, "-I", str(WORKER), str(blob), str(limits.pdf_max_pages), str(limits.extract_max_chars)]
+    cmd = [
+        sys.executable,
+        "-I",
+        str(WORKER),
+        str(blob),
+        str(limits.pdf_max_pages),
+        str(limits.extract_max_chars),
+        str(limits.pdf_worker_memory_bytes),
+    ]
     timeout = limits.pdf_timeout_s
     if render is not None:
         cmd += [str(render[0]), str(render[1])]
@@ -268,7 +268,6 @@ def run_pdf_worker(
         proc = subprocess.Popen(
             cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=0 if posix else subprocess.CREATE_NO_WINDOW,
-            preexec_fn=_posix_limits(limits.pdf_worker_memory_bytes) if posix else None,
         )
     except OSError:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
@@ -290,6 +289,8 @@ def run_pdf_worker(
             except Exception as exc:
                 logging.getLogger(__name__).warning("PDF worker peak memory not read (%s)", type(exc).__name__)
             job.Close()  # KILL_ON_JOB_CLOSE terminates the worker when this handle closes
+    if posix and proc.returncode == NO_MEMORY_LIMIT:
+        isolation["memory_limit"] = False
     if proc.returncode != 0 or not out:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
     try:

@@ -1,11 +1,12 @@
 """PDF text extraction in a child process (RUNTIME-CHAT-003B).
 
 Run by sai.attachments.extract as `python -I pdf_worker.py <blob> <max_pages>
-<max_chars>`: isolated mode, stdlib + pypdf only, no Sai imports. The parent
-owns the wall-clock timeout and (on Windows) a Job Object memory limit; this
-side owns the page and character caps. One JSON object on stdout, always
-ASCII. Nothing here runs scripts, follows links or fetches anything: pypdf
-only decodes content streams into text.
+<max_chars> <memory_bytes>`: isolated mode, stdlib + pypdf only, no Sai imports.
+The parent owns the wall-clock timeout and (on Windows) a Job Object memory
+limit; this side owns the page and character caps and, elsewhere, caps its own
+memory before it opens the PDF, or exits with NO_MEMORY_LIMIT. One JSON object
+on stdout, always ASCII. Nothing here runs scripts, follows links or fetches
+anything: pypdf only decodes content streams into text.
 
 With `<render_dir> <long_side_px>` after them it renders each page of a scanned
 PDF instead, with pypdfium2, to <render_dir>/0001.png and on, the long side
@@ -14,13 +15,25 @@ PDF instead, with pypdfium2, to <render_dir>/0001.png and on, the long side
 
 import json
 import logging
+import os
 import sys
 import warnings
+
+NO_MEMORY_LIMIT = 4
 
 
 def _emit(obj):
     sys.stdout.buffer.write(json.dumps(obj, ensure_ascii=True).encode("ascii"))
     sys.stdout.flush()
+
+
+def _limit_memory(size):
+    import resource
+
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (size, size))
+    except (OSError, ValueError, OverflowError):
+        sys.exit(NO_MEMORY_LIMIT)
 
 
 def main(path, max_pages, max_chars):
@@ -86,9 +99,11 @@ def render(path, max_pages, out_dir, long_side):
 
 
 if __name__ == "__main__":
+    if os.name != "nt":
+        _limit_memory(int(sys.argv[4]))
     try:
-        if len(sys.argv) > 4:
-            result = render(sys.argv[1], int(sys.argv[2]), sys.argv[4], int(sys.argv[5]))
+        if len(sys.argv) > 5:
+            result = render(sys.argv[1], int(sys.argv[2]), sys.argv[5], int(sys.argv[6]))
         else:
             result = main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
     except MemoryError:

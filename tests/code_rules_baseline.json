@@ -75,7 +75,6 @@
   "ruff:PERF101 sai/runtime/refine.py": 1,
   "ruff:PERF102 sai/runtime/stream.py": 1,
   "ruff:PIE810 sai/cognition/projection.py": 1,
-  "ruff:PLW1509 sai/attachments/extract.py": 1,
   "ruff:PLW1510 sai/models/providers/codex_cli.py": 3,
   "ruff:PLW1510 sai/runtime/core.py": 1,
   "ruff:PLW1510 sai/runtime/retrieval_install.py": 1,
