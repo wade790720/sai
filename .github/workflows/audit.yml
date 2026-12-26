@@ -17,10 +17,10 @@ jobs:
     runs-on: [self-hosted, Linux, sai-wsl]
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
       - name: Install Python 3.13 and the pinned dependencies, as the CI python job does
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"
@@ -30,9 +30,12 @@ jobs:
         run: |
           SITE=$("$RUNNER_TEMP/venv/bin/python" -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
           uvx --from pip-audit==2.10.1 pip-audit --path "$SITE" --skip-editable --progress-spinner off
-      - uses: actions/setup-node@v6
+      # !cancelled(): a finding from pip-audit must not hide what npm audit finds.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: ${{ !cancelled() }}
         with:
           node-version: '22'
       - name: npm audit
+        if: ${{ !cancelled() }}
         working-directory: ui
         run: npm audit --package-lock-only

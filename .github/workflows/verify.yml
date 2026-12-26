@@ -23,17 +23,17 @@ jobs:
     runs-on: [self-hosted, Linux, sai-wsl]
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
       - name: Install Python dependencies (the runtime, the docs bundle and the test data)
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
           VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e .
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '22'
           cache: npm
@@ -53,7 +53,7 @@ jobs:
         run: node .claude/skills/verify/scripts/verify-all.mjs
       - name: Keep the screenshots and server logs of a failed run
         if: failure() || cancelled()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verify-artifacts
           path: .claude/skills/verify/artifacts

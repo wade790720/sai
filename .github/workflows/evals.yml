@@ -13,15 +13,8 @@ on:
           - offline
           - real
         default: offline
-      runner:
-        description: self-hosted runner
-        type: choice
-        options:
-          - sai-wsl
-          - sai-wsl-2
-        default: sai-wsl
   schedule:
-    # Weekly and offline. Monday 18:00 UTC. Schedule uses sai-wsl.
+    # Weekly and offline. Monday 18:00 UTC.
     - cron: "0 18 * * 1"
 
 permissions:
@@ -34,15 +27,15 @@ concurrency:
 jobs:
   scorecard:
     name: Scorecard and floors
-    runs-on: ${{ github.event.inputs.runner == 'sai-wsl-2' && fromJSON('["self-hosted","Linux","sai-wsl-2"]') || fromJSON('["self-hosted","Linux","sai-wsl"]') }}
+    runs-on: [self-hosted, Linux, sai-wsl]
     timeout-minutes: 40
     env:
       PYTHONPATH: ${{ github.workspace }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v10.3.2
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
       - name: Install Python 3.13
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"
@@ -57,7 +50,7 @@ jobs:
         run: python scripts/run_evals.py --real-provider --out "$RUNNER_TEMP/evals" --baseline tests/fixtures/evals/baseline.scorecard.json
       - name: Upload scorecard
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scorecard
           path: ${{ runner.temp }}/evals
