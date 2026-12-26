@@ -55,7 +55,7 @@ def test_research_completion_alone_creates_no_candidate(tmp_path: Path) -> None:
     resp, _ = _chat(core, f"幫我研究 {URLS}", "k-4dk-async")
     assert _all(cands) == [] and resp.metadata.get("cognition") is None
     assert resp.metadata["turn"]["post_turn_status"] == "not_applicable"
-    resp2, _ = core.chat(SaiRequest(input=f"幫我研究 {URLS}"), client_turn_id="k-4dk-inline", async_cognition=False)
+    _resp2, _ = core.chat(SaiRequest(input=f"幫我研究 {URLS}"), client_turn_id="k-4dk-inline", async_cognition=False)
     assert _all(cands) == []
     assert core.cognition_jobs.get_for_run(resp.run_id, workspace_id=WS) is None
 
@@ -106,7 +106,7 @@ def test_G_legacy_candidate_is_never_current_evidence(tmp_path: Path) -> None:
     core, plane, _ = _world(tmp_path, entries=entries)
     legacy = plane.propose_concept(canonical_name="Culex virus legacy claim",
                                    provenance={"origin": "SOURCE_GROUNDED", "run_id": CONV_RUN})
-    resp, _ = _chat(core, "幫我研究 Culex virus legacy claim https://uni-a.example/study", "k-4dk-legacy")
+    _resp, _ = _chat(core, "幫我研究 Culex virus legacy claim https://uni-a.example/study", "k-4dk-legacy")
     [run] = _runs(core)
     [c] = run["claims"]
     assert c["status"] == "MODEL_INFERENCE" and not c["supporting"] and c["unmatched"][0]["cite_id"] is None

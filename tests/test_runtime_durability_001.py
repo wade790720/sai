@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from socketserver import BaseServer
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -24,6 +26,9 @@ from tests.isolation import FakeVision, isolated_core
 from tests.test_runtime_chat_003b import up
 from tests.test_runtime_chat_003c import image
 from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
+
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -168,7 +173,7 @@ def test_12_restart_after_user_persisted_resumes_once(tmp_path, monkeypatch):
         send(core)
     restarted, *_ = core_at(tmp_path)
     calls = spy_answers(restarted, monkeypatch)
-    resp, thread = send(restarted)
+    _, thread = send(restarted)
     assert counts(restarted, thread["id"]) == (1, 1) and len(calls) == 1
     assert calls[0].count(TURN_TEXT) == 1
 
@@ -183,7 +188,7 @@ def test_error_answer_is_a_saved_answer(tmp_path, monkeypatch):
         return resp
 
     monkeypatch.setattr(core, "handle", failing)
-    first, thread = send(core)
+    _, thread = send(core)
     monkeypatch.setattr(core, "handle", real)
     again, _ = send(core)
     assert again.metadata["turn"]["replayed"] and again.status == "error"
@@ -196,7 +201,7 @@ def test_8_failure_after_the_answer_is_saved_still_returns_it(tmp_path, monkeypa
     monkeypatch.setattr(core.conversations, "update_thread",
                         lambda *a, **k: (_ for _ in ()).throw(PersistenceError(subsystem="x", operation="y",
                                                                                 path_category="z", cause=OSError())))
-    resp, thread = send(core)
+    resp, _ = send(core)
     assert resp.status != "error" and resp.metadata["turn"]["state"] == turns.POST_TURN_PENDING
 
 
@@ -259,7 +264,7 @@ def test_13_24_restart_between_answer_and_enqueue_reconciles_once(tmp_path, monk
 
 
 def test_14_15_restart_after_job_queued_and_worker_retry_add_no_effects(tmp_path, monkeypatch):
-    core, growth_router, world_router = core_at(tmp_path)
+    core, *_ = core_at(tmp_path)
     resp, _ = send(core)
     restarted, g2, w2 = core_at(tmp_path)
     again, _ = send(restarted)
@@ -298,8 +303,14 @@ def test_17_concurrent_duplicates_converge_on_one_turn(tmp_path, monkeypatch):
 
 def test_concurrent_enqueue_is_atomic(tmp_path):
     core, *_ = core_at(tmp_path)
-    kw = dict(run_id="run_x", thread_id="t", workspace_id=WORKSPACE, universe_id="u", user_text="a",
-              assistant_text="b")
+    kw = {
+        "run_id": "run_x",
+        "thread_id": "t",
+        "workspace_id": WORKSPACE,
+        "universe_id": "u",
+        "user_text": "a",
+        "assistant_text": "b",
+    }
     got: list[str] = []
     ths = [threading.Thread(target=lambda: got.append(core.cognition_jobs.enqueue(**kw).id)) for _ in range(8)]
     for th in ths:
@@ -367,15 +378,17 @@ def test_private_turn_fields_never_leave_the_runtime(tmp_path):
     assert any(m["metadata"].get("client_turn_id") == KEY for m in core.get_thread(thread["id"])["messages"])
 
 
-class _Sock:
+class _Sock(socket.socket):
+    """An in-memory connection. The base class is never set up, so no real socket opens."""
+
     def __init__(self, raw: bytes) -> None:
         self._in = io.BytesIO(raw)
         self.out = io.BytesIO()
 
-    def makefile(self, mode: str, *args: Any, **kwargs: Any):
+    def makefile(self, mode: str = "r", *args: Any, **kwargs: Any):
         return self._in if "r" in mode else self.out
 
-    def sendall(self, data: bytes) -> None:
+    def sendall(self, data: ReadableBuffer, flags: int = 0, /) -> None:
         self.out.write(data)
 
     def gettimeout(self) -> float | None:
@@ -384,7 +397,7 @@ class _Sock:
     def settimeout(self, value: float | None) -> None:
         pass
 
-    def recv(self, n: int) -> bytes:
+    def recv(self, bufsize: int, flags: int = 0, /) -> bytes:
         return b""
 
 
@@ -395,7 +408,8 @@ def http(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
     head = (f"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://localhost:5173\r\n"
             f"Content-Type: application/json\r\nContent-Length: {len(payload)}\r\n\r\n")
     sock = _Sock(head.encode() + payload)
-    server_module.SaiRuntimeHandler(sock, ("127.0.0.1", 50000), None)
+    server = BaseServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
+    server_module.SaiRuntimeHandler(sock, ("127.0.0.1", 50000), server)
     raw = sock.out.getvalue()
     return int(raw.split(b" ", 2)[1]), json.loads(raw.split(b"\r\n\r\n", 1)[1] or b"{}")
 

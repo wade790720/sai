@@ -24,6 +24,7 @@ from sai.knowledge.library_jobs import FAILED, PARTIAL, SUCCEEDED, WAITING_APPRO
 from sai.knowledge.library_reorg import BATCH_SIZE, LibraryReorg
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
+from tests.knowledge.test_library import _feed
 
 WS = "workspace.local-default"
 SHIPPED = yaml.safe_load((Path(__file__).resolve().parents[2] / "config" / "models.yaml").read_text(encoding="utf-8"))
@@ -75,8 +76,9 @@ class SimQwen:
         text = json.dumps({"proposals": [{"source_id": r["id"], "region_id": None,
                                           "new_region": next(s for s in SUBJECTS if s in r["head"]), "title": None, "reason": "主題"}
                                          for r in rows]}, ensure_ascii=False)
-        if tokens > (req.max_tokens or 10**9):
-            text = text[: int(len(text) * req.max_tokens / tokens)]
+        limit = req.max_tokens or 10**9
+        if tokens > limit:
+            text = text[: int(len(text) * limit / tokens)]
         return ModelResponse(text=text, provider="qwen", model=model, status="ok", latency_ms=seconds * 1000)
 
     def generate(self, prompt: str, **kw: Any) -> ModelResponse:
@@ -114,7 +116,7 @@ def _library(tmp_path, count: int, router: ModelRouter) -> tuple[LibraryJobs, Li
     cid = service.create(WS, "匯入")["id"]
     for i in range(count):
         data = _html(f"doc{i:03d}", f"{SUBJECTS[i % len(SUBJECTS)]} 第 {i} 份筆記的內容")
-        service.add_file(cid, WS, f"d/doc{i:03d}.html", lambda sink, d=data: (sink(d), len(d))[1])
+        service.add_file(cid, WS, f"d/doc{i:03d}.html", _feed(data))
     service.inventory(cid, WS)
     reorg = LibraryReorg(library, router=router)
     return LibraryJobs(reorg), reorg
@@ -286,7 +288,7 @@ def test_the_benchmark_presses_the_button_and_covers_every_source(monkeypatch, t
     cid = core.collections.create(WS, "c")["id"]
     for i in range(10):
         data = _html(f"doc{i:02d}", f"{SUBJECTS[i % len(SUBJECTS)]} 第 {i} 份")
-        core.collections.add_file(cid, WS, f"d/doc{i:02d}.html", lambda sink, d=data: (sink(d), len(d))[1])
+        core.collections.add_file(cid, WS, f"d/doc{i:02d}.html", _feed(data))
     core.collections.inventory(cid, WS)
     sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
     core.router = _router(sim)
@@ -399,7 +401,7 @@ def test_rejected_sources_stay_out_of_later_runs_until_asked_again(tmp_path):
     for proposal in reorg.pending():
         _reject(reorg, proposal["id"])
     assert reorg.preview()["count"] == 0
-    back = sorted(rejected)[0]
+    back = min(rejected)
     assert reorg.ask_again(back) == {"source_id": back, "cleared": 1}
     view = reorg.preview()
     assert view["source_ids"] == [back] and back not in view["excluded_ids"]

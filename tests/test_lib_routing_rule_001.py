@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -37,6 +38,11 @@ def _router_with(monkeypatch, configured: tuple[str, ...]) -> ModelRouter:
     return router
 
 
+def _provider(route: dict[str, Any] | None) -> str:
+    assert route is not None
+    return route["provider"]
+
+
 def test_with_no_saved_order_the_subscription_then_groq_lead_and_qwen_is_the_last_cloud_provider() -> None:
     assert _ORDER[:2] == ("codex_subscription", "groq")
     assert CLOUD[-1] == "qwen"
@@ -56,9 +62,9 @@ def test_library_purposes_share_the_library_route() -> None:
 def test_every_key_set_picks_groq_for_chat_and_library(tmp_path: Path, monkeypatch) -> None:
     library, *_ = _setup(tmp_path, FILES)
     router = _router_with(monkeypatch, ("qwen", "groq", "openai", "anthropic", "kimi"))
-    assert router.active_answer_route()["provider"] == "groq"
-    assert router.predicted_answer_route()["provider"] == "groq"
-    assert router.active_answer_route(task_type="library")["provider"] == "groq"
+    assert _provider(router.active_answer_route()) == "groq"
+    assert _provider(router.predicted_answer_route()) == "groq"
+    assert _provider(router.active_answer_route(task_type="library")) == "groq"
     assert LibraryReorg(library, router=router).preview()["provider"] == "groq"
     assert auto_growth.route(router)[0] == "groq"
     for task_type, capability in ((UNDERSTAND_PURPOSE, Capability.FAST), ("essence", Capability.GENERAL)):

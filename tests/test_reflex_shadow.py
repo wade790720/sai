@@ -10,6 +10,7 @@ import json
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -26,7 +27,8 @@ class FakeProvider:
     model = "fake-1"
 
     def __init__(self, choice: str = "CONTRADICTS", fail: bool = False) -> None:
-        self.choice, self.fail, self.calls = choice, fail, []
+        self.choice, self.fail = choice, fail
+        self.calls: list[tuple[dict[str, Any], dict[str, Any]]] = []
 
     def ask(self, state, questions):
         self.calls.append((state, questions))

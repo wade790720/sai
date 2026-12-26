@@ -22,7 +22,7 @@ from tests.knowledge.organise_path import organise
 from tests.knowledge.test_archive_export import _files, _open, _put, _source
 from tests.knowledge.test_library_reorg import FILES, FakeRouter, _ok, _placing, _reply
 from tests.knowledge.test_library_reorg import _region as _reorg_region
-from tests.knowledge.test_source_revisions import PAGES, _drop, _region, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, _drop, _noting, _present, _region, _setup, _sid
 from tests.test_living_004r1 import WS, build_workspace
 from tests.test_runtime_chat_003b import make_pdf
 
@@ -58,7 +58,7 @@ def _knowledge_library(tmp_path: Path) -> tuple[Library, KnowledgeRetriever]:
     return library, retriever
 
 
-def _keys(retriever: KnowledgeRetriever, query: str) -> set[str]:
+def _keys(retriever: KnowledgeRetriever, query: str) -> set[str | None]:
     return {i.object_id if i.type == "CONCEPT" else i.source_id
             for i in retriever.retrieve(request_text=query, workspace_id=WS)}
 
@@ -69,7 +69,7 @@ def test_preview_counts_what_is_affected_and_writes_nothing(tmp_path: Path):
     _claim(library, "source.cash", "現金流比利潤重要。")
     _claim(library, "source.lunch", "午餐在三樓。")
     before = library.file.read_bytes()
-    impact = library.delete_impact("source.cash")
+    impact = _present(library.delete_impact("source.cash"))
     assert library.file.read_bytes() == before
     assert (impact["refined"], impact["claims"], impact["concepts"]) == (1, 1, 1)
     assert impact["ids"] == ["source.cash"] and impact["already_deleted"] is False
@@ -79,7 +79,7 @@ def test_preview_counts_what_is_affected_and_writes_nothing(tmp_path: Path):
 def test_delete_appends_one_withdrawn_row_and_hides_the_source(tmp_path: Path):
     library, _retriever = _knowledge_library(tmp_path)
     rows = len(_shelves(library))
-    result = library.delete("source.cash")
+    result = _present(library.delete("source.cash"))
     assert result["deleted"] == ["source.cash"]
     new = _shelves(library)[rows:]
     assert [(r["source_id"], r["by"], r["reason"], r.get("withdrawn")) for r in new] == [
@@ -148,8 +148,8 @@ def test_an_activated_source_without_a_shelf_row_is_really_deleted(tmp_path: Pat
     library = Library(WS, root=tmp_path / "k", knowledge=store, staging_root=tmp_path / "s")
     retriever = KnowledgeRetriever(store, aliases=SourceAliasStore(persist=False))
     retriever.withdrawn = library.withdrawn_refs
-    assert library.delete_impact("source.cash")["ids"] == ["source.cash"]
-    result = library.delete("source.cash")
+    assert _present(library.delete_impact("source.cash"))["ids"] == ["source.cash"]
+    result = _present(library.delete("source.cash"))
     assert result["deleted"] == ["source.cash"]
     assert [(r["source_id"], r.get("withdrawn")) for r in _shelves(library)] == [("source.cash", True)]
     assert library.page("source.cash") is None
@@ -183,8 +183,8 @@ def _linked_library(tmp_path: Path, links: dict = CASH_LINKS,
 def test_a_copy_or_version_without_a_shelf_row_goes_with_its_document(tmp_path: Path, target: str):
     library, retriever = _linked_library(tmp_path)
     linked = {"source.cash", "source.lunch", "source.k8s"}
-    assert set(library.delete_impact(target)["ids"]) == linked
-    assert set(library.delete(target)["deleted"]) == linked
+    assert set(_present(library.delete_impact(target))["ids"]) == linked
+    assert set(_present(library.delete(target))["deleted"]) == linked
     assert all(library.page(sid) is None for sid in linked)
     assert library.withdrawn_refs(WS) >= linked
     assert _keys(retriever, "Kubernetes") == set()
@@ -199,8 +199,8 @@ def test_a_copy_of_a_withdrawn_version_is_its_own_document(tmp_path: Path, withd
                                           ("source.react", "source.k8s", "source.pg"))
     library.withdraw(withdrawn, reason="reclassified_personal")
     rest = {"source.react", "source.k8s", "source.pg"} - {withdrawn}
-    assert library.delete_impact("source.lunch")["ids"] == ["source.lunch"]
-    assert all(set(library.delete_impact(sid)["ids"]) == rest for sid in rest)
+    assert _present(library.delete_impact("source.lunch"))["ids"] == ["source.lunch"]
+    assert all(set(_present(library.delete_impact(sid))["ids"]) == rest for sid in rest)
     library.delete(min(rest))
     assert library.page("source.lunch") is not None
 
@@ -224,7 +224,7 @@ def test_a_shelved_copy_of_an_unshelved_version_goes_with_it(tmp_path: Path, tar
                                                      "source.lunch": {"same_bytes_as": "source.k8s"}},
                                           ("source.react", "source.lunch"))
     linked = {"source.react", "source.k8s", "source.lunch"}
-    assert set(library.delete_impact(target)["ids"]) == linked
+    assert set(_present(library.delete_impact(target))["ids"]) == linked
     library.delete(target)
     assert all(library.page(sid) is None for sid in linked)
 
@@ -253,8 +253,7 @@ def test_a_withdrawn_version_or_first_copy_leaves_the_document_index(tmp_path: P
 def test_withdrawn_refs_reads_no_source_when_nothing_is_withdrawn(monkeypatch, tmp_path: Path):
     library, _retriever = _knowledge_library(tmp_path)
     calls: list[str] = []
-    find = library._find_source
-    monkeypatch.setattr(library, "_find_source", lambda sid: calls.append(sid) or find(sid))
+    monkeypatch.setattr(library, "_find_source", _noting(calls.append, library._find_source))
     assert library.withdrawn_refs(WS) == set()
     assert calls == []
     library.delete("source.cash")
@@ -431,7 +430,9 @@ def test_http_preview_confirm_and_refined_page(monkeypatch, tmp_path: Path):
         assert _call(f"{base}/v1/library/sources/source.ingest.r1")[0] == 404
         assert _call(f"{base}/v1/library/refined/refined.r1")[0] == 404
         assert _call(f"{base}/v1/library/sources/source.nope/delete", {"confirm": True})[0] == 404
-        assert core.assembler.knowledge_retriever.withdrawn("workspace.local-default") == {"source.ingest.r1"}
+        retriever = core.assembler.knowledge_retriever
+        assert retriever is not None and retriever.withdrawn is not None
+        assert retriever.withdrawn("workspace.local-default") == {"source.ingest.r1"}
     finally:
         httpd.shutdown()
     assert hashlib.sha256(original.read_bytes()).hexdigest() == digest

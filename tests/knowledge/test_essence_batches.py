@@ -174,7 +174,7 @@ def test_eight_sources_stay_one_call_on_an_isolated_runtime():
     assert set(result["used"]) == set(ids)
     assert 0 < result["chars_read"] < result["chars_total"]
     _assert_grounded(result, texts)
-    assert set(result["evidence"][i]["label"] for i in range(len(result["evidence"]))) >= {"SUPPORTED", "INFERRED", "INSUFFICIENT"}
+    assert {row["label"] for row in result["evidence"]} >= {"SUPPORTED", "INFERRED", "INSUFFICIENT"}
 
 
 def test_twenty_sources_are_three_batches_joined_on_the_same_mock():

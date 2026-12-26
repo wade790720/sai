@@ -12,7 +12,7 @@ from collections.abc import Callable
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, KnowledgeCandidateStore
 from sai.cognition.universe import UniverseRef
 from sai.runtime.domain_candidate import DomainCandidate, DomainCandidateStore, DomainObservation, SupportKind
-from sai.runtime.domain_placement import DomainPlacementStore
+from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
 from sai.runtime.personal_context import PersonalContextOrigin, PersonalContextStore
 from sai.runtime.world_graph import PersonalWorldGraphService
 
@@ -35,12 +35,14 @@ def test_confirm_inferred_self_preserves_id_and_provenance() -> None:
     assert item.lifecycle == "CANDIDATE"
 
     confirmed = store.confirm(item.id)
+    assert confirmed is not None
     assert confirmed.id == item.id
     assert confirmed.lifecycle == "CONFIRMED"
     assert confirmed.provenance == item.provenance
     assert confirmed.origin == item.origin == PersonalContextOrigin.INFERRED.value
 
     again = store.confirm(item.id)
+    assert again is not None
     assert again.lifecycle == "CONFIRMED"
 
 
@@ -57,8 +59,10 @@ def test_confirm_domain_preserves_id() -> None:
     domains = DomainCandidateStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     candidate = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert candidate is not None
 
     confirmed = domains.confirm(candidate.id, workspace_id=WORKSPACE)
+    assert confirmed is not None
     assert confirmed.id == candidate.id
     assert confirmed.lifecycle == "CONFIRMED"
     assert confirmed.label == "Design"
@@ -73,6 +77,7 @@ def test_reject_domain_hides_active_domain_and_placements_retains_audit() -> Non
 
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Marketing", observation=obs)
+    assert domain is not None
     placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
 
     domains.reject(domain.id, workspace_id=WORKSPACE, reason="not relevant")
@@ -91,9 +96,11 @@ def test_rename_domain_preserves_id_and_placements() -> None:
     knowledge.append(concept)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
     placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
 
     renamed = domains.rename(domain.id, workspace_id=WORKSPACE, new_label="Product Design")
+    assert renamed is not None
     assert renamed.id == domain.id
     assert renamed.label == "Product Design"
     assert "Design" in renamed.aliases
@@ -106,23 +113,27 @@ def test_rename_domain_preserves_id_and_placements() -> None:
 
 def test_rename_collision_refused_not_silently_merged() -> None:
     domains = DomainCandidateStore(persist=False)
-    obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     a = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1"))
+    assert a is not None
     b = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Marketing", observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_2"))
+    assert b is not None
 
     import pytest
 
     with pytest.raises(ValueError):
         domains.rename(b.id, workspace_id=WORKSPACE, new_label="Design")
 
-    assert domains.get(a.id, workspace_id=WORKSPACE).label == "Design"
-    assert domains.get(b.id, workspace_id=WORKSPACE).label == "Marketing"
+    kept_a = domains.get(a.id, workspace_id=WORKSPACE)
+    kept_b = domains.get(b.id, workspace_id=WORKSPACE)
+    assert kept_a is not None and kept_a.label == "Design"
+    assert kept_b is not None and kept_b.label == "Marketing"
 
 
 def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
     domains = DomainCandidateStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Product Design", observation=obs)
+    assert domain is not None
     domains.rename(domain.id, workspace_id=WORKSPACE, new_label="產品設計")
 
     again = domains.form_or_reinforce(
@@ -130,6 +141,7 @@ def test_form_or_reinforce_under_old_alias_reinforces_not_duplicates() -> None:
         label="Product Design",
         observation=DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_2", explicit_user_named=True),
     )
+    assert again is not None
 
     assert again.id == domain.id, "must reinforce the renamed candidate, not form a new one"
     assert again.label == "產品設計", "the current label survives; the old label is only an alias"
@@ -142,6 +154,7 @@ def test_manual_attach_creates_explicit_user_placement() -> None:
     placements = DomainPlacementStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
 
     placement = placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=domain.id)
     assert placement.explicit is True
@@ -154,6 +167,7 @@ def test_manual_attach_idempotent() -> None:
     placements = DomainPlacementStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
 
     placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=domain.id)
     placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=domain.id)
@@ -171,9 +185,11 @@ def test_manual_detach_hides_active_but_preserves_audit() -> None:
     knowledge.append(concept)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
     placement = placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
 
     detached = placements.detach(placement.id, reason="wrong domain")
+    assert detached is not None
     assert detached.lifecycle == "REJECTED"
 
     graph = PersonalWorldGraphService(workspace_id=WORKSPACE, personal_context=PersonalContextStore(persist=False), domain_candidates=domains, domain_placements=placements, knowledge_candidates=knowledge)
@@ -190,10 +206,11 @@ def test_reattach_after_detach_revives_placement() -> None:
     placements = DomainPlacementStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
     placement = placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=domain.id)
     placements.detach(placement.id)
 
-    auto_obs = DomainObservation(support_kind=SupportKind.INFERRED_CONVERSATION_SIGNAL, observation_ref="run_2")
+    auto_obs = PlacementObservation(support_kind=SupportKind.INFERRED_CONVERSATION_SIGNAL, observation_ref="run_2")
     still_rejected = placements.record_or_reinforce(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=domain.id, observation=auto_obs)
     assert still_rejected.lifecycle == "REJECTED"
 
@@ -208,7 +225,9 @@ def test_multi_domain_still_supported_after_governance_actions() -> None:
     obs1 = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     obs2 = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_2", explicit_user_named=True)
     d1 = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs1)
+    assert d1 is not None
     d2 = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Marketing", observation=obs2)
+    assert d2 is not None
     domains.confirm(d1.id, workspace_id=WORKSPACE)
 
     placements.attach(workspace_id=WORKSPACE, knowledge_ref="cand_x", domain_ref=d1.id)
@@ -222,6 +241,7 @@ def test_invalid_rename_empty_label_rejected() -> None:
     domains = DomainCandidateStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
 
     import pytest
 
@@ -239,6 +259,7 @@ def test_cross_workspace_governance_isolation() -> None:
     domains = DomainCandidateStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain_a = domains.form_or_reinforce(workspace_id="workspace.a", label="Design", observation=obs)
+    assert domain_a is not None
 
     domains.confirm(domain_a.id, workspace_id="workspace.a")
     graph_b = PersonalWorldGraphService(
@@ -293,17 +314,22 @@ def test_governance_never_touches_knowledge_authority() -> None:
         provenance={"origin": "SOURCE_GROUNDED", "source_refs": ["youtube:vidA"], "run_id": "run_1"},
     )
     knowledge.append(concept)
-    before = dict(knowledge.get(concept.id).provenance)
+    stored = knowledge.get(concept.id)
+    assert stored is not None
+    before = dict(stored.provenance)
 
     domains = DomainCandidateStore(persist=False)
     placements = DomainPlacementStore(persist=False)
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     domain = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
+    assert domain is not None
     placement = placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
     placements.detach(placement.id)
     placements.attach(workspace_id=WORKSPACE, knowledge_ref=concept.id, domain_ref=domain.id)
 
-    after = dict(knowledge.get(concept.id).provenance)
+    stored = knowledge.get(concept.id)
+    assert stored is not None
+    after = dict(stored.provenance)
     assert before == after, "attach/detach never touches the Knowledge row's own provenance"
 
 

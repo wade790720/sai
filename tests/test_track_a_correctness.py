@@ -29,17 +29,25 @@ from sai.runtime.conversation import MessageRole
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
 from sai.runtime.domain_signal import DomainSignalStore
-from sai.runtime.personal_context import PersonalContextProvenance, PersonalContextStore, select_relevant_context
+from sai.runtime.personal_context import (
+    PersonalContextItem,
+    PersonalContextProvenance,
+    PersonalContextStore,
+    select_relevant_context,
+)
 from sai.runtime.schema import SaiRequest
 from sai.runtime.search import SearchBudget
 from sai.runtime.world_reset import RESET_CONFIRM_VALUE, WorldResetError
 from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
+from tests import test_world_001e1 as reset_fixtures
 from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
 from tests.test_runtime_durability_001 import core_at, counts, http
-from tests.test_world_001e1 import _seed_world_data, stores  # pytest fixtures, resolved by name
-from tests.test_world_001e1 import service as reset_service
-from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core
+from tests.test_world_001e1 import _seed_world_data
+from tests.test_world_001e2 import TURN_TEXT, WORKSPACE, build_core, job_of
+
+stores = reset_fixtures.stores
+reset_service = reset_fixtures.service
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -86,8 +94,10 @@ def test_a1_concurrent_appends_never_interleave_lines(tmp_path: Path) -> None:
             store.append(_concept(f"concept {t} {i} " + "x" * 300))
 
     threads = [threading.Thread(target=work, args=(t,)) for t in range(8)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     rows, stats = read_jsonl_safe(tmp_path / "candidates.jsonl")
     assert stats["skipped_lines"] == 0 and len(rows) == 400
     assert KnowledgeCandidateStore(persist=True, persist_dir=tmp_path).stats()["candidates"] == 400
@@ -122,7 +132,7 @@ def test_a1_same_wording_about_two_targets_is_two_items(tmp_path: Path) -> None:
 def test_a2_formation_falls_back_to_growth_event_candidate_ids(tmp_path: Path) -> None:
     core, _g, _w = build_core(tmp_path)
     response, thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
     first = core.growth.from_conversation(thread_id=thread["id"], run_id=response.run_id,
                                           user_text=TURN_TEXT, assistant_text=response.text)
     assert first.created
@@ -140,7 +150,9 @@ def test_a2_formation_falls_back_to_growth_event_candidate_ids(tmp_path: Path) -
 # A3. partial growth is recorded as partial; the retry completes, no duplicates
 
 
-def test_a3_partial_growth_is_marked_and_retry_completes_without_duplicates(tmp_path: Path) -> None:
+def test_a3_partial_growth_is_marked_and_retry_completes_without_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Alpha Idea"), concept("Beta Idea")]))
     real_append = svc.candidates.append
     calls = {"n": 0}
@@ -151,18 +163,19 @@ def test_a3_partial_growth_is_marked_and_retry_completes_without_duplicates(tmp_
             raise _persistence_error()
         return real_append(candidate)
 
-    svc.candidates.append = flaky
+    monkeypatch.setattr(svc.candidates, "append", flaky)
     first = svc.from_conversation(thread_id="thr_1", run_id=RUN, user_text="a", assistant_text="b")
     assert first.ok is False and first.event is not None
     assert first.event.metadata.get("partial") is True and first.event.metadata.get("error")
     assert len(svc.candidates.list(owner=OWNER, kind=CandidateKind.CONCEPT)) == 1
 
-    svc.candidates.append = real_append
+    monkeypatch.setattr(svc.candidates, "append", real_append)
     retry = svc.from_conversation(thread_id="thr_1", run_id=RUN, user_text="a", assistant_text="b")
     assert retry.ok is True and retry.ran is True and retry.already_grown is False
     titles = sorted(c.title for c in svc.candidates.list(owner=OWNER, kind=CandidateKind.CONCEPT))
     assert titles == ["Alpha Idea", "Beta Idea"]
-    assert svc.growth.for_run(OWNER, RUN).metadata.get("partial") is None
+    grown = svc.growth.for_run(OWNER, RUN)
+    assert grown is not None and grown.metadata.get("partial") is None
     third = svc.from_conversation(thread_id="thr_1", run_id=RUN, user_text="a", assistant_text="b")
     assert third.already_grown is True
 
@@ -170,22 +183,28 @@ def test_a3_partial_growth_is_marked_and_retry_completes_without_duplicates(tmp_
 # A4. a formation exception fails the phase; the retry re-runs it
 
 
-def test_a4_formation_exception_fails_the_phase_and_retry_reforms(tmp_path: Path) -> None:
+def test_a4_formation_exception_fails_the_phase_and_retry_reforms(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     core, _g, _w = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
     real = core.domain_candidates.form_or_reinforce
-    core.domain_candidates.form_or_reinforce = lambda **kw: (_ for _ in ()).throw(RuntimeError("boom"))
+
+    def boom(**kw: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(core.domain_candidates, "form_or_reinforce", boom)
 
     failed = CognitionWorker(core=core).process_job(job)
 
     assert failed.phases[PHASE_DOMAIN_FORMATION]["status"] == PHASE_FAILED
-    assert failed.status == JOB_PENDING and "boom" in failed.error_message
+    assert failed.status == JOB_PENDING and failed.error_message is not None and "boom" in failed.error_message
     assert core.domain_candidates.list_active(workspace_id=WORKSPACE) == []
 
-    core.domain_candidates.form_or_reinforce = real
+    monkeypatch.setattr(core.domain_candidates, "form_or_reinforce", real)
     core.cognition_jobs.requeue_pending(job.id)
-    retried = CognitionWorker(core=core).process_job(core.cognition_jobs.get(job.id))
+    retried = CognitionWorker(core=core).process_job(job_of(core, job.id))
     assert retried.status == JOB_SUCCEEDED
     assert [d.label for d in core.domain_candidates.list_active(workspace_id=WORKSPACE)] == ["Testing"]
 
@@ -202,8 +221,10 @@ def test_a5_concurrent_form_or_reinforce_same_label_forms_once(tmp_path: Path) -
                 support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref=f"run_{t}_{i}", explicit_user_named=True))
 
     threads = [threading.Thread(target=work, args=(t,)) for t in range(4)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     active = store.list_active(workspace_id=WORKSPACE)
     assert len(active) == 1 and active[0].observation_count == 800
     rows, stats = read_jsonl_safe(tmp_path / "domain_candidates.jsonl")
@@ -217,7 +238,9 @@ def test_a5_duplicate_observation_ref_writes_nothing(tmp_path: Path) -> None:
     obs = DomainObservation(support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="run_1", explicit_user_named=True)
     first = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=obs)
     again = domains.form_or_reinforce(workspace_id=WORKSPACE, label="design", observation=obs)
-    assert again is first and again.observation_count == 1 and again.origin_mix == first.origin_mix
+    assert (
+        first is not None and again is first and again.observation_count == 1 and again.origin_mix == first.origin_mix
+    )
     assert len(read_jsonl_safe(tmp_path / "domain_candidates.jsonl")[0]) == 1
 
     placements = DomainPlacementStore(persist=True, persist_dir=tmp_path)
@@ -235,6 +258,7 @@ def test_a5_same_observation_ref_with_new_support_is_recorded(tmp_path: Path) ->
                                       observation=DomainObservation(support_kind=kind, observation_ref="signal:s1"))
     second = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=DomainObservation(
         support_kind=kind, observation_ref="signal:s1", knowledge_ref="cand_1"))
+    assert first is not None and second is not None
     assert second.id == first.id and second.supporting_knowledge_refs == ["cand_1"]
     assert second.observation_count == 1 and second.origin_mix[kind.value] == 2
     third = domains.form_or_reinforce(workspace_id=WORKSPACE, label="Design", observation=DomainObservation(
@@ -257,10 +281,17 @@ def test_a5_same_observation_ref_with_new_support_is_recorded(tmp_path: Path) ->
 
 def test_a5_personal_context_reinforce_merges_source_run_ids(tmp_path: Path) -> None:
     pc = PersonalContextStore(persist=True, persist_dir=tmp_path)
-    kw = dict(category="PREFERENCE", title="minimal", content="I like minimal design", workspace_id=WORKSPACE)
-    a = pc.create_or_reinforce(source_run_ids=["run_1"], **kw)
-    b = pc.create_or_reinforce(source_run_ids=["run_2"], **kw)
-    c = pc.create_or_reinforce(source_run_ids=["run_2"], **kw)
+
+    def say(run_id: str) -> PersonalContextItem:
+        return pc.create_or_reinforce(
+            source_run_ids=[run_id],
+            category="PREFERENCE",
+            title="minimal",
+            content="I like minimal design",
+            workspace_id=WORKSPACE,
+        )
+
+    a, b, c = say("run_1"), say("run_2"), say("run_2")
     assert a.id == b.id == c.id
     assert c.source_run_ids == ["run_1", "run_2"] and c.metadata["observation_count"] == 3
 
@@ -270,8 +301,10 @@ def test_a5_personal_context_reinforce_merges_source_run_ids(tmp_path: Path) -> 
                                    workspace_id=WORKSPACE)
 
     threads = [threading.Thread(target=work) for _ in range(4)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     goals = [i for i in pc.list_active(workspace_id=WORKSPACE) if i.category == "GOAL"]
     assert len(goals) == 1 and goals[0].metadata["observation_count"] == 400
     assert read_jsonl_safe(pc.file_path())[1]["skipped_lines"] == 0
@@ -315,7 +348,12 @@ def test_a7_upsert_env_local_is_atomic(tmp_path: Path, monkeypatch: pytest.Monke
     (root / ".env.local").write_text("TRACK_A_OTHER_KEY=keep-me\n", encoding="utf-8")
     replaced: list[tuple[str, str]] = []
     real_replace = os.replace
-    monkeypatch.setattr(secrets.os, "replace", lambda a, b: (replaced.append((str(a), str(b))), real_replace(a, b)))
+
+    def recorded(a: Path, b: Path) -> None:
+        replaced.append((str(a), str(b)))
+        real_replace(a, b)
+
+    monkeypatch.setattr(secrets.os, "replace", recorded)
 
     path = secrets.upsert_env_local("TRACK_A_TEST_KEY", "value-one")
     secrets.upsert_env_local("TRACK_A_TEST_KEY", "value-two")
@@ -370,6 +408,7 @@ def test_a8_integrity_annotation_keeps_counts_and_survives_reload(tmp_path: Path
     assert store.annotate("run_x", transcript_persisted=False) is True
     assert store.annotate("run_missing", transcript_persisted=False) is False
     reloaded = RunIntegrityStore(persist=True, persist_dir=tmp_path / "integrity").get("run_x")
+    assert reloaded is not None
     assert reloaded.transcript_persisted is False and reloaded.expected_event_count == 11
     assert reloaded.expected_max_sequence == 11 and store.is_durable("run_x")
 
@@ -408,7 +447,12 @@ def test_a10_reset_and_restore_pause_a_running_worker(stores, reset_service, mon
     _seed_world_data(stores)
     log: list[str] = []
     real = world_reset_module._atomic_replace
-    monkeypatch.setattr(world_reset_module, "_atomic_replace", lambda p, t: (log.append("replace"), real(p, t)))
+
+    def logged(path: Path, text: str) -> None:
+        log.append("replace")
+        real(path, text)
+
+    monkeypatch.setattr(world_reset_module, "_atomic_replace", logged)
     reset_service.worker = _FakeWorker(log)
 
     result = reset_service.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
@@ -429,7 +473,7 @@ def test_a10_confirm_during_reset_cannot_resurrect_a_removed_item(stores, reset_
     _seed_world_data(stores)
     pc = stores["pc"]
     world_owned, _legacy = reset_service.identify_world_owned_context_ids()
-    target = sorted(world_owned)[0]
+    target = min(world_owned)
     real = world_reset_module._atomic_replace
     racer: list[threading.Thread] = []
 
@@ -491,7 +535,7 @@ def test_a10_domain_and_signal_writes_during_reset_wait_for_the_reload(stores, r
     def replace_then_race(path, text):
         real(path, text)
         if not racers:
-            late = dict(workspace_id=WORKSPACE, label="Late", origin="INFERRED", reason="t", run_id="run_9")
+            late = {"workspace_id": WORKSPACE, "label": "Late", "origin": "INFERRED", "reason": "t", "run_id": "run_9"}
             racers.extend(
                 [
                     threading.Thread(target=cand.confirm, args=(domain.id,), kwargs={"workspace_id": WORKSPACE}),
@@ -518,7 +562,7 @@ def test_d2_patch_with_non_object_metadata_is_refused_before_archiving(tmp_path:
     core, *_ = core_at(tmp_path)
     monkeypatch.setattr(server_module, "_CORE", core)
     item = core.personal_context.create(category="PREFERENCE", title="t", content="tea", workspace_id=core.workspace_id)
-    status, body = http("PATCH", f"/v1/context/{item.id}", {"metadata": ["x"]})
+    status, _body = http("PATCH", f"/v1/context/{item.id}", {"metadata": ["x"]})
     assert status == 400 and core.personal_context.get(item.id).status == "active"
     status, _ = http("POST", "/v1/context", {"category": "PREFERENCE", "title": "t", "content": "x", "metadata": ["x"]})
     assert status == 400
@@ -532,7 +576,7 @@ def test_a10_core_wires_its_worker_into_world_reset(tmp_path: Path) -> None:
     assert core.world_reset.worker is core.workers
 
 
-def _slow_worker(tmp_path: Path, seconds: float):
+def _slow_worker(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, seconds: float):
     """A real core + CognitionWorker whose growth phase sleeps; `done["at"]`
     is when the job's LAST phase returned."""
     core, *_ = build_core(tmp_path)
@@ -545,12 +589,12 @@ def _slow_worker(tmp_path: Path, seconds: float):
         done["at"] = time.monotonic()
         return {}
 
-    core.cognition_worker._run_phase = slow_phase
+    monkeypatch.setattr(core.cognition_worker, "_run_phase", slow_phase)
     core.cognition_worker.start()
     deadline = time.time() + 5
-    while time.time() < deadline and core.cognition_jobs.get(job_id).status != "RUNNING":
+    while time.time() < deadline and job_of(core, job_id).status != "RUNNING":
         time.sleep(0.02)
-    assert core.cognition_jobs.get(job_id).status == "RUNNING"
+    assert job_of(core, job_id).status == "RUNNING"
     return core, job_id, done
 
 
@@ -559,15 +603,20 @@ def _worker_threads() -> int:
 
 
 def test_a10_reset_waits_for_a_mid_phase_job_and_keeps_one_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    core, job_id, done = _slow_worker(tmp_path, 7.0)
+    core, job_id, done = _slow_worker(monkeypatch, tmp_path, 7.0)
     worker = core.cognition_worker
     replaced: list[float] = []
     real = world_reset_module._atomic_replace
-    monkeypatch.setattr(world_reset_module, "_atomic_replace", lambda p, t: (replaced.append(time.monotonic()), real(p, t)))
+
+    def timed(path: Path, text: str) -> None:
+        replaced.append(time.monotonic())
+        real(path, text)
+
+    monkeypatch.setattr(world_reset_module, "_atomic_replace", timed)
     try:
         assert _worker_threads() == 1
         core.world_reset.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
-        assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED
+        assert job_of(core, job_id).status == JOB_SUCCEEDED
         assert len(replaced) == 4 and min(replaced) >= done["at"]
         assert worker.is_running and _worker_threads() == 1
     finally:
@@ -578,23 +627,25 @@ def test_a10_reset_aborts_when_the_worker_does_not_stop_in_time(tmp_path: Path, 
     monkeypatch.setattr(world_reset_module, "WORKER_STOP_TIMEOUT_S", 0.2)
     replaced: list[Any] = []
     monkeypatch.setattr(world_reset_module, "_atomic_replace", lambda p, t: replaced.append(p))
-    core, job_id, _done = _slow_worker(tmp_path, 2.0)
+    core, job_id, _done = _slow_worker(monkeypatch, tmp_path, 2.0)
     worker = core.cognition_worker
     try:
         with pytest.raises(WorldResetError):
             core.world_reset.reset(actor="tester", confirm=RESET_CONFIRM_VALUE)
         assert replaced == [] and worker.is_running and _worker_threads() == 1
         deadline = time.time() + 10
-        while time.time() < deadline and core.cognition_jobs.get(job_id).status != JOB_SUCCEEDED:
+        while time.time() < deadline and job_of(core, job_id).status != JOB_SUCCEEDED:
             time.sleep(0.05)
-        assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED and _worker_threads() == 1
+        assert job_of(core, job_id).status == JOB_SUCCEEDED and _worker_threads() == 1
     finally:
         assert worker.stop(timeout=None) is True
     assert not worker.is_running and _worker_threads() == 0
 
 
-def test_a10_worker_stop_timeout_keeps_the_thread_and_start_spawns_no_second(tmp_path: Path) -> None:
-    core, _job_id, _done = _slow_worker(tmp_path, 1.5)
+def test_a10_worker_stop_timeout_keeps_the_thread_and_start_spawns_no_second(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, _job_id, _done = _slow_worker(monkeypatch, tmp_path, 1.5)
     worker = core.cognition_worker
     try:
         assert worker.stop(timeout=0.05) is False and worker.is_running
@@ -738,6 +789,7 @@ def test_d2_candidate_self_stays_out_of_context_until_confirmed() -> None:
     [item] = pc.list_active(workspace_id=WORKSPACE)
     assert select_relevant_context([item], request_text="極簡 高級感") == []
     confirmed = pc.confirm(item.id)
+    assert confirmed is not None
     assert confirmed.lifecycle == CONFIRMED_STATUS and confirmed.metadata["confirmed_by"] == "user"
     assert [i.id for i in select_relevant_context([confirmed], request_text="極簡 高級感")] == [item.id]
 
@@ -748,7 +800,7 @@ def test_d2_edit_and_reinforce_never_promote_a_candidate() -> None:
     edited = pc.update_supersede(item.id, content="我喜歡極簡、高級感的設計")
     assert edited.lifecycle == CANDIDATE_STATUS and edited.origin == "DECLARED"
     reinforced = pc.reinforce(edited.id, source_run_ids=["run_2"])
-    assert reinforced.lifecycle == CANDIDATE_STATUS
+    assert reinforced is not None and reinforced.lifecycle == CANDIDATE_STATUS
 
 
 def test_d2_legacy_auto_confirmed_row_is_labelled_not_rewritten(tmp_path: Path) -> None:
@@ -767,6 +819,7 @@ def test_d2_legacy_auto_confirmed_row_is_labelled_not_rewritten(tmp_path: Path) 
     assert by_id["ctx_legacy"].lifecycle == CONFIRMED_STATUS
     assert path.read_bytes() == before
     confirmed = pc.confirm("ctx_legacy")
+    assert confirmed is not None
     assert confirmed.lifecycle == CONFIRMED_STATUS and confirmed.to_safe_dict()["legacy_auto_admitted"] is False
     assert path.read_bytes().startswith(before)
     assert pc.confirm("ctx_manual") is by_id["ctx_manual"]
@@ -779,10 +832,10 @@ def test_d2_reinforce_never_undoes_a_concurrent_human_decision() -> None:
         [item] = pc.list_active(workspace_id=WORKSPACE)
         start = threading.Barrier(3)
 
-        def reinforcer() -> None:
+        def reinforcer(pc: PersonalContextStore = pc, item_id: str = item.id, start: threading.Barrier = start) -> None:
             start.wait()
             for _ in range(50):
-                pc.reinforce(item.id, source_run_ids=["run_bg"])
+                pc.reinforce(item_id, source_run_ids=["run_bg"])
 
         threads = [threading.Thread(target=reinforcer) for _ in range(2)]
         for t in threads:
@@ -791,15 +844,19 @@ def test_d2_reinforce_never_undoes_a_concurrent_human_decision() -> None:
         pc.confirm(item.id)
         for t in threads:
             t.join()
-        assert pc.get(item.id).lifecycle == CONFIRMED_STATUS and pc.get(item.id).metadata["confirmed_by"] == "user"
+        kept = pc.get(item.id)
+        assert kept is not None
+        assert kept.lifecycle == CONFIRMED_STATUS and kept.metadata["confirmed_by"] == "user"
 
 
 def test_d2_rejected_item_is_never_resurrected_or_confirmed() -> None:
     pc = _routed_store()
     [item] = pc.list_active(workspace_id=WORKSPACE)
     pc.reject(item.id, reason="not me")
-    assert pc.reinforce(item.id, source_run_ids=["run_2"]).status == "archived"
-    assert pc.confirm(item.id).lifecycle == "REJECTED"
+    reinforced = pc.reinforce(item.id, source_run_ids=["run_2"])
+    assert reinforced is not None and reinforced.status == "archived"
+    confirmed = pc.confirm(item.id)
+    assert confirmed is not None and confirmed.lifecycle == "REJECTED"
     assert pc.list_active(workspace_id=WORKSPACE) == []
 
 
@@ -907,4 +964,5 @@ def test_d2_read_time_label_is_never_written_to_disk(tmp_path: Path) -> None:
     item = pc.create(category="PREFERENCE", title="t", content="tea", workspace_id=WORKSPACE)
     pc.confirm(item.id)
     assert "legacy_auto_admitted" not in (tmp_path / "items.jsonl").read_text(encoding="utf-8")
-    assert "legacy_auto_admitted" in pc.get(item.id).to_safe_dict()
+    kept = pc.get(item.id)
+    assert kept is not None and "legacy_auto_admitted" in kept.to_safe_dict()

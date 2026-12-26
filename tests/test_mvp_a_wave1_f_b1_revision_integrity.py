@@ -18,7 +18,7 @@ from sai.runtime.personal_context import PersonalContextStore, select_relevant_c
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
-from tests.test_mvp_a_wave1_confirmed_inferred_self import _fence_header
+from tests.test_mvp_a_wave1_confirmed_inferred_self import _context_used, _fence_header, _found
 from tests.test_mvp_a_wave1_read_now_intent import _serve
 
 WS = "workspace.local-default"
@@ -42,14 +42,14 @@ def _prompt(pc: PersonalContextStore, text: str = ASK) -> str:
 
 def test_substantive_edit_needs_reconfirmation() -> None:
     pc = PersonalContextStore(persist=False)
-    item = pc.confirm(_inferred(pc).id)
+    item = _found(pc.confirm(_inferred(pc).id))
     assert _selected(pc) == [item.id]
     edited = pc.update_supersede(item.id, content="likes bright light themes in interfaces")
     assert edited.lifecycle == CANDIDATE_STATUS and edited.origin == "INFERRED"
     assert "confirmed_by" not in edited.metadata and "confirmed_at" not in edited.metadata
     assert _selected(pc, LIGHT) == [] and "light themes" not in _prompt(pc, LIGHT)
-    assert pc.get(item.id).status == "archived"
-    again = pc.confirm(edited.id)
+    assert _found(pc.get(item.id)).status == "archived"
+    again = _found(pc.confirm(edited.id))
     assert again.lifecycle == CONFIRMED_STATUS and again.metadata["confirmed_by"] == "user"
     assert _selected(pc, LIGHT) == [edited.id]
     header = _fence_header(_prompt(pc, LIGHT), "light themes")
@@ -58,15 +58,15 @@ def test_substantive_edit_needs_reconfirmation() -> None:
 
 def test_title_or_category_change_is_substantive() -> None:
     pc = PersonalContextStore(persist=False)
-    a = pc.confirm(_inferred(pc).id)
+    a = _found(pc.confirm(_inferred(pc).id))
     assert pc.update_supersede(a.id, title="light themes").lifecycle == CANDIDATE_STATUS
-    b = pc.confirm(_inferred(pc).id)
+    b = _found(pc.confirm(_inferred(pc).id))
     assert pc.update_supersede(b.id, category="VALUE").lifecycle == CANDIDATE_STATUS
 
 
 def test_whitespace_or_metadata_only_edit_keeps_confirmation() -> None:
     pc = PersonalContextStore(persist=False)
-    a = pc.confirm(_inferred(pc).id)
+    a = _found(pc.confirm(_inferred(pc).id))
     spaced = pc.update_supersede(a.id, content="  likes   dark themes\nin interfaces ")
     assert spaced.lifecycle == CONFIRMED_STATUS and spaced.metadata["confirmed_by"] == "user"
     tagged = pc.update_supersede(spaced.id, metadata={"note": "x"})
@@ -75,7 +75,7 @@ def test_whitespace_or_metadata_only_edit_keeps_confirmation() -> None:
 
 def test_confirmation_records_the_confirmed_claim_and_selection_checks_it() -> None:
     pc = PersonalContextStore(persist=False)
-    item = pc.confirm(_inferred(pc).id)
+    item = _found(pc.confirm(_inferred(pc).id))
     assert item.metadata.get("confirmed_claim")
     same_claim = _inferred(pc, lifecycle=CONFIRMED_STATUS,
                        metadata={"confirmed_by": "user", "confirmed_claim": item.metadata["confirmed_claim"]})
@@ -89,17 +89,17 @@ def test_confirmation_records_the_confirmed_claim_and_selection_checks_it() -> N
 
 def test_edit_then_restart_does_not_regain_confirmation(tmp_path: Path) -> None:
     pc = PersonalContextStore(persist=True, persist_dir=tmp_path)
-    item = pc.confirm(_inferred(pc).id)
+    item = _found(pc.confirm(_inferred(pc).id))
     edited = pc.update_supersede(item.id, content="likes bright light themes in interfaces")
     reloaded = PersonalContextStore(persist=True, persist_dir=tmp_path)
-    assert reloaded.get(edited.id).lifecycle == CANDIDATE_STATUS
-    assert reloaded.get(item.id).status == "archived"
+    assert _found(reloaded.get(edited.id)).lifecycle == CANDIDATE_STATUS
+    assert _found(reloaded.get(item.id)).status == "archived"
     assert _selected(reloaded, LIGHT) == [] and _selected(reloaded) == []
 
 
 def test_superseded_or_rejected_version_cannot_be_edited_back() -> None:
     pc = PersonalContextStore(persist=False)
-    item = pc.confirm(_inferred(pc).id)
+    item = _found(pc.confirm(_inferred(pc).id))
     pc.update_supersede(item.id, content="likes bright light themes in interfaces")
     before = len(pc.list_active(workspace_id=WS))
     for kw in ({"content": "likes dark themes in interfaces"}, {"metadata": {"n": 1}}):
@@ -108,7 +108,7 @@ def test_superseded_or_rejected_version_cannot_be_edited_back() -> None:
             raise AssertionError("an archived version was edited")
         except KeyError:
             pass
-    rejected = pc.reject(pc.confirm(_inferred(pc).id).id)
+    rejected = _found(pc.reject(_found(pc.confirm(_inferred(pc).id)).id))
     try:
         pc.update_supersede(rejected.id, content="x")
         raise AssertionError("a rejected version was edited")
@@ -151,7 +151,7 @@ def test_http_confirm_edit_reconfirm_and_spoofing(monkeypatch, tmp_path: Path) -
 
     def used(text: str = ASK) -> list[str]:
         assert _req("POST", f"{base}/v1/chat", {"input": text})[0] == 200
-        return list(core.last_run.personal_context_used)
+        return _context_used(core)
 
     try:
         assert _req("PATCH", f"{base}/v1/context/{item.id}", {"confirm": True})[0] == 200
@@ -171,12 +171,12 @@ def test_http_confirm_edit_reconfirm_and_spoofing(monkeypatch, tmp_path: Path) -
         assert body["item"]["metadata"] == {"note": "kept"}
         assert _req("PATCH", f"{base}/v1/context/{other.id}", {"content": "x"})[0] == 404
         assert _req("PATCH", f"{base}/v1/context/{other.id}", {"confirm": True})[0] == 404
-        assert pc.get(other.id).lifecycle == CANDIDATE_STATUS
+        assert _found(pc.get(other.id)).lifecycle == CANDIDATE_STATUS
     finally:
         httpd.shutdown()
     reloaded = PersonalContextStore(persist=True, persist_dir=tmp_path)
     assert _selected(reloaded, LIGHT) == [new["id"]]
-    assert reloaded.get(item.id).status == "archived"
+    assert _found(reloaded.get(item.id)).status == "archived"
 
 
 def test_rows_from_before_f_b1_are_read_not_rewritten(tmp_path: Path) -> None:
@@ -200,7 +200,7 @@ def test_rows_from_before_f_b1_are_read_not_rewritten(tmp_path: Path) -> None:
     assert _selected(pc) == ["ctx_direct"] and "ctx_inherited" not in _selected(pc, LIGHT)
     assert path.read_text("utf-8") == before
     for item_id in ("ctx_inherited", "ctx_no_by"):
-        assert pc.confirm(item_id).metadata["confirmed_claim"]
+        assert _found(pc.confirm(item_id)).metadata["confirmed_claim"]
     assert "ctx_inherited" in _selected(pc, LIGHT)
     assert path.read_text("utf-8").startswith(before)
 
@@ -210,6 +210,6 @@ def test_unicode_folding_is_not_format_only() -> None:
     pc = PersonalContextStore(persist=False)
     item = pc.confirm(pc.create(category="CONSTRAINT", title="budget", content="budget under 10⁶ yen",
                                 origin="INFERRED", provenance="future_inference_proposal", workspace_id=WS).id)
-    assert pc.update_supersede(item.id, content="budget under 106 yen").lifecycle == CANDIDATE_STATUS
-    other = pc.confirm(_inferred(pc).id)
+    assert pc.update_supersede(_found(item).id, content="budget under 106 yen").lifecycle == CANDIDATE_STATUS
+    other = _found(pc.confirm(_inferred(pc).id))
     assert pc.update_supersede(other.id, content="likes dark themes in\tinterfaces").lifecycle == CONFIRMED_STATUS

@@ -160,8 +160,10 @@ def test_monthly_budget_is_reserved_atomically(tmp_path: Path) -> None:
     budget = SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.05, cost_per_search=0.01)
     got: list = []
     threads = [threading.Thread(target=lambda: got.append(budget.reserve("rr_x"))) for _ in range(40)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     assert len([g for g in got if g]) == 5 and budget.spent() == pytest.approx(0.05)
     assert SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.05, cost_per_search=0.01).reserve("rr_y") is None
 
@@ -169,6 +171,7 @@ def test_monthly_budget_is_reserved_atomically(tmp_path: Path) -> None:
 def test_billing_outcomes_are_conservative_and_settle_once(tmp_path: Path) -> None:
     budget = SearchBudget(tmp_path / "b.jsonl", monthly_limit=1.0, cost_per_search=0.01)
     unbilled, unknown, billed = budget.reserve("r"), budget.reserve("r"), budget.reserve("r")
+    assert unbilled is not None and unknown is not None and billed is not None
     budget.settle(unbilled, "NOT_BILLED")
     budget.settle(unknown, "UNKNOWN")
     budget.settle(billed, "BILLED")
@@ -230,8 +233,13 @@ def test_brave_adapter_request_shape_and_result_stripping(monkeypatch) -> None:
 
 
 def test_brave_adapter_errors_and_missing_key(monkeypatch) -> None:
-    calls: list = []
-    transport = httpx.MockTransport(lambda r: calls.append(r) or httpx.Response(429, json={}))
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(429, json={})
+
+    transport = httpx.MockTransport(handler)
     monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "k")
     resp = BraveSearchAdapter(transport=transport).search("JEV")
     assert (resp.status, resp.error_code, resp.billed) == ("ERROR", "HTTP_429", None) and len(calls) == 1

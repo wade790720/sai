@@ -156,7 +156,7 @@ def _stage(tmp_path: Path, name: str, text: str) -> Path:
     return stage
 
 
-def _live(workspace_root: Path) -> tuple[list[str], str]:
+def _live(workspace_root: Path) -> tuple[list[str | None], str]:
     store = WorkspaceKnowledgeStore(persist=True, persist_dir=workspace_root)
     bundles = store.list_bundles(scope_id=SCOPE.id)
     text = " ".join(
@@ -168,7 +168,7 @@ def _live(workspace_root: Path) -> tuple[list[str], str]:
     return [b.title for b in bundles], text
 
 
-def test_f15_first_activation_failure_leaves_nothing_active(tmp_path: Path) -> None:
+def test_f15_first_activation_failure_leaves_nothing_active(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     stage = _stage(tmp_path, "a", "VERSION_A_TEXT alpha content")
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -180,19 +180,19 @@ def test_f15_first_activation_failure_leaves_nothing_active(tmp_path: Path) -> N
             raise OSError("injected: segment write failed")
         return real_write(self, data, *a, **kw)
 
-    Path.write_text = failing
-    try:
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", failing)
         with pytest.raises(OSError):
             promote_bundle(stage, destination_scope=SCOPE, workspace_root=ws)
-    finally:
-        Path.write_text = real_write
 
     assert [p.name for p in ws.rglob("*") if p.is_file()] == []
     titles, _ = _live(ws)
     assert titles == []
 
 
-def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path: Path) -> None:
+def test_f15_failed_repeat_activation_leaves_the_previous_version_live(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Contract: a failed activation leaves the live view exactly as it was."""
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -216,12 +216,10 @@ def test_f15_failed_repeat_activation_leaves_the_previous_version_live(tmp_path:
                 raise OSError("injected: second live publish failed")
         return real_replace(self, target)
 
-    Path.replace = failing_replace
-    try:
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", failing_replace)
         with pytest.raises(OSError):
             promote_bundle(stage_b, destination_scope=SCOPE, workspace_root=ws)
-    finally:
-        Path.replace = real_replace
 
     assert state["publishes"] >= 2, (
         "the probe never reached the second live publish — it did not exercise "
@@ -342,7 +340,10 @@ def test_f01_ui_conversation_ownership_guard(tmp_path: Path) -> None:
 
     result = subprocess.run(
         [node, str(harness), str(typescript), str(_GUARD_TS), str(tmp_path)],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
     )
     assert result.returncode == 0, (
         f"ownership guard failed:\n{result.stdout}\n{result.stderr}")

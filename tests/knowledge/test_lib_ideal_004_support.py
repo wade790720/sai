@@ -9,6 +9,7 @@ import pytest
 from sai.runtime import support, understand
 from sai.runtime.support import CONTRADICTED, ENTAILED, NEUTRAL, UNCHECKED
 from tests.knowledge.test_long_document_understanding import Router, _long_source
+from tests.knowledge.test_source_revisions import _present
 
 
 def _label(claim: str, quote: str, model: str | None = None) -> tuple[str, str | None]:
@@ -307,7 +308,7 @@ def test_a_saved_result_from_before_gets_local_checks_on_read(tmp_path: Path):
                 for key in ("support", "support_label", "quote_label"):
                     claim.pop(key, None)
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-    got = understand.saved(library, sid)
+    got = _present(understand.saved(library, sid))
     assert got["support_version"] == support.SUPPORT_VERSION
     assert all(c["support_label"] in (UNCHECKED, NEUTRAL, CONTRADICTED) for c in got["claims"])
     assert "support_label" not in path.read_text(encoding="utf-8")

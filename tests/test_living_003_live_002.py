@@ -21,6 +21,7 @@ from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, Knowledg
 from sai.cognition.projection import (
     LIFECYCLE_CONFIRMED,
     LIFECYCLE_PROVISIONAL,
+    CandidateLike,
     is_visible_universe_node,
     lifecycle_of,
     project_knowledge_node,
@@ -259,7 +260,7 @@ def test_lifecycle_of_status_mapping(status: str, expected: str) -> None:
 
 def test_project_knowledge_nodes_excludes_rejected_directly() -> None:
     """project_knowledge_nodes drops REJECTED rows for any caller (rule 7)."""
-    rows = [
+    rows: list[CandidateLike] = [
         {"id": "cand_a", "kind": "CONCEPT", "status": "CANDIDATE", "title": "A", "payload": {}},
         {"id": "cand_b", "kind": "CONCEPT", "status": "REJECTED", "title": "B", "payload": {}},
         {"id": "cand_c", "kind": "CONCEPT", "status": "CONFIRMED", "title": "C", "payload": {}},

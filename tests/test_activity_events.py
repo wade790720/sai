@@ -3,9 +3,7 @@ their owner stamp, so Home's Recent activity can show that Sai grows."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
-from sai.runtime.cognition_job import PHASE_DOMAIN_FORMATION, PHASE_GROWTH, PHASE_WORLD
+from sai.runtime.cognition_job import PHASE_DOMAIN_FORMATION, PHASE_GROWTH, PHASE_WORLD, CognitionJob
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.core import SaiCore
 
@@ -21,7 +19,7 @@ def _feed(core: SaiCore) -> list[dict]:
 def test_growth_pass_reports_counts_only() -> None:
     core = _core()
     worker = CognitionWorker(core=core)
-    job = SimpleNamespace(id="cj_test", run_id="run_test")
+    job = CognitionJob(id="cj_test", run_id="run_test")
     # "c" is a known concept the pass met again: it is listed, and it is not counted as created.
     summary = {"created_ids": ["a", "b", "c"], "delta": {"concepts_added": 1, "evidence_added": 1}}
     worker._note_growth(job, PHASE_GROWTH, summary)

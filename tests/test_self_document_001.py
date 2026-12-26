@@ -32,8 +32,11 @@ A, B = "workspace.a", "workspace.b"
 
 @pytest.fixture()
 def shared() -> dict[str, Any]:
-    return dict(personal_context=PersonalContextStore(persist=True), narratives=SelfNarrativeStore(persist=True),
-                conversations=ConversationStore(persist=False))
+    return {
+        "personal_context": PersonalContextStore(persist=True),
+        "narratives": SelfNarrativeStore(persist=True),
+        "conversations": ConversationStore(persist=False),
+    }
 
 
 @pytest.fixture()

@@ -97,7 +97,7 @@ def test_11_12_count_and_combined_limits(tmp_path: Path) -> None:
     service = svc(tmp_path, max_per_message=2, message_total_bytes=len(PDF) * 2)
     ids = [up(service, PDF + bytes([i]) * 0, f"p{i}.pdf").attachment_id for i in range(3)]
     assert code_of(lambda: service.resolve_for_message(ids, "ws")) == "attachment_limit_exceeded"
-    big = up(service, "x".encode() * (len(PDF) * 2), "big.txt").attachment_id
+    big = up(service, b"x" * (len(PDF) * 2), "big.txt").attachment_id
     assert code_of(lambda: service.resolve_for_message([ids[0], big], "ws")) == "attachment_limit_exceeded"
     assert len(service.resolve_for_message(ids[:2], "ws")) == 2
 
@@ -159,8 +159,10 @@ def test_29_concurrent_same_content(tmp_path: Path) -> None:
             errors.append(exc.code)
 
     threads = [threading.Thread(target=go) for _ in range(4)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     assert len(out) + len(errors) == 4 and len({r.attachment_id for r in out}) == len(out)
     blobs = list((tmp_path / "att" / "blobs").glob("*/*"))
     assert len(blobs) == 1 and blobs[0].read_bytes() == image("PNG")

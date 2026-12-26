@@ -15,7 +15,6 @@ scripted fakes (TEST-ISOLATION-001).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 import pytest
 
@@ -192,7 +191,7 @@ def test_7_8_10_cache_restart_and_second_handle_keep_the_mapping(tmp_path, pdf, 
 
 def test_9_persisted_candidate_locator_survives_reload(tmp_path, pdf, monkeypatch):
     core, rec = pdf
-    g, _, _ = grow(tmp_path, core, basis_of(turn(core, [rec], monkeypatch)), grounded("Dome", "M2", Q2))
+    grow(tmp_path, core, basis_of(turn(core, [rec], monkeypatch)), grounded("Dome", "M2", Q2))
     reloaded = service(tmp_path / "g", proposal())
     prov = {c["title"]: c["provenance"] for c in candidate_rows(reloaded)}
     assert prov["Dome"]["locator"] == "page:2" and prov["Dome"]["source_refs"] == [ref_of(rec)]

@@ -73,7 +73,8 @@ def test_saved_key_applies_at_once_and_removal_turns_search_off(env: Path, tavil
 def test_remove_rejects_a_slot_outside_the_allowlist(env: Path) -> None:
     with pytest.raises(ValueError):
         remove_keys(["PATH"])
-    assert provider_keys.slot_for("TAVILY_API_KEY").id == "tavily"
+    slot = provider_keys.slot_for("TAVILY_API_KEY")
+    assert slot is not None and slot.id == "tavily"
 
 
 def test_http_save_then_remove_never_returns_the_key(env: Path) -> None:
@@ -90,7 +91,7 @@ def test_http_save_then_remove_never_returns_the_key(env: Path) -> None:
     headers = {"Origin": "http://127.0.0.1:5173", "Content-Type": "application/json"}
 
     def post(body: dict) -> tuple[int, str]:
-        conn = HTTPConnection(*httpd.server_address, timeout=15)
+        conn = HTTPConnection("127.0.0.1", httpd.server_port, timeout=15)
         conn.request("POST", "/v1/providers/keys", body=json.dumps(body).encode(), headers=headers)
         r = conn.getresponse()
         out = (r.status, r.read().decode())

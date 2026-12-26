@@ -37,7 +37,8 @@ BODY = {"query": "q", "results": [
 
 class Wire:
     def __init__(self, status: int = 200, body: dict = BODY) -> None:
-        self.status, self.body, self.requests = status, body, []
+        self.status, self.body = status, body
+        self.requests: list[httpx.Request] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -134,8 +135,10 @@ def test_credit_budget_uses_provider_reported_credits_and_is_per_provider(tmp_pa
     tav = SearchBudget(path, monthly_limit=3, cost_per_search=1, unit="credits", provider="tavily")
     brave = SearchBudget(path, monthly_limit=5, cost_per_search=0.005, unit="usd", provider="brave")
     r1 = tav.reserve("rr_1")
+    b1 = brave.reserve("rr_1")
+    assert r1 is not None and b1 is not None
     assert tav.settle(r1, "BILLED", actual=2) == 2 and tav.spent() == 2
-    brave.settle(brave.reserve("rr_1"), "BILLED")
+    brave.settle(b1, "BILLED")
     assert tav.spent() == 2 and brave.spent() == 0.005
     assert SearchBudget(path, monthly_limit=3, cost_per_search=1, unit="credits", provider="tavily").spent() == 2
     assert SearchBudget(path, monthly_limit=5, cost_per_search=0.005, unit="usd", provider="brave").spent() == 0.005
@@ -195,11 +198,14 @@ def test_brave_grant_does_not_open_tavily(tmp_path: Path, monkeypatch) -> None:
     assert wire.requests == [] and _runs(core)[0]["search"]["refused"] == "CONSENT_INVALID"
 
 
-@pytest.mark.parametrize("setup,reason", [
-    (dict(config=None, permit=True, key=True), "SEARCH_DISABLED"),
-    (dict(permit=False), "WORKSPACE_NOT_PERMITTED"),
-    (dict(key=False), "NOT_CONFIGURED"),
-])
+@pytest.mark.parametrize(
+    "setup,reason",
+    [
+        ({"config": None, "permit": True, "key": True}, "SEARCH_DISABLED"),
+        ({"permit": False}, "WORKSPACE_NOT_PERMITTED"),
+        ({"key": False}, "NOT_CONFIGURED"),
+    ],
+)
 def test_tavily_stays_off_unless_every_gate_is_open(tmp_path: Path, monkeypatch, setup: dict, reason: str) -> None:
     wire = Wire()
     kw = dict(setup)

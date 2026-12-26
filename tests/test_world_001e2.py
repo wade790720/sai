@@ -8,7 +8,6 @@ CognitionJob (sai.runtime.cognition_job.py) in CognitionWorker
 
 from __future__ import annotations
 
-import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +28,7 @@ from sai.runtime.cognition_job import (
     PHASE_GROWTH,
     PHASE_SUCCEEDED,
     PHASE_WORLD,
+    CognitionJob,
     CognitionJobStore,
 )
 from sai.runtime.cognition_worker import CognitionWorker
@@ -113,6 +113,12 @@ def build_core(
     return core, growth_router, world_router
 
 
+def job_of(core: SaiCore, job_id: str) -> CognitionJob:
+    job = core.cognition_jobs.get(job_id)
+    assert job is not None
+    return job
+
+
 def test_answer_returned_before_cognition_completes(tmp_path: Path) -> None:
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
@@ -164,7 +170,7 @@ def test_duplicate_enqueue_same_run_id_is_idempotent(tmp_path: Path) -> None:
 def test_background_growth_creates_correct_event(tmp_path: Path) -> None:
     core, growth_router, _w = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
@@ -179,7 +185,7 @@ def test_background_growth_creates_correct_event(tmp_path: Path) -> None:
 def test_world_routing_uses_same_turn_provenance(tmp_path: Path) -> None:
     core, _g, _w = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
@@ -193,7 +199,7 @@ def test_world_routing_uses_same_turn_provenance(tmp_path: Path) -> None:
 def test_domain_formation_and_placement_still_correct(tmp_path: Path) -> None:
     core, _g, _w = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
@@ -217,11 +223,11 @@ def test_restart_recovers_pending_job(tmp_path: Path) -> None:
     try:
         deadline = time.time() + 5
         while time.time() < deadline:
-            job = core.cognition_jobs.get(job_id)
+            job = job_of(core, job_id)
             if job.status == JOB_SUCCEEDED:
                 break
             time.sleep(0.05)
-        assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED
+        assert job_of(core, job_id).status == JOB_SUCCEEDED
     finally:
         worker.stop()
 
@@ -232,7 +238,7 @@ def test_stale_running_job_is_recovered_not_stuck(tmp_path: Path) -> None:
     job_id = response.metadata["cognition"]["job_id"]
 
     core.cognition_jobs.mark_running(job_id)
-    assert core.cognition_jobs.get(job_id).status == "RUNNING"
+    assert job_of(core, job_id).status == "RUNNING"
 
     time.sleep(0.05)
     worker = CognitionWorker(core=core, poll_interval_s=0.05)
@@ -240,10 +246,10 @@ def test_stale_running_job_is_recovered_not_stuck(tmp_path: Path) -> None:
     try:
         deadline = time.time() + 5
         while time.time() < deadline:
-            if core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED:
+            if job_of(core, job_id).status == JOB_SUCCEEDED:
                 break
             time.sleep(0.05)
-        assert core.cognition_jobs.get(job_id).status == JOB_SUCCEEDED
+        assert job_of(core, job_id).status == JOB_SUCCEEDED
     finally:
         worker.stop()
     assert len(growth_router.requests) == 1
@@ -253,7 +259,7 @@ def test_stale_running_job_is_recovered_not_stuck(tmp_path: Path) -> None:
 def test_retry_does_not_duplicate_growth_self_domain_or_placement(tmp_path: Path) -> None:
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     worker = CognitionWorker(core=core)
     worker.process_job(job)
@@ -263,7 +269,7 @@ def test_retry_does_not_duplicate_growth_self_domain_or_placement(tmp_path: Path
     before_placements = len(core.domain_placements.list_all(workspace_id=WORKSPACE))
     before_events = core.growth.growth.stats()["events"]
 
-    worker.process_job(core.cognition_jobs.get(job.id))
+    worker.process_job(job_of(core, job.id))
 
     assert len(core.personal_context.list_active(workspace_id=WORKSPACE)) == before_self
     assert len(core.domain_candidates.list_active(workspace_id=WORKSPACE)) == before_domains
@@ -276,7 +282,7 @@ def test_retry_does_not_duplicate_growth_self_domain_or_placement(tmp_path: Path
 def test_resume_after_partial_failure_only_reruns_incomplete_phases(tmp_path: Path) -> None:
     core, growth_router, world_router = build_core(tmp_path)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     outcome = core.growth.from_conversation(
         thread_id=job.thread_id, run_id=job.run_id, user_text=job.user_text, assistant_text=job.assistant_text,
@@ -285,7 +291,7 @@ def test_resume_after_partial_failure_only_reruns_incomplete_phases(tmp_path: Pa
     assert len(growth_router.requests) == 1
 
     worker = CognitionWorker(core=core)
-    processed = worker.process_job(core.cognition_jobs.get(job.id))
+    processed = worker.process_job(job_of(core, job.id))
 
     assert processed.status == JOB_SUCCEEDED
     assert len(growth_router.requests) == 1, "growth must not be re-run -- it already succeeded"
@@ -301,11 +307,11 @@ def test_two_queued_turns_process_safely_fifo(tmp_path: Path) -> None:
     assert [j.run_id for j in pending] == [r1.run_id, r2.run_id], "FIFO by created_at"
 
     worker = CognitionWorker(core=core)
-    worker.process_job(core.cognition_jobs.get(pending[0].id))
-    worker.process_job(core.cognition_jobs.get(pending[1].id))
+    worker.process_job(job_of(core, pending[0].id))
+    worker.process_job(job_of(core, pending[1].id))
 
-    assert core.cognition_jobs.get(r1.metadata["cognition"]["job_id"]).status == JOB_SUCCEEDED
-    assert core.cognition_jobs.get(r2.metadata["cognition"]["job_id"]).status == JOB_SUCCEEDED
+    assert job_of(core, r1.metadata["cognition"]["job_id"]).status == JOB_SUCCEEDED
+    assert job_of(core, r2.metadata["cognition"]["job_id"]).status == JOB_SUCCEEDED
     assert len(growth_router.requests) == 2
     assert len(world_router.requests) == 2
 
@@ -316,7 +322,7 @@ def test_cognition_failure_does_not_fail_chat(tmp_path: Path) -> None:
     assert response.status != "error"
     assert response.text
 
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
     assert processed.status == JOB_PENDING
@@ -330,12 +336,12 @@ def test_job_failure_after_max_attempts_is_visible(tmp_path: Path) -> None:
 
     worker = CognitionWorker(core=core)
     for _ in range(5):
-        job = core.cognition_jobs.get(job_id)
+        job = job_of(core, job_id)
         if job.status == JOB_FAILED:
             break
         worker.process_job(job)
 
-    final = core.cognition_jobs.get(job_id)
+    final = job_of(core, job_id)
     assert final.status == JOB_FAILED
     assert final.error_message
     assert "persistent failure" in final.error_message
@@ -344,7 +350,7 @@ def test_job_failure_after_max_attempts_is_visible(tmp_path: Path) -> None:
 def test_world_disabled_skips_world_phase_growth_still_runs(tmp_path: Path) -> None:
     core, growth_router, world_router = build_core(tmp_path, world_enabled=False)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
@@ -360,7 +366,7 @@ def test_world_disabled_skips_world_phase_growth_still_runs(tmp_path: Path) -> N
 def test_growth_disabled_honored(tmp_path: Path) -> None:
     core, growth_router, _w = build_core(tmp_path, growth_enabled=False)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
 
     worker = CognitionWorker(core=core)
     processed = worker.process_job(job)
@@ -375,6 +381,7 @@ def test_cognition_jobs_dir_is_gitignored() -> None:
     result = subprocess.run(
         ["git", "check-ignore", "-q", "data/cognition_jobs/jobs.jsonl"],
         cwd=Path(__file__).resolve().parents[1],
+        check=False,
     )
     assert result.returncode == 0, "data/cognition_jobs/* must be gitignored"
 
@@ -407,7 +414,7 @@ def test_the_model_calls_of_a_job_are_logged_under_its_turn(tmp_path: Path) -> N
     core, *_ = build_core(tmp_path)
     core.growth.router, core.world.router = growth, world = _ScopeRouter(_growth_payload()), _ScopeRouter(WORLD_PAYLOAD)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
     assert job is not None
 
     assert CognitionWorker(core=core).process_job(job).status == JOB_SUCCEEDED
@@ -429,7 +436,7 @@ def test_a_job_shadow_places_its_new_concepts_and_survives_a_failure(tmp_path: P
 
     core.domain_formation.reflex = SimpleNamespace(domain_placement=domain_placement)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
-    job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    job = job_of(core, response.metadata["cognition"]["job_id"])
     assert job is not None
 
     assert CognitionWorker(core=core).process_job(job).status == JOB_SUCCEEDED

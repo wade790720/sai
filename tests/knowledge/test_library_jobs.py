@@ -8,6 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -39,7 +40,7 @@ class FakeRouter:
         self.reply, self.raises, self.status, self.on_call = reply, raises, status, on_call
         self.error_code = error_code
         self.refusal = None
-        self.calls = []
+        self.calls: list[dict[str, Any]] = []
         self.providers = {"fakeprov": SimpleNamespace(base_url="https://api.fake.example/v1", model="fake-model")}
 
     def eligible_providers(self, **_kw):
@@ -358,7 +359,7 @@ def test_a_press_on_sources_of_a_stopped_job_resumes_it_and_pays_once(tmp_path, 
     router = FakeRouter()
     jobs, reorg, _s, ids = _setup(tmp_path, router)
     router.reply = _reply(ids)
-    grant, job = _job(jobs, reorg, max_tokens=100)
+    _grant, job = _job(jobs, reorg, max_tokens=100)
     assert jobs.process(job["id"])["state"] == WAITING_APPROVAL and router.calls == []
     if stopped != WAITING_APPROVAL:
         jobs._save(jobs.get(job["id"]), state=stopped)
@@ -496,7 +497,7 @@ def test_a_source_dropped_on_one_resume_is_sent_when_a_later_press_covers_it(tmp
 
 def test_an_answered_batch_of_a_stopped_job_stays_held_until_it_is_written(tmp_path):
     router = FakeRouter()
-    jobs, reorg, _s, ids = _setup(tmp_path, router)
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
     _g, job = _job(jobs, reorg, max_tokens=100)
     job = jobs.process(job["id"])
     assert job["state"] == WAITING_APPROVAL

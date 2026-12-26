@@ -14,6 +14,7 @@ import pytest
 from sai.attachments import AttachmentService
 from sai.cognition.candidates import KnowledgeCandidateStore
 from sai.cognition.growth import GrowthEventStore
+from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime.candidate_recall import format_candidates, retrieve_candidates
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.conversation import ConversationStore
@@ -396,8 +397,13 @@ def test_d_unfinished_job_protects_then_releases(tmp_path, monkeypatch):
     growth_for(tmp_path, core)
     answer = "It starts on the north ridge. [S1]"
     real = core.router.generate_request
-    monkeypatch.setattr(core.router, "generate_request",
-                        lambda request, **kw: (lambda r: (setattr(r, "text", answer), r)[1])(real(request, **kw)))
+
+    def answering(request: ModelRequest, **kw: Any) -> ModelResponse:
+        response = real(request, **kw)
+        response.text = answer
+        return response
+
+    monkeypatch.setattr(core.router, "generate_request", answering)
     resp, _ = core.chat(SaiRequest(input="survey?", metadata={"attachments": [rec.summary()]}),
                         async_cognition=True, attachment_records=[rec])
     job = core.cognition_jobs.get(resp.metadata["cognition"]["job_id"])
@@ -478,8 +484,13 @@ def test_g_j_world_gets_the_candidate_by_reference_and_retries_add_nothing(tmp_p
     core.attachments.lifecycle.snapshot_protectors.append(core._referenced_snapshots)
     rec = up(core.attachments, DOC, "heron.txt")
     real = core.router.generate_request
-    monkeypatch.setattr(core.router, "generate_request",
-                        lambda request, **kw: (lambda r: (setattr(r, "text", "North ridge. [S1]"), r)[1])(real(request, **kw)))
+
+    def answering(request: ModelRequest, **kw: Any) -> ModelResponse:
+        response = real(request, **kw)
+        response.text = "North ridge. [S1]"
+        return response
+
+    monkeypatch.setattr(core.router, "generate_request", answering)
     req = SaiRequest(input="我正在規劃 Heron 田野調查，調查從哪裡開始？", metadata={"attachments": [rec.summary()]})
     first, _ = core.chat(req, async_cognition=True, client_turn_id="ctid-003e-0001", attachment_records=[rec])
     worker = CognitionWorker(core=core)

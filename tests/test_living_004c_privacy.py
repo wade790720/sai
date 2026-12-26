@@ -65,7 +65,8 @@ class RecordingProvider(ModelProvider):
     base_url = "https://rec.invalid/v1"
 
     def __init__(self, queries: list[dict], verdicts: Any = None) -> None:
-        self.queries, self.verdicts, self.requests = queries, verdicts, []
+        self.queries, self.verdicts = queries, verdicts
+        self.requests: list[ModelRequest] = []
 
     def available(self) -> bool:
         return True
@@ -158,7 +159,7 @@ def _blob(req: ModelRequest) -> str:
 
 
 def test_planner_receives_only_the_authorized_question(tmp_path: Path, monkeypatch) -> None:
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, [{"query": "JEV Culex", "origin": "USER_ORIGIN"}])
+    core, rec, _wire, thread = _world(tmp_path, monkeypatch, [{"query": "JEV Culex", "origin": "USER_ORIGIN"}])
     _research(core, thread)
     [plan] = rec.stage("plan")
     assert plan.prompt == f"REQUEST:\n{QUESTION}\n\nUSER-SUPPLIED LINKS (not yet read):\n(none)"
@@ -200,7 +201,7 @@ def test_private_terms_from_every_store_never_leave(tmp_path: Path, monkeypatch)
 
 
 def test_the_final_payload_is_exactly_the_gateway_output(tmp_path: Path, monkeypatch) -> None:
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, [{"query": "  JEV   Culex  ", "origin": "USER_ORIGIN"}])
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, [{"query": "  JEV   Culex  ", "origin": "USER_ORIGIN"}])
     _research(core, thread)
     [req] = wire.requests
     assert req.method == "GET" and req.url.scheme == "https" and req.url.host == "api.search.brave.com"
@@ -230,7 +231,7 @@ def test_user_origin_must_actually_be_the_persons_words() -> None:
 def test_translated_private_term_is_refused_by_the_grounding_check(tmp_path: Path, monkeypatch) -> None:
     queries = [{"query": "Kaohsiung marathon", "origin": "NORMALIZED"},
                {"query": "Japanese encephalitis transmission", "origin": "NORMALIZED"}]
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["REJECT", "ALLOW"])
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["REJECT", "ALLOW"])
     _research(core, thread)
     assert wire.queries() == ["Japanese encephalitis transmission"]
     run = next(r for r in core.research.store.list(workspace_id=WS) if r.get("client_turn_id") == "k-priv-0001")
@@ -244,13 +245,13 @@ def test_grounding_check_fails_closed(tmp_path: Path, monkeypatch, verdicts) -> 
                {"query": "JEV vaccine efficacy", "origin": "RESEARCH_DERIVED"},
                {"query": "JEV Culex", "origin": "USER_ORIGIN"}]
     v = json.dumps(verdicts) if isinstance(verdicts, dict) else verdicts
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=v)
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=v)
     _research(core, thread)
     assert wire.queries() == ["JEV Culex"]
 
 
 def test_a_client_cannot_inject_queries_or_labels(tmp_path: Path, monkeypatch) -> None:
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, [])
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, [])
     core.chat(SaiRequest(input=QUESTION, metadata={"provider": "anthropic", "_search_consent": GRANT,
                                                    "search_queries": [{"query": "JEV Kaohsiung", "origin": "USER_ORIGIN"}],
                                                    "_search_queries": [{"query": "JEV Kaohsiung", "origin": "USER_ORIGIN"}]}),
@@ -272,8 +273,11 @@ OWN_WORDS = {"query": "JEV Culex", "origin": "USER_ORIGIN"}
 
 
 def _propose(store: ClaimStore, text: str = CLAIM) -> Claim:
-    return store.propose(text, [EvidenceRef(source_id="s1", quote=text, independence_key="s1", origin="essence")],
-                         [SUPPORTED])
+    claim = store.propose(
+        text, [EvidenceRef(source_id="s1", quote=text, independence_key="s1", origin="essence")], [SUPPORTED]
+    )
+    assert claim is not None
+    return claim
 
 
 def _refusals(core: SaiCore) -> list[str]:
@@ -297,7 +301,7 @@ def test_a_term_only_in_a_claim_never_leaves_whatever_the_status(tmp_path: Path,
 
 def test_a_claims_old_wording_stays_blocked_after_a_correction(tmp_path: Path, monkeypatch) -> None:
     queries = [LEAK, {"query": "JEV Peatmoor", "origin": "NORMALIZED"}, OWN_WORDS]
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries)
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, queries)
     store = ClaimStore.for_library(core.library)
     claim = _propose(store)
     store.act(claim.id, "correct", claim.version, "Zqclaim 能改善 Peatmoor 睡眠")
@@ -307,7 +311,7 @@ def test_a_claims_old_wording_stays_blocked_after_a_correction(tmp_path: Path, m
 
 
 def test_a_claim_term_the_person_wrote_in_this_question_may_leave(tmp_path: Path, monkeypatch) -> None:
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, [{"query": "JEV Marshwick", "origin": "USER_ORIGIN"}])
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, [{"query": "JEV Marshwick", "origin": "USER_ORIGIN"}])
     _propose(ClaimStore.for_library(core.library))
     core.chat(SaiRequest(input=f"{QUESTION} Marshwick", metadata={"provider": "anthropic", "_search_consent": GRANT}),
               thread_id=thread["id"], client_turn_id="k-priv-0001", async_cognition=True)
@@ -316,7 +320,7 @@ def test_a_claim_term_the_person_wrote_in_this_question_may_leave(tmp_path: Path
 
 def test_another_workspaces_claim_does_not_block_a_term(tmp_path: Path, monkeypatch) -> None:
     queries = [{"query": "JEV Fenwright", "origin": "RESEARCH_DERIVED"}, LEAK]
-    core, rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["ALLOW"])
+    core, _rec, wire, thread = _world(tmp_path, monkeypatch, queries, verdicts=["ALLOW"])
     mine = ClaimStore.for_library(core.library)
     _propose(mine)
     _propose(ClaimStore(mine.file, "workspace.other"), "Zqother Fenwright 睡眠")

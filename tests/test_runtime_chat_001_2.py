@@ -15,6 +15,7 @@ text set per turn, so "what the model wrote" is controlled exactly.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -103,7 +104,7 @@ def test_2_11_explicit_reattach_registers_the_source_again(tmp_path, monkeypatch
     assert "ATTACHED FILES" in t.prompts[-1]
 
 
-CATALOG = [
+CATALOG: list[dict[str, Any]] = [
     {"cite_id": "S1", "display_id": "1", "source_type": "SOURCE", "title": "A", "url": "https://a.example/x"},
     {"cite_id": "S2", "display_id": "2", "source_type": "SOURCE", "title": "B", "url": None},
 ]
@@ -204,8 +205,11 @@ def test_list_quote_indent_lines_terminate():
 
     for text in ["- >     code [1]", "- >	x [1]", "1. >	quote [1]", "* >	- a [1]", "- >		deep [1]"]:
         done: list[object] = []
-        worker = threading.Thread(target=lambda: done.append((code_spans(text), finalize_citations(text, CATALOG))),
-                                  daemon=True)
+
+        def scan(text: str = text, done: list[object] = done) -> None:
+            done.append((code_spans(text), finalize_citations(text, CATALOG)))
+
+        worker = threading.Thread(target=scan, daemon=True)
         worker.start()
         worker.join(5)
         assert done, f"did not terminate: {text!r}"
@@ -224,12 +228,16 @@ def test_one_megabyte_of_inline_spans_does_not_fail():
     The fastest of interleaved runs damps load. No absolute second cap."""
     small, large = "`a` " * 31_250, "`a` " * 250_000
     assert len(large) == 1_000_000 and len(large) >= 7 * len(small)
-    measured = {}
+    measured: dict[str, Any] = {}
     for label, fn in (
         ("code_spans", code_spans),
         ("finalize_citations", lambda t: finalize_citations(t, CATALOG)),
     ):
-        ratio, t_small, t_large = growth(lambda t: measured.__setitem__(label, fn(t)), small, large)
+
+        def run(t: str, label: str = label, fn: Callable[[str], Any] = fn) -> None:
+            measured[label] = fn(t)
+
+        ratio, t_small, t_large = growth(run, small, large)
         assert ratio < LINEAR_8X, f"{label}: {t_small:.3f}s -> {t_large:.3f}s (x{ratio:.1f})"
     spans = measured["code_spans"]
     shown = measured["finalize_citations"][0]

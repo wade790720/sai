@@ -53,55 +53,87 @@ def _event_clock(monkeypatch):
 
 @pytest.fixture()
 def world() -> dict[str, Any]:
-    shared = dict(
-        events=RuntimeEventPublisher(bus=EventBus(), persist=False),
-        outcomes=OutcomeStore(persist=False),
-        conversations=ConversationStore(persist=False),
-        personal_context=PersonalContextStore(persist=False),
-        domain_candidates=DomainCandidateStore(persist=False),
-        domain_placements=DomainPlacementStore(persist=False),
-        cognition_jobs=CognitionJobStore(persist=False),
-        research_store=ResearchStore(persist=False),
-    )
-    cores = {ws: SaiCore(prefer_mock=True, development_mode=True, workspace_id=ws, **shared) for ws in (A, B, D)}
+    events = RuntimeEventPublisher(bus=EventBus(), persist=False)
+    outcomes = OutcomeStore(persist=False)
+    conversations = ConversationStore(persist=False)
+    personal_context = PersonalContextStore(persist=False)
+    domain_candidates = DomainCandidateStore(persist=False)
+    domain_placements = DomainPlacementStore(persist=False)
+    cognition_jobs = CognitionJobStore(persist=False)
+    research_store = ResearchStore(persist=False)
+    cores = {
+        ws: SaiCore(
+            prefer_mock=True,
+            development_mode=True,
+            workspace_id=ws,
+            events=events,
+            outcomes=outcomes,
+            conversations=conversations,
+            personal_context=personal_context,
+            domain_candidates=domain_candidates,
+            domain_placements=domain_placements,
+            cognition_jobs=cognition_jobs,
+            research_store=research_store,
+        )
+        for ws in (A, B, D)
+    }
 
     a_run = cores[A].handle(SaiRequest(input="A private task")).run_id
     b_runs = [cores[B].handle(SaiRequest(input=f"B private task {i}")).run_id for i in range(3)]
-    shared["events"].emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_REQUEST_RECEIVED, safe_metadata={})
-    shared["events"].emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_RUN_COMPLETED, safe_metadata={})
+    events.emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_REQUEST_RECEIVED, safe_metadata={})
+    events.emit(run_id=LEGACY_RUN, event_type=RuntimeEventType.CORE_RUN_COMPLETED, safe_metadata={})
 
     out_a = cores[A].record_outcome(a_run, outcome_type="FAILURE", feedback="A-secret-feedback")["outcome"]
     out_b = [cores[B].record_outcome(r, outcome_type="SUCCESS", feedback="B-secret")["outcome"] for r in b_runs]
-    legacy_out = shared["outcomes"].append(OutcomeRecord(run_id=LEGACY_RUN, feedback="legacy-feedback"))
+    legacy_out = outcomes.append(OutcomeRecord(run_id=LEGACY_RUN, feedback="legacy-feedback"))
 
-    context = {ws: shared["personal_context"].create(category="GOAL", title=f"{ws}-goal", content="secret",
-                                                     workspace_id=ws) for ws in (A, B)}
-    domain = {ws: shared["domain_candidates"]._append_and_index(
-        DomainCandidate(workspace_id=ws, label=f"{ws}-domain", normalized_label=f"{ws}-domain")) for ws in (A, B)}
-    placement = {ws: shared["domain_placements"].attach(workspace_id=ws, knowledge_ref=f"k-{ws}",
-                                                        domain_ref=domain[ws].id) for ws in (A, B)}
-    job = {ws: shared["cognition_jobs"].enqueue(run_id=f"run-{ws}", thread_id="t", workspace_id=ws,
-                                                universe_id="u", user_text="secret", assistant_text="x")
-           for ws in (A, B)}
-    research = {ws: shared["research_store"].save({"research_run_id": f"rr-{ws}", "workspace_id": ws,
-                                                   "state": "COMPLETED", "request": f"{ws}-question"})
-                for ws in (A, B)}
+    context = {
+        ws: personal_context.create(category="GOAL", title=f"{ws}-goal", content="secret", workspace_id=ws)
+        for ws in (A, B)
+    }
+    domain = {
+        ws: domain_candidates._append_and_index(
+            DomainCandidate(workspace_id=ws, label=f"{ws}-domain", normalized_label=f"{ws}-domain")
+        )
+        for ws in (A, B)
+    }
+    placement = {
+        ws: domain_placements.attach(workspace_id=ws, knowledge_ref=f"k-{ws}", domain_ref=domain[ws].id)
+        for ws in (A, B)
+    }
+    job = {
+        ws: cognition_jobs.enqueue(
+            run_id=f"run-{ws}", thread_id="t", workspace_id=ws, universe_id="u", user_text="secret", assistant_text="x"
+        )
+        for ws in (A, B)
+    }
+    research = {
+        ws: research_store.save(
+            {"research_run_id": f"rr-{ws}", "workspace_id": ws, "state": "COMPLETED", "request": f"{ws}-question"}
+        )
+        for ws in (A, B)
+    }
     thread_b = cores[B].conversations.create_thread(workspace_id=B, title="B thread").to_safe_dict()
-    return dict(
-        cores=cores,
-        shared=shared,
-        a_run=a_run,
-        b_runs=b_runs,
-        out_a=out_a,
-        out_b=out_b,
-        legacy_out=legacy_out,
-        context=context,
-        domain=domain,
-        placement=placement,
-        job=job,
-        research=research,
-        thread_b=thread_b,
-    )
+    return {
+        "cores": cores,
+        "shared": {
+            "events": events,
+            "domain_candidates": domain_candidates,
+            "domain_placements": domain_placements,
+            "personal_context": personal_context,
+        },
+        "a_run": a_run,
+        "b_runs": b_runs,
+        "out_a": out_a,
+        "out_b": out_b,
+        "legacy_out": legacy_out,
+        "context": context,
+        "domain": domain,
+        "placement": placement,
+        "job": job,
+        "research": research,
+        "thread_b": thread_b,
+    }
 
 
 @pytest.fixture()

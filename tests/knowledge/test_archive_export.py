@@ -20,6 +20,7 @@ from sai.knowledge.models import Source, SourceKind
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
 from tests.knowledge.test_archive_export_ledger_read import shelf_only
+from tests.knowledge.test_source_revisions import _noting, _present
 
 WS = "workspace.local-default"
 OTHER = "workspace.other"
@@ -79,7 +80,7 @@ def _put(library: Library, source: Source, region: str) -> dict:
         workspace_id=library.workspace_id, knowledge_ref=source.id, domain_ref=_region(library, region),
         observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
                                          observation_ref=f"source:{source.id}", reason="formation"))
-    return library.add(source)
+    return _present(library.add(source))
 
 
 def _files(root: Path) -> dict[str, bytes]:
@@ -593,7 +594,7 @@ _CRASH_CASES = {
 
 def _person(root: Path, before: dict[str, str]) -> dict[str, bytes]:
     mine: dict[str, bytes] = {}
-    first = sorted(before.values())[0]
+    first = min(before.values())
     mine[first] = b"person edit"
     for rel in before.values():
         folder = rel.rsplit("/", 1)[0]
@@ -907,8 +908,7 @@ def test_a_folder_without_hard_links_still_gets_its_files(tmp_path: Path, monkey
 
 def test_ledger_and_file_writes_are_forced_to_disk_before_replace(tmp_path: Path, monkeypatch):
     synced: list[int] = []
-    real = os.fsync
-    monkeypatch.setattr(os, "fsync", lambda fd: (synced.append(fd), real(fd)))
+    monkeypatch.setattr(os, "fsync", _noting(synced.append, os.fsync))
     calls: list[str] = []
 
     def record(real_call):
@@ -925,7 +925,7 @@ def test_ledger_and_file_writes_are_forced_to_disk_before_replace(tmp_path: Path
 
 
 def test_a_sync_that_changes_nothing_writes_nothing(tmp_path: Path, monkeypatch):
-    export, root = _start(tmp_path, {"a": "A/a.txt", "b": "B/b.txt"})
+    export, _root = _start(tmp_path, {"a": "A/a.txt", "b": "B/b.txt"})
     writes: list[str] = []
     monkeypatch.setattr(archive_module, "_replace_durably", lambda tmp, data, dest: writes.append(str(dest)))
     monkeypatch.setattr(archive_module, "_temp_copy", lambda folder, data: writes.append(str(folder)))
@@ -1019,8 +1019,7 @@ def test_added_evidence_that_keeps_the_region_runs_no_sync(tmp_path: Path, monke
     core, export, region = _core_with_source(tmp_path)
     export.update(enabled=True, path=str(tmp_path / "out"))
     runs = []
-    real = export._sync_locked
-    monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
+    monkeypatch.setattr(export, "_sync_locked", _noting(lambda: runs.append(1), export._sync_locked))
     core.domain_placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref="s-a", domain_ref=region,
         observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
@@ -1041,8 +1040,7 @@ def test_one_edited_copy_does_not_turn_the_evidence_skip_off(tmp_path: Path, mon
     export.sync()
     assert export.status()["modified"] == ["舊名/a.txt"]
     runs = []
-    real = export._sync_locked
-    monkeypatch.setattr(export, "_sync_locked", lambda: (runs.append(1), real()))
+    monkeypatch.setattr(export, "_sync_locked", _noting(lambda: runs.append(1), export._sync_locked))
     core.domain_placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref="s-a", domain_ref=region,
         observation=PlacementObservation(support_kind=SupportKind.SOURCE_GROUNDED_SIGNAL,
@@ -1053,7 +1051,7 @@ def test_one_edited_copy_does_not_turn_the_evidence_skip_off(tmp_path: Path, mon
 
 
 def test_an_occupied_path_keeps_requested_syncs_running(tmp_path: Path):
-    core, export, _region_id = _core_with_source(tmp_path)
+    _core, export, _region_id = _core_with_source(tmp_path)
     root = tmp_path / "out"
     (root / "舊名").mkdir(parents=True)
     (root / "舊名" / "a.txt").write_bytes(b"the person's")
@@ -1065,9 +1063,11 @@ def test_an_occupied_path_keeps_requested_syncs_running(tmp_path: Path):
 def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkeypatch):
     library, export, root, _originals = _open_on_disk(tmp_path, count=6)
     writes = []
-    real = archive_module._replace_durably
-    monkeypatch.setattr(archive_module, "_replace_durably",
-                        lambda tmp, data, dest: (writes.append(dest.name), real(tmp, data, dest)))
+    monkeypatch.setattr(
+        archive_module,
+        "_replace_durably",
+        _noting(lambda tmp, data, dest: writes.append(dest.name), archive_module._replace_durably),
+    )
     region = next(iter(library.region_index().names))
     library.domains.rename(region, workspace_id=WS, new_label="新區")
     export.sync()
@@ -1075,14 +1075,11 @@ def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkey
     assert writes.count("archive.json") == 2
 
 
-class _Crash(BaseException):
-    pass
-
-
 def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_name(tmp_path: Path, monkeypatch):
     library, export, root, _originals = _open_on_disk(tmp_path, count=11)
     monkeypatch.setattr(archive_module, "_SAVE_EVERY", 4)
-    real, created = archive_module._create, []
+    created: list[str] = []
+    real = archive_module._create
 
     def create(dest: Path, data: bytes) -> bool:
         if len(created) == 10:

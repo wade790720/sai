@@ -103,6 +103,7 @@ def test_f_every_selector_shares_one_tokenizer() -> None:
     import sai.runtime.personal_context as pc
 
     for module in (kr, pc):
+        assert module.__file__ is not None
         source = Path(module.__file__).read_text(encoding="utf-8")
         assert "from sai.runtime.lexical_bridge import" in source, (
             f"{module.__name__} must use the shared tokenizer")

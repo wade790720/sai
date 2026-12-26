@@ -10,7 +10,9 @@ import pytest
 from sai.models import model_catalog
 from sai.models.model_catalog import ModelCatalog, fetch_models
 from sai.models.provider_settings import ProviderSettingsStore
-from tests.test_provider_keys import isolated_env
+from tests import test_provider_keys as key_fixtures
+
+isolated_env = key_fixtures.isolated_env
 
 GROQ_LIVE = ["allam-2-7b", "canopylabs/orpheus-v1-english", "meta-llama/llama-prompt-guard-2-22m",
              "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b",

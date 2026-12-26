@@ -50,9 +50,12 @@ EN_WORDS = (
     "|underscores|underscored|tapestry|testament|vibrant|seamless(?:ly)?"
     "|utili[sz](?:e|es|ed|ing)|leverag(?:e|es|ed|ing)|facilitat(?:e|es|ed|ing)|numerous"
 )
-VOCAB = re.compile(rf"\b({EN_WORDS})\b|\b(serves as|stands as|boasts|in order to|due to the fact that"
-                   r"|it is important to note|in the event that|not just\b[^.\n]{0,40}\bbut)\b"
-                   r"|(至關重要|深入探討|賦能|助力|無縫|全方位|一站式|毋庸置疑|值得注意的是|總而言之|綜上所述)", re.I)
+VOCAB = re.compile(
+    rf"\b({EN_WORDS})\b|\b(serves as|stands as|boasts|in order to|due to the fact that"
+    r"|it is important to note|in the event that|not just\b[^.\n]{0,40}\bbut)\b"
+    r"|(至關重要|深入探討|賦能|助力|無縫|全方位|一站式|毋庸置疑|值得注意的是|總而言之|綜上所述)",
+    re.IGNORECASE,
+)
 BOLD_LABEL = re.compile(r"^\s*(?:[-*]|\d+\.)?\s*\*\*([^*\n]{1,40}?)(?:\*\*[:：]|[:：]\*\*)\s*(?=\S)(?!\*\*)(.*)$")
 FIELDS = {"標題", "狀態", "日期", "分支", "執行者", "作者", "工單", "Notion", "Owner", "Title", "Status", "Date",
           "Branch", "Ticket", "Author", "Project root", "Project path"}

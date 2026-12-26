@@ -12,6 +12,7 @@ import socket
 import threading
 import time
 from pathlib import Path
+from socketserver import BaseServer
 
 import pytest
 
@@ -47,7 +48,7 @@ def test_body_reject_before_read_closes(server) -> None:
         "POST /v1/research/cancel HTTP/1.1\r\n"
         "Host: 127.0.0.1\r\n"
         "Content-Type: application/json\r\n"
-        f"Origin: http://localhost:5173\r\n"
+        "Origin: http://localhost:5173\r\n"
         "Content-Length: 10000000000\r\n"
         "\r\n"
     )
@@ -220,30 +221,8 @@ def test_eof_before_any_request_releases_worker(server) -> None:
 
 def test_in_memory_socket_handler_returns(monkeypatch, tmp_path: Path) -> None:
     """Regression for the 003E hang: in-memory one-shot request must return."""
-    import io
-    from typing import Any
-
     from tests.test_audit_corr_001 import _build_core, _dirs
-
-    class _Sock:
-        def __init__(self, raw: bytes) -> None:
-            self._in = io.BytesIO(raw)
-            self.out = io.BytesIO()
-
-        def makefile(self, mode: str, *args: Any, **kwargs: Any):
-            return self._in if "r" in mode else self.out
-
-        def sendall(self, data: bytes) -> None:
-            self.out.write(data)
-
-        def gettimeout(self) -> float | None:
-            return None
-
-        def settimeout(self, value: float | None) -> None:
-            pass
-
-        def recv(self, n: int) -> bytes:
-            return b""
+    from tests.test_runtime_durability_001 import _Sock
 
     dirs = _dirs(tmp_path)
     core, _ = _build_core(dirs)
@@ -253,7 +232,8 @@ def test_in_memory_socket_handler_returns(monkeypatch, tmp_path: Path) -> None:
     done = threading.Event()
 
     def run() -> None:
-        server_module.SaiRuntimeHandler(sock, ("127.0.0.1", 50000), None)
+        no_server = BaseServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
+        server_module.SaiRuntimeHandler(sock, ("127.0.0.1", 50000), no_server)
         done.set()
 
     t = threading.Thread(target=run, daemon=True)
@@ -420,7 +400,7 @@ def test_consumed_post_then_second_request_keepalive(server) -> None:
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(first)
         r1 = read_one_response(s, timeout=5)
-        assert r1.startswith(b"HTTP/1.1 200") or r1.startswith(b"HTTP/1.1 201")
+        assert r1.startswith((b"HTTP/1.1 200", b"HTTP/1.1 201"))
         assert b"Connection: keep-alive" in r1.split(b"\r\n\r\n", 1)[0]
         s.sendall(second)
         r2 = read_one_response(s, timeout=5)

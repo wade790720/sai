@@ -18,7 +18,7 @@ from sai.knowledge.claims import ClaimStore
 from sai.runtime.candidate_recall import RECALLABLE_KINDS
 from sai.runtime.research import ResearchStore
 from tests.test_living_004b import _chat
-from tests.test_living_004d_knowledge import CLAIM, SUPPORT, URLS, WS, _all, _world
+from tests.test_living_004d_knowledge import CLAIM, URLS, WS, _all, _world
 
 
 def _run(core, key: str, text: str = f"幫我研究 {URLS}") -> str:

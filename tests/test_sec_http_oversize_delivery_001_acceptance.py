@@ -24,11 +24,14 @@ import pytest
 
 from sai.runtime import http_input
 from sai.runtime import server as server_module
+from sai.runtime.core import SaiCore
+from tests import test_sec_http_connection_close_001 as close_fixtures
 from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs
-from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count, wire
+from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count
 from tests.test_sec_http_oversize_delivery_001 import _drained, _in_memory, _oversize_head
 
+wire = close_fixtures.wire
 Handler = server_module.SaiRuntimeHandler
 LIMIT = http_input.LIMITS.json_body_bytes
 UPLOAD_LIMIT = 20 * 1024 * 1024
@@ -41,6 +44,11 @@ def linger_on(monkeypatch):
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", True)
 
 
+class _CoreServer(ThreadingHTTPServer):
+    core: SaiCore
+    port: int
+
+
 @pytest.fixture()
 def httpd(tmp_path: Path):
     from tests.isolation import assert_isolated
@@ -48,7 +56,7 @@ def httpd(tmp_path: Path):
     core, _ = _build_core(_dirs(tmp_path))
     assert_isolated(core, tmp_path)
     server_module._CORE = core
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv = _CoreServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     srv.core = core
@@ -202,7 +210,7 @@ def _smuggling_shapes() -> dict[str, bytes]:
         "header_line_too_long_then_request": b"GET /v1/events HTTP/1.1\r\nX-Pad: " + b"a" * 70000 + b"\r\n\r\n" + inner,
         # verifier D4: non-ASCII digits pass str.isdigit()
         "cl_superscript": _json_post(b"/v1/context", "Content-Length: ²\r\n\r\n".encode("latin-1")) + b"{}" + inner,
-        "cl_arabic_indic": _json_post(b"/v1/context", "Content-Length: ٣\r\n\r\n".encode("utf-8")) + b"{}" + inner,
+        "cl_arabic_indic": _json_post(b"/v1/context", "Content-Length: ٣\r\n\r\n".encode()) + b"{}" + inner,
         "get_cl_superscript": b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: \xb2\r\n\r\n"
         + b"{}"
         + inner,

@@ -3,21 +3,17 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 import httpx
-import pytest
 
 from sai.models import (
     AnthropicProvider,
     ModelRequest,
-    ModelResponse,
     ModelRouter,
     OpenAIProvider,
     ProviderErrorCode,
     scrub_secrets,
 )
-from sai.models.providers.anthropic import ANTHROPIC_API_URL
 from sai.models.secrets import redact
 
 

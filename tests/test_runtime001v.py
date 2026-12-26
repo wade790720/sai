@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import httpx
@@ -12,7 +11,6 @@ import yaml
 
 from sai.models import (
     AnthropicProvider,
-    ModelRequest,
     ModelRouter,
     OpenAIProvider,
     ProviderErrorCode,
@@ -21,7 +19,7 @@ from sai.models.providers.anthropic import DEFAULT_HEALTH_MODEL as ANT_HEALTH
 from sai.models.providers.anthropic import DEFAULT_MODEL as ANT_MAIN
 from sai.models.providers.openai import DEFAULT_HEALTH_MODEL as OAI_HEALTH
 from sai.models.providers.openai import DEFAULT_MODEL as OAI_MAIN
-from sai.models.secrets import get_api_key, load_dotenv_once, reset_dotenv_cache_for_tests
+from sai.models.secrets import get_api_key, reset_dotenv_cache_for_tests
 from sai.paths import get_sai_root
 
 

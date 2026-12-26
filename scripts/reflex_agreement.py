@@ -25,10 +25,11 @@ import os
 import shutil
 import sys
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
 from sai.runtime.reflex import (

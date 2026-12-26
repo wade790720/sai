@@ -18,6 +18,7 @@ from sai.knowledge.models import (
 )
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.domain_placement import DomainPlacementStore
+from tests.knowledge.test_source_revisions import _present
 from tests.merged_concepts import live_concept
 
 
@@ -54,7 +55,7 @@ def test_workspace_merge_keeps_citations_placements_and_the_log(tmp_path: Path):
     scope = "workspace.local-default"
     _bundle(tmp_path, scope)
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
-    assert len(live_concept(store, "concept.keep", scope_id=scope).source_refs) == 1
+    assert len(_present(live_concept(store, "concept.keep", scope_id=scope)).source_refs) == 1
 
     placements = DomainPlacementStore(persist=False)
     placements.attach(workspace_id=scope, knowledge_ref="concept.drop", domain_ref="domain.books")
@@ -119,8 +120,8 @@ def test_workspace_merge_refuses_a_bad_drop_list_and_changes_nothing(tmp_path: P
         with pytest.raises(WorkspaceKnowledgeError):
             store.merge_concepts(scope_id=scope, keep="concept.keep", drop=drop)
         assert {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / scope).iterdir()} == files
-        assert live_concept(store, "concept.drop", scope_id=scope).id == "concept.drop"
-        assert "定价" not in live_concept(store, "concept.keep", scope_id=scope).aliases
+        assert _present(live_concept(store, "concept.drop", scope_id=scope)).id == "concept.drop"
+        assert "定价" not in _present(live_concept(store, "concept.keep", scope_id=scope)).aliases
 
 
 def _write(root: Path, scope_id: str, bundle_id: str, sources: list[str], concepts: list[Concept]) -> Path:

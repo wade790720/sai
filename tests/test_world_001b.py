@@ -9,7 +9,6 @@ anywhere.
 from __future__ import annotations
 
 from dataclasses import fields as dataclass_fields
-from pathlib import Path
 from typing import Any
 
 from sai.cognition.candidates import KnowledgeCandidateStore
@@ -146,7 +145,7 @@ def test_similar_but_non_identical_labels_are_not_merged() -> None:
 
 
 def test_source_only_single_run_insufficient() -> None:
-    _context, signals, domains, formation = _service()
+    _context, _signals, domains, formation = _service()
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[_fake_concept("法規縫隙創業")])
     result = formation.evaluate_source_growth(outcome, source_ref="youtube:vid1", run_id="run_a")
 
@@ -164,6 +163,7 @@ def test_two_transcript_variants_of_same_video_stay_one_independence_group() -> 
     formation.evaluate_source_growth(outcome, source_ref="youtube:vid1", run_id="run_variant_b")
 
     signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
+    assert signal is not None
     assert len(set(signal.independence_keys)) == 1, "two variants of one video = one independence group"
     assert formation.evaluate_turn(WorldRouterOutcome(domain_signals_written=[{"label": "法規縫隙創業"}])).formed == []
     assert domains.list_active(workspace_id=WORKSPACE) == [], "one independence group is not enough alone"

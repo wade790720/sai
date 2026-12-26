@@ -6,6 +6,7 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -16,7 +17,7 @@ from sai.runtime.core import SaiCore
 from sai.runtime.hybrid_retriever import RELEVANCE_MIN
 from sai.runtime.schema import SaiRequest
 from tests.test_living_004r1 import build_workspace
-from tests.test_retrieval_hybrid_001 import MEANING, SOURCES, ZH_COMPOST
+from tests.test_retrieval_hybrid_001 import MEANING, SOURCES, ZH_COMPOST, _retriever
 
 pytestmark = pytest.mark.quick
 
@@ -39,7 +40,7 @@ class _OwnServer(BaseHTTPRequestHandler):
     """MOCK self-hosted retrieval server. Rerank scores follow the Qwen3-Reranker sigmoid scale:
     a passage that shares the question's meaning near 0.99, any other near 0.001."""
 
-    seen: list[dict] = []
+    seen: ClassVar[list[dict]] = []
     # Close-per-request resets loopback connections on Windows (ADR-052).
     protocol_version = "HTTP/1.1"
 
@@ -89,7 +90,7 @@ def _core(tmp_path: Path, workspace_id: str) -> SaiCore:
     build_workspace(root, scope_id=WS_B, concepts=[], sources=SOURCES_B)
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False,
                    knowledge=WorkspaceKnowledgeStore(persist_dir=root), workspace_id=workspace_id)
-    core.assembler.hybrid_retriever.index_root = tmp_path / "vector_index"
+    _retriever(core).index_root = tmp_path / "vector_index"
     return core
 
 
@@ -112,6 +113,7 @@ def test_the_shipped_engine_is_sais_own_server_and_needs_no_cloud_key(monkeypatc
     monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL")
     assert not os.environ.get("DASHSCOPE_API_KEY")
     engine = embedding.from_router(ModelRouter())
+    assert isinstance(engine, embedding.OpenAICompatibleEmbedding)
     assert (engine.name, engine.host, engine.dim) == ("local_retrieval", "127.0.0.1", 1024)
     assert (engine.embedding_model, engine.rerank_model) == (EMBED, RERANK)
     assert (engine.base_url, engine.rerank_url) == ("http://127.0.0.1:8091/v1", "http://127.0.0.1:8091/v1/reranks")
@@ -120,6 +122,7 @@ def test_the_shipped_engine_is_sais_own_server_and_needs_no_cloud_key(monkeypatc
 def test_sai_retrieval_base_url_moves_the_server_and_the_reranker_with_it(monkeypatch) -> None:
     monkeypatch.setenv("SAI_RETRIEVAL_BASE_URL", "https://retrieval.sai.example/v1")
     engine = embedding.from_router(ModelRouter())
+    assert isinstance(engine, embedding.OpenAICompatibleEmbedding)
     assert (engine.host, engine.rerank_url) == ("retrieval.sai.example", "https://retrieval.sai.example/v1/reranks")
 
 

@@ -69,7 +69,8 @@ def test_assistant_message_links_run_id(tmp_path: Path):
     response, thread = core.chat(SaiRequest(input="hello"))
 
     detail = core.get_thread(thread["id"])
-    assistant = [m for m in detail["messages"] if m["role"] == "ASSISTANT"][0]
+    assert detail is not None
+    assistant = next(m for m in detail["messages"] if m["role"] == "ASSISTANT")
     assert assistant["run_id"] == response.run_id
 
     summary = core.run_summary(assistant["run_id"])
@@ -96,7 +97,8 @@ def test_turn_after_restart_reads_a_bounded_tail_of_the_thread(tmp_path: Path, m
     _, thread = core.chat(SaiRequest(input="turn 1"))
     for i in range(2, 10):
         core.chat(SaiRequest(input=f"turn {i}"), thread_id=thread["id"])
-    assert core.get_thread(thread["id"])["message_count"] == 18
+    detail = core.get_thread(thread["id"])
+    assert detail is not None and detail["message_count"] == 18
 
     reloaded = _build_core(dirs)
     given = []
@@ -121,7 +123,7 @@ def test_restart_preserves_transcript_and_provenance(tmp_path: Path):
 
     reloaded = _build_core(dirs)
     detail = reloaded.get_thread(thread["id"])
-    assert detail["message_count"] == 4
+    assert detail is not None and detail["message_count"] == 4
     run_ids = [m["run_id"] for m in detail["messages"] if m["run_id"]]
     assert len(run_ids) == 2
     for run_id in run_ids:
@@ -133,7 +135,8 @@ def test_incomplete_history_surfaces_in_provenance(tmp_path: Path):
     core = _build_core(dirs)
     _, thread = core.chat(SaiRequest(input="alpha"))
     detail = core.get_thread(thread["id"])
-    run_id = [m["run_id"] for m in detail["messages"] if m["run_id"]][0]
+    assert detail is not None
+    run_id = next(m["run_id"] for m in detail["messages"] if m["run_id"])
 
     jsonl = next(dirs["events"].glob("*.jsonl"))
     lines = jsonl.read_text(encoding="utf-8").splitlines()
@@ -157,7 +160,9 @@ def test_transcript_stores_only_visible_turns(tmp_path: Path):
     raw = (dirs["conversations"] / "messages.jsonl").read_text(encoding="utf-8")
     assert "Declared Workspace context" not in raw
     assert "Recent conversation (bounded" not in raw
-    stored_user = [m for m in core.get_thread(thread["id"])["messages"] if m["role"] == "USER"][0]
+    detail = core.get_thread(thread["id"])
+    assert detail is not None
+    stored_user = next(m for m in detail["messages"] if m["role"] == "USER")
     assert stored_user["content"] == "what should I do"
 
 
@@ -176,7 +181,8 @@ def test_archive_thread_hides_from_active_list(tmp_path: Path):
 
     assert [t["id"] for t in core.list_threads(status="ACTIVE")] == []
     assert [t["id"] for t in core.list_threads(status="ARCHIVED")] == [thread["id"]]
-    assert core.get_thread(thread["id"])["message_count"] == 2
+    detail = core.get_thread(thread["id"])
+    assert detail is not None and detail["message_count"] == 2
 
 
 def test_delete_thread_is_unreachable(tmp_path: Path) -> None:

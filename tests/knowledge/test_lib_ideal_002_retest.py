@@ -10,7 +10,7 @@ from sai.knowledge.ingestion import IngestionRequest, intake, run_ingestion
 from sai.knowledge.ingestion.intake import LoadedSource
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
-from tests.knowledge.test_source_revisions import PAGES, WS, Router, _count, _drop, _region, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, WS, Router, _count, _drop, _present, _region, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
 DEST = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
@@ -21,8 +21,11 @@ def _ingest(tmp_path: Path, data: bytes, run_id: str):
     src.write_bytes(data)
     run = run_ingestion(IngestionRequest(source_path=str(src), requested_destination_scope=DEST, run_id=run_id),
                         staging_root=tmp_path / "s")
-    rows = [json.loads(x) for x in Path(run.artifact_dir, "segments.jsonl").read_text(encoding="utf-8").splitlines()]
-    text = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
+    rows = [
+        json.loads(x)
+        for x in Path(_present(run.artifact_dir), "segments.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    text = Path(_present(run.artifact_dir), "normalized.txt").read_text(encoding="utf-8")
     return run, rows, text
 
 

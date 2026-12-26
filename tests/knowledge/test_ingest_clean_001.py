@@ -21,6 +21,7 @@ from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.lexical_bridge import has_knowledge_seeking_intent, tokenize
 from sai.text_fold import fold_script
+from tests.knowledge.test_source_revisions import _present
 
 pytestmark = pytest.mark.quick
 
@@ -152,7 +153,9 @@ def test_web_clip_loses_nav_and_footer_but_keeps_body() -> None:
 
 
 def _pdf(pages_text: list[str]) -> tuple[str, list[list[int]]]:
-    parts, bounds, offset = [], [], 0
+    parts: list[str] = []
+    bounds: list[list[int]] = []
+    offset = 0
     for page in pages_text:
         if parts:
             offset += 2
@@ -178,6 +181,7 @@ def test_pdf_loses_running_header_footer_and_page_numbers_but_keeps_body() -> No
     for line in body:
         assert line in text
     assert report["by_reason"]["page_number"] == 4
+    assert pages is not None
     assert [text[a:b] for a, b in pages] == [_page_body(line) for line in body]
 
 
@@ -195,7 +199,7 @@ def test_pipeline_records_removed_lines_and_quality(tmp_path: Path) -> None:
                          requested_destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)),
         staging_root=tmp_path / "staging",
     )
-    art = Path(run.artifact_dir)
+    art = Path(_present(run.artifact_dir))
     assert "Privacy Policy" not in (art / "normalized.txt").read_text(encoding="utf-8")
     manifest = json.loads((art / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["normalization_version"] == "normalize.v2"
@@ -229,7 +233,7 @@ def test_garbled_source_is_flagged_in_the_run(tmp_path: Path) -> None:
                          requested_destination_scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)),
         staging_root=tmp_path / "staging",
     )
-    assert run.text_quality["low_quality"] is True
+    assert _present(run.text_quality)["low_quality"] is True
     assert any("garbled" in w for w in run.warnings)
 
 

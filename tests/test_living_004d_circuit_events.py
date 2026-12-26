@@ -58,7 +58,11 @@ def test_no_search_event_when_search_was_not_used_refused_or_blocked(tmp_path: P
 def test_abandoned_search_is_reported_as_sent_not_refused(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
     gate = threading.Event()
-    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}, on_search=lambda q: gate.wait(10)))
+
+    def hold(query: str) -> None:
+        gate.wait(10)
+
+    core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}, on_search=hold))
     try:
         resp, _ = _go(core, key="k-4dc-aband")
         [f] = _md(core, resp.run_id, "research.search.failed")

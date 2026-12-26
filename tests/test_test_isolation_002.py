@@ -63,8 +63,13 @@ def _listening(port: int) -> bool:
 
 def _guarded(args: list[str], root: str, tmp_path: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, *args], cwd=tmp_path, capture_output=True, text=True, timeout=60,
+        [sys.executable, *args],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
         env=_env(SAI_ROOT=root, SAI_REQUIRE_ISOLATED_ROOT="1"),
+        check=False,
     )
 
 
@@ -90,8 +95,15 @@ def test_runtime_server_refuses_a_root_inside_real_data(tmp_path: Path) -> None:
 def test_runtime_server_refuses_a_missing_root(tmp_path: Path) -> None:
     env = _env(SAI_REQUIRE_ISOLATED_ROOT="1")
     env.pop("SAI_ROOT", None)
-    r = subprocess.run([sys.executable, "-m", "sai.runtime.server", "--port", str(_free_port())],
-                       cwd=tmp_path, capture_output=True, text=True, timeout=60, env=env)
+    r = subprocess.run(
+        [sys.executable, "-m", "sai.runtime.server", "--port", str(_free_port())],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+        check=False,
+    )
     assert r.returncode != 0 and "ISOLATION GUARD" in r.stderr
 
 
@@ -114,7 +126,9 @@ def test_windows_junction_into_real_data_is_refused(tmp_path: Path) -> None:
     if os.name != "nt":
         pytest.skip("junctions are Windows-only")
     link = tmp_path / "looks-scratch"
-    made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(REPO)], capture_output=True, text=True)
+    made = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(REPO)], capture_output=True, text=True, check=False
+    )
     if made.returncode != 0:
         pytest.skip("cannot create a junction here")
     try:

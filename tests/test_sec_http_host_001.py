@@ -16,15 +16,17 @@ import re
 
 import pytest
 
+from tests import test_sec_http_connection_close_001 as close_fixtures
 from tests.test_sec_http_connection_close_001 import (
     _GET,
     _closing_conn,
     _dispatches,
     _in_memory,
     _tcp,
-    server,
-    wire,
 )
+
+server = close_fixtures.server
+wire = close_fixtures.wire
 
 
 def _get(path: str, *headers: str, version: str = "HTTP/1.1") -> bytes:

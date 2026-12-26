@@ -7,7 +7,10 @@ import json
 import pytest
 
 from sai.runtime.core import SaiCore
-from tests.test_self_portrait import WS, item, say, stores  # pytest finds the stores fixture by its name in this module
+from tests import test_self_portrait as portrait_fixtures
+from tests.test_self_portrait import WS, item, say
+
+stores = portrait_fixtures.stores
 
 
 @pytest.mark.real_provider

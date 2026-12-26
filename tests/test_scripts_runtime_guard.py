@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 def _script(name: str):
     spec = importlib.util.spec_from_file_location(f"guard_{name}", REPO / "scripts" / f"{name}.py")
+    assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -73,8 +74,9 @@ def test_purge_records_stops_while_its_sai_listens(purge_root, busy_port):
     before = _tree(root)
     args = [sys.executable, str(REPO / "scripts" / "purge_records.py"), "--plan", str(plan), "--root", str(root),
             "--confirm", "--port", str(busy_port)]
-    out = subprocess.run(args, capture_output=True, text=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-                         timeout=60)
+    out = subprocess.run(
+        args, check=False, capture_output=True, text=True, env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60
+    )
     assert out.returncode != 0
     assert f"127.0.0.1:{busy_port}" in out.stderr and "Stop Sai first" in out.stderr
     assert _tree(root) == before

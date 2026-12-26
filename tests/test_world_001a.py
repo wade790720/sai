@@ -341,7 +341,7 @@ def test_rejected_self_item_excluded_from_active_context() -> None:
     assert item in context.list_active(workspace_id=WORKSPACE)
 
     rejected = context.reject(item.id, reason="not accurate")
-    assert rejected.lifecycle == "REJECTED"
+    assert rejected is not None and rejected.lifecycle == "REJECTED"
     assert item.id not in [i.id for i in context.list_active(workspace_id=WORKSPACE)]
 
     selected = select_relevant_context(context.list_active(workspace_id=WORKSPACE), request_text="地位", include_inferred=True)

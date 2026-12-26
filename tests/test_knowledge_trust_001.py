@@ -3,12 +3,14 @@ metadata, never a trust score. Retrieval relevance is a separate question."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from sai.cognition.candidates import CandidateKind, reject_candidate
 from sai.cognition.growth_engine import GrowthInput, GrowthOrigin
+from sai.knowledge.models import KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source, SourceKind
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.candidate_recall import (
     RECALLABLE_KINDS,
     RecalledCandidate,
@@ -25,12 +27,12 @@ from sai.runtime.epistemics import (
     Authority,
     VerificationState,
     group_independence,
-    independence_key_for_source_metadata,
     profile_for_source,
 )
+from sai.runtime.knowledge_retriever import KnowledgeRetriever, RetrievedKnowledgeItem
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
-from sai.vocabulary import CONFIRMED_STATUS
+from sai.vocabulary import CONFIRMED_STATUS, DEFAULT_WORKSPACE_ID
 from tests.test_living_003 import concept, proposal, service
 
 
@@ -254,40 +256,47 @@ def test_rejected_candidate_excluded_from_recall(tmp_path: Path) -> None:
 
 
 
-@dataclass
-class _FakeSource:
-    id: str
-    uri: str | None = None
-    source_kind: str = "OTHER"
-    metadata: dict = field(default_factory=dict)
+class _FakeStore(WorkspaceKnowledgeStore):
+    def __init__(self, sources: list[Source]) -> None:
+        super().__init__(persist=False)
+        scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
+        self._bundle = KnowledgeBundle(id="b1", scope=scope, created_at="2026-10-26T00:00:00+00:00", sources=sources)
+
+    def list_bundles(
+        self, *, scope_id: str | None = None, strict: bool = False, include_leaving: bool = False
+    ) -> list[KnowledgeBundle]:
+        return [self._bundle]
 
 
-@dataclass
-class _FakeBundle:
-    sources: list = field(default_factory=list)
-
-
-class _FakeStore:
-    def __init__(self, sources: list[_FakeSource]) -> None:
-        self._sources = sources
-
-    def list_bundles(self, *, scope_id: str) -> list[_FakeBundle]:
-        return [_FakeBundle(sources=self._sources)]
-
-
-class _FakeRetriever:
-    def __init__(self, store: _FakeStore, items: list[Any]) -> None:
-        self.store = store
+class _FakeRetriever(KnowledgeRetriever):
+    def __init__(self, store: WorkspaceKnowledgeStore, items: list[RetrievedKnowledgeItem]) -> None:
+        super().__init__(store)
         self._items = items
 
-    def retrieve(self, **_kwargs: Any) -> list[Any]:
+    def retrieve(self, **_kwargs: Any) -> list[RetrievedKnowledgeItem]:
         return self._items
 
 
 def test_epistemic_wiring_does_not_drop_relevant_workspace_items() -> None:
-    item = _Item(source_id="source.lucky", title="幸運的習慣", excerpt="運氣可以練習")
+    item = RetrievedKnowledgeItem(
+        scope_id=DEFAULT_WORKSPACE_ID,
+        bundle_id="b1",
+        object_id="seg.0",
+        source_id="source.lucky",
+        type="SOURCE",
+        title="幸運的習慣",
+        excerpt="運氣可以練習",
+        score=1.0,
+    )
     fake_store = _FakeStore(
-        [_FakeSource(id="source.lucky", source_kind="OTHER", metadata={"transcript_authority": "USER_SUPPLIED"})]
+        [
+            Source(
+                id="source.lucky",
+                source_kind=SourceKind.OTHER,
+                title="幸運的習慣",
+                metadata={"transcript_authority": "USER_SUPPLIED"},
+            )
+        ]
     )
     assembler = ContextAssembler(knowledge_retriever=_FakeRetriever(fake_store, [item]))
     assembled = assembler.assemble(SaiRequest(input="幸運的習慣是什麼"), ConversationSession())

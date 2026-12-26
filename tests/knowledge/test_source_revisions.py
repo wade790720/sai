@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, TypeVar
 
 from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.ingestion.collection import CollectionService
@@ -16,6 +18,7 @@ from sai.runtime.domain_placement import DomainPlacementStore
 from tests.test_runtime_chat_003b import make_pdf, scanned_pdf
 
 WS = "workspace.local-default"
+T = TypeVar("T")
 PAGES = ["Quarterly report. Revenue grew in every region.",
          "Page two covers staffing and hiring plans.",
          "The launch budget is 7300 dollars."]
@@ -27,6 +30,21 @@ class Router:
 
     def generate_request(self, request, **_kw):
         return SimpleNamespace(status="ok", text=self.text)
+
+
+def _present(value: T | None) -> T:
+    assert value is not None
+    return value
+
+
+def _noting(note: Callable[..., None], real: Callable[..., Any]) -> Callable[..., Any]:
+    """The real call, after a note of its arguments."""
+
+    def call(*args: Any, **kwargs: Any) -> Any:
+        note(*args, **kwargs)
+        return real(*args, **kwargs)
+
+    return call
 
 
 def _setup(tmp_path):
@@ -64,7 +82,10 @@ def test_pdf_segments_carry_their_page(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
     run = run_ingestion(IngestionRequest(source_path=str(src), requested_destination_scope=dest, run_id="p1"),
                         staging_root=tmp_path / "s")
-    rows = [json.loads(line) for line in Path(run.artifact_dir, "segments.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = [
+        json.loads(line)
+        for line in Path(_present(run.artifact_dir), "segments.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     pages = {row["page"] for row in rows if "staffing" in row["text"]}
     assert pages == {2}
     assert all(isinstance(row["page"], int) for row in rows)
@@ -72,7 +93,10 @@ def test_pdf_segments_carry_their_page(tmp_path: Path):
     txt.write_text("one\n\ntwo\n", encoding="utf-8")
     run = run_ingestion(IngestionRequest(source_path=str(txt), requested_destination_scope=dest, run_id="t1"),
                         staging_root=tmp_path / "s")
-    rows = [json.loads(line) for line in Path(run.artifact_dir, "segments.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = [
+        json.loads(line)
+        for line in Path(_present(run.artifact_dir), "segments.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert [row["page"] for row in rows] == [None, None]
 
 
@@ -119,7 +143,7 @@ def test_essence_quote_keeps_segment_and_page(tmp_path: Path):
     result = essence.respond(core, {"source_ids": [sid]})
     check = result["evidence"][0]["checks"][0]
     assert check["ok"] and (check["segment_id"], check["page"]) == ("segment.0002", 2)
-    saved = essence.saved(core, {"source_ids": [sid]})
+    saved = _present(essence.saved(core, {"source_ids": [sid]}))
     assert saved["evidence"][0]["checks"][0]["page"] == 2
 
 

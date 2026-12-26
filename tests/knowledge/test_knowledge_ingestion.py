@@ -14,9 +14,10 @@ from sai.knowledge.ingestion import (
 )
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
 from sai.knowledge.ingestion.segment import segment_text
-from sai.knowledge.loader import load_knowledge_bundle, parse_knowledge_dict
+from sai.knowledge.loader import load_knowledge_bundle
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.paths import get_sai_root
+from tests.knowledge.test_source_revisions import _present
 
 ROOT = get_sai_root()
 FIXTURE_MD = ROOT / "data" / "knowledge" / "fixtures" / "k003a_flash_sale_notes.md"
@@ -125,21 +126,21 @@ def test_requested_destination_preserved_separately(tmp_path: Path):
 
 def test_staged_bundle_has_staging_scope(tmp_path: Path):
     run = run_ingestion(_req(FIXTURE_MD, run_id="bundle-scope-001"), staging_root=tmp_path)
-    bundle = load_knowledge_bundle(Path(run.staged_bundle_path))
+    bundle = load_knowledge_bundle(Path(_present(run.staged_bundle_path)))
     assert bundle.scope.kind == KnowledgeScopeKind.STAGING
     assert bundle.scope.id == "staging.bundle-scope-001"
 
 
 def test_staged_bundle_includes_source(tmp_path: Path):
     run = run_ingestion(_req(FIXTURE_MD, run_id="bundle-src-001"), staging_root=tmp_path)
-    bundle = load_knowledge_bundle(Path(run.staged_bundle_path))
+    bundle = load_knowledge_bundle(Path(_present(run.staged_bundle_path)))
     assert len(bundle.sources) == 1
     assert bundle.sources[0].id.startswith("source.ingest.")
 
 
 def test_staged_bundle_contains_no_semantic_objects(tmp_path: Path):
     run = run_ingestion(_req(FIXTURE_MD, run_id="no-sem-001"), staging_root=tmp_path)
-    bundle = load_knowledge_bundle(Path(run.staged_bundle_path))
+    bundle = load_knowledge_bundle(Path(_present(run.staged_bundle_path)))
     assert bundle.concepts == []
     assert bundle.cases == []
     assert bundle.contexts == []
@@ -147,7 +148,7 @@ def test_staged_bundle_contains_no_semantic_objects(tmp_path: Path):
     assert bundle.hypotheses == []
     assert bundle.principles == []
     assert bundle.relations == []
-    raw = yaml.safe_load(Path(run.staged_bundle_path).read_text(encoding="utf-8"))
+    raw = yaml.safe_load(Path(_present(run.staged_bundle_path)).read_text(encoding="utf-8"))
     for key in (
         "concepts",
         "cases",
@@ -171,7 +172,7 @@ def test_manifest_written_correctly(tmp_path: Path):
         _req(FIXTURE_MD, run_id="manifest-001", title="Fixture Title", authors=["Test Author"]),
         staging_root=tmp_path,
     )
-    manifest = json.loads(Path(run.manifest_path).read_text(encoding="utf-8"))
+    manifest = json.loads(Path(_present(run.manifest_path)).read_text(encoding="utf-8"))
     assert manifest["run_id"] == "manifest-001"
     assert manifest["status"] == "STAGED"
     assert manifest["content_hash"] == run.content_hash

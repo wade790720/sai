@@ -188,6 +188,7 @@ def test_three_adapters_leave_prototype_together(monkeypatch: pytest.MonkeyPatch
     first, second = _MODELS[provider]
     router, calls = _router(monkeypatch, provider, case)
     result = router.generate_request(ModelRequest(prompt="hi"))
+    assert result.metadata is not None
 
     if case == "auth":
         assert calls == [first]

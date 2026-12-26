@@ -76,7 +76,7 @@ def test_a_cut_groq_or_google_key_is_redacted_after_any_text(cut):
                                   lambda m: json.dumps({"error": {"message": m}})])
 def test_a_provider_error_is_redacted_before_it_is_cut(wrap):
     text = wrap("x" * 270 + " sk-a1B2" + "a1B2c3D4" * 4)
-    for cut in range(0, 40):
+    for cut in range(40):
         message = _native(httpx.Response(401, text=text.replace("x" * 270, "x" * (270 + cut))))[1]
         assert "a1B2" not in message
 

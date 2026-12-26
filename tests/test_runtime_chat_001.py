@@ -204,6 +204,8 @@ def test_bare_internal_labels_are_stripped(dirty: str, clean: str) -> None:
 
 
 def test_bare_label_never_reaches_the_answer() -> None:
-    text, cites, rejected = finalize_citations("風險屬中高等級 [CONCEPT]。預算 486 萬元 [S1]。",
-                                               [{"cite_id": "S1", "display_id": "1", "source_type": "SOURCE"}])
+    text, cites, _ = finalize_citations(
+        "風險屬中高等級 [CONCEPT]。預算 486 萬元 [S1]。",
+        [{"cite_id": "S1", "display_id": "1", "source_type": "SOURCE"}],
+    )
     assert text == "風險屬中高等級。預算 486 萬元 [1]。" and len(cites) == 1

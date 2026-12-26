@@ -26,17 +26,20 @@ import sys
 import threading
 import time
 from pathlib import Path
+from socketserver import BaseServer
 from typing import Any
 
 import pytest
 
 from sai.runtime import http_input
 from sai.runtime import server as server_module
+from tests import test_sec_http_connection_close_001 as close_fixtures
 from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs, _serve
-from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count, _Sock, wire
+from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count, _Sock
 from tests.test_sec_runtime_input_001 import assert_sai_error
 
+wire = close_fixtures.wire
 Handler = server_module.SaiRuntimeHandler
 LIMIT = http_input.LIMITS.json_body_bytes
 ORIGIN = "http://localhost:5173"
@@ -66,8 +69,8 @@ class _LingerSock(_Sock):
         self._tail = tail
         self.recv_total = 0
 
-    def recv(self, n: int) -> bytes:
-        chunk, self._tail = self._tail[:n], self._tail[n:]
+    def recv(self, bufsize: int, flags: int = 0, /) -> bytes:
+        chunk, self._tail = self._tail[:bufsize], self._tail[bufsize:]
         self.recv_total += len(chunk)
         return chunk
 
@@ -80,7 +83,7 @@ def _in_memory(monkeypatch, tmp_path: Path, raw: bytes, *, tail: bytes = b"") ->
 
     def run() -> None:
         try:
-            Handler(sock, ("127.0.0.1", 50000), None)
+            Handler(sock, ("127.0.0.1", 50000), BaseServer(("127.0.0.1", 0), Handler))
         finally:
             done.set()
 
@@ -96,7 +99,12 @@ def test_flag_default_on(env, expected) -> None:
         child_env["SAI_HTTP_LINGERING_CLOSE"] = env
     out = subprocess.run(
         [sys.executable, "-c", "from sai.runtime.server import SaiRuntimeHandler as H; print(H.LINGER_ON_REFUSAL)"],
-        cwd=Path(__file__).resolve().parents[1], env=child_env, capture_output=True, text=True, timeout=60,
+        cwd=Path(__file__).resolve().parents[1],
+        env=child_env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
     assert out.stdout.strip() == expected, out.stderr[-2000:]
 
@@ -130,11 +138,13 @@ def test_in_memory_keepalive_and_peer_eof_do_not_linger(monkeypatch, tmp_path) -
 
 
 class _IdleSock(_LingerSock):
+    _timeout: float | None = None
 
-    def settimeout(self, value) -> None:
+    def settimeout(self, value: float | None, /) -> None:
         self._timeout = value
 
-    def recv(self, n: int) -> bytes:
+    def recv(self, bufsize: int, flags: int = 0, /) -> bytes:
+        assert self._timeout is not None
         time.sleep(self._timeout)
         raise TimeoutError("timed out")
 
@@ -146,7 +156,7 @@ def test_in_memory_drain_respects_time_cap(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(server_module, "_CORE", core)
     sock = _IdleSock(_oversize_head(LIMIT * 4))
     started = time.monotonic()
-    Handler(sock, ("127.0.0.1", 50000), None)
+    Handler(sock, ("127.0.0.1", 50000), BaseServer(("127.0.0.1", 0), Handler))
     spent = time.monotonic() - started
     assert 0.25 <= spent < 1.5, spent  # Windows timer granularity undershoots by ~15 ms
 

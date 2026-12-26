@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from sai.model_json import first_object
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime.research import ResearchCoordinator, ResearchStore, new_run, parse_verdicts
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 N = 2
 
@@ -147,11 +151,11 @@ def test_openai_compatible_sends_json_object_only() -> None:
         def __init__(self, **_k: object) -> None:
             pass
 
-        def __enter__(self) -> "Client":
+        def __enter__(self) -> Self:
             return self
 
-        def __exit__(self, *_a: object) -> bool:
-            return False
+        def __exit__(self, *_a: object) -> None:
+            return None
 
         def post(self, _url: str, headers: object = None, json: dict | None = None) -> SimpleNamespace:
             sent.clear()

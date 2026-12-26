@@ -15,9 +15,12 @@ from sai.connectors.web.extract import extract_page
 from sai.connectors.web.script_data import ScriptText
 from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasStore
 from sai.runtime.refine_structure import has_clear_structure, structure_counts
+from tests.knowledge import test_auto_growth as auto_growth_fixtures
 from tests.knowledge.test_archive_export import _region
-from tests.knowledge.test_auto_growth import drain, server, states, turn_on
+from tests.knowledge.test_auto_growth import drain, states, turn_on
 from tests.knowledge.test_intake_collection import WS, build, by_path, http, page, post, put
+
+server = auto_growth_fixtures.server
 
 SHELL = "<html><head><title>燈塔筆記</title></head><body><h1>燈塔筆記</h1><p>這一頁的章節由程式畫出來。</p>%s</body></html>"
 
@@ -49,22 +52,36 @@ def test_a_record_stays_one_block_with_its_title_first():
     ((0, 2), None),
 ], ids=["from_0", "never_0", "from_1", "unclear"])
 def test_a_question_keeps_its_options_and_answer(answers, marked):
-    text = read("const QUIZ=[{q:'燈塔的左側燈是什麼顏色？',o:['紅色','白色'],a:%d,why:'左紅右綠是國際規則。'},"
-                "{q:'夜裡先看哪一張圖？',o:['星圖','海圖'],a:%d,why:'海圖有燈質的記號。'}];" % answers)
+    first, second = answers
+    text = read(
+        f"const QUIZ=[{{q:'燈塔的左側燈是什麼顏色？',o:['紅色','白色'],a:{first},why:'左紅右綠是國際規則。'}},"
+        f"{{q:'夜裡先看哪一張圖？',o:['星圖','海圖'],a:{second},why:'海圖有燈質的記號。'}}];"
+    )
     found = [b for b in blocks(text) if "？" in b]
     assert len(found) == 2 and all("- " in b and "。" in b for b in found)
     assert [f"（網頁標示的答案：{m}）" in b for b, m in zip(found, marked or ("紅色", "海圖"))] == [bool(marked)] * 2
     assert all(("（網頁沒有標示答案）" in b) is not bool(marked) for b in found)
 
 
-@pytest.mark.parametrize("script, lines", [
-    ("var S=[['霧很濃，你看不到岸邊。',['鳴霧號','關燈'],0,'先讓船聽見。','#c96'],"
-     "['油量只剩一桶。',['照常點燈','先通知補給'],1,'補給要兩天。','#369']];", ["鳴霧號", "先通知補給"]),
-    ("var S=[['霧很濃時先做哪件事？',1,'第一章',['關燈','鳴霧號']],['油量不足先做哪件事？',0,'第二章',['通知補給','照常點燈']]];",
-     ["鳴霧號", "通知補給"]),
-    ("var S=[{q:'選出兩種霧號訊號',options:['長音','短音','歌聲'],a:[0,1]}];", ["長音、短音"]),
-    ("var S=[{q:'選出霧號的用途',options:['警告船隻','叫人吃飯'],a:'B'}];", ["叫人吃飯"]),
-], ids=["no_question_mark", "answer_before_options", "two_answers", "letter"])
+@pytest.mark.parametrize(
+    "script, lines",
+    [
+        (
+            (
+                "var S=[['霧很濃，你看不到岸邊。',['鳴霧號','關燈'],0,'先讓船聽見。','#c96'],"
+                "['油量只剩一桶。',['照常點燈','先通知補給'],1,'補給要兩天。','#369']];"
+            ),
+            ["鳴霧號", "先通知補給"],
+        ),
+        (
+            "var S=[['霧很濃時先做哪件事？',1,'第一章',['關燈','鳴霧號']],['油量不足先做哪件事？',0,'第二章',['通知補給','照常點燈']]];",
+            ["鳴霧號", "通知補給"],
+        ),
+        ("var S=[{q:'選出兩種霧號訊號',options:['長音','短音','歌聲'],a:[0,1]}];", ["長音、短音"]),
+        ("var S=[{q:'選出霧號的用途',options:['警告船隻','叫人吃飯'],a:'B'}];", ["叫人吃飯"]),
+    ],
+    ids=["no_question_mark", "answer_before_options", "two_answers", "letter"],
+)
 def test_a_quiz_is_known_by_its_shape(script, lines):
     text = read(script)
     assert [ln[9:-1] for ln in text.split("\n") if ln.startswith("（網頁標示的答案：")] == lines

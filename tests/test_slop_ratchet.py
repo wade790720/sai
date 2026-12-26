@@ -333,7 +333,7 @@ def _file(key: str) -> str:
 
 
 def per_rule(per_file: dict[str, int]) -> Counter:
-    total = Counter()
+    total: Counter[str] = Counter()
     for key, n in per_file.items():
         total[_rule(key)] += n
     return total
@@ -387,7 +387,7 @@ def test_slop_only_shrinks():
 
 
 def _git(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
 
 
 def require_origin_main() -> None:

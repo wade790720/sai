@@ -89,7 +89,7 @@ def test_the_second_layer_flag_changes_only_the_catalogue(tmp_path: Path) -> Non
 def test_the_flag_reads_config_default_on(monkeypatch) -> None:
     from sai.runtime import librarian
 
-    monkeypatch.setattr("sai.paths.load_sai_config", lambda: {})
+    monkeypatch.setattr("sai.paths.load_sai_config", dict)
     assert librarian.answer_then_relate_from_config() is True
     monkeypatch.setattr("sai.paths.load_sai_config", lambda: {"runtime": {"answer_then_relate": False}})
     assert librarian.answer_then_relate_from_config() is False

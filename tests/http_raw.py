@@ -18,7 +18,7 @@ def read_one_response(sock: socket.socket, *, timeout: float = 8.0) -> bytes:
             if not chunk:
                 return data
             data += chunk
-    except (ConnectionResetError, ConnectionAbortedError, TimeoutError, socket.timeout):
+    except (ConnectionResetError, ConnectionAbortedError, TimeoutError):
         return data
 
     header_blob, body = data.split(b"\r\n\r\n", 1)
@@ -45,7 +45,7 @@ def read_one_response(sock: socket.socket, *, timeout: float = 8.0) -> bytes:
                     break
                 body += chunk
             body = body[:length]
-    except (ConnectionResetError, ConnectionAbortedError, TimeoutError, socket.timeout):
+    except (ConnectionResetError, ConnectionAbortedError, TimeoutError):
         pass
 
     return header_blob + b"\r\n\r\n" + body

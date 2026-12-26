@@ -16,7 +16,8 @@ from typing import Any
 
 import pytest
 
-from sai.connectors.web.fetch import FetchError, FetchResult
+from sai.connectors.web.fetch import FetchError, FetchResult, SafeFetcher
+from sai.models.call_log import CallLog
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
 from sai.runtime import research as R
@@ -28,20 +29,36 @@ from tests.test_runtime_settings_002 import _post
 
 PAGE = "<html><head><title>{title}</title></head><body><article><p>{body}</p></article></body></html>"
 TEXTS = {
-    "https://alpha.example/jev": ("JEV basics", "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields."),
-    "https://news.beta.example/jev": ("JEV report", "Officials say Japanese encephalitis virus is not spread person to person."),
-    "https://gamma.example/doubt": ("JEV doubts", "Some researchers dispute that Culex mosquitoes are the only vector."),
-    "https://www.beta.example/other": ("Beta again", "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields."),
+    "https://alpha.example/jev": (
+        "JEV basics",
+        "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields.",
+    ),
+    "https://news.beta.example/jev": (
+        "JEV report",
+        "Officials say Japanese encephalitis virus is not spread person to person.",
+    ),
+    "https://gamma.example/doubt": (
+        "JEV doubts",
+        "Some researchers dispute that Culex mosquitoes are the only vector.",
+    ),
+    "https://www.beta.example/other": (
+        "Beta again",
+        "Japanese encephalitis virus spreads through Culex mosquitoes in rice fields.",
+    ),
     # LIVING-004D: different text from a different publisher. Identical text across
     # sites is copied reporting and counts as one source.
-    "https://delta.example/jev": ("JEV field notes", "Field teams found that Culex mosquitoes spread Japanese "
-                                                     "encephalitis virus to pigs near irrigated farms."),
+    "https://delta.example/jev": (
+        "JEV field notes",
+        ("Field teams found that Culex mosquitoes spread Japanese encephalitis virus to pigs near irrigated farms."),
+    ),
 }
 
 
-class FakeFetcher:
+class FakeFetcher(SafeFetcher):
     def __init__(self, pages: dict, *, errors: dict | None = None, on_fetch=None) -> None:
-        self.pages, self.errors, self.on_fetch, self.calls = pages, errors or {}, on_fetch, []
+        super().__init__()
+        self.pages, self.errors, self.on_fetch = pages, errors or {}, on_fetch
+        self.calls: list[str] = []
 
     def fetch(self, url: str) -> FetchResult:
         self.calls.append(url)
@@ -55,13 +72,19 @@ class FakeFetcher:
                            text=html, bytes_received=len(html), fetched_at="2026-09-20T10:00:00+00:00", elapsed_ms=5)
 
 
+class Asked(CallLog, list[tuple[str, str, str | None]]):
+    """The router's call log that is also the list of (stage, prompt, system) the script answered."""
+
+
 class Scripted(ModelRouter):
+    calls: Asked
+
     def __init__(self, *, plan=None, ledger=None, answer="Summary [S1].", bad: tuple = ()) -> None:
         super().__init__()
         self.plan = plan if plan is not None else {"research_question": "q", "subquestions": ["a"],
                                                    "claims_to_examine": ["c"]}
         self.ledger = ledger if ledger is not None else {"entries": []}
-        self.answer, self.bad, self.calls = answer, bad, []
+        self.answer, self.bad, self.calls = answer, bad, Asked()
 
     def generate_request(self, request, **kw):
         stage = (request.metadata or {}).get("research_stage", "answer")
@@ -286,7 +309,8 @@ def test_cancel_stops_later_stages(tmp_path: Path) -> None:
     assert run["state"] == "CANCELLED" and run["stop_reason"] == "CANCELLED"
     assert holder["first"]["cancellation_requested_at"] == holder["second"]["cancellation_requested_at"]
     assert "取消" in resp.text
-    assert core.research_cancel(client_turn_id="k-cancel-01")["state"] == "CANCELLED"
+    late = core.research_cancel(client_turn_id="k-cancel-01")
+    assert late is not None and late["state"] == "CANCELLED"
 
 
 def test_restart_never_resumes_research(tmp_path: Path) -> None:
@@ -296,6 +320,7 @@ def test_restart_never_resumes_research(tmp_path: Path) -> None:
     fetcher, router = FakeFetcher(TEXTS), Scripted()
     core = _core(tmp_path, router=router, fetcher=fetcher)
     run = core.research.store.get("rr_0123456789ab")
+    assert run is not None
     assert run["state"] == "FAILED" and run["stop_reason"] == "RUNTIME_RESTART" and run["terminal_at"]
     assert fetcher.calls == [] and router.calls == []
 

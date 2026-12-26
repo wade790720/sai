@@ -75,10 +75,16 @@ class Clock:
         return self.t
 
 
+class SweptRouter(ModelRouter):
+    """The runtime hangs the sweep on its router; this names that attribute."""
+
+    model_sweep: ModelSweep
+
+
 def _setup(tmp_path, clock: Clock, fakes: dict[str, Fake]) -> tuple[ModelRouter, ModelSweep]:
     settings = ProviderSettingsStore(tmp_path / "provider_settings.json")
     health = RouteHealth(clock, path=tmp_path / "route_health.json")
-    router = ModelRouter({"providers": {}}, settings=settings, health=health)
+    router = SweptRouter({"providers": {}}, settings=settings, health=health)
     router.providers = {"mock": Fake("mock", "mock", ["mock"]), **fakes}
     sweep = ModelSweep(router, lambda name, p: p.models, clock=clock)
     router.model_sweep = sweep

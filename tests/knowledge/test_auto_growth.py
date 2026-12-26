@@ -10,8 +10,9 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -24,6 +25,7 @@ from sai.runtime import refine
 from tests.growth_rows import candidate_rows
 from tests.knowledge.test_intake_collection import http, page, post, put
 from tests.knowledge.test_lib_grant_chain_001 import CHAIN, Fake, _others_untouched, _router
+from tests.knowledge.test_source_revisions import _present
 from tests.test_living_003 import concept, proposal
 
 GROWN = json.dumps(proposal(concepts=[concept("Alpha Idea")]))
@@ -47,7 +49,9 @@ class Model(Fake):
             self.before()
         code = self.errors.pop(0) if self.errors else None
         if code:
-            return ModelResponse(text="", provider=self.name, model=model, status="error", error=code, error_code=code)
+            return ModelResponse(
+                text="", provider=self.name, model=model or self.model, status="error", error=code, error_code=code
+            )
         return ModelResponse(
             text=REFINED if step == "refine" else self.grown,
             provider=self.name,
@@ -185,7 +189,7 @@ def test_one_import_grows_and_is_refined_once_and_the_concept_waits_for_the_pers
     source = http("GET", f"{base}/v1/library/sources/{sid}")[1]["source"]
     assert [(c["title"], c["status"]) for c in source["concepts"]] == [("Alpha Idea", "CANDIDATE")]
     assert [c["source_refs"] for c in candidate_rows(core.growth)] == [[sid]]
-    refined_id = refine.saved(core.library, sid)["id"]
+    refined_id = _present(refine.saved(core.library, sid))["id"]
     refined = http("GET", f"{base}/v1/library/refined/{refined_id}")[1]["refined"]
     assert refined["concepts"] == source["concepts"] and refined["editor_notes"] == {"status": "empty"}
 
@@ -236,7 +240,7 @@ def test_new_sources_only_also_leaves_out_what_an_older_grant_had_queued(server)
     ],
 )
 def test_a_consent_that_differs_from_the_preview_is_refused(server, change) -> None:
-    core, base, _router_ = server
+    core, base, _router = server
     import_files(base, {"a.html": "甲"})
     status, body = ask_on(base, backfill=True, consent=change)
     assert status == 409 and body["error"] == "consent_mismatch"
@@ -244,7 +248,7 @@ def test_a_consent_that_differs_from_the_preview_is_refused(server, change) -> N
 
 
 def test_budgets_are_checked_and_the_grant_lasts_30_days_at_most(server) -> None:
-    core, base, _router_ = server
+    core, base, _router = server
     assert ask_on(base, max_tokens=-1)[1]["error"] == "budget_invalid"
     assert ask_on(base, max_cost_usd=1)[1]["error"] == "price_required"
     grant = turn_on(base, ttl_hours=24 * 365)
@@ -287,7 +291,12 @@ def test_a_new_grant_during_a_run_decides_what_happens_to_the_rest(server, monke
     core.auto_growth.run_next()
     windows(core, monkeypatch, 4)
     made: list[dict[str, Any]] = []
-    router.providers["qwen"].before = lambda: made or made.append(turn_on(base, include=include))
+
+    def grant_once() -> None:
+        if not made:
+            made.append(turn_on(base, include=include))
+
+    router.providers["qwen"].before = grant_once
 
     core.auto_growth.run_next()
     assert router.providers["qwen"].steps == ["growth", "refine"], "the first run sends nothing under the second grant"
@@ -338,7 +347,8 @@ def test_an_item_read_before_a_newer_grant_left_it_out_is_not_sent(server, monke
     core, base, router = server
     turn_on(base)
     [sid] = import_files(base, {"a.html": "甲"})
-    real, made = core.auto_growth.problem, []
+    real = core.auto_growth.problem
+    made: list[int] = []
 
     def problem(step: str | None = None) -> Any:
         if step and not made:
@@ -375,7 +385,7 @@ def test_a_resting_first_model_the_walk_does_not_pass_stops_the_queue(server, co
 
 
 def test_a_pass_that_sends_nothing_is_not_repeated_at_once(server, monkeypatch) -> None:
-    core, base, router = server
+    core, base, _router = server
     turn_on(base)
     [sid] = import_files(base, {"a.html": "甲"})
     core.auto_growth._take_queue()
@@ -398,7 +408,8 @@ def test_a_smaller_window_on_the_same_provider_keeps_refining(server) -> None:
     core, base, _old = server
     router = plan_router()
     use(core, router)
-    gpt, size = router.providers["codex_subscription"], [272_000]
+    gpt = router.providers["codex_subscription"]
+    size: list[int | None] = [272_000]
     gpt.context_window = lambda _model: size[0]
     [sid] = import_files(
         base, {"a.html": "甲"}, body="</p><p>".join(f"第 {n} 段。" + "內容說明，" * 60 for n in range(140))
@@ -425,7 +436,9 @@ def test_one_window_without_a_usable_answer_is_sent_once(server, monkeypatch, co
     def generate(request: ModelRequest, model: str | None = None) -> ModelResponse:
         sent.append(next(n for n in range(4) if f"MARK{n}" in request.prompt))
         if code == "MALFORMED" and sent[-1] == 1:
-            return ModelResponse(text="not json", provider=gpt.name, model=model, status="ok", usage=gpt.usage)
+            return ModelResponse(
+                text="not json", provider=gpt.name, model=model or gpt.model, status="ok", usage=gpt.usage
+            )
         gpt.errors = [code] if sent[-1] == 1 else []
         return real(request, model)
 
@@ -647,7 +660,7 @@ def test_after_a_restart_a_cut_off_request_is_uncertain_and_the_queue_goes_on(se
 
 @pytest.mark.parametrize("newer, after", [(None, "done"), ("waiting", "done"), ("new", "skipped")])
 def test_a_run_cut_off_between_requests_goes_on_after_a_restart(server, newer, after) -> None:
-    core, base, router = server
+    core, base, _router = server
     grant = turn_on(base)
     [sid] = import_files(base, {"a.html": "甲"})
     item = core.auto_growth.queue().pending()[0]
@@ -681,7 +694,7 @@ def test_two_workers_on_one_folder_send_each_request_once(server, monkeypatch) -
 
 
 def test_two_senders_cannot_both_spend_the_last_tokens(server) -> None:
-    core, base, _router_ = server
+    core, base, _router = server
     grant = turn_on(base, max_tokens=1500)
     import_files(base, {"a.html": "甲"})
     item = core.auto_growth.queue().pending()[0]
@@ -714,6 +727,7 @@ def test_the_lock_holds_between_processes_and_ends_with_its_process(tmp_path: Pa
         cwd=Path(__file__).resolve().parents[2],
     )
     try:
+        assert child.stdout is not None
         assert child.stdout.readline().strip() == "held"
         assert try_lock(lock) is None
         with pytest.raises(TimeoutError), file_lock(lock, timeout=0.1):
@@ -776,7 +790,7 @@ def test_text_in_a_document_a_name_or_an_answer_makes_no_grant_and_no_item(serve
 
 
 def test_a_source_that_just_came_in_goes_before_the_backfill(server) -> None:
-    core, base, _router_ = server
+    core, base, _router = server
     import_files(base, {"a.html": "甲", "b.html": "乙"})
     turn_on(base, backfill=True)
     [new] = import_files(base, {"c.html": "丙"})

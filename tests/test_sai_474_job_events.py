@@ -40,7 +40,7 @@ class Stream:
         self.conn = http.client.HTTPConnection(host, int(port), timeout=10)
         self.conn.request("GET", "/v1/events?stream=jobs")
         self.resp = self.conn.getresponse()
-        assert self.resp.status == 200 and self.resp.getheader("Content-Type").startswith("text/event-stream")
+        assert self.resp.status == 200 and self.resp.getheader("Content-Type", "").startswith("text/event-stream")
 
     def next(self) -> dict:
         fields: dict[str, str] = {}

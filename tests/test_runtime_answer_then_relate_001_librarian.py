@@ -114,7 +114,9 @@ def test_c5_invalid_json_is_none_and_not_retried(tmp_path: Path) -> None:
 
 def test_c5_at_most_four_related() -> None:
     ids = {f"S{i}" for i in range(1, 7)}
-    kept, dropped = librarian.parse(json.dumps({"related": [{"id": f"S{i}"} for i in range(1, 7)]}), ids)
+    parsed = librarian.parse(json.dumps({"related": [{"id": f"S{i}"} for i in range(1, 7)]}), ids)
+    assert parsed is not None
+    kept, dropped = parsed
     assert [k["id"] for k in kept] == ["S1", "S2", "S3", "S4"] and dropped == 2
     assert librarian.parse('{"related": "S1"}', ids) is None and librarian.parse("", ids) is None
 

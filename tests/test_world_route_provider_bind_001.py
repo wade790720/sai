@@ -58,7 +58,9 @@ def assert_only(spy: WorldSpy, provider: str) -> None:
         assert call["allow_fallback"] is False and call["only_providers"] == frozenset({provider})
 
 
-def core_answered_by(tmp_path: Path, spy: WorldSpy, provider: str | None, *, prefer_mock: bool = True) -> Any:
+def core_answered_by(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, spy: WorldSpy, provider: str | None, *, prefer_mock: bool = True
+) -> Any:
     core, _g, _w = build_core(tmp_path, growth_enabled=False)
     core.world.router = spy
     core.prefer_mock = prefer_mock
@@ -69,13 +71,15 @@ def core_answered_by(tmp_path: Path, spy: WorldSpy, provider: str | None, *, pre
         response.provider = provider
         return response
 
-    core.handle = answered
+    monkeypatch.setattr(core, "handle", answered)
     return core
 
 
-def test_used_up_chain_fails_world_routing_and_never_calls_another_provider(tmp_path: Path) -> None:
+def test_used_up_chain_fails_world_routing_and_never_calls_another_provider(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     spy = WorldSpy(alpha_fails={"a1": QUOTA, "a2": QUOTA})
-    core = core_answered_by(tmp_path, spy, "alpha")
+    core = core_answered_by(monkeypatch, tmp_path, spy, "alpha")
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -86,9 +90,9 @@ def test_used_up_chain_fails_world_routing_and_never_calls_another_provider(tmp_
     assert_only(spy, "alpha")
 
 
-def test_world_routing_uses_the_answering_chain(tmp_path: Path) -> None:
+def test_world_routing_uses_the_answering_chain(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     spy = WorldSpy(alpha_fails={"a1": QUOTA})
-    core = core_answered_by(tmp_path, spy, "alpha")
+    core = core_answered_by(monkeypatch, tmp_path, spy, "alpha")
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -97,9 +101,11 @@ def test_world_routing_uses_the_answering_chain(tmp_path: Path) -> None:
     assert_only(spy, "alpha")
 
 
-def test_background_world_routing_binds_to_the_provider_on_the_job(tmp_path: Path) -> None:
+def test_background_world_routing_binds_to_the_provider_on_the_job(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     spy = WorldSpy()
-    core = core_answered_by(tmp_path, spy, "alpha")
+    core = core_answered_by(monkeypatch, tmp_path, spy, "alpha")
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
@@ -108,9 +114,9 @@ def test_background_world_routing_binds_to_the_provider_on_the_job(tmp_path: Pat
     assert_only(spy, "alpha")
 
 
-def test_an_unintended_mock_answer_skips_world_routing(tmp_path: Path) -> None:
+def test_an_unintended_mock_answer_skips_world_routing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     spy = WorldSpy()
-    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)
+    core = core_answered_by(monkeypatch, tmp_path, spy, "mock", prefer_mock=False)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -118,9 +124,9 @@ def test_an_unintended_mock_answer_skips_world_routing(tmp_path: Path) -> None:
     assert spy.calls == []
 
 
-def test_an_unknown_provider_skips_world_routing(tmp_path: Path) -> None:
+def test_an_unknown_provider_skips_world_routing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     spy = WorldSpy()
-    core = core_answered_by(tmp_path, spy, "alpha")
+    core = core_answered_by(monkeypatch, tmp_path, spy, "alpha")
     job = core.cognition_jobs.enqueue(run_id="run_old", thread_id="t", workspace_id=core.workspace_id,
                                       universe_id="u", user_text=TURN_TEXT, assistant_text="X is Y")
     assert job.provider is None
@@ -131,9 +137,9 @@ def test_an_unknown_provider_skips_world_routing(tmp_path: Path) -> None:
     assert spy.calls == []
 
 
-def test_two_chats_at_once_each_bind_to_their_own_provider(tmp_path: Path) -> None:
+def test_two_chats_at_once_each_bind_to_their_own_provider(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     spy = WorldSpy(barrier=threading.Barrier(2, timeout=10))
-    core = core_answered_by(tmp_path, spy, "alpha")
+    core = core_answered_by(monkeypatch, tmp_path, spy, "alpha")
     results: dict[str, Any] = {}
 
     def turn(provider: str) -> None:
@@ -154,9 +160,9 @@ def test_two_chats_at_once_each_bind_to_their_own_provider(tmp_path: Path) -> No
     assert results["alpha"]["world"]["provider"] == "alpha" and results["beta"]["world"]["provider"] == "beta"
 
 
-def test_a_timeout_does_not_move_to_a_second_model(tmp_path: Path) -> None:
+def test_a_timeout_does_not_move_to_a_second_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     spy = WorldSpy(alpha_fails={"a1": TIMEOUT})
-    core = core_answered_by(tmp_path, spy, "alpha")
+    core = core_answered_by(monkeypatch, tmp_path, spy, "alpha")
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 

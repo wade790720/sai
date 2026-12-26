@@ -14,8 +14,9 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from http.server import ThreadingHTTPServer
-from typing import Any, Iterator
+from typing import Any
 
 import pytest
 
@@ -50,8 +51,9 @@ class ScriptedProvider(MockProvider):
 
     @staticmethod
     def _extraction(prompt: str) -> str:
-        title = (re.search(r"^  title: (.+)$", prompt, re.M) or [None, ""])[1].strip()
-        sid, text = re.findall(r"^\[([^\]\n]+)\]\n(.+)$", prompt, re.M)[0]
+        titled = re.search(r"^  title: (.+)$", prompt, re.MULTILINE)
+        title = titled[1].strip() if titled else ""
+        sid, text = re.findall(r"^\[([^\]\n]+)\]\n(.+)$", prompt, re.MULTILINE)[0]
         concepts = [
             {"canonical_name": name, "description": f"{name} (e2e)", "rationale": "e2e",
              "segment_id": sid, "support": text.strip()[:QUOTE_CHARS]}
@@ -83,8 +85,9 @@ def _router() -> ModelRouter:
 
 def _html(title: str, body: str) -> bytes:
     filler = "這一段是測試用的正文，讓段落夠長。" * 6
-    return (f"<html><head><title>{title}</title></head><body><h1>{title}</h1>"
-            f"<p>{body}</p><p>{filler}</p></body></html>").encode("utf-8")
+    return (
+        f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p><p>{filler}</p></body></html>"
+    ).encode()
 
 
 def _feed(data: bytes):

@@ -16,6 +16,7 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import essence
 from tests.knowledge.organise_path import organise
+from tests.knowledge.test_library import _feed
 
 WS = "workspace.local-default"
 CHAIN = ["qwen-a", "qwen-b", "qwen-c"]
@@ -84,7 +85,7 @@ def _setup(tmp_path, r: ModelRouter):
     service.library = library
     cid = service.create(WS, "c")["id"]
     for path, data in {"d/a.html": _html("a", "血壓"), "d/b.html": _html("b", "胰島素")}.items():
-        service.add_file(cid, WS, path, lambda sink, d=data: (sink(d), len(d))[1])
+        service.add_file(cid, WS, path, _feed(data))
     ids = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
     reorg = LibraryReorg(library, router=r)
     r.providers["qwen"].reply = json.dumps({"proposals": [

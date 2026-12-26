@@ -22,7 +22,7 @@ ORIGIN = "http://localhost:5173"
 
 @pytest.fixture()
 def server(tmp_path: Path):
-    httpd, core, base = _serve(tmp_path)
+    httpd, core, _base = _serve(tmp_path)
     yield httpd, core, httpd.server_address[1]
     httpd.shutdown()
 
@@ -80,7 +80,7 @@ def healthy(port: int) -> bool:
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
         s.sendall(b"GET /v1/events?limit=1 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
         data = s.recv(4096)
-    return data.startswith(b"HTTP/1.0 200") or data.startswith(b"HTTP/1.1 200")
+    return data.startswith((b"HTTP/1.0 200", b"HTTP/1.1 200"))
 
 
 LIMIT = http_input.LIMITS.json_body_bytes

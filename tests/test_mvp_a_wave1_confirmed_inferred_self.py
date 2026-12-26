@@ -12,7 +12,7 @@ from pathlib import Path
 
 from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
-from sai.runtime.personal_context import PersonalContextStore, select_relevant_context
+from sai.runtime.personal_context import PersonalContextItem, PersonalContextStore, select_relevant_context
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, OBSERVED_STATUS
@@ -27,6 +27,16 @@ def _inferred(pc: PersonalContextStore, ws: str = WS, **kw):
                      origin="INFERRED", provenance="future_inference_proposal", workspace_id=ws, **kw)
 
 
+def _found(item: PersonalContextItem | None) -> PersonalContextItem:
+    assert item is not None
+    return item
+
+
+def _context_used(core: SaiCore) -> list[str]:
+    assert core.last_run is not None
+    return list(core.last_run.personal_context_used)
+
+
 def _ids(items) -> list[str]:
     return [i.id for i in items]
 
@@ -36,7 +46,7 @@ def test_confirmed_inferred_item_is_selected() -> None:
     item = _inferred(pc)
     assert item.lifecycle == CANDIDATE_STATUS
     assert select_relevant_context([item], request_text=ASK) == []
-    confirmed = pc.confirm(item.id)
+    confirmed = _found(pc.confirm(item.id))
     assert confirmed.origin == "INFERRED" and confirmed.metadata["confirmed_by"] == "user"
     assert _ids(select_relevant_context([confirmed], request_text=ASK)) == [item.id]
 
@@ -54,8 +64,8 @@ def test_rejected_or_archived_after_confirm_stays_out() -> None:
     a, b = _inferred(pc), _inferred(pc)
     pc.confirm(a.id)
     pc.confirm(b.id)
-    rejected = pc.reject(a.id, reason="not me")
-    archived = pc.deactivate(b.id)
+    rejected = _found(pc.reject(a.id, reason="not me"))
+    archived = _found(pc.deactivate(b.id))
     assert rejected.lifecycle == "REJECTED" and archived.status == "archived"
     assert select_relevant_context([rejected, archived], request_text=ASK) == []
     assert pc.list_active(workspace_id=WS) == []
@@ -100,7 +110,7 @@ def test_foreign_workspace_confirmed_inference_stays_out() -> None:
     pc.confirm(_inferred(pc, ws="workspace.other").id)
     core = SaiCore(prefer_mock=True, workspace_id=WS, personal_context=pc)
     core.handle(SaiRequest(input=ASK))
-    assert core.last_run.personal_context_used == []
+    assert _context_used(core) == []
 
 
 def _serve(monkeypatch, core):
@@ -126,13 +136,13 @@ def test_http_confirm_then_chat_uses_the_item_reject_removes_it(monkeypatch, tmp
     httpd, base = _serve(monkeypatch, core)
     try:
         _post(f"{base}/v1/chat", {"input": ASK})
-        before = list(core.last_run.personal_context_used)
+        before = _context_used(core)
         assert _patch(f"{base}/v1/context/{item.id}", {"confirm": True}) == 200
         _post(f"{base}/v1/chat", {"input": ASK})
-        after_confirm = list(core.last_run.personal_context_used)
+        after_confirm = _context_used(core)
         assert _patch(f"{base}/v1/context/{item.id}", {"reject": True}) == 200
         _post(f"{base}/v1/chat", {"input": ASK})
-        after_reject = list(core.last_run.personal_context_used)
+        after_reject = _context_used(core)
     finally:
         httpd.shutdown()
     assert before == [] and after_confirm == [item.id] and after_reject == []

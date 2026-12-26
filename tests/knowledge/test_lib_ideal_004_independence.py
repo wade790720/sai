@@ -17,7 +17,7 @@ from sai.runtime.epistemics import group_independence
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.world_router import WorldRouterOutcome
-from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, WS, _drop, _present, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
 A = make_pdf(PAGES)
@@ -27,7 +27,7 @@ C = make_pdf(["A different handout about hiring."])
 
 def _key(library, item) -> str:
     sid = _sid(item)
-    return source_independence_key(library._find_source(sid).metadata, sid)
+    return _present(source_independence_key(library._find_source(sid).metadata, sid))
 
 
 def test_two_versions_of_one_document_are_one_source(tmp_path: Path):
@@ -66,7 +66,7 @@ def test_a_stored_folder_key_is_read_as_the_document_root():
 
 
 def test_a_revision_of_an_old_folder_keyed_row_takes_the_root(tmp_path: Path):
-    library, service = _setup(tmp_path)
+    _library, service = _setup(tmp_path)
     v1 = _drop(service, {"d/r.pdf": A})["d/r.pdf"]
     for path in (tmp_path / "c" / "state").glob("*.json"):
         state = json.loads(path.read_text(encoding="utf-8"))

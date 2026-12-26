@@ -8,8 +8,7 @@ from pathlib import Path
 import httpx
 
 from sai.core.event_bus import EventBus, EventType
-from sai.models import AnthropicProvider, ModelRouter, OpenAIProvider, ProviderErrorCode
-from sai.models.providers.mock import MockProvider
+from sai.models import AnthropicProvider, ModelRouter
 from sai.runtime.core import SaiCore
 from sai.runtime.events import RuntimeEventType
 from sai.runtime.schema import SaiRequest

@@ -36,10 +36,13 @@ class Scripted(_Scripted):
     def __init__(self, *, web=True, **kw) -> None:
         super().__init__(**kw)
         self.web = web
+        self.asked: list[tuple[str, str, str]] = []
 
     def generate_request(self, request, **kw):
-        if (request.metadata or {}).get("research_stage") == "web_decision":
-            self.calls.append(("web_decision", request.prompt, request.system))
+        stage = (request.metadata or {}).get("research_stage", "answer")
+        self.asked.append((stage, request.prompt, request.system))
+        if stage == "web_decision":
+            self.calls.append((stage, request.prompt, request.system))
             if isinstance(self.web, Exception):
                 raise self.web
             text = self.web if isinstance(self.web, str) else json.dumps({"web": self.web})
@@ -47,7 +50,12 @@ class Scripted(_Scripted):
         return super().generate_request(request, **kw)
 
     def decisions(self) -> int:
-        return sum(1 for c in self.calls if c[0] == "web_decision")
+        return sum(1 for c in self.asked if c[0] == "web_decision")
+
+
+def _scripted(core) -> Scripted:
+    assert isinstance(core.router, Scripted)
+    return core.router
 
 
 def test_no_receipt_no_auto_run(tmp_path: Path) -> None:
@@ -71,7 +79,7 @@ def test_receipt_and_cue_start_an_auto_run_that_records_the_receipt(tmp_path: Pa
     assert any(r.get("host") == "lead-a.example" for r in resp.metadata["read_sources"])
     assert resp.metadata["research"]["search"]["standing_receipt"]["granted_at"] == receipt["granted_at"]
     _chat(core, ASK, "k-auto-yes", thread=thread["id"])
-    assert brave.queries == [Q1["query"]] and len(_runs(core)) == 1 and core.router.decisions() == 1
+    assert brave.queries == [Q1["query"]] and len(_runs(core)) == 1 and _scripted(core).decisions() == 1
 
 
 def test_model_says_no_web_is_normal_chat(tmp_path: Path) -> None:
@@ -79,7 +87,7 @@ def test_model_says_no_web_is_normal_chat(tmp_path: Path) -> None:
     core = _core(tmp_path, brave=brave, router=Scripted(plan=_plan(Q1), web=False))
     _grant(core)
     _chat(core, "幫我把這句話改得更有禮貌：明天不去了", "k-auto-no")
-    assert core.router.decisions() == 1 and _runs(core) == [] and brave.queries == []
+    assert _scripted(core).decisions() == 1 and _runs(core) == [] and brave.queries == []
 
 
 @pytest.mark.parametrize(
@@ -100,7 +108,7 @@ def test_the_decision_sees_only_the_question(tmp_path: Path) -> None:
                                  origin="DECLARED", workspace_id=core.workspace_id)
     _grant(core)
     _chat(core, ASK, "k-auto-private")
-    [(_, prompt, system)] = [c for c in core.router.calls if c[0] == "web_decision"]
+    [(_, prompt, system)] = [c for c in _scripted(core).asked if c[0] == "web_decision"]
     assert prompt == ASK and "Kaohsiung" not in system
 
 
@@ -109,7 +117,7 @@ def test_no_decision_call_without_a_receipt_or_on_a_research_turn(tmp_path: Path
     _chat(core, ASK, "k-auto-noreceipt")
     _grant(core)
     _chat(core, "幫我研究 日本腦炎 JEV Culex 最新情況", "k-auto-research")
-    assert core.router.decisions() == 0
+    assert _scripted(core).decisions() == 0
 
 
 def test_the_model_decided_turn_is_capped_below_the_research_cap(tmp_path: Path) -> None:
@@ -303,13 +311,14 @@ def test_a_truncated_marker_fails_closed_after_restart(tmp_path: Path) -> None:
 def test_a_marker_read_that_raises_once_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _granted_store(tmp_path)
     (tmp_path / "providers.revoked.json").write_text(json.dumps({"ws": "2026-11-22T01:00:00+00:00"}), encoding="utf-8")
-    real, calls = Path.read_text, []
+    real = Path.read_text
+    calls: list[int] = []
 
-    def flaky(self: Path, *a: object, **k: object) -> str:
+    def flaky(self: Path, encoding: str | None = None, errors: str | None = None) -> str:
         if self.name == "providers.revoked.json" and not calls:
             calls.append(1)
             raise PermissionError("held by a scanner")
-        return real(self, *a, **k)
+        return real(self, encoding, errors)
 
     monkeypatch.setattr(Path, "read_text", flaky)
     again = ProviderSettingsStore(tmp_path / "providers.json")
@@ -320,11 +329,14 @@ def test_a_marker_read_that_raises_once_fails_closed(tmp_path: Path, monkeypatch
     assert restart.research_search_allowed("ws") is False
 
 
-@pytest.mark.parametrize("setup,reason", [
-    (dict(permit=False), "WORKSPACE_NOT_PERMITTED"),
-    (dict(config={**CFG, "enabled": False}), "SEARCH_DISABLED"),
-    (dict(reading=False), "READING_DISABLED"),
-])
+@pytest.mark.parametrize(
+    "setup,reason",
+    [
+        ({"permit": False}, "WORKSPACE_NOT_PERMITTED"),
+        ({"config": {**CFG, "enabled": False}}, "SEARCH_DISABLED"),
+        ({"reading": False}, "READING_DISABLED"),
+    ],
+)
 def test_grant_refused_when_search_unavailable(tmp_path: Path, setup: dict, reason: str) -> None:
     core = _core(tmp_path, **setup)
     why, view = core.set_standing_consent(True)
@@ -358,7 +370,8 @@ def test_receipt_persists_and_revoke_keeps_the_record(tmp_path: Path) -> None:
     store.set_standing_consent(workspace_id="ws", receipt={"granted_at": "t", "provider": "brave",
                                                            "egress_host": "api.search.brave.com",
                                                            "max_searches_per_run": 5})
-    assert ProviderSettingsStore(path).standing_consent("ws")["provider"] == "brave"
+    receipt = ProviderSettingsStore(path).standing_consent("ws")
+    assert receipt is not None and receipt["provider"] == "brave"
     store.set_standing_consent(workspace_id="ws", receipt=None)
     reloaded = ProviderSettingsStore(path)
     assert reloaded.standing_consent("ws") is None
@@ -388,7 +401,7 @@ def test_gateway_privacy_and_run_cap_still_apply(tmp_path: Path) -> None:
     assert run["trigger_origin"] == "AUTO_STANDING_CONSENT"
     assert 0 < len(brave.queries) <= 3 and run["usage"]["search_calls"] <= 3
     assert not any("Kaohsiung" in q or "sk-ant" in q for q in brave.queries)
-    assert all("Kaohsiung" not in prompt for stage, prompt, _ in core.router.calls if stage == "plan")
+    assert all("Kaohsiung" not in prompt for stage, prompt, _ in _scripted(core).asked if stage == "plan")
 
 
 def test_monthly_ceiling_still_stops_auto_search(tmp_path: Path) -> None:
@@ -397,7 +410,7 @@ def test_monthly_ceiling_still_stops_auto_search(tmp_path: Path) -> None:
                  budget=SearchBudget(tmp_path / "b.jsonl", monthly_limit=0.004, cost_per_search=0.005))
     _grant(core)
     _chat(core, ASK, "k-auto-broke")
-    assert brave.queries == [] and _runs(core) == [] and core.router.decisions() == 0
+    assert brave.queries == [] and _runs(core) == [] and _scripted(core).decisions() == 0
 
 
 def test_search_results_are_transient_and_never_reach_knowledge(tmp_path: Path) -> None:

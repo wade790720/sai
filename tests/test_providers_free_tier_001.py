@@ -6,7 +6,7 @@ Fake HTTP transport only: no network, no real keys, no paid calls.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 import pytest
@@ -16,6 +16,9 @@ from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelRequest
 from sai.models.secrets import get_api_keys, redact
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config" / "models.yaml"
 OK = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}], "usage": {"total_tokens": 3}}
@@ -29,13 +32,13 @@ class FakeHTTP:
         self.script = script
         self.keys: list[str] = []
 
-    def __call__(self, timeout: float = 0) -> "FakeHTTP":
+    def __call__(self, timeout: float = 0) -> FakeHTTP:
         return self
 
-    def __enter__(self) -> "FakeHTTP":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_a: Any) -> None:
+    def __exit__(self, *_a: object) -> None:
         return None
 
     def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> httpx.Response:
@@ -62,7 +65,7 @@ def test_key1_quota_exhausted_then_key2_answers_and_stays_first() -> None:
     res = p.generate("q", http_client_factory=http)
     assert res.status == "ok" and res.text == "hi"
     assert http.keys == ["key-one-aaaa", "key-two-bbbb"]
-    assert res.metadata["key_rotations"] == 1
+    assert res.metadata is not None and res.metadata["key_rotations"] == 1
     assert "key-one-aaaa" not in str(res.metadata) and "key-two-bbbb" not in str(res.metadata)
     p.generate("q", http_client_factory=http)
     assert http.keys[-1] == "key-two-bbbb" and len(http.keys) == 3

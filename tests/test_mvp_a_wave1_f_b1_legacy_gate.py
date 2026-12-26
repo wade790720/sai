@@ -18,6 +18,7 @@ from pathlib import Path
 from sai.runtime.core import SaiCore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.vocabulary import CONFIRMED_STATUS
+from tests.test_mvp_a_wave1_confirmed_inferred_self import _context_used, _found
 from tests.test_mvp_a_wave1_f_b1_revision_integrity import LIGHT, WS, _prompt, _req, _selected
 from tests.test_mvp_a_wave1_read_now_intent import _serve
 
@@ -51,8 +52,8 @@ def test_unprovable_old_confirmations_fail_closed(tmp_path: Path) -> None:
     assert "ctx_direct_same_second" in _selected(pc)
     for item_id in UNPROVABLE:
         assert item_id not in _selected(pc, LIGHT)
-        assert pc.get(item_id).needs_reconfirmation
-    assert not pc.get("ctx_direct_same_second").needs_reconfirmation
+        assert _found(pc.get(item_id)).needs_reconfirmation
+    assert not _found(pc.get("ctx_direct_same_second")).needs_reconfirmation
     prompt = _prompt(pc, LIGHT)
     assert "bright light" not in prompt and "pastel" not in prompt and "light grey" not in prompt
     assert path.read_text("utf-8") == before
@@ -61,7 +62,7 @@ def test_unprovable_old_confirmations_fail_closed(tmp_path: Path) -> None:
 def test_reconfirmation_restores_and_is_append_only(tmp_path: Path) -> None:
     pc, path, before = _store(tmp_path)
     for item_id in UNPROVABLE:
-        again = pc.confirm(item_id)
+        again = _found(pc.confirm(item_id))
         assert again.metadata["confirmed_claim"] and not again.needs_reconfirmation
         assert item_id in _selected(pc, LIGHT)
     assert path.read_text("utf-8").startswith(before)
@@ -89,7 +90,7 @@ def test_http_unprovable_rows_stay_out_until_confirmed(monkeypatch, tmp_path: Pa
 
     def used(text: str = LIGHT) -> list[str]:
         assert _req("POST", f"{base}/v1/chat", {"input": text})[0] == 200
-        return list(core.last_run.personal_context_used)
+        return _context_used(core)
 
     try:
         items = pc.list_active(workspace_id=WS)

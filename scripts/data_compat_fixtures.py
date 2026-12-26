@@ -85,7 +85,7 @@ def _about_you(core) -> None:
 
     class Scripted(MockProvider):
         def generate(self, prompt: str, **kwargs) -> ModelResponse:
-            codes = re.findall(r"^\s*\[([cgmps]\d+)\] ", prompt, re.M)[:2]
+            codes = re.findall(r"^\s*\[([cgmps]\d+)\] ", prompt, re.MULTILINE)[:2]
             text = json.dumps({"title": "Sai 認識的你", "sections": [
                 {"id": None, "heading": "習慣", "keep": [], "sentences": [{"text": "你每週固定回顧。", "cites": codes[:1]}]},
                 {"id": None, "heading": "目標", "keep": [], "sentences": [{"text": "你想把回顧變成習慣。", "cites": codes[-1:]}]},

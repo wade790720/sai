@@ -61,7 +61,7 @@ def test_a_provider_without_the_switch_gets_no_extra_field(tmp_path: Path) -> No
     assert outcome.ok and spy.requests and all(extra_body(r) is None for r in spy.requests)
 
 
-def test_conversation_growth_turns_thinking_off_and_the_answer_does_not(tmp_path: Path) -> None:
+def test_conversation_growth_turns_thinking_off_and_the_answer_does_not(tmp_path: Path, monkeypatch) -> None:
     core, _g, _w = build_core(tmp_path)
     core.growth.router = spy = Spy()
     core.growth.conversation_enabled = True
@@ -72,7 +72,7 @@ def test_conversation_growth_turns_thinking_off_and_the_answer_does_not(tmp_path
         chat_requests.append(request)
         return generate(request, **kwargs)
 
-    core.router.generate_request = record
+    monkeypatch.setattr(core.router, "generate_request", record)
     handle = core.handle
 
     def answered_by_qwen(request: SaiRequest, session: Any = None) -> Any:
@@ -80,7 +80,7 @@ def test_conversation_growth_turns_thinking_off_and_the_answer_does_not(tmp_path
         response.provider = "qwen"
         return response
 
-    core.handle = answered_by_qwen
+    monkeypatch.setattr(core, "handle", answered_by_qwen)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 

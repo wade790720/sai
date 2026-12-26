@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sai.models.schema import ModelResponse
+from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime.essence import MAX_SOURCES, catalogue, parse, respond, select_passage, synthesize
 
 
@@ -48,7 +48,7 @@ class _Library:
 class _Router:
     def __init__(self, text: str) -> None:
         self.text = text
-        self.calls = []
+        self.calls: list[ModelRequest] = []
 
     def generate_request(self, request, **kwargs):
         self.calls.append(request)
@@ -169,7 +169,6 @@ def test_the_model_request_asks_for_the_essence_token_budget():
 
 def test_a_truncated_empty_answer_is_retried_with_a_larger_budget():
     """gpt-oss-style models can burn the first budget on hidden tokens."""
-    from sai.models.schema import ModelResponse
     from sai.runtime.essence import ESSENCE_MAX_TOKENS, ESSENCE_RETRY_MAX_TOKENS
 
     good = json.dumps({
@@ -179,7 +178,7 @@ def test_a_truncated_empty_answer_is_retried_with_a_larger_budget():
 
     class _TruncThenOk:
         def __init__(self) -> None:
-            self.calls = []
+            self.calls: list[ModelRequest] = []
 
         def generate_request(self, request, **kwargs):
             self.calls.append(request)

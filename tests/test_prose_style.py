@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("prose_check", ROOT / "scripts" / "prose_check.py")
+assert _spec is not None and _spec.loader is not None
 pc = importlib.util.module_from_spec(_spec)
 sys.modules["prose_check"] = pc  # dataclasses look the module up while it loads
 _spec.loader.exec_module(pc)

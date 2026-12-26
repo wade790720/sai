@@ -44,7 +44,7 @@ def _aliases(*rows: tuple[str, str], ws: str = WS) -> SourceAliasStore:
     return store
 
 
-def _keys(retriever: KnowledgeRetriever, query: str, ws: str = WS) -> set[str]:
+def _keys(retriever: KnowledgeRetriever, query: str, ws: str = WS) -> set[str | None]:
     return {i.object_id if i.type == "CONCEPT" else i.source_id
             for i in retriever.retrieve(request_text=query, workspace_id=ws)}
 
@@ -152,7 +152,8 @@ def test_a12c_saicore_default_knowledge_uses_an_in_memory_alias_store() -> None:
     _sandbox_alias()
     core = SaiCore(prefer_mock=True)
     assert core.knowledge.stats()["persistent"] is False
-    assert core.assembler.knowledge_retriever.aliases.stats()["persistent"] is False
+    retriever = core.assembler.knowledge_retriever
+    assert retriever is not None and retriever.aliases.stats()["persistent"] is False
 
 
 def _multi_segment_heron(tmp_path: Path, *, headings: bool = False) -> WorkspaceKnowledgeStore:
@@ -186,7 +187,7 @@ def test_a13_alias_hit_marks_the_source_not_each_segment_as_support(tmp_path: Pa
     assert all(heron[0].score > i.score for i in heron[1:])
     texts = {g.id: g.text for g in store.get_segments("source.heron", scope_id=WS, bundle_id="bundle.eval")}
     assert all(i.excerpt == texts[i.object_id] for i in heron)
-    kinds = {"source.heron": "ARTICLE"}
+    kinds: dict[str, str | None] = {"source.heron": "ARTICLE"}
     trust = ("authority", "verification_state", "independence_key", "source_label")
     base = {k: build_citation_catalog(title, kind_by_source=kinds)[0][k] for k in trust}
     for entry in build_citation_catalog(heron, kind_by_source=kinds):

@@ -8,6 +8,7 @@ import json
 import random
 import re
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -85,7 +86,7 @@ def test_lone_surrogates_in_usage_and_source_never_raise(tmp_path):
     segs = [{"id": "segment.0001", "text": "Old Moss \udcff is fed every 12 hours.", "page": 1, "heading": "H\ud800"}]
 
     class Router:
-        providers: dict = {}
+        providers: ClassVar[dict] = {}
 
         def generate_request(self, request, **kw):
             body = json.dumps({"claims": [{"id": "a1", "text": "Old Moss is fed every 12 hours.",
@@ -120,7 +121,7 @@ def test_candidate_pairs_score_at_most_max_candidates(monkeypatch):
     assert len(understand.candidate_pairs(claims, [])) <= 3
 
 
-_LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.M)
+_LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.MULTILINE)
 
 
 def _run(tmp_path, size):
@@ -137,14 +138,14 @@ def _run(tmp_path, size):
     counter = [0]
 
     class Router:
-        providers: dict = {}
+        providers: ClassVar[dict] = {}
 
         def generate_request(self, request, **kw):
             p = request.prompt
             if p.startswith("ITEMS"):
                 return SimpleNamespace(status="ok", provider=kw.get("provider"), text='{"same": []}')
             if p.startswith("PAIRS"):
-                ids = re.findall(r"^(p\d+)$", p, re.M)
+                ids = re.findall(r"^(p\d+)$", p, re.MULTILINE)
                 return SimpleNamespace(status="ok", provider=kw.get("provider"),
                                        text=json.dumps({"pairs": [{"pair": i, "relation": "none"} for i in ids]}))
             lines = _LINE.findall(p)

@@ -16,12 +16,9 @@ import json
 import shutil
 from pathlib import Path
 
-import pytest
-
 from sai.core.event_bus import EventBus
 from sai.runtime.core import SaiCore
 from sai.runtime.integrity import (
-    HistoryIntegrityStatus,
     RunIntegrityRecord,
     RunIntegrityStore,
     derive_history_integrity,
@@ -98,7 +95,7 @@ def test_middle_event_missing_is_incomplete(tmp_path: Path):
 
 
 def test_work_counterexample_1_3_survives_restart_incomplete(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    run_id, events_dir, integrity_dir, _pub = _run_clean(tmp_path)
     _rewrite_events_keeping_sequences(events_dir, run_id, {1, 3})
 
     reloaded = _reload(events_dir, integrity_dir)
@@ -131,7 +128,7 @@ def test_missing_range_reported_correctly():
 
 
 def test_tail_loss_cannot_become_complete(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    run_id, events_dir, integrity_dir, _pub = _run_clean(tmp_path)
     _rewrite_events_keeping_sequences(events_dir, run_id, {1})
 
     reloaded = _reload(events_dir, integrity_dir)
@@ -141,7 +138,7 @@ def test_tail_loss_cannot_become_complete(tmp_path: Path):
 
 
 def test_legacy_contiguous_run_without_manifest_is_unknown(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    run_id, events_dir, integrity_dir, _pub = _run_clean(tmp_path)
     _delete_integrity_records(integrity_dir)
 
     reloaded = _reload(events_dir, integrity_dir)
@@ -218,7 +215,7 @@ def test_execution_degraded_but_history_complete_coexist(tmp_path: Path):
 
 
 def test_duplicate_raw_row_counts_once_for_integrity(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    run_id, events_dir, integrity_dir, _pub = _run_clean(tmp_path)
     jsonl_file = next(events_dir.glob("*.jsonl"))
     lines = jsonl_file.read_text(encoding="utf-8").splitlines()
     with jsonl_file.open("a", encoding="utf-8") as f:
@@ -231,7 +228,7 @@ def test_duplicate_raw_row_counts_once_for_integrity(tmp_path: Path):
 
 
 def test_empty_provenance_with_incomplete_history_is_non_authoritative(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    run_id, events_dir, integrity_dir, _pub = _run_clean(tmp_path)
     _rewrite_events_keeping_sequences(events_dir, run_id, {1})
 
     reloaded = _reload(events_dir, integrity_dir)
@@ -243,7 +240,7 @@ def test_empty_provenance_with_incomplete_history_is_non_authoritative(tmp_path:
 
 
 def test_integrity_record_has_no_sensitive_payload(tmp_path: Path):
-    run_id, events_dir, integrity_dir, pub = _run_clean(tmp_path)
+    _run_clean(tmp_path)
     jsonl_file = next((tmp_path / "integrity").glob("*.jsonl"))
     blob = jsonl_file.read_text(encoding="utf-8")
     row = json.loads(blob.splitlines()[0])

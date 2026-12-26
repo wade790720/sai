@@ -7,15 +7,19 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
+from typing import Any
 
-from sai.models.schema import ModelResponse
+import pytest
+
+from sai.models.schema import ModelRequest, ModelResponse
+from sai.runtime.core import SaiCore
 from sai.runtime.read_now import ReadSource
 from sai.runtime.schema import SaiRequest
 from tests.isolation import drop_server_core
 from tests.test_audit_corr_001 import _build_core, _dirs
 
 
-def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) -> None:
+def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Finding 1: a fetch in flight must not assemble another thread's history."""
     core, _shared = _build_core(_dirs(tmp_path))
     core.read_now.enabled = True
@@ -35,12 +39,12 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
 
     original_generate = core.router.generate_request
 
-    def capture_generate(request: object, *args: object, **kwargs: object) -> ModelResponse:
-        prompts.append(getattr(request, "prompt", ""))
-        return original_generate(request, *args, **kwargs)
+    def capture_generate(request: ModelRequest, **kwargs: Any) -> ModelResponse:
+        prompts.append(request.prompt)
+        return original_generate(request, **kwargs)
 
-    core.read_now.read = blocking_read
-    core.router.generate_request = capture_generate
+    monkeypatch.setattr(core.read_now, "read", blocking_read)
+    monkeypatch.setattr(core.router, "generate_request", capture_generate)
 
     def run_owning_turn() -> None:
         try:
@@ -78,7 +82,7 @@ def test_assemble_keeps_the_owning_thread_while_read_now_runs(tmp_path: Path) ->
     assert "BETA-SECRET" not in prompts[0]
 
 
-def test_live_core_model_failure_is_an_error_without_a_saved_mock() -> None:
+def test_live_core_model_failure_is_an_error_without_a_saved_mock(monkeypatch: pytest.MonkeyPatch) -> None:
     """Finding 2: a live-core outage must not be stored as a mock answer or a cognition job."""
     import sai.runtime.server as srv
 
@@ -95,7 +99,7 @@ def test_live_core_model_failure_is_an_error_without_a_saved_mock() -> None:
             metadata={"preferred_provider": "qwen", "final_provider": "qwen"},
         )
 
-    core.router.generate_request = fail_request
+    monkeypatch.setattr(core.router, "generate_request", fail_request)
     response, thread = core.chat(SaiRequest(input="what is the weather"), async_cognition=True)
     messages = core.list_thread_messages(thread["id"]) or []
     stored = " ".join(str(m.get("content") or "") for m in messages)
@@ -117,7 +121,7 @@ def test_concurrent_get_core_starts_one_worker() -> None:
     entered, release, second_started, second_built = (threading.Event() for _ in range(4))
     builds = {"n": 0}
     tally = threading.Lock()
-    results: list[object] = []
+    results: list[SaiCore] = []
     errors: list[BaseException] = []
     original = srv._build_core
 
@@ -166,7 +170,7 @@ def test_concurrent_get_core_starts_one_worker() -> None:
         assert results[0] is results[1]
         assert len(workers) == 1
     finally:
-        seen: list[object] = []
+        seen: list[SaiCore] = []
         for core in results:
             if core not in seen:
                 seen.append(core)

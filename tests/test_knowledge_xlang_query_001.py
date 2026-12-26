@@ -104,6 +104,7 @@ def test_2_rewrite_is_not_stored_and_not_in_request_text(tmp_path: Path) -> None
     assert all(SENTINEL not in c.prompt for c in fake.answer_calls)
     assert TFS_TEXT in main.prompt
     assert all(SENTINEL not in t.text for t in core.session.recent(50))
+    assert core.last_run is not None
     assert all(SENTINEL not in json.dumps(b) for b in core.last_run.knowledge_basis)
     for f in Path(os.environ["SAI_ROOT"]).rglob("*"):
         if f.is_file():
@@ -174,7 +175,7 @@ def test_2b_a_question_that_does_not_say_i_is_rewritten_too(tmp_path: Path) -> N
     fake = FakeProvider()
     resp = _core(tmp_path, fake).handle(SaiRequest(input=QUESTION))
     assert len(fake.rewrite_calls) == 1
-    assert TFS_TEXT in fake.answer_calls[0].prompt and resp.run.knowledge_used
+    assert TFS_TEXT in fake.answer_calls[0].prompt and resp.run is not None and resp.run.knowledge_used
 
 
 def test_7_living_004r1_evaluation_is_bit_identical(tmp_path: Path) -> None:

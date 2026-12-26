@@ -8,6 +8,7 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class FakeGemini:
-    calls: list[str] = []
+    calls: ClassVar[list[str]] = []
 
     def __init__(self, model: str, timeout: float) -> None:
         self.model = model
@@ -41,7 +42,7 @@ class FakeGemini:
 
 @pytest.fixture(autouse=True)
 def fake_gemini(monkeypatch):
-    import sai.connectors.youtube.gemini as gemini
+    from sai.connectors.youtube import gemini
 
     FakeGemini.calls = []
     monkeypatch.setattr(gemini, "GeminiTranscriptProvider", FakeGemini)
@@ -80,7 +81,7 @@ def test_saved_off_survives_restart_and_leaves_providers_alone(tmp_path: Path) -
     raw = json.loads(path.read_text(encoding="utf-8"))
     assert set(raw) == {"workspace_id", "providers", "read_now"}
     with pytest.raises(ValueError):
-        store.update_read_now(youtube_model_transcript="yes")
+        store.update_read_now(youtube_model_transcript=json.loads('"yes"'))
 
 
 def test_off_blocks_new_transcription_and_falls_back_to_metadata() -> None:

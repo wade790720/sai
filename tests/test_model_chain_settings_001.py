@@ -34,6 +34,18 @@ class _Fake:
                              error="down", error_code="PROVIDER_ERROR")
 
 
+class _Subscription(_Fake):
+    def __init__(self, ok: bool, signed_in: bool) -> None:
+        super().__init__(SUB, ok=ok)
+        self.login_ok = signed_in
+
+    def available(self) -> bool:
+        return self.login_ok
+
+    def configured(self) -> bool:
+        return self.login_ok
+
+
 def _router(store: ProviderSettingsStore | None = None, fail: tuple[str, ...] = ()) -> ModelRouter:
     r = ModelRouter(settings=store or ProviderSettingsStore())
     r.providers = {"mock": r.providers["mock"], **{n: _Fake(n, ok=n not in fail) for n in NAMES}}
@@ -222,9 +234,7 @@ SUB = "codex_subscription"
 def _with_subscription(store: ProviderSettingsStore | None = None, signed_in: bool = True,
                        fail: tuple[str, ...] = ()) -> ModelRouter:
     r = _router(store, fail=fail)
-    sub = _Fake(SUB, ok=SUB not in fail)
-    sub.configured = sub.available = lambda: signed_in
-    r.providers[SUB] = sub
+    r.providers[SUB] = _Subscription(ok=SUB not in fail, signed_in=signed_in)
     for level in r.config["privacy_preference"].values():
         if "anthropic" in level["allow"]:
             level["allow"] = [*level["allow"], SUB]

@@ -25,7 +25,7 @@ from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.retrieval_server import fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime.retrieval_service import RetrievalService
-from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid
+from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid, _retriever
 
 pytestmark = pytest.mark.quick
 
@@ -108,10 +108,8 @@ def _until(check, seconds: float = 20):
 
 
 def _wait_for(engine, state: str) -> str:
-    deadline = time.monotonic() + 20
-    while (seen := retrieval_service.probe(engine)) != state and time.monotonic() < deadline:
-        time.sleep(0.1)
-    return seen
+    _until(lambda: retrieval_service.probe(engine) == state)
+    return retrieval_service.probe(engine)
 
 
 def test_ensure_starts_the_server_on_loopback_a_second_runtime_attaches_and_stop_ends_it(stub) -> None:
@@ -119,6 +117,7 @@ def test_ensure_starts_the_server_on_loopback_a_second_runtime_attaches_and_stop
     first, second = RetrievalService(engine), RetrievalService(engine)
     try:
         assert first.ensure() == "unreachable", "it is starting"
+        assert first.child is not None and isinstance(first.child.args, list)
         assert first.child.args[-2:] == ["--parent-pid", str(os.getpid())]
         assert _wait_for(engine, "ours") == "ours", "the configured models answer on the configured port"
         assert first.ensure() is None
@@ -138,7 +137,7 @@ def test_ensure_starts_the_server_on_loopback_a_second_runtime_attaches_and_stop
 def test_a_boot_started_server_that_crashes_in_its_first_minute_is_started_again_at_once(stub, tmp_path) -> None:
     core = _core(tmp_path, MockEmbedding())
     _grant(core)
-    retriever = core.assembler.hybrid_retriever
+    retriever = _retriever(core)
     engine = _local()
     retriever.service = service = RetrievalService(engine)
     try:
@@ -148,6 +147,7 @@ def test_a_boot_started_server_that_crashes_in_its_first_minute_is_started_again
         boot.join(timeout=20)
         assert not boot.is_alive() and retrieval_service.probe(engine) == "ours", "the boot thread waits until it answers"
         crashed = service.child
+        assert crashed is not None
         crashed.kill()
         crashed.wait(timeout=5)
         assert service.ensure() == "unreachable" and service.child is not crashed, "no one-minute wait after a crash"
@@ -199,8 +199,8 @@ def test_a_health_read_timeout_with_no_child_of_its_own_counts_as_taken(no_start
 
 @pytest.mark.skipif(os.name == "nt", reason="the POSIX watch compares getppid(); Windows waits on the PID itself")
 def test_a_parent_pid_that_is_not_the_direct_parent_is_logged_before_the_server_exits() -> None:
-    done = subprocess.run([sys.executable, "-c", "import os; from sai.retrieval_server import _exit_with; _exit_with(os.getpid())"],
-                          cwd=ROOT, capture_output=True, text=True, timeout=20)
+    py = "import os; from sai.retrieval_server import _exit_with; _exit_with(os.getpid())"
+    done = subprocess.run([sys.executable, "-c", py], cwd=ROOT, check=False, capture_output=True, text=True, timeout=20)
     assert done.returncode == 0 and "is not this server's parent" in done.stdout
 
 
@@ -241,7 +241,7 @@ def test_when_the_runtime_that_started_it_exits_the_other_runtime_starts_it_on_i
 
 class _Health(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"  # close-per-request resets loopback connections on Windows (ADR-052)
-    status, body = 503, {}
+    status, body = 503, dict[str, object]()
 
     def do_GET(self) -> None:
         raw = json.dumps(self.body).encode()
@@ -288,26 +288,26 @@ def test_a_second_server_on_a_taken_port_exits_at_once_before_it_loads_any_model
         started = time.monotonic()
         models = ["--embed-model", EMBED, "--rerank-model", RERANK]
         command = [sys.executable, "-I", str(ROOT / "sai" / "retrieval_server.py"), "--port", str(port), *models]
-        done = subprocess.run(command, capture_output=True, timeout=30)
+        done = subprocess.run(command, check=False, capture_output=True, timeout=30)
     assert done.returncode != 0 and b"is taken" in done.stderr  # the reason beside it is in the system code page
     assert time.monotonic() - started < 10
 
 
 def test_at_boot_the_server_starts_only_when_this_root_holds_a_usable_retrieval_grant(stub, tmp_path) -> None:
     core = _core(tmp_path, MockEmbedding())
-    retriever = core.assembler.hybrid_retriever
+    retriever = _retriever(core)
     engine = _local()
-    retriever.service = RetrievalService(engine)
+    retriever.service = service = RetrievalService(engine)
     try:
-        assert retrieval_service.on_boot(retriever) is retriever.service
+        assert retrieval_service.on_boot(retriever) is service
         time.sleep(1)
-        assert retriever.service.child is None and retrieval_service.probe(engine) == "free", "no grant, no server"
+        assert service.child is None and retrieval_service.probe(engine) == "free", "no grant, no server"
 
         _grant(core)
         retrieval_service.on_boot(retriever)
         assert _wait_for(engine, "ours") == "ours", "a usable grant starts it"
     finally:
-        retriever.service.stop()
+        service.stop()
 
 
 def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(stub, tmp_path, monkeypatch) -> None:
@@ -315,9 +315,9 @@ def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(s
 
     core = _core(tmp_path, MockEmbedding())
     engine = _local()
-    core.assembler.hybrid_retriever.service = RetrievalService(engine)
+    _retriever(core).service = service = RetrievalService(engine)
     monkeypatch.setattr(srv, "_CORE", core)
-    mock = core.assembler.hybrid_retriever.embedder
+    mock = _retriever(core).embedder
     real_embed = mock.embed
 
     def embed(texts):
@@ -341,14 +341,12 @@ def test_creating_the_grant_starts_the_server_and_the_first_build_waits_for_it(s
         assert retrieval_service.probe(engine) == "free", "reading the consent starts nothing"
         call("POST", "/v1/library/grants", {"consent": {k: view[k] for k in ("purpose", "provider", "models", "egress_host")}})
         assert _wait_for(engine, "ours") == "ours"
-        deadline = time.monotonic() + 20
-        while call("GET", "/v1/library/retrieval")["index"]["pending"] and time.monotonic() < deadline:
-            time.sleep(0.2)
+        _until(lambda: not call("GET", "/v1/library/retrieval")["index"]["pending"])
         assert call("GET", "/v1/library/retrieval")["index"] == {"rows": 3, "pending": 0}, "the first build ran"
     finally:
         httpd.shutdown()
         httpd.server_close()
-        core.assembler.hybrid_retriever.service.stop()
+        service.stop()
 
 
 def test_a_server_run_by_hand_counts_as_installed(no_start, no_install, answering, tmp_path, monkeypatch) -> None:
@@ -455,6 +453,7 @@ def test_stop_ends_the_install_and_the_next_start_of_sai_does_it_again(clean, no
     service.ensure()
     assert _until(ran.exists)
     child = service.installer._child
+    assert child is not None
     service.stop()
     assert child.poll() is not None and not service.installer.running() and retrieval_service.python_path() is None
     clean["steps"] = [("torch", "print('ok')")]
@@ -524,7 +523,7 @@ def test_over_http_the_grant_installs_a_retry_needs_the_grant_and_a_revoke_ends_
     ran = tmp_path / "ran"
     clean["steps"] = [("torch", f"import time; open({str(ran)!r}, 'w').close(); time.sleep(60)")]
     core = _core(tmp_path, MockEmbedding())
-    core.assembler.hybrid_retriever.service = service = RetrievalService(_local())
+    _retriever(core).service = service = RetrievalService(_local())
     monkeypatch.setattr(srv, "_CORE", core)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -545,7 +544,7 @@ def test_over_http_the_grant_installs_a_retry_needs_the_grant_and_a_revoke_ends_
         assert call("POST", "retrieval/retry", {}) == (409, {"ok": False, "error": "no_grant"})
         assert not retrieval_install.home().exists(), "nothing is installed before the consent"
         grant = call("POST", "grants", {"consent": {k: view[k] for k in ("purpose", "provider", "models", "egress_host", "download")}})[1]["grant"]
-        assert _until(ran.exists)
+        assert _until(ran.exists) and service.installer._child is not None
         assert call("GET", "retrieval")[1]["setup"] == {"state": "installing", "step": "torch"}
         service.installer._child.kill()
         assert _until(lambda: call("GET", "retrieval")[1]["setup"]["state"] == "failed")
@@ -762,8 +761,8 @@ def test_the_import_check_fails_on_a_package_file_that_changed_after_the_install
     (site / "pkg-1.dist-info" / "RECORD").write_text(f"kernels.dll,sha256={digest},4\npkg-1.dist-info/RECORD,,\n", encoding="utf-8")
 
     def check() -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, "-S", "-c", f"import sys; sys.path.insert(0, {str(site)!r})\n" + retrieval_install.CHECK],
-                              capture_output=True, text=True, timeout=30)
+        py = f"import sys; sys.path.insert(0, {str(site)!r})\n" + retrieval_install.CHECK
+        return subprocess.run([sys.executable, "-S", "-c", py], check=False, capture_output=True, text=True, timeout=30)
 
     assert check().returncode == 0
     (site / "kernels.dll").write_bytes(b"zero")
@@ -790,9 +789,8 @@ def test_only_a_card_and_driver_that_the_pinned_torch_supports_get_the_cuda_pack
     assert retrieval_install.accelerator() == wheels
 
 
-class _Model:
-    """MOCK of both model classes. `fails` is what raises."""
-    fails, worked = "", []
+class _Model:  # MOCK of both model classes. `fails` is what raises.
+    fails, worked = "", list[str]()
 
     def __init__(self, name, device, local_files_only=False, **_options) -> None:
         self.worked.append(f"load {'cache' if local_files_only else 'network'}")
@@ -815,23 +813,29 @@ class _Model:
         return 1024
 
 
+def _libraries(monkeypatch, model, hub, **torch) -> None:
+    fake = types.SimpleNamespace(**{"OutOfMemoryError": MemoryError, **torch})
+    fake.cuda = types.SimpleNamespace(is_available=lambda: True)
+    sentences = types.SimpleNamespace(SentenceTransformer=model, CrossEncoder=model)
+    for name, module in (("torch", fake), ("sentence_transformers", sentences), ("huggingface_hub", hub)):
+        monkeypatch.setitem(sys.modules, name, module)
+
+
 @pytest.mark.parametrize("fails", ["", "embed", "rank", "load"])
 def test_the_server_is_ready_only_after_one_embedding_and_one_ranking_worked(monkeypatch, fails) -> None:
-    model = type("Model", (_Model,), {"fails": fails, "worked": []})
-    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True), float32="float32",
-                                  OutOfMemoryError=type("OutOfMemoryError", (RuntimeError,), {}))
-    monkeypatch.setitem(sys.modules, "torch", torch)
-    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=model, CrossEncoder=model))
-    monkeypatch.setitem(sys.modules, "huggingface_hub", _Cache())
+    monkeypatch.setattr(_Model, "fails", fails)
+    monkeypatch.setattr(_Model, "worked", [])
+    out_of_memory = type("OutOfMemoryError", (RuntimeError,), {})
+    _libraries(monkeypatch, _Model, _Cache(), float32="float32", OutOfMemoryError=out_of_memory)
     downloading = threading.Event()
     if not fails:
         assert load_models(EMBED, RERANK, None, downloading)["device"] == "cuda"
-        assert model.worked == ["load cache", "load cache", "embed", "rank"]
+        assert _Model.worked == ["load cache", "load cache", "embed", "rank"]
         return
     with pytest.raises(RuntimeError) as failed:
         load_models(EMBED, RERANK, None, downloading)
     assert retrieval_install.reason_in(str(failed.value)) == "gpu"
-    assert "load network" not in model.worked and not downloading.is_set(), "a full card is not a missing model"
+    assert "load network" not in _Model.worked and not downloading.is_set(), "a full card is not a missing model"
 
 
 class _Cache:
@@ -840,9 +844,10 @@ class _Cache:
     errors = types.SimpleNamespace(HfHubHTTPError=ConnectionRefusedError)
 
     def __init__(self, *damaged: tuple[str, str], cached: bool = True, ref: str = "cached-commit", refused: bool = False) -> None:
-        self.damaged, self.cached, self.ref, self.refused, self.fetched = set(damaged), cached, ref, refused, []
+        self.damaged, self.cached, self.ref, self.refused = set(damaged), cached, ref, refused
+        self.fetched: list[tuple[str, str, str]] = []
 
-    def try_to_load_from_cache(self, repo_id: str, filename: str) -> None:
+    def try_to_load_from_cache(self, repo_id: str, filename: str) -> str | None:
         return None
 
     def verify_repo_checksums(self, repo_id: str, revision: str) -> types.SimpleNamespace:
@@ -871,10 +876,7 @@ class _Cache:
 ])
 def test_the_server_downloads_only_the_damaged_files_of_its_own_models_again(monkeypatch, cache, fetched, revision) -> None:
     others = {file for file in cache.damaged if file[0] not in (EMBED, RERANK)}
-    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True), OutOfMemoryError=MemoryError)
-    monkeypatch.setitem(sys.modules, "torch", torch)
-    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=cache.model, CrossEncoder=cache.model))
-    monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
+    _libraries(monkeypatch, cache.model, cache)
     assert load_models(EMBED, RERANK, None, threading.Event())["dim"] == 1024
     assert (cache.fetched, cache.revision, cache.damaged) == (fetched, revision, others)
 
@@ -921,10 +923,7 @@ def test_weights_that_are_damaged_but_still_load_are_downloaded_again_before_the
     if not links:
         monkeypatch.setattr(retrieval_server, "CHECKSUMS", {
             f"commit-{n[5:]}/model.safetensors": hashlib.sha256(f"weights of {n}".encode()).hexdigest() for n in (EMBED, RERANK)}, raising=False)
-    torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True), OutOfMemoryError=MemoryError)
-    monkeypatch.setitem(sys.modules, "torch", torch)
-    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=cache.model, CrossEncoder=cache.model))
-    monkeypatch.setitem(sys.modules, "huggingface_hub", cache)
+    _libraries(monkeypatch, cache.model, cache)
     load_models(EMBED, RERANK, None, threading.Event())
     assert cache.fetched == [], "good files are not downloaded again"
 
@@ -1009,7 +1008,7 @@ def _consent(core, *, download: bool) -> dict:
 
 def test_a_grant_that_never_named_the_download_asks_instead_of_installing(clean, stub, tmp_path) -> None:
     core = _core(tmp_path, MockEmbedding())
-    retriever, jobs = core.assembler.hybrid_retriever, core.library_jobs
+    retriever, jobs = _retriever(core), core.library_jobs
     retriever.service = service = RetrievalService(_local())
     try:
         old = jobs.grant(consent=_consent(core, download=False))
@@ -1032,18 +1031,19 @@ def test_a_grant_that_never_named_the_download_asks_instead_of_installing(clean,
 
 def test_a_grant_from_before_the_download_notice_goes_on_with_a_python_that_exists(stub, no_install, tmp_path) -> None:
     core = _core(tmp_path, MockEmbedding())
-    retriever, jobs = core.assembler.hybrid_retriever, core.library_jobs
-    retriever.service = RetrievalService(_local())
+    retriever, jobs = _retriever(core), core.library_jobs
+    retriever.service = service = RetrievalService(_local())
     try:
         row = jobs.grant(consent=_consent(core, download=False))
         rows = jobs.grants_file.read_text(encoding="utf-8")
         jobs.grants_file.write_text(rows.replace(', "download": null', ""), encoding="utf-8")
-        assert "download" not in jobs.get_grant(row["id"]), "the row as stored before this field"
+        old = jobs.get_grant(row["id"])
+        assert old is not None and "download" not in old, "the row as stored before this field"
         retrieval_service.on_boot(retriever)
-        assert _wait_for(retriever.service.engine, "ours") == "ours"
+        assert _wait_for(service.engine, "ours") == "ours"
         assert jobs.retrieval_preview()["problem"] is None
     finally:
-        retriever.service.stop()
+        service.stop()
 
 
 def test_the_library_benchmark_says_which_python_is_missing_and_installs_nothing(clean, no_install, tmp_path, monkeypatch) -> None:
@@ -1051,7 +1051,7 @@ def test_the_library_benchmark_says_which_python_is_missing_and_installs_nothing
     from scripts import library_benchmark as bench
 
     core = _core(tmp_path, MockEmbedding())
-    core.assembler.hybrid_retriever.service = RetrievalService(_local())
+    _retriever(core).service = RetrievalService(_local())
     monkeypatch.setattr(srv, "_CORE", core)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()

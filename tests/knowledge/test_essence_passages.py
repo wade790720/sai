@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from sai.knowledge.library import Library
-from sai.models.schema import ModelResponse
+from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime import essence
 
 QUESTION = "這三篇對定價有什麼共同的邏輯與分歧？"
@@ -19,7 +19,7 @@ class _Router:
         self.providers = {"alpha": engine}
         self.chain = list(chain)
         self.replies = list(replies)
-        self.requests = []
+        self.requests: list[ModelRequest] = []
 
     def active_answer_route(self, **_kwargs):
         return {"provider": "alpha", "model": self.chain[0]}

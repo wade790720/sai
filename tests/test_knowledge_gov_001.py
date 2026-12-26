@@ -45,7 +45,7 @@ def _concept(plane, prov=GROUNDED, name="Heron survey start"):
 
 
 def test_edit_then_explicit_confirm(tmp_path: Path) -> None:
-    store, _, plane, svc = _setup(tmp_path)
+    _store, _, plane, svc = _setup(tmp_path)
     c = _concept(plane)
     edited = svc.revise(c.id, fields={"description": "Probably starts near the north ridge."}, expected_revision=0)
     assert edited["status"] == "CANDIDATE"
@@ -110,7 +110,7 @@ def test_evidence_and_relation_edit_only_their_text(tmp_path: Path) -> None:
 
 
 def test_cancel_and_no_op_write_nothing(tmp_path: Path) -> None:
-    store, _, plane, svc = _setup(tmp_path)
+    _store, _, plane, svc = _setup(tmp_path)
     c = _concept(plane)
     path = tmp_path / "cand" / "candidates.jsonl"
     before = path.read_bytes()
@@ -175,7 +175,7 @@ def test_concurrent_edits_one_wins(tmp_path: Path) -> None:
 
 
 def test_retry_replay_and_restart(tmp_path: Path) -> None:
-    store, growth, plane, svc = _setup(tmp_path)
+    _store, growth, plane, svc = _setup(tmp_path)
     c = _concept(plane)
     first = svc.revise(c.id, fields={"description": "revised"}, expected_revision=0)
     again = svc.revise(c.id, fields={"description": "revised"}, expected_revision=0)
@@ -187,6 +187,7 @@ def test_retry_replay_and_restart(tmp_path: Path) -> None:
     svc2 = GrowthService(workspace_id=WS, candidates=store2,
                          growth=GrowthEventStore(persist=True, persist_dir=tmp_path / "grow"), enabled=True)
     after = svc2.get_candidate(c.id)
+    assert after is not None
     assert after["payload"]["description"] == "revised" and after["metadata"]["revision"] == 1
     assert svc2.confirm(c.id, expected_revision=1)["status"] == "CONFIRMED"
     assert len(candidate_rows(svc2)) == len(candidate_rows(svc))

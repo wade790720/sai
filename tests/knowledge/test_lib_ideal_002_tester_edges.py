@@ -9,7 +9,7 @@ from sai.knowledge.ingestion import IngestionRequest, run_ingestion
 from sai.knowledge.library import Library
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
-from tests.knowledge.test_source_revisions import PAGES, WS, Router, _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import PAGES, WS, Router, _drop, _present, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
 WS2 = "workspace.other"
@@ -73,7 +73,10 @@ def test_blank_middle_page_keeps_page_numbers(tmp_path: Path):
     dest = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
     run = run_ingestion(IngestionRequest(source_path=str(src), requested_destination_scope=dest, run_id="b1"),
                         staging_root=tmp_path / "s")
-    rows = [json.loads(x) for x in Path(run.artifact_dir, "segments.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = [
+        json.loads(x)
+        for x in Path(_present(run.artifact_dir), "segments.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     print("WARNINGS", run.warnings, "PAGES", [(r["text"][:20], r["page"]) for r in rows])
     assert [r["page"] for r in rows if "pears" in r["text"]] == [3]
 

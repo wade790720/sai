@@ -64,7 +64,7 @@ def _turn_outcome(signals: DomainSignalStore, *, label: str, origin: str, run_id
 
 
 def test_shared_turn_creates_provisional_placement() -> None:
-    _context, signals, domains, placements, knowledge, formation, _graph = _stack()
+    _context, signals, _domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
     knowledge.append(concept)
 
@@ -82,7 +82,7 @@ def test_shared_turn_creates_provisional_placement() -> None:
 
 
 def test_same_turn_rerun_does_not_duplicate_placement() -> None:
-    _context, signals, domains, placements, knowledge, formation, _graph = _stack()
+    _context, signals, _domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
     knowledge.append(concept)
     outcome = _turn_outcome(signals, label="Marketing", origin="USER_NAMED", run_id="run_1", self_items=[{"id": "ctx_1", "category": "GOAL"}])
@@ -96,7 +96,7 @@ def test_same_turn_rerun_does_not_duplicate_placement() -> None:
 
 
 def test_second_independent_support_reinforces_same_placement() -> None:
-    _context, signals, domains, placements, knowledge, formation, _graph = _stack()
+    _context, signals, _domains, placements, knowledge, formation, _graph = _stack()
     concept = _concept("信任閉環")
     knowledge.append(concept)
     outcome1 = _turn_outcome(signals, label="Marketing", origin="USER_NAMED", run_id="run_1", self_items=[{"id": "ctx_1", "category": "GOAL"}])
@@ -111,7 +111,7 @@ def test_second_independent_support_reinforces_same_placement() -> None:
 
 
 def test_one_knowledge_links_to_two_domains() -> None:
-    _context, signals, domains, placements, knowledge, formation, graph = _stack()
+    _context, signals, _domains, placements, knowledge, formation, graph = _stack()
     concept = _concept("價值閉環")
     knowledge.append(concept)
     outcome = WorldRouterOutcome(
@@ -146,7 +146,7 @@ def test_knowledge_with_zero_placement_remains_unassigned() -> None:
 
 def test_source_growth_builds_candidates_without_placement() -> None:
     # LIB-GROWTH-DOMAIN-CANDIDATES-001: growth supplies candidate signals; reorg places formally.
-    _context, signals, domains, placements, knowledge, formation, _graph = _stack()
+    _context, signals, _domains, placements, _knowledge, formation, _graph = _stack()
     concept = _concept("法規縫隙創業", source_refs=["youtube:vidA"])
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
 
@@ -158,11 +158,12 @@ def test_source_growth_builds_candidates_without_placement() -> None:
     assert placements.list_all(workspace_id=WORKSPACE) == []
     assert any(c["label"] == "法規縫隙創業" for c in result.candidates)
     signal = signals.find_by_label(workspace_id=WORKSPACE, label="法規縫隙創業")
+    assert signal is not None
     assert set(signal.independence_keys) == {"youtube:vidA", "youtube:vidB"}
 
 
 def test_same_video_variants_do_not_duplicate_independent_support() -> None:
-    _context, signals, domains, placements, knowledge, formation, _graph = _stack()
+    _context, _signals, _domains, placements, _knowledge, formation, _graph = _stack()
     concept = _concept("法規縫隙創業", source_refs=["youtube:vid1"])
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
 
@@ -195,7 +196,7 @@ def test_exact_tuple_idempotent_across_calls() -> None:
 
 
 def test_rejected_domain_candidate_hidden_from_active_graph() -> None:
-    _context, signals, domains, placements, knowledge, formation, graph = _stack()
+    _context, signals, domains, _placements, knowledge, formation, graph = _stack()
     concept = _concept("信任閉環")
     knowledge.append(concept)
     outcome = _turn_outcome(signals, label="Marketing", origin="USER_NAMED", run_id="run_1", self_items=[{"id": "ctx_1", "category": "GOAL"}])
@@ -236,10 +237,11 @@ def test_placement_audit_history_preserved_after_rejection() -> None:
 
 
 def test_placement_does_not_alter_knowledge_authority() -> None:
-    _context, signals, domains, placements, knowledge, formation, graph = _stack()
+    _context, _signals, _domains, _placements, knowledge, formation, _graph = _stack()
     concept = _concept("法規縫隙創業", source_refs=["youtube:vidA"])
     knowledge.append(concept)
     before = knowledge.get(concept.id)
+    assert before is not None
     before_provenance = dict(before.provenance)
 
     outcome = GrowthOutcome(delta=GrowthDelta(concepts_added=1), created=[concept])
@@ -247,6 +249,7 @@ def test_placement_does_not_alter_knowledge_authority() -> None:
     formation.evaluate_source_growth(outcome, source_ref="youtube:vidB", run_id="run_b")
 
     after = knowledge.get(concept.id)
+    assert after is not None
     assert after.provenance == before_provenance, "placement writes only DomainPlacement, never touches the Knowledge row"
 
 
@@ -286,7 +289,7 @@ def test_graph_scoped_by_workspace() -> None:
 def test_graph_has_no_filesystem_paths_or_secrets() -> None:
     import json
 
-    _context, signals, domains, placements, knowledge, formation, graph = _stack()
+    _context, signals, _domains, _placements, knowledge, formation, graph = _stack()
     concept = _concept("信任閉環")
     knowledge.append(concept)
     outcome = _turn_outcome(signals, label="Marketing", origin="USER_NAMED", run_id="run_1", self_items=[{"id": "ctx_1", "category": "GOAL"}])
@@ -361,7 +364,7 @@ def test_placement_failure_does_not_fail_chat() -> None:
 
 def test_no_extra_model_call_for_placement() -> None:
     assert not hasattr(DomainFormationService, "router")
-    _context, signals, domains, placements, knowledge, formation, _graph = _stack()
+    _context, _signals, _domains, _placements, _knowledge, formation, _graph = _stack()
     assert not hasattr(formation, "router")
 
 

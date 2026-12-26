@@ -21,7 +21,10 @@ from sai.runtime.self_portrait import (
     Section,
     Sentence,
 )
-from tests.test_self_portrait import WS, item, say, stores
+from tests import test_self_portrait as portrait_fixtures
+from tests.test_self_portrait import WS, item, say
+
+stores = portrait_fixtures.stores
 
 QUESTION = "請推薦一部電影"
 

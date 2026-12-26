@@ -7,6 +7,7 @@ import re
 import threading
 from collections import Counter
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -16,6 +17,7 @@ from sai.knowledge.claim_models import claim_keys
 from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, ResearchBlock
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
+from tests.knowledge.test_source_revisions import _present
 
 WS = "workspace.local-default"
 OK = {"label": "SUPPORTED", "basis": "quote_in_shown_passage"}
@@ -39,8 +41,14 @@ def _store(tmp: Path, placed: dict[str, str | None] | None = None) -> ClaimStore
     return ClaimStore.for_library(FakeLibrary(tmp, placed or {"s1": "dom_a", "s2": "dom_b", "s3": None}))
 
 
-def _ref(source: str, quote: str, key: str | None = None, *, context: str | None = None,
-         origin: str = "essence") -> EvidenceRef:
+def _ref(
+    source: str,
+    quote: str,
+    key: str | None = None,
+    *,
+    context: str | None = None,
+    origin: Literal["essence", "contradiction", "conversation", "research"] = "essence",
+) -> EvidenceRef:
     return EvidenceRef(source_id=source, quote=quote, independence_key=key or source, context=context, origin=origin)
 
 
@@ -101,7 +109,7 @@ def test_old_topic_links_still_load_and_are_ignored(tmp_path):
 
 
 def _candidate(store: ClaimStore, text: str = "成本降低 30%") -> claims_mod.Claim:
-    return store.propose(text, [_ref("s1", text)], [OK])
+    return _present(store.propose(text, [_ref("s1", text)], [OK]))
 
 
 def test_every_allowed_transition(tmp_path):
@@ -284,7 +292,7 @@ def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_p
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/4")
         pattern = support._NOT_NEGATION.pattern
-        old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))
+        old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|") :], re.IGNORECASE))
         c = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])
         stored = json.loads(_lines(store)[-1])["claim_support"][0]["checks"]
         assert support.combine(stored)[0] == "CONTRADICTED"
@@ -299,7 +307,7 @@ A_NOT_A = "Sai 能不能提升協助的價值"
 
 def _old_negation(mp):
     pattern = support._NOT_NEGATION.pattern
-    mp.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|"):], re.I))
+    mp.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|") :], re.IGNORECASE))
 
 
 def test_a_wording_stored_under_an_older_negation_rule_still_matches_its_claim(tmp_path, monkeypatch):
@@ -342,8 +350,16 @@ def test_a_tag_question_stored_while_its_comma_did_not_end_the_question_still_ma
     text = "他現在不在家，對吧？"
     store = _store(tmp_path)
     with monkeypatch.context() as old:
-        old.setattr(support, "_NOT_NEGATION", re.compile(
-            support._NOT_NEGATION.pattern.replace("(?=[^，,、：:。！!；;\\n嗎]*[？?])", "(?=[^。！!；;\\n嗎]*[？?])"), re.I))
+        old.setattr(
+            support,
+            "_NOT_NEGATION",
+            re.compile(
+                support._NOT_NEGATION.pattern.replace(
+                    "(?=[^，,、：:。！!；;\\n嗎]*[？?])", "(?=[^。！!；;\\n嗎]*[？?])"
+                ),
+                re.IGNORECASE,
+            ),
+        )
         a = store.propose(text, [_ref("s1", "q1", context="q1")], [OK])
         old_key = claim_keys(text)[2]
     assert claim_keys(text)[2] != old_key
@@ -427,7 +443,7 @@ def test_a_guard_that_raises_keys_the_claim_by_its_exact_text(tmp_path, monkeypa
             raise ValueError("boom")
 
     monkeypatch.setattr(support, "_TIME_WORDS", Broken())
-    text_key, guard, key = claim_keys("成本降低 30%")
+    _text_key, guard, key = claim_keys("成本降低 30%")
     assert guard.ok is False and key.startswith("raw:")
     assert claim_keys("成本降低 30%")[2] == key
     assert claim_keys("成本降低 31%")[2] != key

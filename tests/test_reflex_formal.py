@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,7 +22,8 @@ class Fake:
     name, model = "fake", "fake-1"
 
     def __init__(self, choice: str = "INSUFFICIENT", confidence: float = 0.95, fail: bool = False) -> None:
-        self.choice, self.confidence, self.fail, self.calls = choice, confidence, fail, []
+        self.choice, self.confidence, self.fail = choice, confidence, fail
+        self.calls: list[dict[str, Any]] = []
 
     def ask(self, state, questions):
         self.calls.append(state)
@@ -93,6 +95,7 @@ def test_gate_met_lets_jev_make_supports_and_challenges_stricter(tmp_path: Path)
     for r, was in zip(rows, ("SUPPORTS", "CHALLENGES")):
         assert r["relation"] == "INSUFFICIENT" and r["model_relation"] == was
         assert r["downgrade_reason"] == "JEV_EVIDENCE" and r["decided_by"] == "jev"
+    assert s.path is not None
     new = log_rows(s.path)[-2:]
     assert all(r["version"] == 2 and r["accepted"] is True and r["decided_by"] == "jev"
                and r["formal_reason"] == "stricter" and r["run_id"] == "run_2" for r in new)
@@ -147,12 +150,14 @@ def test_jev_failure_falls_back_per_row_and_is_recorded(tmp_path: Path):
     out = s.evidence_formal(rows)
     assert rows[0]["relation"] == "SUPPORTS" and rows[0]["decided_by"] == "current"
     assert rows[0]["decision_reason"] == "jev_error" and out["rows"] == {"jev_error": 1}
+    assert s.path is not None
     rec = log_rows(s.path)[-1]
     assert rec["error"] == "TimeoutError" and rec["accepted"] is False and rec["formal_reason"] == "jev_error"
 
 
 def test_gate_not_met_falls_back_and_names_the_failed_conditions(tmp_path: Path):
     s = make(tmp_path, Fake("INSUFFICIENT"), log=False)
+    assert s.path is not None
     healthy_log(s.path, n=10, days=2)
     rows = [row("SUPPORTS")]
     out = s.evidence_formal(rows)

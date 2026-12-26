@@ -7,6 +7,7 @@ import re
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -14,16 +15,14 @@ from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
 from sai.runtime import refine, refine_body
 from tests.knowledge.test_long_document_understanding import DOC as LONG
-from tests.knowledge.test_source_revisions import _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import _drop, _present, _setup, _sid
 
-SHORT = "\n\n".join([
-    "# Note",
-    "Alpha runs for 12 hours at 24 C.",
-    "Beta follows Alpha when the kitchen is cool.",
-    "Gamma is a leftover scrap that the editor may omit.",
-])
+SHORT = (
+    "# Note\n\nAlpha runs for 12 hours at 24 C.\n\nBeta follows Alpha when the kitchen is cool.\n\n"
+    "Gamma is a leftover scrap that the editor may omit."
+)
 
-LINE = re.compile(r"^\[[^\]]+\] (.*)$", re.M)
+LINE = re.compile(r"^\[[^\]]+\] (.*)$", re.MULTILINE)
 
 
 class Router:
@@ -106,7 +105,7 @@ def test_partial_rerun_skips_answered_windows(tmp_path: Path):
     flaky = Router(fail_part=0)
     first = refine.respond(library, flaky, ("mock", "mock-a"), sid, _consent(library, flaky, sid))
     assert first["partial"] and first["status"] == "PARTIAL"
-    answered = {r.get("phase") for r in refine._rows(library) if r.get("type") == "answer" and not r.get("bad")}
+    answered = {r["phase"] for r in refine._rows(library) if r.get("type") == "answer" and not r.get("bad")}
     again = Router()
     before = len(again.calls)
     second = refine.respond(library, again, ("mock", "mock-a"), sid, _consent(library, again, sid))
@@ -255,21 +254,20 @@ def test_refined_is_not_written_as_knowledge(tmp_path: Path):
 
 
 def test_by_id_and_source_flags(tmp_path: Path):
-    library, service, sid = _source(tmp_path, SHORT)
+    library, _service, sid = _source(tmp_path, SHORT)
     router = Router()
     result = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     found = refine.by_id(library, result["id"])
     assert found and found["id"] == result["id"]
     flags = refine.source_flags(library, [sid, "missing"])
-    assert flags[sid]["id"] == result["id"] and flags["missing"] is None
+    assert _present(flags[sid])["id"] == result["id"] and flags["missing"] is None
 
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "refine"
 
 
 class NoCallRouter:
-
-    providers = {"mock": SimpleNamespace(model="mock-a")}
+    providers: ClassVar[dict[str, SimpleNamespace]] = {"mock": SimpleNamespace(model="mock-a")}
 
     def generate_request(self, request, **kw):
         raise AssertionError("the gate must stop refine before any model call")
@@ -298,7 +296,7 @@ def test_gate_skips_a_finished_document_without_any_model_call(tmp_path: Path):
     assert shown["outline"] and all(segs[o["segment_id"]]["heading"] == o["text"] for o in shown["outline"])
     got = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert got["ok"] and got["mode"] == "skipped" and got["calls"] == [] and got["outline"] == shown["outline"]
-    kept = refine.saved(library, sid)
+    kept = _present(refine.saved(library, sid))
     assert kept["mode"] == refine.AS_IS and not kept["stale"] and got["refined_id"] == kept["id"]
     again = refine.respond(library, router, ("mock", "mock-a"), sid, _consent(library, router, sid))
     assert again["refined_id"] == kept["id"]
@@ -384,7 +382,7 @@ def test_a_stored_refine1_row_still_loads_as_stale(tmp_path: Path):
     got = refine.saved(library, sid)
     assert got and got["id"] == "ref_old" and got["stale"] and got["stale_reason"] == "pipeline_changed"
     assert got["body"]["paragraphs"][0]["text"] == "Alpha runs. [1]"
-    assert refine.by_id(library, "ref_old")["stale_reason"] == "pipeline_changed"
+    assert _present(refine.by_id(library, "ref_old"))["stale_reason"] == "pipeline_changed"
 
 
 def test_override_consent_must_state_the_call_count(tmp_path: Path):
@@ -417,6 +415,7 @@ def _draft(segs: list[dict], sections: list[dict], points: tuple[str, ...] = ())
     by_id = {s["id"]: s for s in segs}
     window = {"index": 0, "segment_ids": list(by_id)}
     parsed = refine.parse_window(json.dumps({"key_points": [{"text": p} for p in points], "sections": sections}), window, by_id)
+    assert parsed is not None
     out = (refine_body.source_sections if refine_body.has_headings(segs) else refine_body.line_sections)(
         segs, parsed["sections"]
     )
@@ -459,7 +458,8 @@ def test_a_source_without_headings_is_cut_at_the_lines_the_model_names_and_loses
 class Topics(Router):
 
     def answer(self, prompt: str) -> dict:
-        first = re.search(r"^\[(\d+)\] Prompt text (\w)", prompt, re.M)
+        first = re.search(r"^\[(\d+)\] Prompt text (\w)", prompt, re.MULTILINE)
+        assert first is not None
         return {"key_points": [], "sections": [{"heading": f"Prompt text {first[2]}", "line": int(first[1])}]}
 
 
@@ -648,7 +648,8 @@ def test_a_lost_refine_call_does_not_lengthen_a_chat_cooldown(tmp_path: Path):
 
 
 def test_a_rate_limit_with_retry_after_ends_the_run_without_a_wait(tmp_path: Path, monkeypatch):
-    now, slept = [time.time()], []
+    now = [time.time()]
+    slept: list[float] = []
     monkeypatch.setattr(time, "sleep", slept.append)
     _got, spy, router = _lossy(tmp_path, failures_by_part={})
     router.health._clock = lambda: now[0]

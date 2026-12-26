@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -117,16 +118,23 @@ def test_h_one_universe_cannot_read_anothers_candidates(tmp_path: Path) -> None:
 
 
 
-def _envelope(**overrides) -> SourceEnvelope:
-    base = dict(
+def _envelope(
+    *,
+    provider: SourceProvider = SourceProvider.LOCAL_FILE,
+    title: str = "A note",
+    content: str | None = "body text",
+    content_ref: str | None = None,
+    external_id: str | None = None,
+) -> SourceEnvelope:
+    return SourceEnvelope(
         envelope_id="env_1",
-        provider=SourceProvider.LOCAL_FILE,
+        provider=provider,
         owner=UniverseRef.default(),
-        title="A note",
-        content="body text",
+        title=title,
+        content=content,
+        content_ref=content_ref,
+        external_id=external_id,
     )
-    base.update(overrides)
-    return SourceEnvelope(**base)
 
 
 def test_i_envelope_requires_exactly_one_content_form() -> None:
@@ -147,7 +155,7 @@ def test_j_remote_providers_must_identify_the_item() -> None:
 
 
 def test_k_two_different_providers_normalize_into_one_contract() -> None:
-    notion_page = {
+    notion_page: dict[str, Any] = {
         "id": "abc123",
         "parent": {"workspace_id": "ws-77"},
         "properties": {"title": "投資筆記"},
@@ -393,9 +401,8 @@ def test_z_history_is_append_only(tmp_path: Path) -> None:
     assert json.loads(lines[1])["status"] == "CONFIRMED"
 
     reloaded = KnowledgeCandidateStore(persist=True, persist_dir=tmp_path / "c")
-    assert reloaded.get(cand.id).status == "CONFIRMED", "last write wins on replay"
-
-
+    kept = reloaded.get(cand.id)
+    assert kept is not None and kept.status == "CONFIRMED", "last write wins on replay"
 
 
 def test_aa_galaxy_promotion_needs_a_human(tmp_path: Path) -> None:

@@ -89,7 +89,12 @@ def test_citation_mark_wraps_with_its_sentence() -> None:
 def test_citation_text_checks_pass() -> None:
     """Marker injection keeps code brackets (001.2) and the 001.1 glue."""
     out = subprocess.run(
-        ["node", "scripts/check-citations.mjs"], cwd=ROOT / "ui", capture_output=True, text=True, timeout=120
+        ["node", "scripts/check-citations.mjs"],
+        cwd=ROOT / "ui",
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     assert out.returncode == 0, out.stdout + out.stderr
     assert "citation text checks passed" in out.stdout

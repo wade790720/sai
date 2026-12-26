@@ -15,6 +15,7 @@ from sai.knowledge.library import Library
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.runtime import essence
 from sai.runtime.epistemics import profile_for_source
+from tests.knowledge.test_library import _feed
 from tests.knowledge.test_source_revisions import PAGES, WS, Router, _count, _drop, _region, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf, scanned_pdf
 
@@ -142,15 +143,15 @@ def test_identity_lower_not_casefold_and_three_variants(tmp_path: Path):
     chain = [r["revision"] for r in library.page(_sid(v1))["revisions"]]
     assert chain == [1, 2, 3, 4]
     assert [got[p]["revision"] for p in ("D/r.pdf", "d/R.pdf", "d/r.pdf")] == [2, 3, 4]
-    s1 = _drop(service, {"k/ǅ.pdf": A})  # ǅ is titlecase: lower() still maps it to ǆ
+    _drop(service, {"k/ǅ.pdf": A})  # ǅ is titlecase: lower() still maps it to ǆ
     s2 = _drop(service, {"k/ß.pdf": B})["k/ß.pdf"]
     s3 = _drop(service, {"k/ss.pdf": C})["k/ss.pdf"]
     assert "revision_of" not in s2 and "revision_of" not in s3
 
 
 def test_two_workspaces_chains_are_separate(tmp_path: Path):
-    library, service = _setup(tmp_path)
-    lib2 = Library("workspace.two", root=tmp_path / "k", staging_root=tmp_path / "s")
+    _library, service = _setup(tmp_path)
+    Library("workspace.two", root=tmp_path / "k", staging_root=tmp_path / "s")
     service.library = None
 
     def drop(ws, data):
@@ -238,7 +239,7 @@ def test_append_only_history(tmp_path: Path):
 
 
 def test_concurrent_imports_one_service(tmp_path: Path):
-    library, service = _setup(tmp_path)
+    _library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     cids = []
     for data in (B, C, D):
@@ -254,7 +255,7 @@ def test_concurrent_imports_one_service(tmp_path: Path):
     assert sorted(x["revision"] for x in out) == [2, 3, 4]
 
 
-def test_r3_edge_two_services_race(tmp_path: Path):
+def test_r3_edge_two_services_race(tmp_path: Path, monkeypatch):
     library, service = _setup(tmp_path)
     other = CollectionService(root=tmp_path / "c", staging_root=tmp_path / "s")
     other.library = library
@@ -262,7 +263,7 @@ def test_r3_edge_two_services_race(tmp_path: Path):
     c1 = service.create(WS, "c")["id"]
     service.add_file(c1, WS, "d/r.pdf", lambda sink: (sink(B), len(B))[1])
     c2 = other.create(WS, "c")["id"]
-    other.add_file(c2, WS, "d/r.pdf", lambda sink: (sink(C), len(C))[1])
+    other.add_file(c2, WS, "d/r.pdf", _feed(C))
     barrier = threading.Barrier(2)
     orig = CollectionService._prior_copies
 
@@ -271,15 +272,15 @@ def test_r3_edge_two_services_race(tmp_path: Path):
         barrier.wait(timeout=5)
         return res
 
-    CollectionService._prior_copies = slow
-    out = []
-    try:
+    out: list = []
+    with monkeypatch.context() as patched:
+        patched.setattr(CollectionService, "_prior_copies", slow)
         ts = [threading.Thread(target=lambda s=s, c=c: out.append(s.inventory(c, WS)["items"][0]))
               for s, c in ((service, c1), (other, c2))]
-        [t.start() for t in ts]
-        [t.join() for t in ts]
-    finally:
-        CollectionService._prior_copies = orig
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
     print("RACE revisions", sorted(x["revision"] for x in out))
     chain = library.page(_sid(out[0]))["revisions"]
     print("RACE chain", [(r["revision"], r["current"]) for r in chain], "listed", _ids(library))
@@ -299,7 +300,7 @@ def test_witness_keys_in_essence_and_chat_catalog(tmp_path: Path):
 
 
 def test_r3_edge_new_bytes_at_a_copy_path(tmp_path: Path):
-    library, service = _setup(tmp_path)
+    _library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"e/x.pdf": A})["e/x.pdf"]
     later = _drop(service, {"e/x.pdf": C})["e/x.pdf"]

@@ -11,6 +11,7 @@ import json
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -46,7 +47,7 @@ SAFE = ["https://zh.wikipedia.org/wiki/%E5%8B%95%E7%95%AB", "http://example.com/
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "HTTPS://Example.COM/x", "  https://example.com/pad  "]
 
 
-@pytest.mark.parametrize("value", LOCAL + UNSAFE)
+@pytest.mark.parametrize("value", [*LOCAL, *UNSAFE])
 def test_local_and_unsafe_never_become_urls(value) -> None:
     assert safe_url(value) is None
 
@@ -74,11 +75,18 @@ def test_catalog_keeps_provenance_but_not_the_path() -> None:
 
 
 def test_outward_redacts_url_keys_anywhere_and_touches_nothing_else() -> None:
-    stored = {"messages": [{"content": "see C:\\Users\\me\\a.md in my note",
-                            "metadata": {"citations": [{"url": LOCAL[0], "title": "a", "snippet": "C:\\x"},
-                                                       {"url": SAFE[0]}],
-                                         "read_sources": [{"url": SAFE[2], "final_url": "file:///etc/x"}]}}],
-              "sources": [{"uri": LOCAL[3], "title": "secret"}]}
+    stored: dict[str, Any] = {
+        "messages": [
+            {
+                "content": "see C:\\Users\\me\\a.md in my note",
+                "metadata": {
+                    "citations": [{"url": LOCAL[0], "title": "a", "snippet": "C:\\x"}, {"url": SAFE[0]}],
+                    "read_sources": [{"url": SAFE[2], "final_url": "file:///etc/x"}],
+                },
+            }
+        ],
+        "sources": [{"uri": LOCAL[3], "title": "secret"}],
+    }
     out = outward(stored)
     cites = out["messages"][0]["metadata"]["citations"]
     assert cites[0]["url"] is None and cites[1]["url"] == SAFE[0] and cites[0]["snippet"] == "C:\\x"

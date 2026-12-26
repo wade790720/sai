@@ -52,7 +52,7 @@ def _build_core(
     workspace_id: str = DEFAULT_WORKSPACE_ID,
     persist_events: bool = True,
     shared: dict | None = None,
-) -> SaiCore:
+) -> tuple[SaiCore, dict]:
     """`shared` lets two workspaces point at the same stores, so cross-workspace ownership is testable (F03)."""
     if shared is None:
         store = RuntimeEventStore(persist=persist_events, persist_dir=dirs["events"])
@@ -128,7 +128,7 @@ def test_f05_truncated_utf8_tail_preserves_earlier_rows(tmp_path: Path) -> None:
     with path.open("wb") as f:
         f.write(json.dumps({"id": "row1"}).encode("utf-8") + b"\n")
         f.write(json.dumps({"id": "row2"}).encode("utf-8") + b"\n")
-        f.write('{"id":"row3","note":"中文'.encode("utf-8")[:-1])
+        f.write('{"id":"row3","note":"中文'.encode()[:-1])
 
     rows, stats = read_jsonl_safe(path)
 
@@ -217,13 +217,14 @@ def test_f08_same_source_id_in_two_bundles_does_not_mix_segments(tmp_path: Path)
     items = retriever.retrieve(request_text="BETAUNIQUE astronomy", workspace_id=scope.id)
 
     by_bundle = {b.id: name for name, b in bundles.items()}
+    assert any("BETAUNIQUE" in item.excerpt for item in items)
     for item in items:
-        text = getattr(item, "text", "") or ""
-        claimed = by_bundle.get(getattr(item, "bundle_id", None))
+        assert item.bundle_id is not None
+        claimed = by_bundle[item.bundle_id]
         if claimed == "beta":
-            assert "ALPHAUNIQUE" not in text, "alpha text labelled as beta"
+            assert "ALPHAUNIQUE" not in item.excerpt, "alpha text labelled as beta"
         if claimed == "alpha":
-            assert "BETAUNIQUE" not in text, "beta text labelled as alpha"
+            assert "BETAUNIQUE" not in item.excerpt, "beta text labelled as alpha"
 
     alpha_segments, beta_segments = (
         [
@@ -278,8 +279,8 @@ def test_f12_openai_compatible_adapter_forwards_system_and_max_tokens() -> None:
         def __enter__(self):
             return self
 
-        def __exit__(self, *_a) -> bool:
-            return False
+        def __exit__(self, *_a) -> None:
+            return None
 
         def post(self, _url, **kwargs):
             captured.update(kwargs.get("json") or {})
@@ -352,7 +353,7 @@ def test_f15_failed_segment_write_does_not_leave_an_active_ghost_source(
         return real_write_text(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, "write_text", fail_on_segments)
-    with pytest.raises(Exception):
+    with pytest.raises(OSError, match="disk full during segment write"):
         promote_bundle(
             run_id,
             destination_scope=scope,

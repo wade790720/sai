@@ -68,6 +68,7 @@ def test_html_source_is_staged_not_active(tmp_path: Path):
     run = run_ingestion(_req(src, "html-001"), staging_root=tmp_path / "staging")
     assert run.status == IngestionRunStatus.STAGED
     assert run.staging_scope.kind == KnowledgeScopeKind.STAGING
+    assert run.source is not None and run.artifact_dir is not None
     assert run.source.source_type.value == "HTML"
     assert [i["src"] for i in run.source.images] == ["img/banner.jpg", "../shared/chart.png"]
     art = Path(run.artifact_dir)
@@ -85,6 +86,7 @@ def test_text_pdf_is_staged(tmp_path: Path):
                               "Page two covers staffing and hiring plans."]))
     run = run_ingestion(_req(src, "pdf-001"), staging_root=tmp_path / "staging")
     assert run.status == IngestionRunStatus.STAGED
+    assert run.source is not None and run.artifact_dir is not None
     assert run.source.source_type.value == "PDF"
     normalized = Path(run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
     assert "Revenue grew in every region" in normalized and "staffing and hiring" in normalized

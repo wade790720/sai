@@ -12,9 +12,10 @@ import shutil
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -24,6 +25,7 @@ from sai.models.secrets import scrub_secrets
 from sai.runtime import data_compat, letter
 from sai.runtime import server as srv
 from sai.runtime.about_you import READING_ENABLED, AboutYouRepository
+from sai.runtime.core import SaiCore
 from sai.runtime.letter import LetterStore
 from tests.test_reset_context_workspace import _serve
 
@@ -221,10 +223,16 @@ def test_every_store_has_a_settings_label(locale: str) -> None:
 
 
 def test_unreadable_settings_file_counts_as_one() -> None:
-    core = srv._build_core(True)
-    core.router.settings.path.parent.mkdir(parents=True, exist_ok=True)
-    core.router.settings.path.write_text("{not json", encoding="utf-8")
+    path = _settings_path(srv._build_core(True))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json", encoding="utf-8")
     assert data_compat.skipped(srv._build_core(True)) == {"provider_settings": 1}
+
+
+def _settings_path(core: SaiCore) -> Path:
+    path = core.router.settings.path
+    assert path is not None
+    return path
 
 
 def _kept_copies(path: Path) -> list[Path]:
@@ -232,7 +240,7 @@ def _kept_copies(path: Path) -> list[Path]:
 
 
 def test_saving_settings_keeps_the_unreadable_file(monkeypatch) -> None:
-    path = srv._build_core(True).router.settings.path
+    path = _settings_path(srv._build_core(True))
     path.parent.mkdir(parents=True, exist_ok=True)
     broken = b'{"providers": {"qwen": {"model": "qwen-plus"}'
     path.write_bytes(broken)
@@ -256,7 +264,7 @@ def test_saving_settings_keeps_the_unreadable_file(monkeypatch) -> None:
 
 @pytest.mark.parametrize("broken", [b'{"providers": {"qwen": 5}}', b'{"providers": {}, "read_now": 5}'])
 def test_settings_of_the_wrong_shape_start_sai_and_are_kept(broken: bytes) -> None:
-    path = srv._build_core(True).router.settings.path
+    path = _settings_path(srv._build_core(True))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(broken)
     core = srv._build_core(True)
@@ -266,7 +274,7 @@ def test_settings_of_the_wrong_shape_start_sai_and_are_kept(broken: bytes) -> No
 
 
 def test_a_save_that_cannot_keep_the_unreadable_file_answers_with_a_reason(monkeypatch) -> None:
-    path = srv._build_core(True).router.settings.path
+    path = _settings_path(srv._build_core(True))
     path.parent.mkdir(parents=True, exist_ok=True)
     broken = b'{"providers": {'
     path.write_bytes(broken)
@@ -303,7 +311,9 @@ def test_a_refused_save_leaves_the_settings_as_they_were(monkeypatch, tmp_path: 
     assert ProviderSettingsStore(path).get_read_now() == {"youtube_model_transcript": False}
 
 
-def test_a_refused_save_does_not_erase_a_save_that_waited_for_it(tmp_path: Path) -> None:
+def test_a_refused_save_does_not_erase_a_save_that_waited_for_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import threading
 
     from sai.models.provider_settings import ProviderSettingsStore
@@ -328,7 +338,8 @@ def test_a_refused_save_does_not_erase_a_save_that_waited_for_it(tmp_path: Path)
             raise OSError("disk full")
         real_write()
 
-    store._persist_lock, store._write = Spy(), a_write
+    monkeypatch.setattr(store, "_persist_lock", Spy())
+    monkeypatch.setattr(store, "_write", a_write)
     out: dict = {}
 
     def a() -> None:
@@ -348,7 +359,7 @@ def test_a_refused_save_does_not_erase_a_save_that_waited_for_it(tmp_path: Path)
 
 
 def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> None:
-    path = srv._build_core(True).router.settings.path
+    path = _settings_path(srv._build_core(True))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b'{"providers": {')
     core = srv._build_core(True)
@@ -356,7 +367,7 @@ def test_one_kept_copy_that_cannot_be_looked_up_does_not_hide_the_other() -> Non
 
 
 def test_a_store_that_cannot_be_counted_does_not_hide_the_others(monkeypatch) -> None:
-    core, first = _core_with_fixtures()
+    _core, first = _core_with_fixtures()
     with first.conversations._messages_file().open("a", encoding="utf-8") as f:
         f.write("not json\n")
 

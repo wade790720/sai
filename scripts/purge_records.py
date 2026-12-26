@@ -33,12 +33,12 @@ process would still serve the removed records until it restarts.
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import sys
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -61,7 +61,7 @@ def read_rows(path: Path) -> list[tuple[str, dict[str, Any] | None]]:
     out: list[tuple[str, dict[str, Any] | None]] = []
     if not path.exists():
         return out
-    for line in io.open(path, encoding="utf-8"):
+    for line in open(path, encoding="utf-8"):
         stripped = line.rstrip("\n")
         if not stripped.strip():
             continue

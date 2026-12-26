@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -27,8 +27,6 @@ from sai.cognition.capabilities import (
 from sai.cognition.growth import GrowthEventStore
 from sai.cognition.growth_engine import (
     MAX_CONCEPTS,
-    MAX_EVIDENCE,
-    MAX_RELATIONS,
     GrowthError,
     GrowthInput,
     GrowthOrigin,
@@ -39,9 +37,9 @@ from sai.cognition.growth_engine import (
 )
 from sai.cognition.universe import UniverseRef
 from sai.models.schema import ModelResponse
-from sai.runtime.candidate_recall import format_candidates, retrieve_candidates
+from sai.runtime.candidate_recall import format_candidates
 from sai.runtime.growth_service import GrowthService
-from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
+from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS
 from tests.growth_rows import candidate_rows
 
 # ADR-064 (B2) made conversation growth opt-in.
@@ -49,7 +47,7 @@ pytestmark = pytest.mark.usefixtures("conversation_growth_on")
 
 
 class FakeRouter:
-    providers: dict = {}
+    providers: ClassVar[dict[str, Any]] = {}
 
     def __init__(self, payload: Any, *, raises: Exception | None = None) -> None:
         self.payload = payload
@@ -133,9 +131,7 @@ def test_a_an_ordinary_exchange_changes_nothing(tmp_path: Path) -> None:
 
 
 def test_b_a_durable_idea_becomes_a_candidate(tmp_path: Path) -> None:
-    engine, plane = engine_for(
-        tmp_path, proposal(concepts=[concept("Cash Flow Priority")])
-    )
+    engine, _plane = engine_for(tmp_path, proposal(concepts=[concept("Cash Flow Priority")]))
     outcome = engine.grow(conversation())
 
     assert outcome.changed
@@ -263,7 +259,8 @@ def test_h_the_delta_counts_writes_not_proposals(tmp_path: Path) -> None:
     )
     outcome = engine.grow(conversation())
     assert outcome.delta.concepts_added == 2
-    assert outcome.receipt()["delta"]["concepts_added"] == 2
+    receipt = outcome.receipt()
+    assert receipt is not None and receipt["delta"]["concepts_added"] == 2
 
 
 def test_i_an_item_without_a_reason_to_be_durable_is_dropped(tmp_path: Path) -> None:
@@ -595,7 +592,7 @@ def test_ae_the_answer_survives_a_growth_failure(tmp_path: Path) -> None:
     assert response.metadata["growth"]["ok"] is False
     assert "growth_receipt" not in response.metadata
     detail = core.get_thread(thread["id"])
-    assert detail["message_count"] == 2, "both messages persisted"
+    assert detail is not None and detail["message_count"] == 2, "both messages persisted"
 
 
 def test_af_the_kill_switch_stops_growth_without_stopping_chat(tmp_path: Path) -> None:

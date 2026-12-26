@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from sai.runtime import understand
-from tests.knowledge.test_source_revisions import _drop, _setup, _sid
+from tests.knowledge.test_source_revisions import _drop, _present, _setup, _sid
 from tests.test_runtime_chat_003b import make_pdf
 
 LOG = [f"Day {d}: country loaf, bulk {4 + d % 3} h at {23 + d % 3} C, an even crumb and a clean ear." for d in range(1, 90)]
@@ -26,7 +26,7 @@ DOC = "\n\n".join([
     "Old Moss is fed every 24 hours since the move.",
 ])
 
-LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.M)
+LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.MULTILINE)
 
 
 class Router:
@@ -133,14 +133,14 @@ def test_rerun_reuses_answers_and_resumes_a_failed_part(tmp_path: Path):
     forced = Router()
     understand.extract(library, forced, sid, force=True)
     assert len(forced.calls) == parts + 2 and forced.calls[-1].startswith("PAIRS")
-    assert understand.saved(library, sid)["stale"] is False
+    assert _present(understand.saved(library, sid))["stale"] is False
 
 
 def _pair_with(prompt: str, a_needle: str, b_needle: str) -> str:
     blocks = prompt.split("\np")
     for block in blocks:
         pid = ("p" + block.split("\n")[0]) if not block.startswith("PAIRS") else None
-        if pid and ((a_needle in block and b_needle in block)):
+        if pid and (a_needle in block and b_needle in block):
             return pid.strip()
     raise AssertionError(f"no candidate pair for {a_needle!r} and {b_needle!r}")
 
@@ -252,12 +252,12 @@ def test_a_bad_quote_is_kept_and_labelled(tmp_path: Path):
     by_id = {s["id"] if isinstance(s, dict) else s.id: s for s in library.segments(sid)}
     reply = json.dumps({"concepts": [], "claims": [{"id": "a1", "text": "Feeding happens every 24 hours since the move.",
                                                     "segment_id": "segment.0003", "quote": "fed every 24 hours"}]})
-    parsed = understand.parse_window(reply, parts[0], by_id)
+    parsed = _present(understand.parse_window(reply, parts[0], by_id))
     cite = parsed["claims"][0]["citations"][0]
     assert cite["ok"] and cite["segment_id"] != "segment.0003" and cite["chapter"] == "Chapter 4. Revisions"
     reply = json.dumps({"claims": [{"text": "Old Moss is fed every 8 hours.", "segment_id": "segment.0003",
                                     "quote": "Old Moss is fed every"}]})
-    cite = understand.parse_window(reply, parts[0], by_id)["claims"][0]["citations"][0]
+    cite = _present(understand.parse_window(reply, parts[0], by_id))["claims"][0]["citations"][0]
     assert not cite["ok"] and "8" in cite["reason"]
 
 

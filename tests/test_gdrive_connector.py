@@ -58,8 +58,9 @@ def _pdf(text: str) -> bytes:
     return out
 
 
-class FakeDrive:
+class FakeDrive(DriveClient):
     def __init__(self) -> None:
+        super().__init__(lambda: "")
         self.files: dict[str, tuple[dict, bytes]] = {}
         self.calls: list[tuple[str, str]] = []
 
@@ -211,7 +212,7 @@ def test_client_stops_at_the_size_cap():
 
 def test_google_doc_stages_as_a_drive_envelope_and_unchanged_reimport_stages_nothing(tmp_path):
     fake = FakeDrive()
-    fake.add(DOC_ID, adapter_mod.GOOGLE_DOC, "# Plan\n\nCompound habits.".encode(), name="Plan")
+    fake.add(DOC_ID, adapter_mod.GOOGLE_DOC, b"# Plan\n\nCompound habits.", name="Plan")
     adapter = _adapter(tmp_path, fake)
 
     first = adapter.import_file(DOC_ID)

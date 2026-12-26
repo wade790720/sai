@@ -45,12 +45,21 @@ def _cores(root: Path) -> dict[str, SaiCore]:
         bus=EventBus(), persist=True,
         store=RuntimeEventStore(persist=True, persist_dir=root / "events"),
         integrity_store=RunIntegrityStore(persist=True, persist_dir=root / "integrity"))
-    shared = dict(
-        events=events, persist_events=True,
-        outcomes=OutcomeStore(persist=True, persist_dir=root / "outcomes"), persist_outcomes=True,
-        attachments=AttachmentService(root=root / "attachments"),
-    )
-    return {ws: SaiCore(prefer_mock=True, development_mode=True, workspace_id=ws, **shared) for ws in (A, B, D)}
+    outcomes = OutcomeStore(persist=True, persist_dir=root / "outcomes")
+    attachments = AttachmentService(root=root / "attachments")
+    return {
+        ws: SaiCore(
+            prefer_mock=True,
+            development_mode=True,
+            workspace_id=ws,
+            events=events,
+            persist_events=True,
+            outcomes=outcomes,
+            persist_outcomes=True,
+            attachments=attachments,
+        )
+        for ws in (A, B, D)
+    }
 
 
 @pytest.fixture()
@@ -65,7 +74,15 @@ def world(tmp_path: Path) -> dict[str, Any]:
     ev.integrity_store.finalize(RunIntegrityRecord(run_id=LOST_RUN, expected_event_count=3, expected_max_sequence=3))
     out_a = cores[A].record_outcome(a_run, outcome_type="FAILURE", feedback="A-secret-feedback")
     out_b = cores[B].record_outcome(b_run, outcome_type="FAILURE", feedback="B-secret-feedback")
-    return dict(root=tmp_path, cores=cores, a_run=a_run, b_run=b_run, d_run=d_run, out_a=out_a, out_b=out_b)
+    return {
+        "root": tmp_path,
+        "cores": cores,
+        "a_run": a_run,
+        "b_run": b_run,
+        "d_run": d_run,
+        "out_a": out_a,
+        "out_b": out_b,
+    }
 
 
 @pytest.fixture()
@@ -129,7 +146,7 @@ def test_run_whose_events_were_all_lost_fails_closed_for_everyone(world):
     cores = _cores(world["root"])
     before = cores[D].outcomes.count()
     for ws in (A, B, D):
-        assert _raises(lambda: cores[ws].record_outcome(a_run, outcome_type="SUCCESS")) == "run not found"
+        assert _raises(lambda ws=ws: cores[ws].record_outcome(a_run, outcome_type="SUCCESS")) == "run not found"
     assert cores[D].outcomes.count() == before
 
 

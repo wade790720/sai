@@ -31,8 +31,10 @@ WS = "workspace.local-default"
 def page(title: str, body: str, imgs: tuple[str, ...] = ()) -> bytes:
     tags = "".join(f'<img src="{src}" alt="圖 {i}">' for i, src in enumerate(imgs))
     filler = "這一段說明書裡的重點，讓頁面有足夠的正文可以讀。" * 8
-    return (f"<html><head><title>{title}</title></head><body><nav>NAV</nav><h1>{title}</h1>"
-            f"<p>{body} {filler}</p>{tags}</body></html>").encode("utf-8")
+    return (
+        f"<html><head><title>{title}</title></head><body><nav>NAV</nav><h1>{title}</h1>"
+        f"<p>{body} {filler}</p>{tags}</body></html>"
+    ).encode()
 
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
@@ -41,14 +43,16 @@ FILES = {
     "drop/Course/01 intro.pdf": make_pdf(["Lesson one covers prompts and video workflows in detail."]),
     "drop/Course/02 voice.pdf": make_pdf(["Lesson two covers cloning a voice and lip sync steps."]),
     "drop/Course/03 scan.pdf": scanned_pdf(),
-    "drop/Books/定價精華.html": page("定價精華｜某作者", "定價的三個原則", ("figs/c0.jpg", "figs/c1.jpg", "figs/missing.jpg")),
+    "drop/Books/定價精華.html": page(
+        "定價精華｜某作者", "定價的三個原則", ("figs/c0.jpg", "figs/c1.jpg", "figs/missing.jpg")
+    ),
     "drop/Books/故事精華.html": page("故事精華｜另一位作者", "故事行銷"),
     "drop/Books/figs/c0.jpg": JPEG,
     "drop/Books/figs/c1.jpg": JPEG,
     "drop/Books/stray.jpg": JPEG,
     "drop/Books/notes.docx": b"PK\x03\x04 not really",
     "drop/Evelyn_執行路線圖.html": page("Evelyn 課程執行路線圖", "六個階段"),
-    "drop/IG萃取/allymeili-腳本拆解.md": "# Hook 拆解\n\n## 數據\n\n哪種 Hook 表現最好。".encode("utf-8"),
+    "drop/IG萃取/allymeili-腳本拆解.md": "# Hook 拆解\n\n## 數據\n\n哪種 Hook 表現最好。".encode(),
     "drop/喜歡的貼文風格/s1.jpg": JPEG,
 }
 
@@ -279,7 +283,7 @@ def test_release_shelves_knowledge_and_personal_files(server):
     assert status == 201
     files = {
         "定價.html": page("定價筆記", "定價的三個原則寫給後來的人。根據資料 QUARTZPRICE7741。"),
-        "方法.txt": "這是一份方法說明，講步驟與例子。\n".encode("utf-8"),
+        "方法.txt": "這是一份方法說明，講步驟與例子。\n".encode(),
         "執行計畫.html": page("執行計畫", "六個階段的安排。"),
         "掃描.pdf": scanned_pdf(),
     }
@@ -356,8 +360,8 @@ def test_release_shelves_all_twenty_files_personal_ones_too(server):
 
 
 def test_the_original_is_found_when_the_inventory_strips_a_shared_folder(tmp_path: Path):
-    body = "<html><head><title>行銷筆記</title></head><body><p>對照組。</p></body></html>".encode("utf-8")
-    svc, cid = build(tmp_path, {"筆記/memo.html": body, "筆記/note.txt": "定價筆記\n\n看價值。".encode("utf-8")})
+    body = "<html><head><title>行銷筆記</title></head><body><p>對照組。</p></body></html>".encode()
+    svc, cid = build(tmp_path, {"筆記/memo.html": body, "筆記/note.txt": "定價筆記\n\n看價值。".encode()})
     item = by_path(svc.inventory(cid, WS))["memo.html"]
     assert item["original_path"] == "筆記/memo.html"
     found = svc.original(WS, f"collection:{cid}/memo.html")
@@ -381,7 +385,8 @@ def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monk
 
     svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
     cid = svc.create("ws", "locked")["id"]
-    real, refused = os.replace, []
+    real = os.replace
+    refused: list[str | Path] = []
 
     def replace(src, dst):
         if len(refused) < 2 and Path(dst).name == f"{cid}.json":

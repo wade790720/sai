@@ -74,7 +74,7 @@ def test_run_summary_after_reload(tmp_path: Path):
     assert summary["completed_at"] is not None
     assert summary["final_status"] == "degraded"
     assert summary["degraded"] is True
-    assert summary["request_id"] == resp.run.request_id
+    assert resp.run is not None and summary["request_id"] == resp.run.request_id
 
 
 def test_multiple_runs_remain_separated_after_reload(tmp_path: Path):

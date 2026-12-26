@@ -50,7 +50,9 @@ FILES = {
 }
 
 DEMO_TEXT = ("【示範】", "（示範）", "[Demo]")
-TEST_WORDS = re.compile(r"\b(test|tests|testing|smoke|dummy|fixture|lorem ipsum|e2e)\b|測試|示範|樣本資料", re.I)
+TEST_WORDS = re.compile(
+    r"\b(test|tests|testing|smoke|dummy|fixture|lorem ipsum|e2e)\b|測試|示範|樣本資料", re.IGNORECASE
+)
 _CONVERSATION_RUN = re.compile(r"^run_[0-9a-f]{12}$")
 
 REASONS = {

@@ -11,7 +11,10 @@ The fix checks every id before the first write.
 
 from __future__ import annotations
 
-from tests.runtime.test_v15_http_e2e import _call, world
+from tests.runtime import test_v15_http_e2e as v15_fixtures
+from tests.runtime.test_v15_http_e2e import _call
+
+world = v15_fixtures.world
 
 
 def _new(base: str, name: str) -> str:

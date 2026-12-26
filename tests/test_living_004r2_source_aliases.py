@@ -21,14 +21,16 @@ import hashlib
 import json
 import threading
 from pathlib import Path
+from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from sai.knowledge.source_alias import HUMAN_SUPPLIED, SourceAliasError, SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.runtime.citations import build_citation_catalog
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
-from tests.test_living_004r1 import SOURCES, WS, build_workspace
+from tests.test_living_004r1 import WS, build_workspace
 
 OTHER = "workspace.other"
 QUERIES = ["Kubernetes", "蒼鷺調查", "heron colonies", "現金流是什麼", "team lunch floor", "滾動更新"]
@@ -51,19 +53,21 @@ def _snapshot(ws_root: Path, aliases: SourceAliasStore) -> dict:
     store = WorkspaceKnowledgeStore(persist_dir=ws_root)
     retriever = KnowledgeRetriever(store, aliases=aliases)
     sources = store.list_sources(scope_id=WS)
-    meta = {s.id: s.metadata for s in sources}
-    kinds = {s.id: s.source_kind.value for s in sources}
-    out = {"files": _tree_hashes(ws_root), "sources": [s.model_dump(mode="json") for s in sources],
-           "segments": {s.id: [g.model_dump(mode="json") for g in store.get_segments(s.id, scope_id=WS)]
-                        for s in sources},
-           "queries": {}}
+    meta: dict[str, dict[str, Any] | None] = {s.id: s.metadata for s in sources}
+    kinds: dict[str, str | None] = {s.id: s.source_kind.value for s in sources}
+    queries: dict[str, dict[str, Any]] = {}
     for q in QUERIES:
         items = retriever.retrieve(request_text=q, workspace_id=WS)
-        out["queries"][q] = {
+        queries[q] = {
             "items": [(i.to_ref(), i.title, i.excerpt, i.score) for i in items],
             "catalog": build_citation_catalog(items, kind_by_source=kinds, metadata_by_source=meta),
         }
-    return out
+    return {
+        "files": _tree_hashes(ws_root),
+        "sources": [s.model_dump(mode="json") for s in sources],
+        "segments": {s.id: [g.model_dump(mode="json") for g in store.get_segments(s.id, scope_id=WS)] for s in sources},
+        "queries": queries,
+    }
 
 
 def test_aliases_change_no_identity_hash_authority_or_citation(tmp_path: Path) -> None:
@@ -99,8 +103,10 @@ def test_aliases_change_no_identity_hash_authority_or_citation(tmp_path: Path) -
 def test_source_model_has_no_alias_field() -> None:
     from sai.knowledge.models import Source, SourceKind
 
-    with pytest.raises(Exception):
-        Source(id="source.x", source_kind=SourceKind.ARTICLE, title="x", aliases=["y"])
+    fields = {"id": "source.x", "source_kind": SourceKind.ARTICLE, "title": "x"}
+    assert Source.model_validate(fields).title == "x"
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        Source.model_validate({**fields, "aliases": ["y"]})
 
 
 def test_loading_existing_sources_creates_zero_alias_rows(tmp_path: Path) -> None:
@@ -174,6 +180,7 @@ def test_add_and_remove_leave_history(tmp_path: Path) -> None:
     a = _add(store, "蒼鷺", actor="owner")
     assert a.supplied_by == HUMAN_SUPPLIED and a.actor == "owner" and a.created_at and a.active
     gone = store.remove(workspace_id=WS, alias_id=a.alias_id, actor="owner-2", supplied_by=HUMAN_SUPPLIED)
+    assert gone is not None
     assert gone.removed_at and gone.removed_by == "owner-2" and gone.created_at == a.created_at
     assert store.find_sources(workspace_id=WS, alias="蒼鷺") == []
     hist = store.history(workspace_id=WS, source_id="source.heron")
@@ -185,7 +192,7 @@ def test_add_and_remove_leave_history(tmp_path: Path) -> None:
     assert again.alias_id != a.alias_id and len(store.history(workspace_id=WS)) == 3
 
 
-@pytest.mark.parametrize("variant", ["  heron notes ", "ＨＥＲＯＮ　ＮＯＴＥＳ", "HERON NOTES"])
+@pytest.mark.parametrize("variant", ["  heron notes ", "ＨＥＲＯＮ\u3000ＮＯＴＥＳ", "HERON NOTES"])
 @pytest.mark.parametrize("other_source", ["source.heron", "source.k8s"])
 def test_duplicate_active_alias_is_refused(tmp_path: Path, variant: str, other_source: str) -> None:
     store = _store(tmp_path)
@@ -196,12 +203,26 @@ def test_duplicate_active_alias_is_refused(tmp_path: Path, variant: str, other_s
     assert store.find_sources(workspace_id=WS, alias="HERON NOTES") == ["source.heron"]
 
 
-@pytest.mark.parametrize("field,value", [
-    ("alias", ""), ("alias", "   "), ("alias", None), ("alias", 42), ("alias", "x" * 201),
-    ("alias", "two\nlines"), ("alias", "tab\there"), ("alias", "nul\x00"), ("alias", "rtl‮override"),
-    ("workspace_id", ""), ("workspace_id", None), ("source_id", ""), ("source_id", ["s"]),
-    ("actor", ""), ("actor", None),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("alias", ""),
+        ("alias", "   "),
+        ("alias", None),
+        ("alias", 42),
+        ("alias", "x" * 201),
+        ("alias", "two\nlines"),
+        ("alias", "tab\there"),
+        ("alias", "nul\x00"),
+        ("alias", "rtl\u202eoverride"),
+        ("workspace_id", ""),
+        ("workspace_id", None),
+        ("source_id", ""),
+        ("source_id", ["s"]),
+        ("actor", ""),
+        ("actor", None),
+    ],
+)
 def test_malformed_input_is_refused(tmp_path: Path, field: str, value) -> None:
     store = _store(tmp_path)
     args = {"workspace_id": WS, "source_id": "source.heron", "alias": "ok", "actor": "owner",
@@ -211,11 +232,11 @@ def test_malformed_input_is_refused(tmp_path: Path, field: str, value) -> None:
     assert store.stats()["rows"] == 0 and not store.file_path().exists()
 
 
-def test_find_and_remove_tolerate_bad_lookups(tmp_path: Path) -> None:
+@pytest.mark.parametrize("alias", ["", None])
+def test_find_and_remove_tolerate_bad_lookups(tmp_path: Path, alias) -> None:
     store = _store(tmp_path)
     _add(store, "蒼鷺")
-    assert store.find_sources(workspace_id=WS, alias="") == []
-    assert store.find_sources(workspace_id=WS, alias=None) == []
+    assert store.find_sources(workspace_id=WS, alias=alias) == []
     assert store.remove(workspace_id=WS, alias_id="salias_missing", actor="o", supplied_by=HUMAN_SUPPLIED) is None
 
 
@@ -288,20 +309,30 @@ def test_one_workspace_rule_on_every_method(tmp_path: Path) -> None:
         assert store.find_sources(workspace_id=ws, alias="蒼鷺") == ["source.heron"]
         assert store.history(workspace_id=ws) == [a]
     assert store.list_for_source(workspace_id="ws.b", source_id="source.heron") == []
-    for bad in ("", "   ", None, 1):
-        calls = (lambda: store.list_for_source(workspace_id=bad, source_id="source.heron"),
-                 lambda: store.find_sources(workspace_id=bad, alias="蒼鷺"),
-                 lambda: store.history(workspace_id=bad),
-                 lambda: store.remove(workspace_id=bad, alias_id=a.alias_id, actor="o", supplied_by=HUMAN_SUPPLIED))
-        for call in calls:
-            with pytest.raises(SourceAliasError):
-                call()
     gone = store.remove(workspace_id=" ws.a", alias_id=a.alias_id, actor="o", supplied_by=HUMAN_SUPPLIED)
-    assert gone.removed_at
+    assert gone is not None and gone.removed_at
 
 
-@pytest.mark.parametrize("text", ["\U0001F468‍\U0001F469‍\U0001F467",
-                                  "می‌خواهم"])
+@pytest.mark.parametrize("bad", ["", "   ", None, 1])
+def test_a_bad_workspace_is_refused_by_every_method(tmp_path: Path, bad) -> None:
+    store = _store(tmp_path)
+    a = _add(store, "蒼鷺", ws="ws.a")
+    calls = (
+        lambda: store.list_for_source(workspace_id=bad, source_id="source.heron"),
+        lambda: store.find_sources(workspace_id=bad, alias="蒼鷺"),
+        lambda: store.history(workspace_id=bad),
+        lambda: store.remove(workspace_id=bad, alias_id=a.alias_id, actor="o", supplied_by=HUMAN_SUPPLIED),
+    )
+    for call in calls:
+        with pytest.raises(SourceAliasError):
+            call()
+    gone = store.remove(workspace_id="ws.a", alias_id=a.alias_id, actor="o", supplied_by=HUMAN_SUPPLIED)
+    assert gone is not None and gone.removed_at
+
+
+@pytest.mark.parametrize(
+    "text", ["\U0001f468\u200d\U0001f469\u200d\U0001f467", "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"]
+)
 def test_zwj_and_zwnj_are_allowed(tmp_path: Path, text: str) -> None:
     store = _store(tmp_path)
     a = _add(store, text)
@@ -309,23 +340,34 @@ def test_zwj_and_zwnj_are_allowed(tmp_path: Path, text: str) -> None:
     assert _store(tmp_path).list_for_source(workspace_id=WS, source_id="source.heron")[0].alias == text
 
 
-@pytest.mark.parametrize("text", ["a‮b", "a‭b", "a⁦b", "a​b", "a⁠b", "a﻿b",
-                                  "a­b"])
+@pytest.mark.parametrize("text", ["a\u202eb", "a\u202db", "a\u2066b", "a\u200bb", "a\u2060b", "a\ufeffb", "a\u00adb"])
 def test_other_format_characters_still_refused(tmp_path: Path, text: str) -> None:
     with pytest.raises(SourceAliasError):
         _add(_store(tmp_path), text)
 
 
-ZWJ, ZWNJ = "‍", "‌"
+ZWJ, ZWNJ = "\u200d", "\u200c"
 
 
-@pytest.mark.parametrize("text", [
-    ZWJ, ZWNJ, ZWJ + ZWNJ, f" {ZWJ} ",
-    "Heron" + ZWJ, ZWJ + "Heron", "Heron" + ZWNJ,
-    f"He{ZWJ}{ZWJ}ron", f"He{ZWJ}{ZWNJ}ron",
-    f"Heron {ZWJ}Notes", f"Heron{ZWJ} Notes", f"a{ZWJ}　b",
-    f".{ZWJ}.", "...",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        ZWJ,
+        ZWNJ,
+        ZWJ + ZWNJ,
+        f" {ZWJ} ",
+        "Heron" + ZWJ,
+        ZWJ + "Heron",
+        "Heron" + ZWNJ,
+        f"He{ZWJ}{ZWJ}ron",
+        f"He{ZWJ}{ZWNJ}ron",
+        f"Heron {ZWJ}Notes",
+        f"Heron{ZWJ} Notes",
+        f"a{ZWJ}\u3000b",
+        f".{ZWJ}.",
+        "...",
+    ],
+)
 def test_bad_joiner_placement_refused(tmp_path: Path, text: str) -> None:
     store = _store(tmp_path)
     with pytest.raises(SourceAliasError):
@@ -392,8 +434,10 @@ def test_re_add_after_tombstone(tmp_path: Path) -> None:
     assert len(reloaded.history(workspace_id=WS)) == 3
 
 
-@pytest.mark.parametrize("first,second", [("Heron", "He‍ron"), ("He‍ron", "Heron"),
-                                          ("He‌ron", "He‍ron"), ("ﾍﾛﾝ", "ヘロン")])
+@pytest.mark.parametrize(
+    "first,second",
+    [("Heron", "He\u200dron"), ("He\u200dron", "Heron"), ("He\u200cron", "He\u200dron"), ("ﾍﾛﾝ", "ヘロン")],
+)
 def test_joiner_and_nfkc_variants_collide(tmp_path: Path, first: str, second: str) -> None:
     store = _store(tmp_path)
     a = _add(store, first)
@@ -403,12 +447,15 @@ def test_joiner_and_nfkc_variants_collide(tmp_path: Path, first: str, second: st
     assert store.find_sources(workspace_id=WS, alias=second) == ["source.heron"]
 
 
-@pytest.mark.parametrize("first,second", [
-    ("été", "e‍́té"),
-    ("été", "été"),
-    ("Ångström", "a‌̊ngström"),
-    ("café", "CAFE‍́"),
-])
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("été", "e\u200d\u0301té"),
+        ("été", "e\u0301te\u0301"),
+        ("Ångström", "a\u200c\u030angstro\u0308m"),
+        ("café", "CAFE\u200d\u0301"),
+    ],
+)
 def test_combining_mark_variants_collide(tmp_path: Path, first: str, second: str) -> None:
     store = _store(tmp_path)
     _add(store, first)
@@ -441,8 +488,15 @@ def test_second_live_row_on_disk_is_skipped(tmp_path: Path) -> None:
     """An older or hand-edited file with two live rows for one key: the first wins on load."""
     store = _store(tmp_path)
     _add(store, "Heron")
-    row = {"alias_id": "salias_dup", "workspace_id": WS, "source_id": "source.k8s", "alias": "He‍ron",
-           "supplied_by": HUMAN_SUPPLIED, "actor": "owner", "created_at": "2026-10-19T00:00:00+00:00"}
+    row = {
+        "alias_id": "salias_dup",
+        "workspace_id": WS,
+        "source_id": "source.k8s",
+        "alias": "He\u200dron",
+        "supplied_by": HUMAN_SUPPLIED,
+        "actor": "owner",
+        "created_at": "2026-10-19T00:00:00+00:00",
+    }
     with store.file_path().open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
     reloaded = _store(tmp_path)

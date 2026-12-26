@@ -28,7 +28,7 @@ def _label(source, claim, quote):
     ("本研究共有3個人參與。", "研究為期3個", "共有3個"),
 ])
 def test_a_quote_with_other_number_text_is_not_support(source, claim, quote):
-    label, cite = _label(source, claim, quote)
+    label, _cite = _label(source, claim, quote)
     assert label == understand.INSUFFICIENT
 
 

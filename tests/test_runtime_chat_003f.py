@@ -5,7 +5,6 @@ In-process only: RUNTIME-NET-001 owns the transport gates.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -85,9 +84,11 @@ class Pipeline:
             meta["vision_consent"] = self.core.attachments.vision.eligible()
         resp, th = self.core.chat(SaiRequest(input=text, metadata=meta), thread_id=thread, async_cognition=True,
                                   client_turn_id=key, attachment_records=recs or None)
-        job = (resp.metadata.get("cognition") or {}).get("job_id")
-        if job:
-            self.worker.process_job(self.core.cognition_jobs.get(job))
+        job_id = (resp.metadata.get("cognition") or {}).get("job_id")
+        if job_id:
+            job = self.core.cognition_jobs.get(job_id)
+            assert job is not None
+            self.worker.process_job(job)
         return resp, th
 
     def candidates(self) -> dict[str, dict]:
@@ -129,12 +130,29 @@ def test_pipeline_end_to_end_with_governance_restart_retry_and_cleanup(tmp_path,
     r0 = p.core.handle(SaiRequest(input="permit?", metadata={"attachments": [photo.summary()],
                                                              "vision_consent": p.core.attachments.vision.eligible()}))
     ocr_m, desc_m = mid_of(r0, "ocr"), mid_of(r0, "vision_description")
-    r2, _ = p.send("What does the permit say?", [photo], "ctid-003f-img", thread=th["id"],
-                   growth=proposal(concepts=[grounded("Permit Code", ocr_m, "PERMIT HX-204"),
-                                             grounded("Lake Is Calm", desc_m, "the water looks still")],
-                                   evidence=[{"target": "Lake Is Calm", "summary": "the water looks still",
-                                              "stance": "SUPPORTS", "origin": "SOURCE_GROUNDED", "material": desc_m,
-                                              "support": "the water looks still", "rationale": "description"}]))
+    p.send(
+        "What does the permit say?",
+        [photo],
+        "ctid-003f-img",
+        thread=th["id"],
+        growth=proposal(
+            concepts=[
+                grounded("Permit Code", ocr_m, "PERMIT HX-204"),
+                grounded("Lake Is Calm", desc_m, "the water looks still"),
+            ],
+            evidence=[
+                {
+                    "target": "Lake Is Calm",
+                    "summary": "the water looks still",
+                    "stance": "SUPPORTS",
+                    "origin": "SOURCE_GROUNDED",
+                    "material": desc_m,
+                    "support": "the water looks still",
+                    "rationale": "description",
+                }
+            ],
+        ),
+    )
     assert len(p.vision.calls) == 1
     c = p.candidates()
     assert c["Survey Start"]["provenance"]["locator"] == "page:2"

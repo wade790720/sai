@@ -221,8 +221,7 @@ def score(name: str, segments: list[Any], result: dict[str, Any]) -> dict[str, A
 
 
 class MockRouter:
-
-    _LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.M)
+    _LINE = re.compile(r"^\[(segment\.\d{4})[^\]]*\] (.*)$", re.MULTILINE)
 
     def __init__(self) -> None:
         self.providers = {"mock": SimpleNamespace(model="mock-a")}

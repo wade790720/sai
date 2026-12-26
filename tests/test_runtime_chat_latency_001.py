@@ -139,7 +139,7 @@ def test_the_answer_chain_has_a_total_deadline(tmp_path: Path) -> None:
 
 
 def test_a_call_cut_short_by_the_deadline_does_not_cool_the_model(tmp_path: Path) -> None:
-    core, fake, clock = make(tmp_path, set(CHAIN), chat_deadline_seconds=90)
+    core, _, clock = make(tmp_path, set(CHAIN), chat_deadline_seconds=90)
     turn(core, clock)
     assert core.router.health.cooling("qwen", CHAIN[0]) is not None
     assert core.router.health.cooling("qwen", CHAIN[1]) is None
@@ -152,7 +152,7 @@ def test_quota_exhausted_still_skips_fast(tmp_path: Path) -> None:
 
 
 def test_librarian_start_and_end_events_carry_no_text(tmp_path: Path) -> None:
-    core, fake, clock = make(tmp_path, set())
+    core, _, _ = make(tmp_path, set())
     resp = core.handle(SaiRequest(input="how do I scale Kubernetes"))
     events = [e.to_safe_dict() for e in core.events.get_events_for_run(resp.run_id)]
     kinds = [e["event_type"] for e in events]

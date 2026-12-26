@@ -130,7 +130,9 @@ def test_reduced_motion_and_mobile_rules_exist():
 @pytest.mark.skipif(not (UI / "node_modules" / "typescript" / "package.json").is_file(),
                     reason="ui/node_modules has no typescript (fresh worktree: link or install ui/node_modules)")
 def test_state_machine_checks_pass():
-    out = subprocess.run(["node", "scripts/check-attachments.mjs"], cwd=UI, capture_output=True, text=True, timeout=120)
+    out = subprocess.run(
+        ["node", "scripts/check-attachments.mjs"], cwd=UI, capture_output=True, text=True, timeout=120, check=False
+    )
     assert out.returncode == 0, out.stdout + out.stderr
     assert "attachment composer checks passed" in out.stdout
 

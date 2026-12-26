@@ -21,10 +21,7 @@ from sai.paths import get_sai_root
 from sai.runtime.context import ContextAssembler
 from sai.runtime.core import SaiCore
 from sai.runtime.history import load_runtime_history
-from sai.runtime.knowledge_retriever import DEFAULT_CHAR_BUDGET, KnowledgeRetriever
-from sai.runtime.personal_context import (
-    DEFAULT_CHAR_BUDGET as PC_DEFAULT_CHAR_BUDGET,
-)
+from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import (
     DEFAULT_WORKSPACE_ID,
     PersonalContextStore,
@@ -217,7 +214,7 @@ def test_runtime_provenance_is_scope_safe(tmp_path: Path):
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
     resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))  # RUNTIME-ANSWER-THEN-RELATE-001: 'my' makes it PERSONAL, so Knowledge is in context
-    assert resp.run.knowledge_used
+    assert resp.run is not None and resp.run.knowledge_used
     ref = resp.run.knowledge_used[0]
     assert set(ref.keys()) == {"scope_id", "bundle_id", "object_id", "source_id"}
     assert ref["scope_id"] == DEFAULT_WORKSPACE_ID
@@ -251,7 +248,7 @@ def test_duplicate_event_lines_dedupe_on_reload(tmp_path: Path):
     store = RuntimeEventStore(persist=True, persist_dir=tmp_path)
     pub = RuntimeEventPublisher(bus=EventBus(), store=store, persist=True)
     core = SaiCore(prefer_mock=True, development_mode=True, events=pub, persist_events=True)
-    resp = core.handle(SaiRequest(input="hello"))
+    core.handle(SaiRequest(input="hello"))
 
     jsonl_file = next(tmp_path.glob("*.jsonl"))
     lines = jsonl_file.read_text(encoding="utf-8").splitlines()
@@ -321,6 +318,7 @@ def test_personal_context_and_knowledge_coexist_after_fixes(tmp_path: Path):
     text = FIXTURE_TXT.read_text(encoding="utf-8")
     word = text.split()[5]
     resp = core.handle(SaiRequest(input=f"regarding {word}, what should I do?"))
+    assert resp.run is not None
     assert resp.run.personal_context_used
     assert resp.run.knowledge_used
 

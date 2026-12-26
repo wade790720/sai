@@ -62,9 +62,11 @@ def _fetcher(*responses: bytes, **kw: Any) -> SafeFetcher:
     return SafeFetcher(backend=httpcore.MockBackend(list(responses)), **kw)
 
 
-class FakeFetcher:
+class FakeFetcher(SafeFetcher):
     def __init__(self, html: str = PAGE, *, error: FetchError | None = None) -> None:
-        self.html, self.error, self.calls = html, error, []
+        super().__init__()
+        self.html, self.error = html, error
+        self.calls: list[str] = []
 
     def fetch(self, url: str) -> FetchResult:
         self.calls.append(url)
@@ -267,7 +269,7 @@ def test_f_unavailable_video_fails_honestly() -> None:
 
 
 def test_f_model_transcription_is_opt_in(monkeypatch) -> None:
-    import sai.connectors.youtube.gemini as gemini
+    from sai.connectors.youtube import gemini
 
     monkeypatch.setattr(gemini.GeminiTranscriptProvider, "fetch", lambda self, vid: pytest.fail("not opted in"))
     s = ReadNowService(youtube_metadata=_meta(), transcript_lookup=lambda v: None).read("https://youtu.be/lO1XvvsV5rE")
@@ -278,7 +280,7 @@ def test_g_web_read_carries_provenance_and_is_not_verified(tmp_path: Path) -> No
     store = ReadNowStore(persist=True, root=tmp_path)
     s = ReadNowService(fetcher=FakeFetcher(), store=store).read("https://public.example/mario", run_id="run_1",
                                                                   workspace_id="ws")
-    assert s.status == READ and s.ref.startswith("web:") and s.content_hash
+    assert s.status == READ and s.ref is not None and s.ref.startswith("web:") and s.content_hash
     assert s.authority == "UNKNOWN"
     entry = catalog_entries([s])[0]
     assert (entry["provider"], entry["verification_state"], entry["source_label"]) == ("Web", "UNKNOWN", "未驗證來源")
@@ -333,6 +335,7 @@ def test_j_read_turn_emits_events_grounds_and_cites() -> None:
     types = _events(core, resp.run_id)
     assert "source.read.started" in types and "source.read.completed" in types
     assert types.index("source.read.completed") < types.index("core.context.assembled")
+    assert core.last_run is not None
     catalog = core.last_run.citation_catalog
     assert catalog[0]["cite_id"] == "S1" and catalog[0]["url"] == "https://public.example/mario"
     [summary] = resp.metadata["read_sources"]
@@ -486,7 +489,7 @@ def test_v_read_now_storage_is_gitignored() -> None:
     root = connector_cache_dir("read_now").relative_to(get_sai_root())
     for rel in ("sources.jsonl", "text/abc.md"):
         path = root / rel
-        out = subprocess.run(["git", "check-ignore", "-q", str(path).replace("\\", "/")], cwd=repo)
+        out = subprocess.run(["git", "check-ignore", "-q", str(path).replace("\\", "/")], cwd=repo, check=False)
         assert out.returncode == 0, f"{path} is not gitignored"
 
 
@@ -529,7 +532,7 @@ def test_y_source_line_names_the_url() -> None:
 
 
 def test_y_model_transcript_is_made_once_per_video(tmp_path: Path, monkeypatch) -> None:
-    import sai.connectors.youtube.gemini as gemini
+    from sai.connectors.youtube import gemini
     from sai.connectors.youtube.transcript import TranscriptMethod, TranscriptResult
 
     calls: list[str] = []

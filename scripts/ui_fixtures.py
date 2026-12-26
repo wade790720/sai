@@ -22,10 +22,11 @@ import threading
 import time
 import types
 import uuid
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -48,10 +49,44 @@ LANGUAGE = "zh-TW"
 BATCH = 100
 MAX_LETTERS = 120
 
-_WORDS_ZH = "行銷 心理學 設計 資料 模型 學習 專案 習慣 閱讀 研究 寫作 時間 預算 健康 旅行 語言 投資 流程 團隊 品牌".split()
-_WORDS_EN = "growth habit roadmap retention onboarding pricing feedback writing sprint ledger archive taste".split()
-_WORDS_JA = "設計 学習 習慣 企画 読書 振り返り 計画 仕組み".split()
-_EMOJI = "🌱 📚 🚀 🔥 🧠 ✍️ 🎯 🇹🇼 👩‍💻".split()
+_WORDS_ZH = [
+    "行銷",
+    "心理學",
+    "設計",
+    "資料",
+    "模型",
+    "學習",
+    "專案",
+    "習慣",
+    "閱讀",
+    "研究",
+    "寫作",
+    "時間",
+    "預算",
+    "健康",
+    "旅行",
+    "語言",
+    "投資",
+    "流程",
+    "團隊",
+    "品牌",
+]
+_WORDS_EN = [
+    "growth",
+    "habit",
+    "roadmap",
+    "retention",
+    "onboarding",
+    "pricing",
+    "feedback",
+    "writing",
+    "sprint",
+    "ledger",
+    "archive",
+    "taste",
+]
+_WORDS_JA = ["設計", "学習", "習慣", "企画", "読書", "振り返り", "計画", "仕組み"]
+_EMOJI = ["🌱", "📚", "🚀", "🔥", "🧠", "✍️", "🎯", "🇹🇼", "👩\u200d💻"]
 
 
 def _guard(root: Path) -> None:
@@ -155,7 +190,7 @@ def _body(rng: random.Random, i: int) -> str:
 
 def _html(title: str, body: str) -> bytes:
     safe = title.replace("&", "&amp;").replace("<", "&lt;")
-    return f"<html><head><title>{safe}</title></head><body><h1>{safe}</h1>{body}</body></html>".encode("utf-8")
+    return f"<html><head><title>{safe}</title></head><body><h1>{safe}</h1>{body}</body></html>".encode()
 
 
 def _feed(data: bytes) -> Callable[[Callable[[bytes], None]], int]:

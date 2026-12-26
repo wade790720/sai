@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 import pytest
+import yaml
 
 from sai.cognition.source import SourceEnvelope
 from sai.connectors.youtube import (
@@ -23,13 +24,13 @@ from sai.connectors.youtube import (
     TranscriptMethod,
     TranscriptRequired,
     TranscriptResult,
-    VideoMetadata,
     YouTubeAdapter,
     YouTubeClient,
     YouTubeInputError,
     canonical_url,
     parse_video_ref,
 )
+from sai.connectors.youtube.adapter import YouTubeImportResult
 from sai.connectors.youtube.transcript import (
     TranscriptCue,
     collapse_rolling_duplicates,
@@ -37,6 +38,7 @@ from sai.connectors.youtube.transcript import (
     parse_srt,
     parse_vtt,
 )
+from sai.knowledge.ingestion.models import IngestionRun
 
 VIDEO_ID = "dQw4w9WgXcQ"
 OTHER_ID = "abcDEF12345"
@@ -99,6 +101,20 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def run_of(result: YouTubeImportResult) -> IngestionRun:
+    assert result.run is not None
+    return result.run
+
+
+def artifacts_of(result: YouTubeImportResult) -> Path:
+    return Path(run_of(result).artifact_dir or pytest.fail("the run has no artifact folder"))
+
+
+def bundle_of(result: YouTubeImportResult) -> dict[str, Any]:
+    path = run_of(result).staged_bundle_path or pytest.fail("the run staged no bundle")
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(
@@ -306,7 +322,7 @@ def test_q_traditional_chinese_survives_every_format(
     on_disk = result.content_path.read_bytes()
     assert not on_disk.startswith(b"\xef\xbb\xbf")
     assert "現金流" in on_disk.decode("utf-8")
-    assert "現金流" in Path(result.run.artifact_dir, "normalized.txt").read_text(encoding="utf-8")
+    assert "現金流" in (artifacts_of(result) / "normalized.txt").read_text(encoding="utf-8")
 
 
 def test_r_english_survives_too(adapter: YouTubeAdapter, tmp_path: Path) -> None:
@@ -322,7 +338,7 @@ def test_s_a_long_transcript_is_not_truncated(adapter: YouTubeAdapter, tmp_path:
     assert "sentence number 0 " in text
     assert "sentence number 1999 " in text
     assert len(result.transcript.cues) == 2000
-    assert result.run.segment_count > 1
+    assert run_of(result).segment_count > 1
 
 
 def test_t_order_is_preserved(adapter: YouTubeAdapter, tmp_path: Path) -> None:
@@ -386,13 +402,11 @@ def test_x_the_connector_does_not_summarize(adapter: YouTubeAdapter, tmp_path: P
 def test_y_youtube_reaches_staging_with_provenance(
     adapter: YouTubeAdapter, tmp_path: Path
 ) -> None:
-    import yaml
-
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "t.txt", ZH))
 
-    assert result.run.status.value == "STAGED"
-    assert result.run.staging_scope.kind.value == "staging"
-    bundle = yaml.safe_load(Path(result.run.staged_bundle_path).read_text(encoding="utf-8"))
+    assert run_of(result).status.value == "STAGED"
+    assert run_of(result).staging_scope.kind.value == "staging"
+    bundle = bundle_of(result)
     source = bundle["sources"][0]
     assert source["metadata"]["source_envelope"]["external_ref"] == f"youtube:{VIDEO_ID}"
     assert bundle["concepts"] == [] and "claims" not in bundle
@@ -415,17 +429,17 @@ def test_aa_a_changed_transcript_is_a_new_version_not_a_new_lineage(
 
     assert second.envelope.external_id == first.envelope.external_id
     assert second.envelope.envelope_id == first.envelope.envelope_id
-    assert second.run.run_id != first.run.run_id
-    assert second.run.content_hash != first.run.content_hash
+    assert run_of(second).run_id != run_of(first).run_id
+    assert run_of(second).content_hash != run_of(first).content_hash
     assert not second.unchanged
-    assert second.reimport_of == first.run.run_id
+    assert second.reimport_of == run_of(first).run_id
 
 
 def test_ab_an_unchanged_transcript_stages_nothing(
     adapter: YouTubeAdapter, tmp_path: Path
 ) -> None:
     path = write(tmp_path, "t.txt", EN)
-    first = adapter.import_video(VIDEO_ID, transcript=path)
+    adapter.import_video(VIDEO_ID, transcript=path)
     second = adapter.import_video(VIDEO_ID, transcript=path)
 
     assert second.unchanged
@@ -467,7 +481,7 @@ def test_ap_nothing_here_touches_the_cognitive_plane(tmp_path: Path) -> None:
 
 def test_aq_imports_never_activate(adapter: YouTubeAdapter, tmp_path: Path) -> None:
     result = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "t.txt", EN))
-    assert result.run.staging_scope.kind.value == "staging"
+    assert run_of(result).staging_scope.kind.value == "staging"
     assert not (tmp_path / "knowledge" / "workspace").exists()
 
 
@@ -486,7 +500,7 @@ def test_ar_no_credential_reaches_an_envelope(tmp_path: Path) -> None:
     assert secret not in blob
     assert secret not in json.dumps(result.envelope.model_dump(mode="json"), ensure_ascii=False)
     assert secret not in result.content_path.read_text(encoding="utf-8")
-    for file in Path(result.run.artifact_dir).rglob("*"):
+    for file in artifacts_of(result).rglob("*"):
         if file.is_file():
             assert secret not in file.read_text(encoding="utf-8", errors="ignore")
 
@@ -497,7 +511,7 @@ def test_google_drive_lives_in_its_own_connector() -> None:
     from sai.cognition.source import SourceProvider as P
 
     assert P.GOOGLE_DRIVE.value == "GOOGLE_DRIVE", "the provider slot stays declared"
-    import sai.connectors as connectors
+    from sai import connectors
 
     root = Path(connectors.__file__).parent
     assert not (root / "google_drive").exists()
@@ -571,8 +585,6 @@ def test_ax_platform_verified_cannot_be_claimed_without_a_verifier() -> None:
     """Structural: a verification nobody performed cannot be recorded, so the
     strongest claim in the model cannot be made by a provider that just sets
     a flag."""
-    from sai.connectors.youtube.transcript import TranscriptResult
-
     with pytest.raises(ValueError, match="verified_by"):
         TranscriptResult(
             text="x",
@@ -610,8 +622,6 @@ def test_az_authority_survives_all_the_way_into_staging(
     Evidence has to be able to tell "the user supplied this" from "the
     platform verified this".
     """
-    import yaml
-
     result = adapter.import_video(
         VIDEO_ID,
         transcript=write(tmp_path, "t.txt", EN),
@@ -623,7 +633,7 @@ def test_az_authority_survives_all_the_way_into_staging(
     assert result.summary()["transcript_authority"] == "USER_SUPPLIED"
     assert result.summary()["transcript_platform_verified"] is False
 
-    bundle = yaml.safe_load(Path(result.run.staged_bundle_path).read_text(encoding="utf-8"))
+    bundle = bundle_of(result)
     staged_meta = bundle["sources"][0]["metadata"]["source_envelope"]
     blob = json.dumps(bundle, ensure_ascii=False)
     assert '"transcript_authority": "USER_SUPPLIED"' in blob or "USER_SUPPLIED" in blob
@@ -634,8 +644,6 @@ def test_az_authority_survives_all_the_way_into_staging(
 def test_ba_the_ambiguous_official_flag_is_gone() -> None:
     """No dual truth: `official` meant two things at once, so it does not
     exist. The only boolean is derived strictly from PLATFORM_VERIFIED."""
-    from sai.connectors.youtube.transcript import TranscriptResult
-
     result = TranscriptResult(text="x", method=TranscriptMethod.USER_PROVIDED)
     assert not hasattr(result, "official")
     assert "transcript_official" not in result.provenance()
@@ -646,7 +654,7 @@ def test_ba_the_ambiguous_official_flag_is_gone() -> None:
 def test_bb_every_method_has_an_explicit_authority() -> None:
     """A method added later without an authority must not silently inherit a
     generous default."""
-    from sai.connectors.youtube.transcript import METHOD_DEFAULT_AUTHORITY, TranscriptResult
+    from sai.connectors.youtube.transcript import METHOD_DEFAULT_AUTHORITY
 
     for method in TranscriptMethod:
         assert method in METHOD_DEFAULT_AUTHORITY, method
@@ -658,7 +666,6 @@ def test_bb_every_method_has_an_explicit_authority() -> None:
 
 from sai.connectors.youtube.transcript import (
     IDEOGRAPHIC_SPACING_THRESHOLD,
-    PARAGRAPH_TARGET_CHARS,
     collapse_ideographic_spacing,
     ideographic_spacing_ratio,
     split_long_run,
@@ -769,7 +776,7 @@ def test_bl_an_untimed_transcript_gets_paragraphs(
 
     paragraphs = [p for p in result.transcript.text.split("\n\n") if p.strip()]
     assert len(paragraphs) > 1
-    assert result.run.segment_count > 1
+    assert run_of(result).segment_count > 1
 
 
 def test_bm_sparse_punctuation_is_reported(adapter: YouTubeAdapter, tmp_path: Path) -> None:
@@ -1024,7 +1031,7 @@ def test_ce_the_key_is_a_header_and_nothing_else(tmp_path: Path) -> None:
         result.envelope.model_dump(mode="json"), ensure_ascii=False
     )
     assert FAKE_GEMINI_KEY not in result.content_path.read_text(encoding="utf-8")
-    for file in Path(result.run.artifact_dir).rglob("*"):
+    for file in artifacts_of(result).rglob("*"):
         if file.is_file():
             assert FAKE_GEMINI_KEY not in file.read_text(encoding="utf-8", errors="ignore")
 
@@ -1062,16 +1069,14 @@ def test_ch_an_empty_response_is_refused_not_staged() -> None:
 
 
 def test_ci_a_model_derived_transcript_reaches_staging(tmp_path: Path) -> None:
-    import yaml
-
     adapter = YouTubeAdapter(
         fake_youtube_client(), cache_dir=tmp_path / "c", staging_root=tmp_path / "s"
     )
     result = adapter.import_video(VIDEO_ID, provider=gemini_provider())
 
-    assert result.run.status.value == "STAGED"
-    assert result.run.staging_scope.kind.value == "staging"
-    bundle = yaml.safe_load(Path(result.run.staged_bundle_path).read_text(encoding="utf-8"))
+    assert run_of(result).status.value == "STAGED"
+    assert run_of(result).staging_scope.kind.value == "staging"
+    bundle = bundle_of(result)
     blob = json.dumps(bundle, ensure_ascii=False)
     assert "MODEL_DERIVED" in blob
     assert "gemini-3.8-flash" in blob
@@ -1089,7 +1094,7 @@ def test_cj_chinese_survives_the_gemini_path(tmp_path: Path) -> None:
     on_disk = result.content_path.read_bytes()
     assert not on_disk.startswith(b"\xef\xbb\xbf")
     assert "沒有想那麼多" in on_disk.decode("utf-8")
-    assert result.run.segment_count >= 1
+    assert run_of(result).segment_count >= 1
 
 
 def test_ck_spaced_ideographs_from_gemini_are_repaired_too() -> None:
@@ -1222,7 +1227,7 @@ def test_cs_the_same_variant_re_imported_is_unchanged(tmp_path: Path) -> None:
     assert second.run is None
     assert second.content_path == first.content_path
     assert second.content_path.read_bytes() == before
-    assert second.reimport_of == first.run.run_id
+    assert second.reimport_of == run_of(first).run_id
     assert len(list((tmp_path / "staging").iterdir())) == 1
 
 
@@ -1242,7 +1247,7 @@ def test_ct_a_changed_variant_makes_a_new_artifact_and_keeps_the_old(
     assert first.content_path.is_file(), "the earlier version is not destroyed"
     assert "後來補的" not in first.content_path.read_text(encoding="utf-8")
     assert not second.unchanged
-    assert second.reimport_of == first.run.run_id
+    assert second.reimport_of == run_of(first).run_id
 
 
 def test_cu_a_model_import_does_not_disturb_the_human_ledger(tmp_path: Path) -> None:
@@ -1256,13 +1261,11 @@ def test_cu_a_model_import_does_not_disturb_the_human_ledger(tmp_path: Path) -> 
     again = adapter.import_video(VIDEO_ID, transcript=path)
 
     assert again.unchanged, "the human transcript is still recognised as already imported"
-    assert again.reimport_of == human.run.run_id
+    assert again.reimport_of == run_of(human).run_id
 
 
 def test_cv_staged_provenance_names_the_exact_artifact(tmp_path: Path) -> None:
     """A staged bundle must be able to say which text it read."""
-    import yaml
-
     adapter = variant_adapter(tmp_path)
     human = adapter.import_video(VIDEO_ID, transcript=write(tmp_path, "h.txt", HUMAN))
     model = adapter.import_video(
@@ -1270,18 +1273,16 @@ def test_cv_staged_provenance_names_the_exact_artifact(tmp_path: Path) -> None:
     )
 
     for result, expected_variant in ((human, "USER_PROVIDED"), (model, "GEMINI_YOUTUBE.gemini-3.8-flash")):
-        bundle = yaml.safe_load(
-            Path(result.run.staged_bundle_path).read_text(encoding="utf-8")
-        )
+        bundle = bundle_of(result)
         envelope_meta = bundle["sources"][0]["metadata"]["source_envelope"]
         assert envelope_meta["external_id"] == VIDEO_ID
         blob = json.dumps(bundle, ensure_ascii=False)
         assert expected_variant in blob
-        assert result.artifact in blob
+        assert result.artifact is not None and result.artifact in blob
         assert result.summary()["transcript_variant"] == expected_variant
         assert result.summary()["transcript_artifact"] == result.artifact
 
-    assert human.run.run_id != model.run.run_id
+    assert run_of(human).run_id != run_of(model).run_id
     assert human.artifact != model.artifact
 
 
@@ -1334,7 +1335,8 @@ def test_cz_a_variant_ledger_is_not_read_for_another_variant(tmp_path: Path) -> 
     cache = ConnectorCache("youtube", cache_dir=tmp_path / "c")
     cache.record("vid", {"run_id": "r1", "content_hash": "aaa"}, variant="USER_PROVIDED")
 
-    assert cache.previous("vid", variant="USER_PROVIDED")["run_id"] == "r1"
+    kept = cache.previous("vid", variant="USER_PROVIDED")
+    assert kept is not None and kept["run_id"] == "r1"
     assert cache.previous("vid", variant="GEMINI_YOUTUBE.x") is None
 
 
@@ -1364,8 +1366,6 @@ def test_dc_variant_key_ignores_absent_parts() -> None:
 
 
 def test_dd_the_variant_comes_from_the_transcript_itself() -> None:
-    from sai.connectors.youtube.transcript import TranscriptResult
-
     user = TranscriptResult(text="x", method=TranscriptMethod.USER_PROVIDED)
     gem = TranscriptResult(
         text="x", method=TranscriptMethod.GEMINI_YOUTUBE, generated_by="gemini-3.8-flash"
@@ -1392,7 +1392,7 @@ def test_de_two_variants_with_identical_text_still_stage_separately(
     )
 
     assert a.content_hash == b.content_hash, "identical text, identical hash"
-    assert a.run.run_id != b.run.run_id, "and still two runs"
+    assert run_of(a).run_id != run_of(b).run_id, "and still two runs"
     assert a.variant != b.variant
     assert a.content_path.is_file() and b.content_path.is_file()
     assert len(list((tmp_path / "staging").iterdir())) == 2

@@ -21,12 +21,16 @@ import socket
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from socketserver import BaseServer
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from sai.runtime import server as server_module
 from tests.test_audit_corr_001 import _build_core, _dirs, _serve
+
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer, WriteableBuffer
 
 MARKER = "CONNCLOSE001_MARKER"
 _STATUS = re.compile(rb"HTTP/1\.[01] (\d{3}) ")
@@ -110,7 +114,7 @@ def _tcp(port: int, raw: bytes, conns, *, hold: float = 1.5) -> list[list[tuple[
             try:
                 if not s.recv(65536):
                     break
-            except (TimeoutError, socket.timeout):
+            except TimeoutError:
                 pass
             except OSError:
                 break
@@ -122,24 +126,28 @@ def _tcp(port: int, raw: bytes, conns, *, hold: float = 1.5) -> list[list[tuple[
         return [list(events) for events in conns]
 
 
-class _Sock:
+class _Sock(socket.socket):
+    """The OS socket behind it is closed at once: reads come from `raw`, writes go to `out`."""
+
     def __init__(self, raw: bytes) -> None:
+        super().__init__()
+        self.close()
         self._in = io.BytesIO(raw)
         self.out = io.BytesIO()
 
-    def makefile(self, mode: str, *args: Any, **kwargs: Any):
-        return self._in if "r" in mode else self.out
+    def recv_into(self, buffer: WriteableBuffer, nbytes: int = 0, flags: int = 0) -> int:
+        return self._in.readinto(buffer)
 
-    def sendall(self, data: bytes) -> None:
+    def sendall(self, data: ReadableBuffer, flags: int = 0, /) -> None:
         self.out.write(data)
 
     def gettimeout(self) -> float | None:
         return None
 
-    def settimeout(self, value: float | None) -> None:
+    def settimeout(self, value: float | None, /) -> None:
         pass
 
-    def recv(self, n: int) -> bytes:
+    def recv(self, bufsize: int, flags: int = 0, /) -> bytes:
         return b""
 
 
@@ -150,7 +158,8 @@ def _in_memory(monkeypatch, tmp_path: Path, raw: bytes):
     done = threading.Event()
 
     def run() -> None:
-        server_module.SaiRuntimeHandler(sock, ("127.0.0.1", 50000), None)
+        handler = server_module.SaiRuntimeHandler
+        handler(sock, ("127.0.0.1", 50000), BaseServer(("127.0.0.1", 0), handler))
         done.set()
 
     threading.Thread(target=run, daemon=True).start()

@@ -104,8 +104,12 @@ def test_a_label_never_saves_with_an_empty_model_name(tmp_path, monkeypatch, mod
     router = FakeRouter(_labels("ENTAILED"))
     real_plan, real_check = claim_check._plan, claim_check.support.model_check
     monkeypatch.setattr(claim_check, "_plan", lambda *a: ({**real_plan(*a)[0], "models": models}, real_plan(*a)[1]))
-    monkeypatch.setattr(claim_check.support, "model_check",
-                        lambda *a, **kw: (lambda r: (r[0], {**r[1], "answered_model": None}))(real_check(*a, **kw)))
+
+    def without_answered_model(*a, **kw):
+        labels, report = real_check(*a, **kw)
+        return labels, {**report, "answered_model": None}
+
+    monkeypatch.setattr(claim_check.support, "model_check", without_answered_model)
     body = {"region_id": region_id, "consent": _consent({**real_plan(store, router, ROUTE, region_id)[0], "models": models})}
     if saved:
         out = claim_check.run(store, router, ROUTE, body)
@@ -119,7 +123,7 @@ def test_a_label_never_saves_with_an_empty_model_name(tmp_path, monkeypatch, mod
 
 
 def test_http_support_check_routes(tmp_path, monkeypatch):
-    library, store, region_id = _region_with_claim(tmp_path)
+    library, _store, region_id = _region_with_claim(tmp_path)
     router = FakeRouter(_labels("ENTAILED"))
     reorg = SimpleNamespace(router=None, route=lambda: ROUTE)
     core = SimpleNamespace(library=library, router=router, library_reorg=reorg, workspace_id=library.workspace_id)

@@ -18,13 +18,12 @@ C. Sai produced precise-looking citations, episode numbers, interview dates,
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
-from sai.paths import get_sai_root
 
 REPO = Path(__file__).resolve().parent.parent
 from sai.runtime.context import ContextAssembler
@@ -33,10 +32,13 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
 from sai.runtime.schema import SaiRequest
 from sai.runtime.session import ConversationSession
 
+if TYPE_CHECKING:
+    from typing_extensions import Self
+
 LONG_ANSWER = "一、成交是唯一的職業技能\n" * 40
 
 
-def _fake_chat_client(*, finish_reason: str, content: str = LONG_ANSWER, usage: dict | None = None):
+def _fake_chat_client(*, finish_reason: str | None, content: str = LONG_ANSWER, usage: dict | None = None):
     captured: dict[str, Any] = {}
 
     class Response:
@@ -59,11 +61,11 @@ def _fake_chat_client(*, finish_reason: str, content: str = LONG_ANSWER, usage: 
         def __init__(self, *a: Any, **kw: Any) -> None:
             pass
 
-        def __enter__(self) -> "Client":
+        def __enter__(self) -> Self:
             return self
 
-        def __exit__(self, *a: Any) -> bool:
-            return False
+        def __exit__(self, *a: object) -> None:
+            return None
 
         def post(self, url: str, headers=None, json=None, **kw: Any) -> Response:
             captured["url"] = url
@@ -347,7 +349,10 @@ def test_d1_literal_br_becomes_a_line_break_without_enabling_raw_html(tmp_path: 
     harness.write_text(textwrap.dedent(_BREAK_HARNESS), encoding="utf-8")
     result = subprocess.run(
         ["node", str(harness), str(typescript), str(module), str(tmp_path)],
-        capture_output=True, text=True, timeout=120,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     assert result.returncode == 0, f"\n{result.stdout}\n{result.stderr}"
 

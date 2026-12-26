@@ -7,7 +7,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import httpx
-import pytest
 
 from sai.models import AnthropicProvider, ModelRouter, OpenAIProvider, ProviderErrorCode
 from sai.models.providers.mock import MockProvider

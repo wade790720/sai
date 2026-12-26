@@ -17,10 +17,20 @@ import pytest
 from sai.runtime.core import SaiCore
 
 _SPEC = importlib.util.spec_from_file_location("ui_fixtures", Path(__file__).resolve().parent.parent / "scripts" / "ui_fixtures.py")
+assert _SPEC is not None and _SPEC.loader is not None
 fx = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(fx)
 
-SMALL_10Y = dict(days=3650, domains=40, sources=40, concepts=10, threads=10, context=20, unknowns=3, claims=12)
+SMALL_10Y = {
+    "days": 3650,
+    "domains": 40,
+    "sources": 40,
+    "concepts": 10,
+    "threads": 10,
+    "context": 20,
+    "unknowns": 3,
+    "claims": 12,
+}
 AS_OF = datetime(2026, 6, 15, 12, tzinfo=timezone.utc)
 
 
@@ -130,7 +140,20 @@ def _dates(root: Path, pattern: str) -> list[date]:
 @pytest.mark.parametrize("pattern", SPREAD_STORES)
 def test_dates_spread_across_the_span_and_end_today(pattern, tmp_path, monkeypatch):
     monkeypatch.setenv("SAI_REQUIRE_ISOLATED_ROOT", "1")
-    monkeypatch.setitem(fx.SCENARIOS, "1m", dict(days=300, domains=3, sources=12, concepts=6, threads=8, context=6, unknowns=1, claims=8))
+    monkeypatch.setitem(
+        fx.SCENARIOS,
+        "1m",
+        {
+            "days": 300,
+            "domains": 3,
+            "sources": 12,
+            "concepts": 6,
+            "threads": 8,
+            "context": 6,
+            "unknowns": 1,
+            "claims": 8,
+        },
+    )
     root = tmp_path / "volume"
     fx.generate("1m", root, as_of=AS_OF)
     dates = _dates(root, pattern)

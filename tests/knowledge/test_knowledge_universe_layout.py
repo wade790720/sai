@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from sai.knowledge.loader import load_knowledge_bundle
 from sai.paths import get_sai_root

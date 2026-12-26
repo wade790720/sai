@@ -34,7 +34,7 @@ def test_a_folder_and_a_zip_keep_the_path_version_rule(tmp_path: Path):
     import io
     import zipfile
 
-    library, service = _setup(tmp_path)
+    _library, service = _setup(tmp_path)
     _drop(service, {"proj/page.md": b"# v1", "proj/other.md": b"# other"})
     again = _drop(service, {"proj/page.md": b"# v2 changed", "proj/other.md": b"# other"})
     assert again["proj/page.md"]["revision"] == 2

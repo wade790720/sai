@@ -6,6 +6,7 @@ import csv
 import importlib.util
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,6 +14,7 @@ from sai.runtime.reflex import MAX_DOMAINS
 
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("reflex_agreement", REPO / "scripts" / "reflex_agreement.py")
+assert _spec is not None and _spec.loader is not None
 ra = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ra)
 
@@ -22,14 +24,24 @@ RELATIONS = {"SUPPORTS", "CONTRADICTS", "INSUFFICIENT"}
 def write_set(tmp_path: Path) -> Path:
     d = tmp_path / "set"
     d.mkdir()
-    sets = {
+    sets: dict[str, list[dict[str, Any]]] = {
         "evidence": [
             {"id": "ev-1", "claim": "A has 5", "evidence": "A has 5", "expected": "SUPPORTS", "lang": "en"},
             {"id": "ev-2", "claim": "A has 5", "evidence": "A has 9", "expected": "CONTRADICTS", "lang": "zh-TW"},
         ],
         "domain_placement": [
-            {"id": "dp-1", "title": "t", "summary": "s", "lang": "en", "touched": ["a", "b"], "expected": ["a"],
-             "domains": [{"id": "a", "label": "A", "description": "x"}, {"id": "b", "label": "B", "description": "y"}]},
+            {
+                "id": "dp-1",
+                "title": "t",
+                "summary": "s",
+                "lang": "en",
+                "touched": ["a", "b"],
+                "expected": ["a"],
+                "domains": [
+                    {"id": "a", "label": "A", "description": "x"},
+                    {"id": "b", "label": "B", "description": "y"},
+                ],
+            },
         ],
     }
     for kind, rows in sets.items():

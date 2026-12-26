@@ -114,7 +114,9 @@ class Vite:
         # The whole tree this test started: `node` on PATH can be a launcher
         # whose real vite is a child, and terminate() alone left that running.
         if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True, timeout=30)
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True, timeout=30, check=False
+            )
         else:
             self.proc.terminate()
         self.proc.wait(timeout=30)

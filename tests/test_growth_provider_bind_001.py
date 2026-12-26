@@ -12,6 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from sai.models.schema import ModelResponse, ProviderErrorCode
 from sai.runtime.cognition_worker import CognitionWorker
 from sai.runtime.schema import SaiRequest
@@ -50,7 +52,7 @@ def assert_only_alpha(spy: ChainSpy) -> None:
         assert call["allow_fallback"] is False and call["only_providers"] == frozenset({"alpha"})
 
 
-def core_answered_by_alpha(tmp_path: Path, spy: ChainSpy) -> Any:
+def core_answered_by_alpha(tmp_path: Path, spy: ChainSpy, monkeypatch: pytest.MonkeyPatch) -> Any:
     core, _g, _w = build_core(tmp_path)
     core.growth.router = spy
     core.growth.conversation_enabled = True
@@ -61,13 +63,15 @@ def core_answered_by_alpha(tmp_path: Path, spy: ChainSpy) -> Any:
         response.provider = "alpha"
         return response
 
-    core.handle = answered_by_alpha
+    monkeypatch.setattr(core, "handle", answered_by_alpha)
     return core
 
 
-def test_used_up_chain_fails_growth_and_never_calls_another_provider(tmp_path: Path) -> None:
+def test_used_up_chain_fails_growth_and_never_calls_another_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     spy = ChainSpy(alpha_fails=("a1", "a2"))
-    core = core_answered_by_alpha(tmp_path, spy)
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -79,9 +83,9 @@ def test_used_up_chain_fails_growth_and_never_calls_another_provider(tmp_path: P
     assert_only_alpha(spy)
 
 
-def test_growth_uses_the_answering_chain_and_records_the_model(tmp_path: Path) -> None:
+def test_growth_uses_the_answering_chain_and_records_the_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     spy = ChainSpy(alpha_fails=("a1",))
-    core = core_answered_by_alpha(tmp_path, spy)
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -90,9 +94,11 @@ def test_growth_uses_the_answering_chain_and_records_the_model(tmp_path: Path) -
     assert_only_alpha(spy)
 
 
-def test_background_growth_binds_to_the_provider_stored_on_the_job(tmp_path: Path) -> None:
+def test_background_growth_binds_to_the_provider_stored_on_the_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     spy = ChainSpy()
-    core = core_answered_by_alpha(tmp_path, spy)
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
@@ -102,8 +108,10 @@ def test_background_growth_binds_to_the_provider_stored_on_the_job(tmp_path: Pat
     assert_only_alpha(spy)
 
 
-def core_answered_by(tmp_path: Path, spy: ChainSpy, provider: str, *, prefer_mock: bool) -> Any:
-    core = core_answered_by_alpha(tmp_path, spy)
+def core_answered_by(
+    tmp_path: Path, spy: ChainSpy, provider: str, monkeypatch: pytest.MonkeyPatch, *, prefer_mock: bool
+) -> Any:
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
     handle = core.handle
 
     def answered(request: SaiRequest, session: Any = None) -> Any:
@@ -116,9 +124,9 @@ def core_answered_by(tmp_path: Path, spy: ChainSpy, provider: str, *, prefer_moc
     return core
 
 
-def test_an_unintended_mock_answer_skips_growth(tmp_path: Path) -> None:
+def test_an_unintended_mock_answer_skips_growth(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     spy = ChainSpy()
-    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=False)
+    core = core_answered_by(tmp_path, spy, "mock", monkeypatch, prefer_mock=False)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -126,9 +134,9 @@ def test_an_unintended_mock_answer_skips_growth(tmp_path: Path) -> None:
     assert spy.calls == []
 
 
-def test_an_intended_mock_run_still_grows(tmp_path: Path) -> None:
+def test_an_intended_mock_run_still_grows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     spy = ChainSpy()
-    core = core_answered_by(tmp_path, spy, "mock", prefer_mock=True)
+    core = core_answered_by(tmp_path, spy, "mock", monkeypatch, prefer_mock=True)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
 
@@ -136,9 +144,9 @@ def test_an_intended_mock_run_still_grows(tmp_path: Path) -> None:
     assert {c["provider"] for c in spy.calls} == {"mock"}
 
 
-def test_an_old_job_without_a_provider_skips_growth(tmp_path: Path) -> None:
+def test_an_old_job_without_a_provider_skips_growth(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     spy = ChainSpy()
-    core = core_answered_by_alpha(tmp_path, spy)
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
     job = core.cognition_jobs.enqueue(run_id="run_old", thread_id="t", workspace_id=core.workspace_id,
                                       universe_id="u", user_text="I like X", assistant_text="X is Y")
     assert job.provider is None
@@ -149,9 +157,9 @@ def test_an_old_job_without_a_provider_skips_growth(tmp_path: Path) -> None:
     assert spy.calls == []
 
 
-def test_an_old_replay_without_a_provider_skips_growth(tmp_path: Path) -> None:
+def test_an_old_replay_without_a_provider_skips_growth(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     spy = ChainSpy()
-    core = core_answered_by_alpha(tmp_path, spy)
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True, client_turn_id="ct-old")
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
     assistant = next(m for m in core.conversations.list_messages(thread_id=_thread["id"]) if m.run_id == response.run_id)

@@ -99,6 +99,7 @@ def test_2_markdown_keeps_headings_lists_and_code(tmp_path: Path) -> None:
 def test_3_4_pdf_pages_are_real_boundaries(tmp_path: Path) -> None:
     s = svc(tmp_path)
     snap = s.extract(up(s, make_pdf(PAGES), "report.pdf"))
+    assert snap.pages is not None
     assert snap.status == ex.READY and snap.page_count == 3 and len(snap.pages) == 3
     for n, (a, b) in enumerate(snap.pages, 1):
         assert snap.text[a:b] == PAGES[n - 1]
@@ -120,7 +121,7 @@ def test_5_page_and_char_caps(tmp_path: Path) -> None:
     s2 = svc(tmp_path / "b", extract_max_chars=60)
     snap = s2.extract(up(s2, make_pdf(PAGES), "long.pdf"))
     assert snap.status == ex.READY and snap.truncated and len(snap.text.replace("\n\n", "")) == 60
-    assert len(snap.pages) == 2
+    assert snap.pages is not None and len(snap.pages) == 2
 
 
 def test_6_scanned_pdf_is_no_text_never_read(tmp_path: Path) -> None:
@@ -202,7 +203,8 @@ def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: P
     data = make_pdf(PAGES)
     a, b = up(s, data, "a.pdf"), up(s, data, "b.pdf", ws="other-ws")
     first = s.extract(a)
-    assert s.cached_snapshot(b).text_hash == first.text_hash
+    cached = s.cached_snapshot(b)
+    assert cached is not None and cached.text_hash == first.text_hash
     assert s.receipt(b)["attachment_id"] == b.attachment_id and s.receipt(b)["display_name"] == "b.pdf"
     again = AttachmentService(root=tmp_path / "att")
     hit = again.cached_snapshot(again.resolve(a.attachment_id, "workspace.local-default"))
@@ -221,6 +223,7 @@ def test_14_fair_budget_and_page_selection(tmp_path: Path) -> None:
     pages = [f"Filler page {n} " + "lorem ipsum " * 300 for n in range(1, 9)]
     pages[5] = "Special page. The warranty period is 18 months. " + "x " * 800
     snap = s.extract(up(s, make_pdf(pages), "long.pdf"))
+    assert snap.pages is not None
     full = {n: b - a for n, (a, b) in enumerate(snap.pages, 1)}
     picked = reading.select(snap, "What is the warranty period?", 3000)
     assert sum(e.end - e.start for e in picked) <= 3000
@@ -268,6 +271,7 @@ def test_b_e_f_pdf_turn_cites_the_real_page(tmp_path: Path, monkeypatch) -> None
     rec = up(core.attachments, make_pdf(PAGES), "report.pdf")
     resp, prompt, system = _turn(core, "What is the launch code name?", [rec], monkeypatch,
                                  answer="The code name is ZEBRA-42. [S3]")
+    assert core.last_run is not None
     catalog = core.last_run.citation_catalog
     assert [(e["cite_id"], e["page"]) for e in catalog] == [("S1", 1), ("S2", 2), ("S3", 3)]
     assert "ZEBRA-42" in prompt and "ATTACHED FILES" in prompt and "FILES." in system
@@ -275,7 +279,8 @@ def test_b_e_f_pdf_turn_cites_the_real_page(tmp_path: Path, monkeypatch) -> None
     assert cite["page"] == 3 and cite["title"] == "report.pdf · 第 3 頁" and cite["url"] is None
     assert cite["authority"] == "USER_SUPPLIED" and cite["verification_state"] == "UNVERIFIED"
     a, b = catalog[2]["spans"][0]
-    assert core.attachments.cached_snapshot(rec).text[a:b] == PAGES[2]
+    snap = core.attachments.cached_snapshot(rec)
+    assert snap is not None and snap.text[a:b] == PAGES[2]
     [receipt] = resp.metadata["attachment_reads"]
     assert receipt["status"] == "READ" and receipt["pages_shown"] == [1, 2, 3] and receipt["reused"] is False
 
@@ -289,6 +294,7 @@ def test_18_13_mixed_success_and_unreadable(tmp_path: Path, monkeypatch) -> None
     photo = up(core.attachments, photo_buf.getvalue(), "photo.png")
     resp, prompt, _ = _turn(core, "這些檔案說什麼？", [good, scan, photo], monkeypatch,
                             answer="會議結論是下週三上線 [S1]。掃描檔 [S2] 也說一樣。")
+    assert core.last_run is not None
     assert [e["attachment_id"] for e in core.last_run.citation_catalog] == [good.attachment_id]
     assert "[NOT READ]" in prompt and "\nscan.pdf\n<<<FILE" in prompt and "no text layer" in prompt and "[IMAGE]" in prompt and "\nphoto.png\n<<<FILE" in prompt
     assert [c["attachment_id"] for c in resp.metadata["citations"]] == [good.attachment_id]
@@ -299,13 +305,13 @@ def test_18_13_mixed_success_and_unreadable(tmp_path: Path, monkeypatch) -> None
 
 def test_10_expired_handle_never_reaches_the_prompt(tmp_path: Path, monkeypatch) -> None:
     core = _core(tmp_path)
-    rec = up(core.attachments, "SECRET-IN-REMOVED-FILE".encode(), "gone.txt")
+    rec = up(core.attachments, b"SECRET-IN-REMOVED-FILE", "gone.txt")
     core.attachments.remove(rec.attachment_id, core.workspace_id)
     resp, prompt, _ = _turn(core, "讀這個", [rec], monkeypatch)
     assert "SECRET-IN-REMOVED-FILE" not in prompt and "[NOT READ]" in prompt and "\ngone.txt\n<<<FILE" in prompt
     assert resp.metadata["attachment_reads"][0]["failure_code"] == "attachment_expired"
     other = SaiCore(prefer_mock=True, attachments=core.attachments, workspace_id="another-ws")
-    rec2 = up(core.attachments, "SCOPED-TEXT".encode(), "mine.txt")
+    rec2 = up(core.attachments, b"SCOPED-TEXT", "mine.txt")
     _, prompt2, _ = _turn(other, "讀這個", [rec2], monkeypatch)
     assert "SCOPED-TEXT" not in prompt2
 
@@ -383,7 +389,7 @@ def test_15_16_17_growth_grounds_only_in_the_shown_excerpt(tmp_path: Path, monke
 
 def test_g_missing_snapshot_downgrades_instead_of_grounding(tmp_path: Path, monkeypatch) -> None:
     core = _core(tmp_path)
-    rec = up(core.attachments, "The warranty is 18 months.".encode(), "terms.txt")
+    rec = up(core.attachments, b"The warranty is 18 months.", "terms.txt")
     basis = _basis_for(core, rec, "warranty?", monkeypatch)
     assert core.attachments.material_for(basis[0], core.workspace_id) == "The warranty is 18 months."
     assert core.attachments.material_for(basis[0], "another-ws") is None
@@ -402,7 +408,7 @@ def test_g_snapshot_outlives_blob_while_something_needs_it(tmp_path: Path) -> No
     # RUNTIME-CHAT-003E replaced the 7-day grace: a snapshot stays while a
     # protector (a queued job, a Candidate) names it, and goes once none does.
     s = svc(tmp_path)
-    rec = up(s, "kept for the job".encode(), "k.txt")
+    rec = up(s, b"kept for the job", "k.txt")
     snap = s.extract(rec)
     needed = {(rec.sha256, snap.version)}
     s.lifecycle.snapshot_protectors.append(lambda: needed)
@@ -426,6 +432,7 @@ def test_x1_every_page_entry_traces_to_its_own_page(tmp_path: Path, monkeypatch)
     rec = up(core.attachments, make_pdf(PAGES_NUM), "numbers.pdf")
     _turn(core, "headcount", [rec], monkeypatch)
     snap = core.attachments.cached_snapshot(rec)
+    assert snap is not None and snap.pages is not None and core.last_run is not None
     for e in core.last_run.citation_catalog:
         a, b = snap.pages[e["page"] - 1]
         assert all(a <= s <= t <= b for s, t in e["spans"])

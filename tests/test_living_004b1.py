@@ -26,7 +26,6 @@ from sai.cognition.candidates import KnowledgeCandidateStore
 from sai.cognition.capabilities import CognitivePlane
 from sai.cognition.growth import GrowthEventStore
 from sai.cognition.universe import UniverseRef
-from sai.models.schema import ModelResponse
 from sai.runtime import research as R
 from sai.runtime.core import SaiCore
 from sai.runtime.growth_service import GrowthService
@@ -195,7 +194,8 @@ def test_terminal_state_is_single_durable_and_survives_restart_and_replay(tmp_pa
     assert set(terminal_rows) == {"TIMED_OUT"}
     calls = len(router.calls)
     core2 = _core(tmp_path, router=router, fetcher=fetcher)
-    assert core2.research.store.get(resp.metadata["research"]["research_run_id"])["state"] == "TIMED_OUT"
+    stored = core2.research.store.get(resp.metadata["research"]["research_run_id"])
+    assert stored is not None and stored["state"] == "TIMED_OUT"
     again, _ = _chat(core, "幫我研究 JEV https://alpha.example/jev", "k-dl-once-1", thread=thread["id"])
     assert again.metadata["turn"]["replayed"] and again.metadata["research"]["state"] == "TIMED_OUT"
     assert len(router.calls) == calls and len(_runs(core)) == 1
@@ -215,7 +215,7 @@ def _locale(loc: str) -> dict:
 
 
 def _flat(d: dict, prefix: str = "") -> set[str]:
-    out = set()
+    out: set[str] = set()
     for k, v in d.items():
         out |= _flat(v, f"{prefix}{k}.") if isinstance(v, dict) else {prefix + k}
     return out
@@ -382,7 +382,8 @@ def test_research_history_is_workspace_isolated(tmp_path: Path) -> None:
     [theirs] = _runs(other)
     assert theirs["historical_references"] == [] and resp.metadata["citations"] == []
     assert not [s for s in theirs["sources"] if s["state"] == "ACQUIRED_CURRENT_RUN"]
-    assert rs.get(old["research_run_id"])["cancellation_requested_at"] is None
+    untouched = rs.get(old["research_run_id"])
+    assert untouched is not None and untouched["cancellation_requested_at"] is None
 
 
 def test_detail_endpoint_redacts_and_checks_workspace(tmp_path: Path, monkeypatch) -> None:
@@ -398,7 +399,9 @@ def test_detail_endpoint_redacts_and_checks_workspace(tmp_path: Path, monkeypatc
     [run] = _runs(core)
     other = ResearchStore(persist=False)
     other.save({"research_run_id": "rr_aaaaaaaaaaaa", "workspace_id": "workspace.other", "state": "COMPLETED"})
-    core.research.store.save(dict(other.get("rr_aaaaaaaaaaaa")))
+    foreign = other.get("rr_aaaaaaaaaaaa")
+    assert foreign is not None
+    core.research.store.save(dict(foreign))
     monkeypatch.setattr(server_module, "_CORE", core)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()

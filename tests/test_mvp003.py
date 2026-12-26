@@ -13,7 +13,6 @@ import pytest
 
 from sai.core.event_bus import EventBus
 from sai.knowledge.ingestion import IngestionError, IngestionRequest, run_ingestion
-from sai.knowledge.ingestion.intake import IngestionIntakeError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.workspace_store import (
     WorkspaceKnowledgeError,
@@ -179,9 +178,9 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     word = text.split()[5]
     resp = core.handle(SaiRequest(input=f"what do my notes say about {word}"))
     assert resp.provider == "mock"
-    assert resp.run.knowledge_used
+    assert resp.run is not None and resp.run.knowledge_used
     plain = core.handle(SaiRequest(input=f"what do you know about {word}"))
-    assert plain.run.knowledge_used and plain.metadata["relate"]["k"] >= 1
+    assert plain.run is not None and plain.run.knowledge_used and plain.metadata["relate"]["k"] >= 1
 
 
 def test_runtime_event_stores_ids_not_content(tmp_path: Path):
@@ -326,8 +325,8 @@ def test_personal_context_and_knowledge_coexist(tmp_path: Path):
         knowledge=WorkspaceKnowledgeStore(persist_dir=workspace),
     )
     text = FIXTURE_MD.read_text(encoding="utf-8")
-    word = [w for w in text.split() if len(w) > 4][0]
+    word = next(w for w in text.split() if len(w) > 4)
     resp = core.handle(SaiRequest(input=f"regarding {word}, what should I do next?"))
-    assert resp.run.personal_context_used
+    assert resp.run is not None and resp.run.personal_context_used
     assert resp.run.knowledge_used
     assert resp.run.personal_context_used != resp.run.knowledge_used

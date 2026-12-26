@@ -16,7 +16,7 @@ def _loc(loc: str, ns: str = "home") -> dict:
 
 
 def _keys(d: dict, prefix: str = "") -> set[str]:
-    out = set()
+    out: set[str] = set()
     for k, v in d.items():
         out |= _keys(v, f"{prefix}{k}.") if isinstance(v, dict) else {prefix + k}
     return out

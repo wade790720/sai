@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from sai.models.provider_keys import control_view
 from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.usage import UsageLedger
 from tests.test_model_chain_001 import ask, router
 
-OLD_SETTINGS = {
+OLD_SETTINGS: dict[str, Any] = {
     "workspace_id": "workspace.local-default",
     "providers": {
         "qwen": {
@@ -61,7 +62,7 @@ def test_a_settings_file_with_an_old_quota_baseline_loads_and_routes(tmp_path: P
     res = ask(r)
     assert r.providers["qwen"].calls == ["qwen-a"]
     assert (res.status, res.model) == ("ok", "qwen-a")
-    assert "model_switches" not in res.metadata
+    assert res.metadata is not None and "model_switches" not in res.metadata
 
     card = next(c for c in control_view(r)["providers"] if c["id"] == "qwen")
     assert card["model"] == "qwen-a" and card["chain_next"]["model"] == "qwen-a"
@@ -76,8 +77,9 @@ def test_a_real_quota_refusal_on_an_old_allocation_entry_cools_down_30_minutes(t
     r = router({"qwen": {"qwen-a": "QUOTA_EXHAUSTED"}}, settings=ProviderSettingsStore(path), clock=lambda: now[0])
     res = ask(r)
     assert r.providers["qwen"].calls == ["qwen-a", "qwen-b"] and res.model == "qwen-b"
-    assert res.metadata["model_switches"][0]["reason"] == "QUOTA_EXHAUSTED"
-    assert r.health.get("qwen", "qwen-a").cooldown_until == now[0] + 30 * 60
+    assert res.metadata is not None and res.metadata["model_switches"][0]["reason"] == "QUOTA_EXHAUSTED"
+    route = r.health.get("qwen", "qwen-a")
+    assert route is not None and route.cooldown_until == now[0] + 30 * 60
 
 
 def test_a_later_save_keeps_the_old_quota_entries(tmp_path: Path):

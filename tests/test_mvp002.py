@@ -35,8 +35,9 @@ def test_persistence_across_restart(tmp_path: Path):
     item = store.create(category="LANGUAGE", title="Language", content="Prefer Traditional Chinese.")
 
     reloaded = PersonalContextStore(persist=True, persist_dir=tmp_path)
-    assert reloaded.get(item.id) is not None
-    assert reloaded.get(item.id).content == "Prefer Traditional Chinese."
+    found = reloaded.get(item.id)
+    assert found is not None
+    assert found.content == "Prefer Traditional Chinese."
 
 
 def test_list_active(tmp_path: Path):
@@ -63,8 +64,9 @@ def test_supersede_preserves_history(tmp_path: Path):
 
     assert updated.id != original.id
     assert updated.supersedes == original.id
-    assert store.get(original.id).status == "archived"
-    assert store.get(updated.id).status == "active"
+    before, after = store.get(original.id), store.get(updated.id)
+    assert before is not None and before.status == "archived"
+    assert after is not None and after.status == "active"
 
     raw = store._file().read_text(encoding="utf-8")
     assert raw.count(original.id) >= 2
@@ -77,7 +79,8 @@ def test_deactivate_removes_from_active(tmp_path: Path):
     assert len(store.list_active(workspace_id=DEFAULT_WORKSPACE_ID)) == 1
     store.deactivate(item.id)
     assert len(store.list_active(workspace_id=DEFAULT_WORKSPACE_ID)) == 0
-    assert store.get(item.id).status == "archived"
+    found = store.get(item.id)
+    assert found is not None and found.status == "archived"
 
 
 def test_inferred_origin_accepted_but_never_auto_created(tmp_path: Path):
@@ -175,10 +178,12 @@ def test_sai_core_still_uses_model_router(tmp_path: Path):
     goal = core.personal_context.create(category="GOAL", title="hello plan", content="hello goal")
     resp = core.handle(SaiRequest(input="hello, what is my plan?"))
     assert resp.provider == "mock"
-    assert resp.run.personal_context_used
+    assert resp.run is not None and resp.run.personal_context_used
     assert goal.id in resp.run.personal_context_used
-    assert core.handle(SaiRequest(input="banana spaceship")).run.personal_context_used == [lang.id]
-    assert goal.id in core.handle(SaiRequest(input="hello")).run.personal_context_used
+    unrelated = core.handle(SaiRequest(input="banana spaceship")).run
+    assert unrelated is not None and unrelated.personal_context_used == [lang.id]
+    related = core.handle(SaiRequest(input="hello")).run
+    assert related is not None and goal.id in related.personal_context_used
 
 
 def test_runtime_event_records_ids_not_content(tmp_path: Path):

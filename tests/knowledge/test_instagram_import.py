@@ -135,7 +135,7 @@ def test_origin_is_stripped_of_control_characters():
     name = "your_instagram_activity/media/posts_1.json"
     posts = parse(make_zip(only=("nothing-matches",), extra={name: b'[{"title":"hi","creation_timestamp":1}]'}))
     assert posts[0]["origin"] == name
-    bad = "content/[31mposts_2.json"
+    bad = "content/\x1b[31mposts_2.json"
     assert instagram._clean(bad) == "content/[31mposts_2.json"
 
 

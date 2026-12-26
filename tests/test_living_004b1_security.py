@@ -211,8 +211,8 @@ def _late(tmp_path: Path, monkeypatch, *, router, fetcher, text: str, key: str):
     monkeypatch.setattr(R, "_monotonic", lambda: clock[0])
     monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
     core = _persisted_core(tmp_path, router, fetcher)
-    gate = getattr(router, "gate", None) if router.stage != "-" else fetcher.gate
-    done = getattr(router, "done", None) if router.stage != "-" else fetcher.done
+    parked = router if router.stage != "-" else fetcher
+    gate, done = parked.gate, parked.done
     box: dict[str, Any] = {}
     finished = threading.Event()
 
@@ -258,9 +258,14 @@ def test_late_model_result_changes_nothing(tmp_path: Path, monkeypatch, stage: s
     router = LateRouter(stage, ledger={"entries": [{"claim": "Culex spreads JEV.", "source": "S1",
                                                     "relation": "SUPPORTS", "quote": "spreads through Culex"}]},
                         answer="LATE ANSWER [S1].")
-    core, resp, thread, before, after, calls_before = _late(
-        tmp_path, monkeypatch, router=router, fetcher=FakeFetcher(TEXTS),
-        text="幫我研究 JEV https://alpha.example/jev", key=f"k-late-{stage}")
+    _core, resp, thread, before, after, calls_before = _late(
+        tmp_path,
+        monkeypatch,
+        router=router,
+        fetcher=FakeFetcher(TEXTS),
+        text="幫我研究 JEV https://alpha.example/jev",
+        key=f"k-late-{stage}",
+    )
     _assert_isolated(before, after)
     assert "LATE ANSWER" not in resp.text
     assert all(c["cite_id"] != "S9" for c in resp.metadata["citations"])
@@ -277,9 +282,14 @@ def test_late_model_result_changes_nothing(tmp_path: Path, monkeypatch, stage: s
 def test_late_fetch_result_changes_nothing_but_the_readnow_cache(tmp_path: Path, monkeypatch) -> None:
     router = LateRouter("-")
     fetcher = LateFetcher()
-    core, resp, thread, before, after, _ = _late(
-        tmp_path, monkeypatch, router=router, fetcher=fetcher,
-        text="幫我研究 JEV https://alpha.example/jev https://gamma.example/doubt", key="k-late-fetch")
+    _core, resp, _thread, before, after, _ = _late(
+        tmp_path,
+        monkeypatch,
+        router=router,
+        fetcher=fetcher,
+        text="幫我研究 JEV https://alpha.example/jev https://gamma.example/doubt",
+        key="k-late-fetch",
+    )
     _assert_isolated(before, after)
     [late] = [s for s in before["run"]["sources"] if s.get("url") == "https://gamma.example/doubt"]
     assert late["abandoned"] is True and late.get("cite_id") is None

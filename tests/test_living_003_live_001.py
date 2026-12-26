@@ -178,9 +178,11 @@ def test_candidate_lifecycle_unchanged_for_concepts(tmp_path: Path) -> None:
     svc = service(tmp_path, proposal(concepts=[concept("Interest Rate")]))
     svc.run(conversation("rates"))
     cand_id = svc.list_knowledge_nodes()[0]["id"]
-    assert svc.get_candidate(cand_id)["status"] == "CANDIDATE"
+    proposed = svc.get_candidate(cand_id)
+    assert proposed is not None and proposed["status"] == "CANDIDATE"
     svc.reject(cand_id, reason="not useful")
-    assert svc.get_candidate(cand_id)["status"] == "REJECTED"
+    rejected = svc.get_candidate(cand_id)
+    assert rejected is not None and rejected["status"] == "REJECTED"
 
 
 def test_no_cognitive_plane_capability_changes() -> None:

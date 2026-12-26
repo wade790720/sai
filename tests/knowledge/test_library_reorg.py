@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import threading
 import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -25,6 +25,7 @@ from sai.knowledge.library_reorg import (
     ReorgError,
 )
 from sai.knowledge.source_alias import SourceAliasStore
+from sai.models.schema import ModelRequest
 from sai.runtime import essence
 from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.fence import FENCE_RULE
@@ -36,8 +37,8 @@ WS = "workspace.local-default"
 class FakeRouter:
     def __init__(self, reply, *, answers_as: str = "fakeprov") -> None:
         self.reply = reply
-        self.requests = []
-        self.calls = []
+        self.requests: list[ModelRequest] = []
+        self.calls: list[dict[str, Any]] = []
         self.answers_as = answers_as
 
     def eligible_providers(self, **_kw):
@@ -132,7 +133,6 @@ def test_an_answer_from_another_provider_is_never_used(tmp_path):
 
 def test_router_only_providers_never_reaches_another_provider():
     from sai.models.routing import ModelRouter
-    from sai.models.schema import ModelRequest
 
     router = ModelRouter()
     called = []

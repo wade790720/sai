@@ -128,7 +128,9 @@ def test_aliases_stay_inside_their_workspace(tmp_path: Path) -> None:
 
 
 def test_no_fake_aliases_without_the_field(tmp_path: Path) -> None:
-    concepts = [("concept.heron_field_research", "Heron Field Research", [], "Survey methods.", "source.heron")]
+    concepts: list[tuple[str, str, list[str], str, str]] = [
+        ("concept.heron_field_research", "Heron Field Research", [], "Survey methods.", "source.heron")
+    ]
     root = build_workspace(tmp_path / "ws", concepts=concepts)
     retriever = KnowledgeRetriever(WorkspaceKnowledgeStore(persist_dir=root))
     got = {_key(i) for i in retriever.retrieve(request_text="蒼鷺田野調查應該從哪裡開始？", workspace_id=WS)}
@@ -157,11 +159,14 @@ def test_a_real_turn_uses_only_relevant_workspace_sources(tmp_path: Path) -> Non
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws"))
     core = SaiCore(prefer_mock=True, development_mode=True, knowledge=store, growth_enabled=False)
     noisy = core.handle(SaiRequest(input="can you help me change my password"))
+    assert noisy.run is not None
     assert noisy.run.knowledge_used == [] and noisy.run.citation_catalog == []
     turn = core.handle(SaiRequest(input="How do I run rolling updates in Kubernetes?"))
+    assert turn.run is not None
     assert [r["source_id"] for r in turn.run.knowledge_used] == ["source.k8s"]
     assert [e["cite_id"] for e in turn.run.citation_catalog] == ["S1"]
     plain = core.handle(SaiRequest(input="How do rolling updates work in Kubernetes?"))
+    assert plain.run is not None
     assert [r["source_id"] for r in plain.run.knowledge_used] == ["source.k8s"]
     assert [e["cite_id"] for e in plain.run.citation_catalog] == ["S1"]
     assert plain.metadata["relate"]["k"] == 1

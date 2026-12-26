@@ -21,6 +21,7 @@ from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
+from tests.knowledge.test_source_revisions import _present
 from tests.test_runtime_settings_002 import _post
 
 WS = "workspace.local-default"
@@ -28,9 +29,7 @@ WS = "workspace.local-default"
 
 def _html(title: str, body: str, *, image: bool = False) -> bytes:
     tag = "<img src='figs/a.jpg' alt='附圖'>" if image else ""
-    return (
-        f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p>{tag}</body></html>"
-    ).encode("utf-8")
+    return (f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p>{tag}</body></html>").encode()
 
 
 def _feed(data: bytes):
@@ -103,7 +102,7 @@ def test_region_groups_counts_and_search(tmp_path: Path):
     assert (detail["primary_region"], detail["also_in"]) == (None, [])
     assert detail["source_folder"] == "課/週/章"
     loose = next(item for path, item in staged.items() if path.endswith("loose.html"))
-    assert library.page(f"source.ingest.{loose['run_id']}")["source_folder"] == "outer"
+    assert _present(library.page(f"source.ingest.{loose['run_id']}"))["source_folder"] == "outer"
     assert all("domain" not in row and "topic" not in row and row["v"] == 2 for row in _rows(library))
 
 
@@ -111,7 +110,7 @@ def test_owner_row_survives_a_later_sai_row_and_old_rows_load(tmp_path: Path):
     library, _service, _cid, staged = _stage(tmp_path)
     item = staged["課/週/章/note.html"]
     source_id = f"source.ingest.{item['run_id']}"
-    assert library.rename(source_id, "主人的名字")["shelf"]["by"] == "owner"
+    assert _present(library.rename(source_id, "主人的名字"))["shelf"]["by"] == "owner"
     owned = [row for row in _rows(library) if row["source_id"] == source_id]
 
     library.on_staged(type("Run", (), {"artifact_dir": str(library.staging_root / item["run_id"])})(), workspace_id=WS)
@@ -121,8 +120,8 @@ def test_owner_row_survives_a_later_sai_row_and_old_rows_load(tmp_path: Path):
         "source_id": source_id, "domain": "被蓋掉", "topic": "被蓋掉", "by": "sai",
         "at": "2026-10-26T00:00:00+00:00", "reason": "late",
     }, ensure_ascii=False))
-    assert library.page(source_id)["title"] == "主人的名字"
-    assert library.page(source_id)["primary_region"] is None
+    assert _present(library.page(source_id))["title"] == "主人的名字"
+    assert _present(library.page(source_id))["primary_region"] is None
     assert [g["name"] for g in library.tree()["groups"]] == ["未歸屬"]
 
 
@@ -132,11 +131,11 @@ def test_sources_without_a_folder_and_web_link(tmp_path: Path):
     video = _source("source.ingest.vid", "片", SourceKind.VIDEO)
     local = _source("source.ingest.file", "檔", SourceKind.OTHER, uri="C:/tmp/a.txt")
     for source in (web, video, local):
-        assert library.add(source)["v"] == 2
-    assert library.page(web.id)["source_folder"] == ""
+        assert _present(library.add(source))["v"] == 2
+    assert _present(library.page(web.id))["source_folder"] == ""
     assert library.list_sources(q="pricing")[0]["id"] == web.id
-    assert library.page(web.id)["original"] == {"uri": "https://example.com/a", "location": "WEB"}
-    assert library.page(local.id)["original"] == {"uri": None, "location": "LOCAL_FILE"}
+    assert _present(library.page(web.id))["original"] == {"uri": "https://example.com/a", "location": "WEB"}
+    assert _present(library.page(local.id))["original"] == {"uri": None, "location": "LOCAL_FILE"}
 
 
 def test_a_source_from_a_conversation_says_so_from_its_own_envelope(tmp_path: Path):
@@ -147,8 +146,8 @@ def test_a_source_from_a_conversation_says_so_from_its_own_envelope(tmp_path: Pa
                     metadata={"source_envelope": {"provider": "LOCAL_FILE"}})
     for source in (noted, filed):
         library.add(source)
-    assert library.page(noted.id)["original"] == {"uri": None, "location": "CONVERSATION"}
-    assert library.page(filed.id)["original"] == {"uri": None, "location": "LOCAL_FILE"}
+    assert _present(library.page(noted.id))["original"] == {"uri": None, "location": "CONVERSATION"}
+    assert _present(library.page(filed.id))["original"] == {"uri": None, "location": "LOCAL_FILE"}
     assert all(set(row) <= {"v", "source_id", "by", "at", "reason"} for row in _rows(library))
 
 
@@ -161,7 +160,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
         WS, root=tmp_path / "knowledge", placements=placements, domains=domains,
         candidates=candidates, conversations=conversations,
     )
-    domain = domains.form_or_reinforce(workspace_id=WS, label="定價", observation=_observation("obs-1"))
+    domain = _present(domains.form_or_reinforce(workspace_id=WS, label="定價", observation=_observation("obs-1")))
     assert domain is not None
     domains.set_display_name(domain.id, workspace_id=WS, name="定價學")
     direct = _source("source.ingest.direct", "直接放")
@@ -169,7 +168,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
         workspace_id=WS, knowledge_ref=direct.id, domain_ref=domain.id, observation=_placement("obs-1"),
     )
     library.add(direct)
-    assert library.page(direct.id)["primary_region"] == {"id": domain.id, "name": "定價學"}
+    assert _present(library.page(direct.id))["primary_region"] == {"id": domain.id, "name": "定價學"}
 
     via = _source("source.ingest.via", "經概念")
     concept = candidates.append(KnowledgeCandidate(
@@ -182,8 +181,8 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
         workspace_id=WS, knowledge_ref=concept.id, domain_ref=domain.id, observation=_placement("obs-2"),
     )
     library.add(via)
-    assert library.page(via.id)["primary_region"]["name"] == "定價學"
-    detail = library.page(via.id)
+    assert _present(library.page(via.id))["primary_region"]["name"] == "定價學"
+    detail = _present(library.page(via.id))
     assert [item["title"] for item in detail["concepts"]] == ["定價概念"]
     assert [item["title"] for item in detail["candidates"]] == ["一則證據"]
     candidates.append(KnowledgeCandidate(
@@ -191,7 +190,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
         title="concept.三步驟週期 RELATED_TO concept.漏斗",
         payload={"source_ref": "concept.三步驟週期", "target_ref": concept.id, "relation_type": "RELATED_TO"},
     ))
-    rel = [item for item in library.page(via.id)["candidates"] if "relation" in item]
+    rel = [item for item in _present(library.page(via.id))["candidates"] if "relation" in item]
     assert rel[0]["relation"] == {"from": "三步驟週期", "to": "定價概念", "type": "RELATED_TO"}
     candidates.append(
         KnowledgeCandidate(
@@ -222,7 +221,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
         workspace_id=WS, knowledge_ref=rejected.id, domain_ref=domain.id, observation=_placement("obs-3"),
     )
     library.add(rejected)
-    assert library.page(rejected.id)["primary_region"] is None
+    assert _present(library.page(rejected.id))["primary_region"] is None
 
     conversations.append_message(
         thread_id="t", role="user", content="問", workspace_id=WS,
@@ -240,7 +239,7 @@ def test_domain_placement_concept_and_citations(tmp_path: Path):
         metadata={"post_turn_basis": [{"source_id": "source.ingest.other"}]},
     )
     assert library.citation_count(via.id) == 1
-    assert library.page(via.id)["citation_count"] == 1
+    assert _present(library.page(via.id))["citation_count"] == 1
 
 
 def test_an_answer_counts_only_for_the_sources_it_cites_not_for_all_in_its_prompt(tmp_path: Path):
@@ -319,8 +318,10 @@ def test_other_workspace_cannot_see_the_shelf_or_the_text(tmp_path: Path):
     owner = Library("workspace.a", root=root, staging_root=staging)
     other = Library("workspace.b", root=root, staging_root=staging)
     home = Library(WS, root=root, staging_root=staging)
-    assert owner.on_staged(type("Run", (), {"artifact_dir": str(art)})(), workspace_id="workspace.a")["v"] == 2
-    assert "秘密全文" in owner.page(source_id)["summary"]
+    assert (
+        _present(owner.on_staged(type("Run", (), {"artifact_dir": str(art)})(), workspace_id="workspace.a"))["v"] == 2
+    )
+    assert "秘密全文" in _present(owner.page(source_id))["summary"]
     assert other.page(source_id) is None
     assert home.page(source_id) is None
     assert other.list_sources(q="秘密") == []
@@ -351,8 +352,8 @@ def test_unstamped_staging_belongs_only_to_the_default_workspace(tmp_path: Path)
     }), encoding="utf-8")
     home = Library(WS, root=root, staging_root=staging)
     other = Library("workspace.other", root=root, staging_root=staging)
-    assert "沒戳記的全文" in home.page(open_id)["summary"]
-    assert "知識包的全文" in home.page(pack_id)["summary"]
+    assert "沒戳記的全文" in _present(home.page(open_id))["summary"]
+    assert "知識包的全文" in _present(home.page(pack_id))["summary"]
     assert other.page(open_id) is None
     assert other.page(pack_id) is None
     assert other.rename(open_id, "別人") is None
@@ -363,18 +364,22 @@ def test_foreign_domains_stay_inside(tmp_path: Path):
     domains = DomainCandidateStore(persist=False)
     placements = DomainPlacementStore(persist=False)
     library = Library(WS, root=tmp_path / "knowledge", placements=placements, domains=domains)
-    foreign = domains.form_or_reinforce(
-        workspace_id="workspace.other", label="別人的領域", observation=_observation("obs-foreign"),
+    foreign = _present(
+        domains.form_or_reinforce(
+            workspace_id="workspace.other",
+            label="別人的領域",
+            observation=_observation("obs-foreign"),
+        )
     )
     outsider = _source("source.ingest.outsider", "別領域")
     placements.record_or_reinforce(
         workspace_id=WS, knowledge_ref=outsider.id, domain_ref=foreign.id, observation=_placement("obs-foreign"),
     )
     library.add(outsider)
-    assert library.page(outsider.id)["primary_region"] is None
+    assert _present(library.page(outsider.id))["primary_region"] is None
 
 
-def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path):
+def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path, monkeypatch):
     class Boom:
         def on_staged(self, *_args, **_kwargs):
             raise RuntimeError("shelf disk")
@@ -383,7 +388,7 @@ def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path):
             raise RuntimeError("shelf disk")
 
     service = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
-    service.library = Boom()
+    monkeypatch.setattr(service, "library", Boom())
     collection_id = service.create(WS, "庫")["id"]
     service.add_file(collection_id, WS, "note.html", _feed(_html("標題", "正文")))
     view = service.inventory(collection_id, WS)
@@ -434,8 +439,12 @@ def test_http_routes_promote_and_foreign_id(monkeypatch, tmp_path: Path):
         status, titled = _get(f"{base}/v1/library/sources?q={urllib.parse.quote('章節筆記')}")
         assert titled["count"] == 1
 
-        domain = core.domain_candidates.form_or_reinforce(
-            workspace_id=WS, label="定價", observation=_observation("http-1"),
+        domain = _present(
+            core.domain_candidates.form_or_reinforce(
+                workspace_id=WS,
+                label="定價",
+                observation=_observation("http-1"),
+            )
         )
         core.domain_candidates.set_display_name(domain.id, workspace_id=WS, name="定價學")
         core.domain_placements.record_or_reinforce(
@@ -497,7 +506,7 @@ def test_inventory_after_an_interruption_stages_each_file_once(monkeypatch, tmp_
         service.add_file(collection_id, WS, f"drop/n{i}.html", _feed(_html(f"第{i}篇", f"內容{i}" * 40)))
 
     real = collection_module.run_ingestion
-    calls = []
+    calls: list[str] = []
 
     def killed_at_three(request, **kwargs):
         if len(calls) == 3:
@@ -533,7 +542,7 @@ def _interrupted(monkeypatch, tmp_path: Path, names: list[tuple[str, str]], kill
     for name, body in names:
         service.add_file(collection_id, WS, f"drop/{name}.html", _feed(_html(name, body * 40)))
     real = collection_module.run_ingestion
-    calls = []
+    calls: list[str] = []
 
     def killed(request, **kwargs):
         if len(calls) == kill_after:
@@ -600,7 +609,7 @@ def _kill_inventory(monkeypatch, service: CollectionService, collection_id: str,
     from sai.knowledge.ingestion import collection as collection_module
 
     real = collection_module.run_ingestion
-    calls = []
+    calls: list[str] = []
 
     def killed(request, **kwargs):
         if len(calls) == kill_after:
@@ -660,7 +669,7 @@ def test_exact_copies_share_one_key_when_an_interrupted_inventory_resumes(monkey
 def test_http_markdown_original(monkeypatch, tmp_path: Path):
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
     collection = core.collections.create(WS, "庫")
-    core.collections.add_file(collection["id"], WS, "notes/readme.md", _feed("# 標題\n\n**粗**".encode("utf-8")))
+    core.collections.add_file(collection["id"], WS, "notes/readme.md", _feed("# 標題\n\n**粗**".encode()))
     core.collections.add_file(collection["id"], WS, "notes/page.html", _feed(_html("頁", "甲" * 40)))
     view = core.collections.inventory(collection["id"], WS)
     md = next(row for row in view["items"] if row["path"].endswith(".md"))
@@ -695,7 +704,7 @@ def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp
     library = Library(WS, root=tmp_path / "knowledge", conversations=conversations)
     src = _source("source.ingest.cited", "被引用")
     library.add(src)
-    assert library.page(src.id)["cited_by"] == []
+    assert _present(library.page(src.id))["cited_by"] == []
 
     thread = conversations.create_thread(workspace_id=WS, title="定價的對話")
     gone = conversations.create_thread(workspace_id=WS, title="刪掉的對話")
@@ -714,7 +723,7 @@ def test_cited_by_lists_the_counted_answers_newest_first_and_stops_at_twenty(tmp
     conversations.append_message(thread_id=other.id, role="assistant", content="答", workspace_id="workspace.other",
                                  metadata={"citations": [{"source_id": src.id}]})
 
-    page = library.page(src.id)
+    page = _present(library.page(src.id))
     assert page["citation_count"] == 24
     rows = page["cited_by"]
     assert len(rows) == 20

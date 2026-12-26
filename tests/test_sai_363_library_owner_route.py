@@ -52,6 +52,11 @@ def _router_with(monkeypatch, configured: tuple[str, ...], *, with_sub: bool = F
     return router
 
 
+def _provider(route: dict[str, Any] | None) -> str:
+    assert route is not None
+    return route["provider"]
+
+
 def test_library_refine_purpose_maps_to_library_rule() -> None:
     assert "library_refine" in LIBRARY_USES
     assert routing_task_type("library_refine") == "library"
@@ -66,7 +71,7 @@ def test_subscription_on_first_leads_refine_reorg_and_essence(tmp_path: Path, mo
     router.settings.update_chain(order=[SUB, "qwen", "openai", "anthropic"], fallback={})
     router.apply_settings()
 
-    assert router.active_answer_route(task_type="library")["provider"] == SUB
+    assert _provider(router.active_answer_route(task_type="library")) == SUB
     assert LibraryReorg(library, router=router).preview()["provider"] == SUB
     assert auto_growth.route(router)[0] == SUB
     provider, _model = answer_route(
@@ -99,7 +104,7 @@ def test_subscription_leads_again_after_the_cooldown_of_a_passing_failure(monkey
     monkeypatch.setattr(router.health, "_clock", lambda: clock[0])
 
     def leads() -> str:
-        return router.active_answer_route(chain=True, task_type="library")["provider"]
+        return _provider(router.active_answer_route(chain=True, task_type="library"))
 
     router.health.record_success("qwen", router.model_chain("qwen")[0], latency_ms=1.0)
     assert leads() == SUB
@@ -136,9 +141,9 @@ def test_predicted_and_chat_active_route_lead_with_subscription(monkeypatch) -> 
     router.settings.update_chain(order=[SUB, "qwen", "openai", "anthropic"], fallback={})
     router.apply_settings()
 
-    assert router.predicted_answer_route()["provider"] == SUB
-    assert router.active_answer_route()["provider"] == SUB
-    assert router.active_answer_route(chain=True)["provider"] == SUB
+    assert _provider(router.predicted_answer_route()) == SUB
+    assert _provider(router.active_answer_route()) == SUB
+    assert _provider(router.active_answer_route(chain=True)) == SUB
 
 
 def test_subscription_empty_default_beats_proven_qwen(tmp_path: Path, monkeypatch) -> None:

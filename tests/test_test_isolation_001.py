@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -55,8 +56,12 @@ def test_1_2_3_4_5_every_default_store_writes_into_the_test_root() -> None:
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=DEFAULT_WORKSPACE_ID)
     run_ingestion(IngestionRequest(source_path=str(doc), run_id="iso-run", requested_destination_scope=scope))
     promote_bundle("iso-run", destination_scope=scope)
-    AttachmentService(persist=True).upload(lambda sink: sink(b"plain text") or 10, declared_length=10,
-                                           filename="a.txt", workspace_id="w")
+
+    def send(sink: Callable[[bytes], None]) -> int:
+        sink(b"plain text")
+        return 10
+
+    AttachmentService(persist=True).upload(send, declared_length=10, filename="a.txt", workspace_id="w")
     written = {p.relative_to(data).parts[0] for p in data.rglob("*") if p.is_file()}
     for area in ("conversations", "events", "knowledge", "attachments"):
         assert area in written, (area, sorted(written))
@@ -122,8 +127,8 @@ def test_9_sibling_prefix_is_not_containment(tmp_path: Path) -> None:
 
 def test_10_relative_paths_are_resolved_before_the_check(monkeypatch) -> None:
     monkeypatch.chdir(REPO)
-    with SANDBOX.expect("protected real data"):
-        open("data/zz-relative.txt", "w")
+    with SANDBOX.expect("protected real data"), open("data/zz-relative.txt", "w"):
+        pass
     with SANDBOX.expect("protected real data"):
         Path("tests/../data/zz-relative.txt").write_bytes(b"x")
     assert not (REAL_DATA / "zz-relative.txt").exists()
@@ -225,14 +230,12 @@ def test_18_attachment_and_snapshot_stores_are_sandboxed() -> None:
 
 def test_20_read_only_access_to_real_data_cannot_mutate() -> None:
     assert read_real(REPO / ".gitignore")
-    with SANDBOX.expect("protected real data"):
-        with open(REPO / ".env.local", "a"):
-            pass
+    with SANDBOX.expect("protected real data"), open(REPO / ".env.local", "a"):
+        pass
     with SANDBOX.expect("protected real data"):
         os.replace(REPO / "config" / "models.yaml", REPO / "config" / "models.yaml")
-    with SANDBOX.expect("protected real data"):
-        with open(REPO / "ui" / "src" / "generated" / "docs.bundle.json", "a"):
-            pass
+    with SANDBOX.expect("protected real data"), open(REPO / "ui" / "src" / "generated" / "docs.bundle.json", "a"):
+        pass
 
 
 def test_violation_is_not_swallowable_by_except_exception() -> None:

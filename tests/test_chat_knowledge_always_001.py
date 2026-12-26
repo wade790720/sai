@@ -168,7 +168,7 @@ class _CiteIfListed(ModelProvider):
                 model=self.model,
             )
         self.prompts.append(request.prompt)
-        ids = re.findall(r"^\[(S\d+)\] ", request.prompt, re.M)
+        ids = re.findall(r"^\[(S\d+)\] ", request.prompt, re.MULTILINE)
         text = "圖書館裡是這樣寫的。" + "".join(f" [{i}]" for i in ids)
         return ModelResponse(text=text, provider=self.name, model=self.model)
 

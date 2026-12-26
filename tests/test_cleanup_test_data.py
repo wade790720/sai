@@ -24,6 +24,7 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID as WS
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "cleanup_test_data.py"
 _spec = importlib.util.spec_from_file_location("cleanup_test_data", SCRIPT)
+assert _spec and _spec.loader
 ctd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ctd)
 
@@ -40,6 +41,7 @@ def _seed(root: Path) -> dict[str, str]:
     demo_dom = dom.form_or_reinforce(workspace_id=WS, label="個人理財（示範）", observation=DomainObservation(
         support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="sandbox-seed:個人理財（示範）",
         reason="沙盒示範領域", explicit_user_named=True))
+    assert demo_dom is not None
     demo_kc = kc.append(KnowledgeCandidate(kind=CandidateKind.CONCEPT, owner=owner, title="複利（示範）",
                                            payload={"canonical_name": "複利（示範）"},
                                            provenance={"origin": "SANDBOX_DEMO_SEED"}, metadata={"demo": True}))
@@ -128,8 +130,15 @@ def test_preview_is_byte_for_byte_read_only(root, tmp_path):
     env = {**os.environ, "SAI_ROOT": str(r), "PYTHONIOENCODING": "utf-8"}
     for args in (["--preview", "--root", str(r), "--json-out", str(tmp_path / "out.json")],
                  ["--preview", "--before", "2026-02-01"]):
-        proc = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
-                              encoding="utf-8", env=env, cwd=str(tmp_path))
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            cwd=str(tmp_path),
+            check=False,
+        )
         assert proc.returncode == 0, proc.stderr
         assert "g1" in proc.stdout
     assert _tree(r) == before
@@ -311,7 +320,7 @@ def test_preview_labels_wording_and_domain_groups(root, tmp_path):
 def test_ingest_batch_is_one_group_across_stores_and_applies(root, tmp_path, capsys):
     from sai.runtime.domain_placement import PlacementObservation
 
-    r, ids = root
+    r, _ = root
     data = r / "data"
     kc = KnowledgeCandidateStore(persist_dir=data / "cognition")
     owner = UniverseRef.for_workspace(WS)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib
 import logging
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ from sai.runtime.self_document import CATEGORIES
 
 pytestmark = pytest.mark.quick
 
-EMPTY = ([], {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0})
+EMPTY: tuple[list[dict[str, Any]], dict[str, int]] = ([], {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0})
 
 
 def _unreadable(monkeypatch, target: Path) -> None:

@@ -35,8 +35,9 @@ import pathlib
 import shutil
 import socket
 import sqlite3
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 _REMOVALS = frozenset({"remove", "unlink", "rmdir", "Path.unlink", "Path.rmdir"})
@@ -66,7 +67,7 @@ def inside(target: str, root: str) -> bool:
 
 
 def real_roots() -> list[str]:
-    import sai.paths as paths
+    from sai import paths
 
     roots = {REPO, paths.DEFAULT_SAI_ROOT}
     env_root = os.environ.get("SAI_ROOT")
@@ -266,8 +267,8 @@ class Sandbox:
                 sb.check_connect(host, "DNS lookup")
             return o["getaddrinfo"](host, *a, **kw)
 
-        socket.socket.connect = guarded_connect
-        socket.socket.connect_ex = guarded_connect_ex
+        for name, guarded in (("connect", guarded_connect), ("connect_ex", guarded_connect_ex)):
+            setattr(socket.socket, name, guarded)
         socket.getaddrinfo = guarded_getaddrinfo
 
 
@@ -320,5 +321,14 @@ def make_test_root(tmp: Path, protected: Iterable[str]) -> Path:
     return root
 
 
-__all__ = ["SANDBOX", "Sandbox", "SandboxViolation", "read_real", "canonical", "credential_env_names", "inside", "make_test_root",
-           "real_roots"]
+__all__ = [
+    "SANDBOX",
+    "Sandbox",
+    "SandboxViolation",
+    "canonical",
+    "credential_env_names",
+    "inside",
+    "make_test_root",
+    "read_real",
+    "real_roots",
+]

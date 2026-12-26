@@ -29,7 +29,7 @@ class Fake(ModelProvider):
     def generate(self, prompt: str, **kw: Any) -> ModelResponse:
         return self.generate_request(ModelRequest(prompt=prompt), **kw)
 
-    def generate_request(self, req: ModelRequest, model: str | None = None, **_: Any) -> ModelResponse:
+    def generate_request(self, request: ModelRequest, model: str | None = None, **_: Any) -> ModelResponse:
         m = model or self.model
         code = self.script.get(m)
         if code is None:

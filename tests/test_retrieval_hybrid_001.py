@@ -9,6 +9,7 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import httpx
 import pytest
@@ -238,8 +239,8 @@ def _http_embedder(post) -> OpenAICompatibleEmbedding:
         def __enter__(self):
             return self
 
-        def __exit__(self, *args) -> bool:
-            return False
+        def __exit__(self, *args) -> None:
+            return None
 
         def post(self, url, json=None, headers=None):
             return post(url, json, headers)
@@ -324,7 +325,6 @@ def test_every_charge_is_made_before_the_text_goes_out(tmp_path: Path) -> None:
 
     def permit(tokens: int):
         charged.append((tokens, len(embedder.sent)))
-        return None
 
     _hybrid(tmp_path, embedder=embedder, permit=permit).retrieve(request_text=ZH_COMPOST, workspace_id=WS)
     passages = sum(len(t) for t in embedder.sent[:3])
@@ -353,12 +353,17 @@ def test_the_index_is_built_once_and_follows_the_library(tmp_path: Path) -> None
     assert embedder.sent.count(PROBE) == 2, "each build learns which model files answer"
 
 
+def _retriever(core: SaiCore) -> HybridRetriever:
+    assert isinstance(core.assembler.hybrid_retriever, HybridRetriever)
+    return core.assembler.hybrid_retriever
+
+
 def _core(tmp_path: Path, embedder: MockEmbedding) -> SaiCore:
     store = WorkspaceKnowledgeStore(persist_dir=build_workspace(tmp_path / "ws", concepts=[], sources=SOURCES))
     core = SaiCore(prefer_mock=True, development_mode=True, growth_enabled=False, knowledge=store,
                    workspace_id=WS)
-    core.assembler.hybrid_retriever.embedder = embedder
-    core.assembler.hybrid_retriever.index_root = tmp_path / "vector_index"
+    _retriever(core).embedder = embedder
+    _retriever(core).index_root = tmp_path / "vector_index"
     return core
 
 
@@ -446,7 +451,8 @@ def test_a_question_uses_hybrid_retrieval_whether_or_not_it_says_i(tmp_path: Pat
 def test_a_new_grant_replaces_the_earlier_one_so_a_revoke_stops_retrieval(tmp_path: Path) -> None:
     core = _core(tmp_path, MockEmbedding())
     first, second = _grant(core), _grant(core, max_tokens=1000)
-    assert core.library_jobs.get_grant(first["id"])["revoked_at"]
+    replaced = core.library_jobs.get_grant(first["id"])
+    assert replaced is not None and replaced["revoked_at"]
     assert core.library_jobs.retrieval_preview()["grant"]["id"] == second["id"]
     core.library_jobs.revoke(second["id"])
     assert core.library_jobs.retrieval_permit(1) == "no_grant"
@@ -475,7 +481,12 @@ def test_using_a_grant_adds_no_row_and_does_not_read_the_grant_file_again(tmp_pa
     rows = jobs.grants_file.read_text(encoding="utf-8").count("\n")
     reads = []
     real = library_jobs.read_jsonl_safe
-    monkeypatch.setattr(library_jobs, "read_jsonl_safe", lambda path: reads.append(path) or real(path))
+
+    def counted(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
+        reads.append(path)
+        return real(path)
+
+    monkeypatch.setattr(library_jobs, "read_jsonl_safe", counted)
     assert jobs.retrieval_permit(0) is None
     for _ in range(50):
         assert jobs.retrieval_permit(10) is None
@@ -539,7 +550,8 @@ def test_a_grant_row_written_before_the_use_file_keeps_its_use(tmp_path: Path) -
 
 
 def test_a_grant_is_for_the_service_the_owner_saw(tmp_path: Path) -> None:
-    core = _core(tmp_path, MockEmbedding())
+    embedder = MockEmbedding()
+    core = _core(tmp_path, embedder)
     preview = core.library_jobs.retrieval_preview()
     assert preview["scope"]["passages"] == 3 and preview["grant"] is None
     with pytest.raises(ReorgError) as wrong:
@@ -547,21 +559,22 @@ def test_a_grant_is_for_the_service_the_owner_saw(tmp_path: Path) -> None:
                                          "models": ["another-model", "mock-rerank"], "egress_host": "local"})
     assert wrong.value.args[0] == "consent_mismatch"
     _grant(core)
-    core.assembler.hybrid_retriever.embedder.embedding_model = "mock-embed-2"
+    embedder.embedding_model = "mock-embed-2"
     assert core.library_jobs.retrieval_permit(1) == "engine_changed"
 
 
 def test_the_preview_says_why_a_given_consent_no_longer_works(tmp_path: Path, monkeypatch) -> None:
-    core = _core(tmp_path, MockEmbedding())
+    embedder = MockEmbedding()
+    core = _core(tmp_path, embedder)
     jobs = core.library_jobs
     assert jobs.retrieval_preview()["problem"] is None
     grant = _grant(core, max_tokens=10, ttl_hours=1)
     assert jobs.retrieval_preview()["problem"] is None
     assert jobs.retrieval_permit(10) is None
     assert jobs.retrieval_preview()["problem"] == "token_budget"
-    core.assembler.hybrid_retriever.embedder.embedding_model = "mock-embed-2"
+    embedder.embedding_model = "mock-embed-2"
     assert jobs.retrieval_preview()["problem"] == "engine_changed"
-    core.assembler.hybrid_retriever.embedder.embedding_model = "mock-embed"
+    embedder.embedding_model = "mock-embed"
     later = library_jobs._now() + timedelta(hours=2)
     monkeypatch.setattr(library_jobs, "_now", lambda: later)
     preview = jobs.retrieval_preview()
@@ -644,7 +657,8 @@ def _adapter(replies: dict, seen: list, calls: list) -> OpenAICompatibleEmbeddin
 
 
 def test_the_adapter_sends_the_openai_shape_and_reads_the_answer() -> None:
-    seen, calls = [], []
+    seen: list[tuple[str, dict[str, Any]]] = []
+    calls: list[tuple[str, bool, int]] = []
     adapter = _adapter(
         {
             "embeddings": (
@@ -690,6 +704,7 @@ RETRIEVAL = {"base_url": "https://example.test/v1", "embedding_model": "e", "rer
 def test_the_configured_engine_is_sais_own_server_at_its_base_url(monkeypatch) -> None:
     monkeypatch.delenv("SAI_RETRIEVAL_BASE_URL", raising=False)
     adapter = embedding.from_router(_Router(RETRIEVAL))
+    assert isinstance(adapter, OpenAICompatibleEmbedding)
     assert (adapter.name, adapter.host, adapter.dim) == ("own", "example.test", 512)
     assert adapter.rerank_url == "https://example.test/compatible-api/v1/reranks"
 

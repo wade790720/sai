@@ -49,11 +49,13 @@ def test_failed_bundle_write_leaves_the_live_yaml_intact(tmp_path: Path, monkeyp
     store = WorkspaceKnowledgeStore(persist_dir=tmp_path)
     real_write = Path.write_text
 
-    def crash_mid_write(self: Path, data: str, *args: object, **kwargs: object):
+    def crash_mid_write(
+        self: Path, data: str, encoding: str | None = None, errors: str | None = None, newline: str | None = None
+    ) -> int:
         if self.name.endswith(".yaml") or self.name.endswith(".yaml.tmp"):
-            real_write(self, "not: [valid", *args, **kwargs)
+            real_write(self, "not: [valid", encoding, errors, newline)
             raise OSError("disk full")
-        return real_write(self, data, *args, **kwargs)
+        return real_write(self, data, encoding, errors, newline)
 
     monkeypatch.setattr(Path, "write_text", crash_mid_write)
     with pytest.raises(OSError):

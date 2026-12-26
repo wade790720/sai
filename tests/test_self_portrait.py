@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Union
+from typing import Any
 
 import pytest
 
@@ -20,7 +21,6 @@ from sai.runtime.core import SaiCore
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.self_portrait import (
     AUTHOR_USER,
-    CONTEXT_HEADER,
     MESSAGES_CHARS,
     USER_SECTION_CHARS,
     PortraitError,
@@ -35,7 +35,7 @@ WS = "workspace.local-default"
 OTHER = "workspace.other"
 FIXTURE = Path(__file__).parent / "fixtures" / "portrait_v1.jsonl"
 
-Reply = Union[str, Callable[[str], str]]
+Reply = str | Callable[[str], str]
 
 
 class _Stub(MockProvider):
@@ -58,7 +58,7 @@ class _Stub(MockProvider):
 
 
 def codes(prompt: str) -> dict[str, str]:
-    return {c: t for c, t in re.findall(r"^\s*\[([cgmps]\d+)\] (.+)$", prompt, re.M)}
+    return {c: t for c, t in re.findall(r"^\s*\[([cgmps]\d+)\] (.+)$", prompt, re.MULTILINE)}
 
 
 def messages_read(prompt: str) -> list[str]:
@@ -80,10 +80,12 @@ def reply_citing(*needles: str, heading: str = "工作", extra: list | None = No
 
 @pytest.fixture()
 def stores(tmp_path: Path) -> dict[str, Any]:
-    return dict(personal_context=PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
-                conversations=ConversationStore(persist=True, persist_dir=tmp_path / "conversations"),
-                about_you=AboutYouRepository(persist=True, persist_dir=tmp_path / "context"),
-                portrait=PortraitStore(persist=True, persist_dir=tmp_path / "portrait"))
+    return {
+        "personal_context": PersonalContextStore(persist=True, persist_dir=tmp_path / "context"),
+        "conversations": ConversationStore(persist=True, persist_dir=tmp_path / "conversations"),
+        "about_you": AboutYouRepository(persist=True, persist_dir=tmp_path / "context"),
+        "portrait": PortraitStore(persist=True, persist_dir=tmp_path / "portrait"),
+    }
 
 
 def make_core(stores: dict[str, Any], reply: Reply, ws: str = WS, *, persist_world: bool = False,
@@ -306,7 +308,7 @@ def test_sai_replies_are_never_evidence(stores):
 
 def test_guesses_are_labelled_and_basis_follows_the_item_now(stores):
     guess = item(stores, "內向", "可能偏內向", guess=True)
-    core, stub = make_core(stores, reply_citing("內向"))
+    core, _stub = make_core(stores, reply_citing("內向"))
     run(core)
     assert sentences(core)[0]["basis"] == "GUESS"
     stores["personal_context"].confirm(guess.id)
@@ -490,7 +492,6 @@ def test_deleting_a_chat_hides_its_sentences_at_once_and_rewrites_later(stores):
     assert len(sentences(core)) == 2
     core.delete_thread(thread.id)
     assert [s["text"] for s in sentences(core)] == ["關於沉澱的一句。"]
-    from sai.runtime.context import ContextAssembler
     from sai.runtime.self_portrait import context_block
 
     block, _ = context_block(core, WS, latest(core))
@@ -512,7 +513,7 @@ def test_a_deleted_chat_is_never_read(stores):
 
 def test_the_cursor_reads_only_new_messages_within_the_budget(stores):
     conv = stores["conversations"]
-    thread, first = say(stores, "第一則，學陶藝")
+    thread, _first = say(stores, "第一則，學陶藝")
     core, stub = make_core(stores, reply_citing("陶藝"))
     run(core)
     for n in range(14):
@@ -668,7 +669,9 @@ def _edited_with_proposal(stores: dict[str, Any], needle: str,
                           new_input: Callable[[], Any] = lambda: None) -> tuple[SaiCore, _Stub, str]:
     core, stub = make_core(stores, _two_sections)
     run(core)
-    work = latest(core).sections[0]
+    version = latest(core)
+    assert version is not None
+    work = version.sections[0]
     edit_section(core.portrait.store, WS, work.id, {"text": "我自己寫的。", "base_rev": work.rev})
     item(stores, "新事", "新的事")
     new_input()
@@ -715,9 +718,22 @@ def test_a_reply_with_only_a_proposal_keeps_sais_sections(stores):
 
 def test_a_cite_in_full_width_brackets_is_read(stores):
     item(stores, "沉澱", "決策前需要時間沉澱")
-    core, stub = make_core(stores, lambda p: json.dumps({"title": "t", "sections": [
-        {"id": None, "heading": "h", "sentences": [{"text": "句。", "cites": [f"【{code_for(p, '沉澱')}】"]}]}]},
-        ensure_ascii=False))
+    core, _stub = make_core(
+        stores,
+        lambda p: json.dumps(
+            {
+                "title": "t",
+                "sections": [
+                    {
+                        "id": None,
+                        "heading": "h",
+                        "sentences": [{"text": "句。", "cites": [f"【{code_for(p, '沉澱')}】"]}],
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+    )
     run(core)
     assert core.portrait.store.runs(WS)[-1].outcome == "written"
 

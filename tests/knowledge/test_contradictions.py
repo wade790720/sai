@@ -92,7 +92,7 @@ def test_another_season_part_of_day_or_weekday_is_another_period(a, b):
 
 
 def test_a_batch_counts_only_rows_it_writes(tmp_path):
-    library, store, ids, x, y = _two(tmp_path)
+    _library, store, ids, x, _y = _two(tmp_path)
     ref = EvidenceRef(source_id=ids[1], quote="老苔酵種每 24 小時餵一次", independence_key=ids[1], origin="contradiction")
     check = {"label": "SUPPORTED", "basis": "quote_in_source"}
     assert len(store.add_evidence_many([(x.id, "counter", ref, check), (x.id, "counter", ref, check)])) == 1
@@ -207,7 +207,7 @@ def test_a_consented_model_check_writes_each_answer_once(tmp_path, label, counte
 
 
 def test_http_contradiction_check_routes(tmp_path, monkeypatch):
-    library, store, region_id = _open_pair(tmp_path)
+    library, _store, region_id = _open_pair(tmp_path)
     router = FakeRouter(_labels("CONTRADICTED"))
     reorg = SimpleNamespace(router=None, route=lambda: ROUTE)
     core = SimpleNamespace(library=library, router=router, library_reorg=reorg, workspace_id=library.workspace_id)

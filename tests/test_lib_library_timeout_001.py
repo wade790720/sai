@@ -86,7 +86,8 @@ def test_a_refine_call_has_time_to_write_its_whole_output_limit() -> None:
     shipped = yaml.safe_load((Path(__file__).parents[1] / "config/models.yaml").read_text(encoding="utf-8"))
     r, _ = _router(refine_call_timeout_seconds=shipped["refine_call_timeout_seconds"])
     measured_tokens_per_second = 48
-    assert r.library_call_timeout_seconds(refine.PURPOSE) > 1.5 * refine.MAX_OUTPUT_TOKENS / measured_tokens_per_second
+    limit = r.library_call_timeout_seconds(refine.PURPOSE)
+    assert limit is not None and limit > 1.5 * refine.MAX_OUTPUT_TOKENS / measured_tokens_per_second
 
 
 class SlowThinker(CaptureTimeout):
@@ -118,11 +119,16 @@ def _growth_router() -> tuple[ModelRouter, SlowThinker]:
 @pytest.mark.parametrize("origin", ["CONVERSATION", "ACTIVATED_SOURCE"])
 @pytest.mark.parametrize("bound", [True, False])
 def test_growth_extraction_waits_for_a_thinking_model(origin: str, bound: bool) -> None:
+    from sai.cognition.candidates import KnowledgeCandidateStore
+    from sai.cognition.capabilities import CognitivePlane
+    from sai.cognition.growth import GrowthEventStore
     from sai.cognition.growth_engine import GrowthInput, GrowthOrigin, KnowledgeGrowthEngine
 
     r, slow = _growth_router()
-    engine = KnowledgeGrowthEngine(None, router=r, provider="qwen" if bound else None,
-                                   models=["qwen-a"] if bound else None)
+    plane = CognitivePlane(candidates=KnowledgeCandidateStore(persist=False), growth=GrowthEventStore(persist=False))
+    engine = KnowledgeGrowthEngine(
+        plane, router=r, provider="qwen" if bound else None, models=["qwen-a"] if bound else None
+    )
     response = engine._extract(
         GrowthInput(origin=GrowthOrigin(origin), text="一段文字", reference="t1", said_chars=4), []
     )

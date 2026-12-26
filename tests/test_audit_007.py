@@ -49,7 +49,7 @@ def test_newline_secret_returns_400_and_leaves_env_local(tmp_path, monkeypatch, 
     env_file.write_text(original, encoding="utf-8")
     host, port = httpd.server_address
     conn = HTTPConnection(host, port, timeout=15)
-    status, raw = _exchange(
+    status, _raw = _exchange(
         conn,
         "POST",
         "/v1/providers/keys",
@@ -89,7 +89,7 @@ def test_activate_rejects_an_unknown_scope_kind(httpd) -> None:
     assert json.loads(raw)["ok"] is False
 
 
-def test_failed_job_waits_before_the_next_attempt() -> None:
+def test_failed_job_waits_before_the_next_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     class _Job:
         status = "PENDING"
         attempt_count = 0
@@ -104,8 +104,8 @@ def test_failed_job_waits_before_the_next_attempt() -> None:
 
     _job = _Job()
     worker = CognitionWorker(core=_Core(), poll_interval_s=0.25)
-    waits: list[float] = []
-    seen_at_second: list[float] = []
+    waits: list[float | None] = []
+    seen_at_second: list[float | None] = []
 
     def process_job(job: _Job) -> _Job:
         job.attempt_count += 1
@@ -115,12 +115,12 @@ def test_failed_job_waits_before_the_next_attempt() -> None:
             worker._stop_event.set()
         return job
 
-    def wait(seconds: float) -> bool:
-        waits.append(seconds)
+    def wait(timeout: float | None = None) -> bool:
+        waits.append(timeout)
         return worker._stop_event.is_set()
 
-    worker.process_job = process_job
-    worker._stop_event.wait = wait
+    monkeypatch.setattr(worker, "process_job", process_job)
+    monkeypatch.setattr(worker._stop_event, "wait", wait)
     worker._run_loop()
     assert seen_at_second == [0.25 * 2**1]
 

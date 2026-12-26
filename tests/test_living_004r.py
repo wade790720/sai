@@ -95,8 +95,9 @@ def test_alias_recall_survives_restart_and_revision(tmp_path: Path) -> None:
     svc2 = GrowthService(workspace_id=WS, candidates=store2, growth=GrowthEventStore(persist=False), enabled=True)
     [hit] = _recall(svc2, "蒼鷺田野調查應該從哪裡開始？")
     assert hit.id == c.id and "north ridge" in hit.excerpt
-    assert store2.get(c.id).payload["aliases"] == ["蒼鷺田野調查"]
-    assert store2.get(c.id).metadata["revision"] == 1
+    revised = store2.get(c.id)
+    assert revised is not None and revised.payload["aliases"] == ["蒼鷺田野調查"]
+    assert revised.metadata["revision"] == 1
 
 
 def test_growth_writes_bounded_model_derived_aliases(tmp_path: Path) -> None:

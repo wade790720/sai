@@ -22,7 +22,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "atlas" / "sai-atlas.html"
-BLOCK = re.compile(r'(<script type="application/json" id="progress">)(.*?)(</script>)', re.S)
+BLOCK = re.compile(r'(<script type="application/json" id="progress">)(.*?)(</script>)', re.DOTALL)
 STATE = {"done": "d", "half": "h", "todo": "t"}
 
 

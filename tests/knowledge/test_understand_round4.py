@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -149,7 +150,7 @@ def test_a_run_with_no_model_records_the_model_used(tmp_path):
     library, _s, sid = _long_source(tmp_path)
 
     class QwenRouter(Router):
-        providers = {"qwen": SimpleNamespace(model="qwen3.5-plus-2026-02-15")}
+        providers: ClassVar[dict[str, SimpleNamespace]] = {"qwen": SimpleNamespace(model="qwen3.5-plus-2026-02-15")}
 
         def generate_request(self, request, **kw):
             self.extra = (request.metadata or {}).get("extra_body")

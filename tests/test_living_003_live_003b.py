@@ -12,7 +12,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from sai.models.schema import ModelResponse
 from tests.test_living_003 import TEST_GRANT, FakeRouter, concept, proposal, service
@@ -98,7 +98,7 @@ def test_different_run_ids_same_external_id_both_activatable(tmp_path: Path) -> 
 def test_same_run_id_idempotent_regardless_of_what_the_model_would_say_next(tmp_path: Path) -> None:
     payload = proposal(concepts=[concept("法規縫隙創業", origin="SOURCE_GROUNDED")])
     svc = service(tmp_path, payload)
-    first = _activate(svc, run_id="run-1")
+    _activate(svc, run_id="run-1")
 
     svc.router = FakeRouter(proposal(concepts=[concept("一個完全不同的概念")]))
     second = _activate(svc, run_id="run-1")

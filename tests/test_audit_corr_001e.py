@@ -279,7 +279,10 @@ def _run_harness(tmp_path: Path) -> subprocess.CompletedProcess:
     harness.write_text(textwrap.dedent(_HARNESS), encoding="utf-8")
     return subprocess.run(
         ["node", str(harness), str(typescript), str(_LIFECYCLE_TS), str(tmp_path)],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
     )
 
 

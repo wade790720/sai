@@ -14,6 +14,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("verify_log_corrections", REPO / "scripts" / "verify_log_corrections.py")
+assert _spec is not None and _spec.loader is not None
 vlc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vlc)
 

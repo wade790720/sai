@@ -8,22 +8,26 @@ import pytest
 from sai.models.errors import classify
 from sai.models.route_health import _TRANSIENT, RouteHealth
 from sai.models.schema import ProviderErrorCode as E
-from tests.test_runtime_settings_002 import _router
+from tests.test_runtime_settings_002 import Qwen, _router
 
 
 def test_throttling_ratequota_is_a_rate_limit_and_cools_down_for_seconds(monkeypatch) -> None:
     """DashScope's Throttling.RateQuota contains 'quota' but it is a rate limit."""
     now = [1_000_000.0]
 
-    def limited(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            return httpx.Response(200, json={"data": []})
-        return httpx.Response(
-            429,
-            json={"code": "Throttling.RateQuota", "message": "Requests rate limit exceeded, please try again later."},
-        )
+    class LimitedQwen(Qwen):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.method == "GET":
+                return httpx.Response(200, json={"data": []})
+            return httpx.Response(
+                429,
+                json={
+                    "code": "Throttling.RateQuota",
+                    "message": "Requests rate limit exceeded, please try again later.",
+                },
+            )
 
-    router = _router(monkeypatch, qwen=limited, qwen_model="qwen3.8-max", clock=lambda: now[0])
+    router = _router(monkeypatch, qwen=LimitedQwen(), qwen_model="qwen3.8-max", clock=lambda: now[0])
     router.generate("hi")
     state = router.health.get("qwen", "qwen3.8-max")
     assert state is not None

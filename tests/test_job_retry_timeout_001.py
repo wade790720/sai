@@ -74,7 +74,7 @@ def _release_next_round(core: Any, job_id: str) -> Any:
     return core.cognition_jobs._save(job)
 
 
-def _run_timeout_next_round(tmp_path: Path, *, growth: bool) -> None:
+def _run_timeout_next_round(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, growth: bool) -> None:
     spy = TimeoutThenOkSpy(payload=GROWTH_PAYLOAD if growth else WORLD_PAYLOAD)
     if growth:
         core, _g, _w = build_core(tmp_path, growth_enabled=True)
@@ -93,10 +93,11 @@ def _run_timeout_next_round(tmp_path: Path, *, growth: bool) -> None:
         response.provider = "alpha"
         return response
 
-    core.handle = answered
+    monkeypatch.setattr(core, "handle", answered)
 
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=True)
     job = core.cognition_jobs.get(response.metadata["cognition"]["job_id"])
+    assert job is not None
     worker = CognitionWorker(core=core)
 
     first = worker.process_job(job)
@@ -123,19 +124,23 @@ def _run_timeout_next_round(tmp_path: Path, *, growth: bool) -> None:
     assert "a2" not in [c["model"] for c in spy.calls]
 
 
-def test_growth_timeout_waits_for_next_round_without_hopping_models(tmp_path: Path) -> None:
-    _run_timeout_next_round(tmp_path, growth=True)
+def test_growth_timeout_waits_for_next_round_without_hopping_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _run_timeout_next_round(tmp_path, monkeypatch, growth=True)
 
 
-def test_world_timeout_waits_for_next_round_without_hopping_models(tmp_path: Path) -> None:
-    _run_timeout_next_round(tmp_path, growth=False)
+def test_world_timeout_waits_for_next_round_without_hopping_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _run_timeout_next_round(tmp_path, monkeypatch, growth=False)
 
 
-def test_quota_still_walks_the_chain_inside_one_attempt(tmp_path: Path) -> None:
+def test_quota_still_walks_the_chain_inside_one_attempt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tests.test_growth_provider_bind_001 import ChainSpy, assert_only_alpha, core_answered_by_alpha
 
     spy = ChainSpy(alpha_fails=("a1",))
-    core = core_answered_by_alpha(tmp_path, spy)
+    core = core_answered_by_alpha(tmp_path, spy, monkeypatch)
     response, _thread = core.chat(SaiRequest(input=TURN_TEXT), async_cognition=False)
     receipt = response.metadata["growth_receipt"]
     assert receipt["provider"] == "alpha" and receipt["model"] == "a2"

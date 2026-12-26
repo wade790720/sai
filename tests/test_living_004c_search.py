@@ -92,7 +92,8 @@ def test_1_research_without_search_consent_makes_zero_search_calls(tmp_path: Pat
     _go(core, consent=None)
     run = _run(core)
     assert brave.queries == [] and run["usage"]["search_calls"] == 0 and run["search"]["requested"] is False
-    assert "search_queries" not in next(s for st, _, s in router.calls if st == "plan")
+    system = next(s for st, _, s in router.calls if st == "plan")
+    assert system is not None and "search_queries" not in system
     assert "NO_SEARCH" in run["limitations"]
 
 
@@ -103,11 +104,14 @@ def test_2_consent_without_a_research_trigger_does_nothing(tmp_path: Path) -> No
     assert _runs(core) == [] and brave.queries == []
 
 
-@pytest.mark.parametrize("setup,reason", [
-    (dict(config={**CFG, "enabled": False}), "SEARCH_DISABLED"),
-    (dict(permit=False), "WORKSPACE_NOT_PERMITTED"),
-    (dict(reading=False), "READING_DISABLED"),
-])
+@pytest.mark.parametrize(
+    "setup,reason",
+    [
+        ({"config": {**CFG, "enabled": False}}, "SEARCH_DISABLED"),
+        ({"permit": False}, "WORKSPACE_NOT_PERMITTED"),
+        ({"reading": False}, "READING_DISABLED"),
+    ],
+)
 def test_3a_search_needs_config_permission_and_reading(tmp_path: Path, setup: dict, reason: str) -> None:
     brave = FakeBrave()
     core = _core(tmp_path, brave=brave, **setup)
@@ -142,7 +146,7 @@ def test_3c_approved_search_runs_within_scope_and_run_budget(tmp_path: Path) -> 
     assert src["state"] == "ACQUIRED_CURRENT_RUN" and src["cite_id"] == "S1" and src["url"] == LEAD_A
     assert [c["cite_id"] for c in resp.metadata["citations"]] == ["S1"]
     executed = [r for r in run["search"]["audit"] if r["query"]]
-    assert [r["query"] for r in executed][0] == Q1["query"] and executed[0]["source_refs"]
+    assert executed[0]["query"] == Q1["query"] and executed[0]["source_refs"]
     assert run["search"]["cost"] == pytest.approx(0.025)
     assert run["usage"]["model_calls"] <= R.BUDGET["max_model_calls"]
     assert "SEARCH_LEADS_ONLY" in run["limitations"] and "NO_SEARCH" not in run["limitations"]
@@ -175,7 +179,11 @@ def test_5a_cancel_during_search_starts_no_new_search(tmp_path: Path) -> None:
 def test_5b_deadline_abandons_a_slow_search_and_bills_unknown(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
     gate = threading.Event()
-    brave = FakeBrave({Q1["query"]: [LEAD_A]}, on_search=lambda q: gate.wait(10))
+
+    def hold(query: str) -> None:
+        gate.wait(10)
+
+    brave = FakeBrave({Q1["query"]: [LEAD_A]}, on_search=hold)
     core = _core(tmp_path, brave=brave)
     try:
         resp, _ = _go(core, key="k-srch-slow")
@@ -310,7 +318,7 @@ def test_9b_attachment_body_terms_never_leave(tmp_path: Path) -> None:
     core.router = Scripted(plan=_plan({"query": "JEV Zorblatt diagnosis", "origin": "RESEARCH_DERIVED"}, Q1))
     use_vision(core, FakeVision())
     core.router.settings.update_research_search(workspace_id=core.workspace_id, allowed=True)
-    rec = up(core.attachments, "Patient Zorblatt has fever and headache.".encode(), "notes.txt")
+    rec = up(core.attachments, b"Patient Zorblatt has fever and headache.", "notes.txt")
     from sai.runtime.schema import SaiRequest
 
     core.handle(SaiRequest(input="幫我研究 日本腦炎", metadata={"attachments": [rec.summary()], "_research_mode": True,

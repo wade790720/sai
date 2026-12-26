@@ -9,8 +9,9 @@ F09: local_only with no eligible provider must return the normalized failure
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 

@@ -30,8 +30,7 @@ def _library_with_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, sourc
     library._cache[source_id] = source
     shelved = library.add(source, reason="test")
     assert shelved is not None
-    library._texts = {source_id: body}
-    monkeypatch.setattr(Library, "_text", lambda self, sid: getattr(self, "_texts", {}).get(sid, ""))
+    monkeypatch.setattr(library, "_text", lambda sid: {source_id: body}.get(sid, ""))
     return library
 
 
@@ -149,8 +148,8 @@ def test_baseline_cross_lang_library_search_recall_precision(tmp_path: Path, mon
     })
     distractors = ["D010", "D021", "D068"]
     library = Library("workspace.local-default", root=tmp_path / "knowledge", staging_root=tmp_path / "staging")
-    library._texts = {}
-    monkeypatch.setattr(Library, "_text", lambda self, sid: getattr(self, "_texts", {}).get(sid, ""))
+    texts: dict[str, str] = {}
+    monkeypatch.setattr(library, "_text", lambda sid: texts.get(sid, ""))
 
     for doc_id in support_ids + distractors:
         doc = by_id[doc_id]
@@ -161,7 +160,7 @@ def test_baseline_cross_lang_library_search_recall_precision(tmp_path: Path, mon
         source = Source(id=sid, source_kind=SourceKind.ARTICLE, title=title)
         library._cache[sid] = source
         assert library.add(source, reason="bench") is not None
-        library._texts[sid] = body_of(doc_id)
+        texts[sid] = body_of(doc_id)
 
     mapping = {needle: terms for needle, terms in (_BASELINE_EXPAND[qid] for qid in _BASELINE_EXPAND)}
     rewriter = _FixedRewriter(mapping)

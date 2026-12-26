@@ -12,8 +12,9 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -28,6 +29,9 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextSt
 from sai.runtime.research import ResearchStore
 from sai.runtime.search import SearchBudget
 from sai.runtime.stream import RuntimeEventStore
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 REPO = Path(__file__).resolve().parents[1]
 A = b'{"id": "a", "v": 1}\n'
@@ -113,10 +117,10 @@ class _FailingFile:
     def __init__(self, real: Any, fail_at: str) -> None:
         self._real, self._fail_at = real, fail_at
 
-    def __enter__(self) -> "_FailingFile":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc: Any) -> None:
+    def __exit__(self, *exc: object) -> None:
         self._real.close()
 
     def __getattr__(self, name: str) -> Any:

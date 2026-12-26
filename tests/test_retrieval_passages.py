@@ -7,14 +7,34 @@ from types import SimpleNamespace
 import pytest
 
 from sai.cognition.grounding import SourceMaterial, bounded_materials, check_support
+from sai.knowledge.ingestion.models import SourceSegment
+from sai.knowledge.models import KnowledgeBundle, KnowledgeScope, KnowledgeScopeKind, Source, SourceKind
+from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models.embedding import Embedded, EmbeddingProvider, Reranked
 from sai.runtime.citations import build_citation_catalog
 from sai.runtime.growth_service import GrowthService
 from sai.runtime.hybrid_retriever import HybridRetriever, passage
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.research_service import ResearchService
+from sai.runtime.schema import SaiRun
 
 WS = "workspace.local-default"
+
+
+class _Store(WorkspaceKnowledgeStore):
+    """MOCK store in memory: every scope holds the same bundles."""
+
+    def __init__(self, bundles: list[KnowledgeBundle], segments: dict[str, list[SourceSegment]]) -> None:
+        super().__init__(persist=False)
+        self.bundles, self.segments = bundles, segments
+
+    def list_bundles(
+        self, *, scope_id: str | None = None, strict: bool = False, include_leaving: bool = False
+    ) -> list[KnowledgeBundle]:
+        return self.bundles
+
+    def get_segments(self, source_id: str, *, scope_id: str, bundle_id: str | None = None) -> list[SourceSegment]:
+        return self.segments[source_id]
 
 
 def _retriever(
@@ -23,34 +43,36 @@ def _retriever(
     """One source per document. The first `versions` of them are versions of one document."""
     sources = {
         f"source.{n}": [
-            SimpleNamespace(id=f"segment.{i:04d}", heading=heading, text=text)
+            SourceSegment(
+                id=f"segment.{i:04d}",
+                ordinal=i,
+                heading=heading,
+                text=text,
+                char_start=0,
+                char_end=len(text),
+                source_ref=f"source.{n}",
+            )
             for i, (heading, text) in enumerate(segments, 1)
         ]
         for n, segments in enumerate(documents)
     }
     bundles = [
-        SimpleNamespace(
+        KnowledgeBundle(
             id=f"bundle.{sid}",
+            scope=KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS),
             sources=[
-                SimpleNamespace(
+                Source(
                     id=sid,
+                    source_kind=SourceKind.OTHER,
                     title="文件",
                     metadata={"source_type": source_type, **({"lineage": "source.0"} if 0 < n < versions else {})},
                 )
             ],
-            all_objects=list,
             created_at="",
         )
         for n, sid in enumerate(sources)
     ]
-    return KnowledgeRetriever(
-        SimpleNamespace(
-            stats=lambda: {"persistent": False},
-            generation=0,
-            list_bundles=lambda scope_id, include_leaving: bundles,
-            get_segments=lambda source_id, scope_id, bundle_id: sources[source_id],
-        )
-    )
+    return KnowledgeRetriever(_Store(bundles, sources))
 
 
 def _ask(retriever: KnowledgeRetriever, question: str, **limits):
@@ -346,7 +368,7 @@ def test_a_cut_passage_names_only_the_segments_it_sends() -> None:
 
 def _growth_material(items) -> list[SourceMaterial]:
     basis = [{"source_id": i.source_id, "excerpt": i.excerpt, "segments": list(i.segments)} for i in items]
-    found = GrowthService.source_material(SimpleNamespace(), basis)
+    found = GrowthService(workspace_id=WS).source_material(basis)
     return [SourceMaterial.from_dict(m.to_dict()) for m in found]
 
 
@@ -361,7 +383,7 @@ def test_a_quote_across_two_joined_segments_supports_nothing() -> None:
     assert check_support("打敗現金的機率是 98%", "M1", "打敗現金 98%", cut)[0] is not None
 
 
-def test_research_rejects_a_quote_across_two_joined_segments() -> None:
+def test_research_rejects_a_quote_across_two_joined_segments(monkeypatch) -> None:
     items = _ask(_retriever([("持續買進的勝率", "打敗現金 98%"), ("持續買進的勝率", "打敗五年期國庫券 83%")]), "持續買進的勝率")
     entries = [{"claim": quote, "source": "S1", "quote": quote, "relation": "SUPPORTS"}
                for quote in ("98% 打敗五年期國庫券", "打敗五年期國庫券 83%")]
@@ -369,7 +391,11 @@ def test_research_rejects_a_quote_across_two_joined_segments() -> None:
         run={"research_run_id": "r", "sources": [], "citations": {}, "search": {}}, enter=lambda _state: True,
         call=lambda *_args, **_kwargs: {"entries": entries}, save=lambda: None)
     service = ResearchService(SimpleNamespace(growth=None, reflex=SimpleNamespace(evidence_formal=lambda *_a, **_k: None)))
-    service._research_emit = lambda *_args, **_kwargs: None
-    service._research_ledger(coord, SimpleNamespace(run_id="run", citation_catalog=build_citation_catalog(items)),
-                             SimpleNamespace(prompt="", system=""), [])
+    monkeypatch.setattr(service, "_research_emit", lambda *_args, **_kwargs: None)
+    service._research_ledger(
+        coord,
+        SaiRun(run_id="run", citation_catalog=build_citation_catalog(items)),
+        SimpleNamespace(prompt="", system=""),
+        [],
+    )
     assert [row["quote_found"] for row in coord.run["ledger"]] == [False, True]

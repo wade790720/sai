@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -74,7 +75,7 @@ def _surrogate_library(tmp_path):
 
 
 class SurrogateRouter:
-    providers: dict = {}
+    providers: ClassVar[dict] = {}
 
     def __init__(self, escaped=True):
         self.escaped = escaped
