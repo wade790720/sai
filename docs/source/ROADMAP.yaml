@@ -1006,6 +1006,7 @@ nodes:
       - {text: "小修單合併處理：每個被占用的匯入紀錄檔都列出、用量上限空白時說明原因、引用次數只算回答真的引用的來源、啟動器被強制結束時 vite 跟著結束", state: done, ticket: SAI-722, version: "v2.5"}
       - {text: "提示用量的測試等背景建索引結束才讀數字，不再偶發失敗", state: done, ticket: SAI-749, version: "v2.5"}
       - {text: "「關於你」截圖等寫作結束才拍，寫作快慢不影響結果", state: done, ticket: SAI-752, version: "v2.5"}
+      - {text: "畫面上能按的東西都能只用鍵盤操作，讀螢幕軟體也認得；12 條無障礙規則打開，新的問題會讓 CI 失敗", state: done, ticket: SAI-767, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform

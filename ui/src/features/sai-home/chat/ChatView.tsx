@@ -63,7 +63,8 @@ function RevealingTurn({ m, sid, live, reveal, scrollRef, children }: {
   useLayoutEffect(() => stickToBottom(scrollRef.current), [shown, scrollRef])
   if (shown === null) return children
   return (
-    <div className="sn-chat-turn sn-chat-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
+    // A press shows the whole answer at once; for the keyboard any key does (ChatView).
+    <div role="presentation" className="sn-chat-turn sn-chat-msg is-revealing" data-message-id={sid ?? undefined} onClick={reveal.finish}>
       <div aria-hidden>
         <AssistantMessage message={{ ...m, content: chars.slice(0, shown).join('') }} />
       </div>
@@ -146,10 +147,11 @@ export function ChatView({ conv, onComposerFocusChange }: { conv: Conversation; 
   return (
     <div className={`sn-chat${listOpen ? ' is-list-open' : ''}`}>
       <ThreadList ref={listRef} conv={conv} id={listId} onPick={(byKeyboard) => closeList(byKeyboard ? 'composer' : 'toggle')} onClose={listOpen ? () => closeList('toggle') : undefined} />
-      <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')} {...drop}
-        // On click, not mousedown: the press's own focus move comes first. A press on a control keeps the focus there.
-        onClick={(e) => { if (!toggleRef.current?.contains(e.target as Node)) closeList(document.activeElement === document.body ? 'toggle' : null) }}>
-        <div className="sn-chat-scroll" ref={scrollRef}>
+      <section className={`sn-chat-main${dragging ? ' is-dragging' : ''}`} aria-label={t('main.label')}>
+        {/* Files dropped anywhere over the conversation go to the composer; the keyboard adds them with its ＋ button.
+            On click, not mousedown: the press's own focus move comes first. A press on a control keeps the focus there. */}
+        <div className="sn-chat-scroll" ref={scrollRef} role="presentation" {...drop}
+          onClick={(e) => { if (!toggleRef.current?.contains(e.target as Node)) closeList(document.activeElement === document.body ? 'toggle' : null) }}>
           <header className="sn-chat-head">
             <h2>{conv.threadTitle || t(messages.length ? 'untitled' : 'main.newTitle')}</h2>
             <Button ref={toggleRef} variant="text" className="sn-chat-listtoggle" aria-expanded={listOpen} aria-controls={listId} onClick={() => setListOpen(!listOpen)}>

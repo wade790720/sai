@@ -4,6 +4,7 @@ import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
+import { RowButton } from '../../../components/RowButton'
 import { runtimeEssence, runtimeEssenceSaved, runtimeStanding, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
 import { arrivedAtEssence } from './arrival'
 import { ModelSwitchLines } from '../../sai-home/chat/ModelSwitchLines'
@@ -196,12 +197,13 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
           const look = ev ? EVIDENCE[ev.label] : null
           const isOpen = open.has(i)
           return (
-            <div key={`${i}:${sentence.text}`} className={`lsent${look ? ` k-${look.tone}` : ''}${isOpen ? ' open' : ''}`} data-testid="v85-essence-sentence" data-label={ev?.label ?? ''}
-              role="button" tabIndex={0} aria-expanded={isOpen}
-              onClick={(e) => { if (!(e.target as HTMLElement).closest('.lwhy')) setOpen((prev) => toggle(prev, i)) }}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((prev) => toggle(prev, i)) } }}>
-              <p>{look && <Badge className="lev" tone={look.tone === 'ok' ? 'accent' : 'neutral'} dashed={look.tone === 'pen'}>{t(look.labelKey)}</Badge>}{sentence.text}</p>
-              {sentence.source_ids.length > 0 && <span className="lsrc">{sentence.source_ids.map(title).join(' · ')}</span>}
+            <div key={`${i}:${sentence.text}`} className={`lsent${look ? ` k-${look.tone}` : ''}${isOpen ? ' open' : ''}`} data-testid="v85-essence-sentence" data-label={ev?.label ?? ''}>
+              <RowButton aria-expanded={isOpen} onClick={() => setOpen((prev) => toggle(prev, i))}>
+                <span className="lhead">
+                  <span className="lsay">{look && <Badge className="lev" tone={look.tone === 'ok' ? 'accent' : 'neutral'} dashed={look.tone === 'pen'}>{t(look.labelKey)}</Badge>}{sentence.text}</span>
+                  {sentence.source_ids.length > 0 && <span className="lsrc">{sentence.source_ids.map(title).join(' · ')}</span>}
+                </span>
+              </RowButton>
               <div className="lwhy">
                 <small>{t('library.evidence.why')}</small>
                 {ev && ev.checks.length > 0

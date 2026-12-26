@@ -50,22 +50,25 @@ export function ChainOrder({ view, onView, onEdit }: {
         {rows.map((c, i) => {
           const status = providerStatus(c)
           return (
-            <li
-              key={c.id}
-              data-id={c.id}
-              className={`sai-chain__row${c.enabled ? '' : ' is-off'}${dragging === i ? ' is-dragging' : ''}`}
-              draggable
-              onDragStart={(e) => { dragFrom.current = i; setDragging(i); e.dataTransfer?.setData('text/plain', c.id) }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); if (dragFrom.current !== null) void move(dragFrom.current, i); dragFrom.current = null; setDragging(null) }}
-              onDragEnd={() => { dragFrom.current = null; setDragging(null) }}
-            >
-              <span className="sai-chain__grip" aria-hidden="true">⋮⋮</span>
-              <span className="sai-chain__pos">{i + 1}</span>
-              <strong className="sai-chain__name">{label(c)}</strong>
-              {c.billing && <Badge>{copy(BILLING[c.billing] ?? c.billing)}</Badge>}
-              <Badge tone={TONE_BADGE[status.tone]} className="sai-chain__status" data-testid="provider-status">{copy(status.text)}</Badge>
-              <Button onClick={() => onEdit(c)} aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</Button>
+            // Dragging is the pointer's way to reorder; 上移 and 下移 behind 編輯 do the same for the keyboard.
+            <li key={c.id}>
+              <div
+                role="presentation"
+                data-id={c.id}
+                className={`sai-chain__row${c.enabled ? '' : ' is-off'}${dragging === i ? ' is-dragging' : ''}`}
+                draggable
+                onDragStart={(e) => { dragFrom.current = i; setDragging(i); e.dataTransfer?.setData('text/plain', c.id) }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); if (dragFrom.current !== null) void move(dragFrom.current, i); dragFrom.current = null; setDragging(null) }}
+                onDragEnd={() => { dragFrom.current = null; setDragging(null) }}
+              >
+                <span className="sai-chain__grip" aria-hidden="true">⋮⋮</span>
+                <span className="sai-chain__pos">{i + 1}</span>
+                <strong className="sai-chain__name">{label(c)}</strong>
+                {c.billing && <Badge>{copy(BILLING[c.billing] ?? c.billing)}</Badge>}
+                <Badge tone={TONE_BADGE[status.tone]} className="sai-chain__status" data-testid="provider-status">{copy(status.text)}</Badge>
+                <Button onClick={() => onEdit(c)} aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</Button>
+              </div>
             </li>
           )
         })}

@@ -21,7 +21,7 @@ export function SpecView() {
         </button>
       </div>
       {showSource ? (
-        <pre className="docs-source" tabIndex={0}>{JSON.stringify(bundle.spec, null, 2)}</pre>
+        <pre className="docs-source" role="group" aria-label={t('reading.code')} tabIndex={0}>{JSON.stringify(bundle.spec, null, 2)}</pre>
       ) : (
         <div className="docs-grid-2">
           <ul className="docs-list">

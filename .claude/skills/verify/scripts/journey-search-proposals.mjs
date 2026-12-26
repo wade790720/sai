@@ -37,7 +37,7 @@ export const SEARCH_PROPOSALS = {
 
     const search = page.getByRole('combobox', { name: '快速搜尋' })
     const results = page.locator('#sai-search-results')
-    const proposal = (name) => results.getByRole('button', { name: `提案 · ${name}`, exact: true })
+    const proposal = (name) => results.getByRole('option', { name: `提案 · ${name}`, exact: true })
     const find = async (text) => {
       // The dialog reads /v1/universe each time it opens; its 提案 rows come from that answer.
       const read = page.waitForResponse((r) => r.url().includes('/v1/universe'))
@@ -53,7 +53,7 @@ export const SEARCH_PROPOSALS = {
       await expect(results.locator('li').first()).toBeVisible({ timeout: 10_000 })
     }
     const pick = async (name) => {
-      const option = results.getByRole('option').filter({ has: page.getByRole('button', { name: `提案 · ${name}`, exact: true }) })
+      const option = proposal(name)
       await expect(option).toBeVisible({ timeout: 10_000 })
       await expect(async () => {
         if (await option.getAttribute('aria-selected') !== 'true') await search.press('ArrowDown')

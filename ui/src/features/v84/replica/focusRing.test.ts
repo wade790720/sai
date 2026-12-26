@@ -15,6 +15,6 @@ describe('replica engine focus ring', () => {
   it('leaves the shared controls and the shared menu rows out of the button reset and the engine ring', () => {
     const excluded = [...css.matchAll(/\.v84r button:where\(:not\(([^)]*)\)\)/g)].map((m) => m[1].split(','))
     expect(excluded).toHaveLength(2)
-    for (const list of excluded) expect(list).toEqual(expect.arrayContaining(['.d-btn', '.d-link', '.d-toggle', '[role=menuitem]', '[role=menuitemcheckbox]']))
+    for (const list of excluded) expect(list).toEqual(expect.arrayContaining(['.d-btn', '.d-link', '.d-toggle', '[role=menuitem]', '[role=menuitemcheckbox]', '[role=option]']))
   })
 })

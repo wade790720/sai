@@ -33,7 +33,7 @@ export function Tabs({ tabs, value, onChange, label, className, children }: {
 
   return (
     <div className={className}>
-      <div ref={strip} role="tablist" aria-label={label} className="d-tabs d-tabs-border" onKeyDown={onKey}>
+      <div ref={strip} role="tablist" aria-label={label} className="d-tabs d-tabs-border">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -47,6 +47,7 @@ export function Tabs({ tabs, value, onChange, label, className, children }: {
             tabIndex={t.id === value ? 0 : -1}
             disabled={t.disabled}
             onClick={() => onChange(t.id)}
+            onKeyDown={onKey}
           >
             {t.label}
           </button>

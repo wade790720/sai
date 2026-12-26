@@ -90,7 +90,7 @@ export function CitationMark({
     url && /^(https?:)/i.test(url) ? url : undefined
 
   return (
-    <span className="sai-cite" ref={rootRef} onKeyDown={onKey}>
+    <span className="sai-cite" role="presentation" ref={rootRef} onKeyDown={onKey}>
       {/* Not a native button: CSS breaks lines around an atomic inline as it does around U+FFFC, so the mark could wrap alone (001.1). */}
       <span
         role="button"

@@ -535,19 +535,21 @@ describe('Tabs', () => {
 
   it('arrows, Home and End select the next enabled tab and move the focus', () => {
     draw(<Harness />)
-    const strip = q('[role=tablist]')
-    key(strip, 'ArrowRight')
+    // The keys go to the tab that has the focus, as they do on screen.
+    const press = (k: string) => key(document.activeElement!, k)
+    q('[role=tab]').focus()
+    press('ArrowRight')
     expect(q('[role=tabpanel]').textContent).toBe('two')
     expect(document.activeElement?.textContent).toBe('Two')
-    key(strip, 'ArrowRight')
+    press('ArrowRight')
     expect(q('[role=tabpanel]').textContent).toBe('four')
-    key(strip, 'ArrowRight')
+    press('ArrowRight')
     expect(q('[role=tabpanel]').textContent).toBe('one')
-    key(strip, 'ArrowLeft')
+    press('ArrowLeft')
     expect(q('[role=tabpanel]').textContent).toBe('four')
-    key(strip, 'Home')
+    press('Home')
     expect(q('[role=tabpanel]').textContent).toBe('one')
-    key(strip, 'End')
+    press('End')
     expect(q('[role=tabpanel]').textContent).toBe('four')
   })
 
@@ -738,7 +740,7 @@ describe('the engine class contract', () => {
     draw(<Select value="a" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} onChange={noop} label="L" />)
     click(q('[role=combobox]'))
     const engine = document.createElement('div')
-    engine.innerHTML = '<div class="sai-pop sai-listbox__pop"><ul class="d-menu" role="listbox"><li role="none"><div role="option" class="d-menu-focus d-menu-active"><span class="sai-listbox__label">A</span></div></li><li role="none"><div role="option"><span class="sai-listbox__label">B</span></div></li></ul></div>'
+    engine.innerHTML = '<div class="sai-pop sai-listbox__pop"><ul class="d-menu" role="listbox"><li role="none"><button type="button" role="option" class="d-menu-focus d-menu-active"><span class="sai-listbox__label">A</span></button></li><li role="none"><button type="button" role="option"><span class="sai-listbox__label">B</span></button></li></ul></div>'
     expect(classes(engine.firstElementChild!)).toEqual(classes(q('.sai-pop')))
     expect([...q('[role=combobox]').classList].sort()).toEqual(['d-btn', 'd-btn-secondary', 'sai-listbox__trigger'])
   })

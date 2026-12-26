@@ -99,7 +99,7 @@ export function MarkdownEditor({ value, onChange, focusEnd = 0 }: { value: strin
           <ul className="d-menu" role="listbox" aria-label={t('note.menuLabel')}>
             {menu.items.map((b, i) => (
               <li key={b.id} role="none">
-                <div role="option" aria-selected={i === menu.index} className={i === menu.index ? 'd-menu-focus' : undefined}
+                <div role="option" tabIndex={-1} aria-selected={i === menu.index} className={i === menu.index ? 'd-menu-focus' : undefined}
                   onMouseDown={(e) => { e.preventDefault(); menu.pick(b) }}>
                   {label(b.id)}
                 </div>

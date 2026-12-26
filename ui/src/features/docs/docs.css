@@ -956,14 +956,16 @@
   border-top: 1px solid var(--docs-rule-soft, rgb(var(--sai-white-rgb) / 0.045));
 }
 
-.handbook__article a {
+.handbook__article a,
+.handbook__article span[role='link'] {
   color: var(--docs-ink-2, var(--sai-gray-2));
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-color: rgb(var(--sai-white-rgb) / 0.22);
 }
 
-.handbook__article a:hover {
+.handbook__article a:hover,
+.handbook__article span[role='link']:hover {
   color: var(--docs-ink, #e6eaea);
   text-decoration-color: currentColor;
 }

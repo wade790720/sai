@@ -31,7 +31,9 @@ export function DialogShell({
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
 }) {
   return (
+    // A press here is the pointer's extra way out; the keyboard's is Escape or the close button inside.
     <div
+      role="presentation"
       className={`sai-dialog-shell__backdrop${drawer ? ' sai-dialog-shell__backdrop--drawer' : ''}`}
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget) return
@@ -39,6 +41,7 @@ export function DialogShell({
         event.preventDefault()
         onBackdrop?.()
       }}
+      onKeyDown={onKeyDown}
     >
       <div
         ref={panelRef}
@@ -48,7 +51,6 @@ export function DialogShell({
         aria-label={label}
         aria-labelledby={labelledBy}
         style={{ ...style, ['--sai-dialog-radius' as string]: radiusVar(radius) }}
-        onKeyDown={onKeyDown}
       >
         {children}
       </div>

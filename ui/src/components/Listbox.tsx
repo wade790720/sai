@@ -125,8 +125,10 @@ export function Select({ value, options, onChange, label, disabled, className, t
 
   // daisyUI styles list rows as children of <li>; role="none" keeps the listbox > option tree for assistive tech.
   const row = (o: SelectOption, i: number) => (
-    <div
+    <button
       key={o.value}
+      type="button"
+      tabIndex={-1}
       id={`${id}-${i}`}
       role="option"
       data-index={i}
@@ -136,11 +138,14 @@ export function Select({ value, options, onChange, label, disabled, className, t
       onMouseEnter={() => !o.disabled && setActive(i)}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => pick(o)}
+      // Assistive technology can focus a row; the keys then act on that row.
+      onFocus={() => setActive(i)}
+      onKeyDown={onKey}
     >
       {o.before}
       <span className="sai-listbox__label">{o.label}</span>
       {o.after}
-    </div>
+    </button>
   )
   const runs: { group?: string; rows: [SelectOption, number][] }[] = []
   shown.forEach((o, i) => {
@@ -149,7 +154,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
     else runs.push({ group: o.group, rows: [[o, i]] })
   })
   return (
-    <div className="sai-listbox" ref={root} onKeyDown={onKey}>
+    <div className="sai-listbox" ref={root}>
       <button
         ref={button}
         type="button"
@@ -164,6 +169,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
         aria-label={label}
         title={title}
         onClick={() => (open ? close() : show())}
+        onKeyDown={onKey}
       >
         {current?.before}
         <span className="sai-listbox__value">{current?.label ?? placeholder ?? ''}</span>
@@ -186,6 +192,7 @@ export function Select({ value, options, onChange, label, disabled, className, t
                 aria-controls={`${id}-list`}
                 aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}
                 onChange={(e) => { setQuery(e.target.value); setActive(0) }}
+                onKeyDown={onKey}
               />
             </div>
           )}

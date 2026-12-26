@@ -72,6 +72,7 @@
   },
   "followups_2026_12_26": {
     "SAI-749": "tests/test_sai_701_hints.py _grant joins the background retrieval-server thread that a consent starts, so the probe of the index build is counted before a test reads the use.",
-    "SAI-752": "The 關於你 shot waits for the end of the article write: the 上次更新失敗 notice with heavy data, the empty card with none. Opening the page starts that write, and 正在寫 stays on screen until a 1.5 s poll sees the end, so a run could shoot it (CI run 51546886419, attempt 1). With the mock model's reply held for 10 s the old wait fails and the new one passes. No baseline changed: the pictures already showed the end of the write."
+    "SAI-752": "The 關於你 shot waits for the end of the article write: the 上次更新失敗 notice with heavy data, the empty card with none. Opening the page starts that write, and 正在寫 stays on screen until a 1.5 s poll sees the end, so a run could shoot it (CI run 51546886419, attempt 1). With the mock model's reply held for 10 s the old wait fails and the new one passes. No baseline changed: the pictures already showed the end of the write.",
+    "SAI-767": "ui/.oxlintrc.json has 12 of the 13 jsx-a11y rules on that were off since 2026-12-19, and CI runs oxlint --max-warnings 0, so a new finding fails. The 39 findings were fixed in the elements: a dropdown row and an essence sentence are native buttons, a search hit is the option itself, and an area that scrolls has a role and a name. prefer-tag-over-role stays off with 102 uses; the reasons are in the config comment and the list is in docs/reports/2026-12-26-sai-767-a11y-rules.md."
   }
 }

@@ -14,7 +14,7 @@ export function UsedLine({ message }: { message: StreamMessage }) {
 
   return (
     // The detail panel closes on Escape from its own row, so one key press does not close every open panel.
-    <div className="sn-chat-used" onKeyDown={(e) => {
+    <div className="sn-chat-used" role="presentation" onKeyDown={(e) => {
       if (e.key !== 'Escape' || !open) return
       setOpen(false)
       e.currentTarget.querySelector<HTMLElement>('[data-why-toggle]')?.focus()

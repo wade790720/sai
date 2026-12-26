@@ -63,7 +63,7 @@ describe.each(MODES)('%s', (_name, stub, dev) => {
     const { GlobalSearchDialog } = await import('../features/search/GlobalSearchDialog')
     const { host, unmount } = await draw(<GlobalSearchDialog onClose={() => undefined} />)
     const docs = i18n.t('saiShell:nav.docs')
-    const labels = [...host.querySelectorAll('[role="option"] button')].map((b) => b.getAttribute('aria-label') ?? '')
+    const labels = [...host.querySelectorAll('button[role="option"]')].map((b) => b.getAttribute('aria-label') ?? '')
     expect(labels.length).toBeGreaterThan(0)
     expect(labels.some((l) => l.endsWith(` · ${docs}`))).toBe(dev)
     await unmount()

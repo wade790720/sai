@@ -168,7 +168,7 @@ function InProgressTable({ nodes, onSelect }: { nodes: RoadmapNode[]; onSelect: 
     <section className="rm-dev" aria-labelledby="rm-dev-title">
       <h2 id="rm-dev-title">{t('devTable')}</h2>
       {nodes.length === 0 ? <p className="docs-empty">{t('devEmpty')}</p> : (
-        <div className="reader-table" tabIndex={0}>
+        <div className="reader-table" role="group" aria-labelledby="rm-dev-title" tabIndex={0}>
           <table>
             <thead><tr><th>{t('devCols.node')}</th><th>{t('devCols.problem')}</th><th>{t('devCols.tickets')}</th></tr></thead>
             <tbody>

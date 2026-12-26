@@ -43,7 +43,7 @@ export function HandbookView() {
   // MermaidDiagram and resetting ArchitectureAtlas each time a chapter list opens.
   const components = useMemo<Components>(() => {
     const at = (line: number | undefined) => (sourceActions && sourcePath && line ? sourceActions({ source_path: sourcePath, line }) : null)
-    const source = <div className="reader-provenance" lang={i18n.resolvedLanguage}><span>{t('reading.narrative')} · <code>{sourcePath || `docs/handbook/${pagePath}`}</code></span><p>{t('reading.originalLanguage', { locale: articleLanguage })}</p><details><summary>{t('reading.originalText')}</summary><pre className="handbook-code" lang={articleLanguage} tabIndex={0}>{body}</pre></details></div>
+    const source = <div className="reader-provenance" lang={i18n.resolvedLanguage}><span>{t('reading.narrative')} · <code>{sourcePath || `docs/handbook/${pagePath}`}</code></span><p>{t('reading.originalLanguage', { locale: articleLanguage })}</p><details><summary>{t('reading.originalText')}</summary><pre className="handbook-code" lang={articleLanguage} role="group" aria-label={t('reading.originalText')} tabIndex={0}>{body}</pre></details></div>
     return {
       h1({ children, id, node }) { return <><h1 id={id} tabIndex={-1} data-reading-heading>{children}{at(node?.position?.start.line)}</h1>{source}</> },
       h2({ children, id, node }) { return <h2 id={id}>{children}{at(node?.position?.start.line)}</h2> },
@@ -52,10 +52,10 @@ export function HandbookView() {
       a({ href, children, node: _node, ...props }) {
         const resolved = resolveHandbookLink(href, translation ? `en/${activeId}.md` : pagePath, handbook.pages)
         if (resolved.kind === 'route') return <Link {...props} to={docsHref(resolved.to)} state={{ docsFocus: true }}>{children}</Link>
-        if (resolved.kind === 'unavailable') return <a {...props} role="link" tabIndex={0} aria-disabled="true" aria-description={t('reading.missing')} title={t('reading.missing')}>{children}</a>
+        if (resolved.kind === 'unavailable') return <span role="link" tabIndex={0} aria-disabled="true" title={t('reading.missing')}>{children}</span>
         return <a {...props} href={href}>{children}</a>
       },
-      table({ children }) { return <div className="reader-table" tabIndex={0} aria-label={t('reading.table')}><table>{children}</table></div> },
+      table({ children }) { return <div className="reader-table" role="group" tabIndex={0} aria-label={t('reading.table')}><table>{children}</table></div> },
       pre: Bare,
       code(props) {
         const { className, children } = props
@@ -64,7 +64,7 @@ export function HandbookView() {
         if ((className || '').includes('language-sai-flow') && isFlowKind(text)) return <SaiFlow kind={text} english={english} />
         if ((className || '').includes('language-mermaid')) return <MermaidDiagram source={text} />
         if (!text.includes('\n') && !className) return <code className={className}>{children}</code>
-        return <pre className="handbook-code" tabIndex={0} aria-label={t('reading.code')}><code className={className}>{children}</code></pre>
+        return <pre className="handbook-code" role="group" tabIndex={0} aria-label={t('reading.code')}><code className={className}>{children}</code></pre>
       },
     }
   }, [t, i18n.resolvedLanguage, sourceActions, sourcePath, pagePath, articleLanguage, body, translation, activeId, handbook.pages, docsHref, bundle, english])

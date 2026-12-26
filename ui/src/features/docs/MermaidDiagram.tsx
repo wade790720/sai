@@ -107,7 +107,7 @@ export function MermaidDiagram({ source }: { source: string }) {
         onToggle={(e) => setSourceOpen((e.target as HTMLDetailsElement).open)}
       >
         <summary>{t('reading.diagramSource')}</summary>
-        <pre className="handbook-mermaid-fallback" tabIndex={0}>
+        <pre className="handbook-mermaid-fallback" role="group" aria-label={t('reading.diagramSource')} tabIndex={0}>
           <code className="language-mermaid">{source}</code>
         </pre>
       </details>

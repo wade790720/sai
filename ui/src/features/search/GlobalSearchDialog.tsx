@@ -190,14 +190,14 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       <p className="sai-search__hint">{t('search.scopeAll')}</p>
       <ul id="sai-search-results" className="sai-search__results" role="listbox">
         {hits.length ? hits.map((hit, index) => (
-          <li key={hit.key} id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex}>
+          <li key={hit.key} role="none">
             {hit.kind !== hits[index - 1]?.kind && <span className="sai-search__group" aria-hidden="true">{kindLabel(hit.kind)}</span>}
-            <RowButton className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActiveKey(hit.key)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
+            <RowButton id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex} className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActiveKey(hit.key)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
               <span>{hit.label}</span>
               {hit.source && <code className="sai-search__source">{hit.source}</code>}
             </RowButton>
           </li>
-        )) : <li className="sai-search__empty">{t('search.empty')}</li>}
+        )) : <li role="none" className="sai-search__empty">{t('search.empty')}</li>}
       </ul>
       <DialogShell.Footer className="sai-search__footer">↑ ↓ {t('search.choose')} · Enter {t('search.open')}{docs && <> · Ctrl+Enter {docs.hint}</>} · Esc {t('actions.close')}</DialogShell.Footer>
     </DialogShell>

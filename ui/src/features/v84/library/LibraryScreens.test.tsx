@@ -484,8 +484,8 @@ describe('region essence', () => {
     expect(conflict?.compareDocumentPosition(el.querySelector('[data-testid="v85-essence-sentence"]')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(conflict?.textContent).toContain('來源之間的矛盾：能不能用真實資料？')
     expect(conflict?.textContent).toContain('新筆記.md · 可以')
-    await click(el.querySelector('[data-testid="v85-essence-sentence"]'))
-    expect(el.querySelector('[data-testid="v85-essence-sentence"]')?.classList.contains('open')).toBe(true)
+    await click(el.querySelector('[data-testid="v85-essence-sentence"] > button'))
+    expect(el.querySelector('[data-testid="v85-essence-sentence"].open > button[aria-expanded="true"]')?.querySelector('.lwhy'), 'open, and the evidence is not part of the button').toBeNull()
   })
 
   it('keeps the stale note on a region page and offers to extract again', async () => {

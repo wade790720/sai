@@ -253,43 +253,44 @@ export function ResearchHistory({ onClose }: { onClose: () => void }) {
   useEffect(() => panel.current?.querySelector<HTMLElement>('button')?.focus(), [])
 
   return (
-    <div ref={panel} className="sai-research__history" role="dialog" aria-label={t('research.history')}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
-      <header>
-        <strong>{t('research.history')}</strong>
-        <IconButton label={t('research.close')} onClick={onClose}>
-          <X size={14} aria-hidden />
-        </IconButton>
-      </header>
-      {failed && <p className="sai-research__muted">{t('research.unavailable')}</p>}
-      {runs && runs.length === 0 && <p className="sai-research__muted">{t('research.empty')}</p>}
-      {detail ? (
-        <div>
-          <Link onClick={() => { picked.current = null; setDetail(null) }}>← {t('research.back')}</Link>
-          <p className="sai-research__request">{detail.request}</p>
-          <p className="sai-research__muted">
-            {t(`research.state.${detail.state}`)} · {(detail.created_at || '').replace('T', ' ').slice(0, 16)}
-            {detail.terminal_at ? ` → ${detail.terminal_at.replace('T', ' ').slice(11, 16)}` : ''}
-            {detail.stop_reason && detail.stop_reason !== detail.state ? ` · ${t(`research.stop.${detail.stop_reason}`)}` : ''}
-          </p>
-          <SourceList run={detail} />
-          <SearchAudit run={{ ...detail, search: summarizeSearch(detail) }} />
-          <ClaimEvidence run={detail} />
-          <Limits run={detail} />
-          <p className="sai-research__muted">{t('research.historyNotEvidence')}</p>
-        </div>
-      ) : (
-        <ul className="sai-research__runs">
-          {(runs ?? []).map((r) => (
-            <li key={r.research_run_id}>
-              <RowButton className="sai-research__run" onClick={() => open(r.research_run_id)}>
-                <span>{r.request}</span>
-                <span className="sai-research__muted">{t(`research.state.${r.state}`)}</span>
-              </RowButton>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div role="presentation" className="contents" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
+      <div ref={panel} className="sai-research__history" role="dialog" aria-label={t('research.history')}>
+        <header>
+          <strong>{t('research.history')}</strong>
+          <IconButton label={t('research.close')} onClick={onClose}>
+            <X size={14} aria-hidden />
+          </IconButton>
+        </header>
+        {failed && <p className="sai-research__muted">{t('research.unavailable')}</p>}
+        {runs && runs.length === 0 && <p className="sai-research__muted">{t('research.empty')}</p>}
+        {detail ? (
+          <div>
+            <Link onClick={() => { picked.current = null; setDetail(null) }}>← {t('research.back')}</Link>
+            <p className="sai-research__request">{detail.request}</p>
+            <p className="sai-research__muted">
+              {t(`research.state.${detail.state}`)} · {(detail.created_at || '').replace('T', ' ').slice(0, 16)}
+              {detail.terminal_at ? ` → ${detail.terminal_at.replace('T', ' ').slice(11, 16)}` : ''}
+              {detail.stop_reason && detail.stop_reason !== detail.state ? ` · ${t(`research.stop.${detail.stop_reason}`)}` : ''}
+            </p>
+            <SourceList run={detail} />
+            <SearchAudit run={{ ...detail, search: summarizeSearch(detail) }} />
+            <ClaimEvidence run={detail} />
+            <Limits run={detail} />
+            <p className="sai-research__muted">{t('research.historyNotEvidence')}</p>
+          </div>
+        ) : (
+          <ul className="sai-research__runs">
+            {(runs ?? []).map((r) => (
+              <li key={r.research_run_id}>
+                <RowButton className="sai-research__run" onClick={() => open(r.research_run_id)}>
+                  <span>{r.request}</span>
+                  <span className="sai-research__muted">{t(`research.state.${r.state}`)}</span>
+                </RowButton>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }

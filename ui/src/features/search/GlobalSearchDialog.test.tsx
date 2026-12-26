@@ -143,7 +143,7 @@ describe('GlobalSearchDialog 提案 results', () => {
     }
     await act(async () => { answer({ ok: true, items: [{ type: 'CONCEPT', scope_id: 's', bundle_id: 'b', object_id: 'concept.c9', title: '八角其他' }] }) })
     expect(labels().indexOf('提案 · 八角框架'), 'the 概念 row landed above it').toBe(first + 1)
-    const picked = document.querySelector('#sai-search-results [aria-selected="true"] button')
+    const picked = document.querySelector('#sai-search-results button[aria-selected="true"]')
     expect(picked?.getAttribute('aria-label')).toBe('提案 · 八角框架')
     await act(async () => { s.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
     expect(decodeURIComponent(s.here.at)).toMatch(/\?go=concept:c1$/)

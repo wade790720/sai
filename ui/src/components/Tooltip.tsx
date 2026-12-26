@@ -40,7 +40,9 @@ export function Tooltip({ label, side = 'top', children }: {
   useEffect(() => () => window.clearTimeout(wait.current), [])
 
   return (
+    // The keys and the pointer belong to the control inside; the span only hears them pass.
     <span
+      role="presentation"
       ref={anchor}
       className="sai-tooltip-anchor"
       onMouseEnter={show}

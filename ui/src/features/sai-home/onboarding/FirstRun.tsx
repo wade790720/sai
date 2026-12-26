@@ -159,7 +159,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
   }, [step])
 
   return createPortal(
-    <div ref={modalRef} className="sn-set-modal" onKeyDown={(e) => {
+    <div ref={modalRef} className="sn-set-modal" role="presentation" onKeyDown={(e) => {
       e.stopPropagation()
       if (e.key === 'Escape') void finish()
     }}>

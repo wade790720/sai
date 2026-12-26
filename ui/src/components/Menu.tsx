@@ -53,12 +53,12 @@ export function Menu({ label, children, items, className, icon, disabled, testId
   }, [open, placed])
 
   const close = () => { setOpen(false); trigger.current?.focus() }
-  const move = (e: KeyboardEvent<HTMLDivElement>) => {
+  const move = (e: KeyboardEvent<HTMLUListElement>) => {
     const all = [...(list.current?.querySelectorAll<HTMLElement>(ROWS) ?? [])]
     const at = all.indexOf(document.activeElement as HTMLElement)
     const go = (i: number) => { e.preventDefault(); all[(i + all.length) % all.length]?.focus() }
     if (e.key === 'ArrowDown') go(at + 1)
-    else if (e.key === 'ArrowUp') go(at - 1)
+    else if (e.key === 'ArrowUp') go(at < 0 ? -1 : at - 1)
     else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(all.length - 1)
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
@@ -85,9 +85,9 @@ export function Menu({ label, children, items, className, icon, disabled, testId
         {children}
       </button>
       {open && createPortal(
-        <div ref={list} className="sai-pop" style={style} onKeyDown={move}>
+        <div ref={list} className="sai-pop" style={style}>
           {/* daisyUI styles menu rows as children of <li>; role="none" keeps the menu > menuitem tree for assistive tech. */}
-          <ul className="d-menu" role="menu" aria-label={label}>
+          <ul className="d-menu" role="menu" tabIndex={-1} aria-label={label} onKeyDown={move}>
             {items.map((it) => <li key={it.key} role="none">{item(it)}</li>)}
           </ul>
         </div>,

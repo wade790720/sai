@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../i18n'
 import { Dialog } from './Dialog'
 import { Menu } from './Menu'
+import { Switch } from './Switch'
 import { TOAST_EDGE, TOAST_EXIT_MS, TOAST_MS, ToastProvider, type ToastTone } from './Toast'
 import { useToast, type ShowToast } from './useToast'
 import { TOOLTIP_DELAY_MS, TOOLTIP_WARM_MS, Tooltip } from './Tooltip'
@@ -274,7 +275,7 @@ describe('Esc with other layers open', () => {
   it('with focus in the workspace panel, Esc closes the panel and the notice stays', () => {
     function Panel() {
       const [open, setOpen] = useState(true)
-      return open ? <div className="v84r-panelwrap" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}><button id="inpanel">x</button></div> : null
+      return open ? <div className="v84r-panelwrap" role="presentation" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}><button id="inpanel">x</button></div> : null
     }
     page(<Panel />)
     press('save')
@@ -312,7 +313,7 @@ describe('Esc with other layers open', () => {
   })
 
   it('a focused switch has no Esc of its own, so Esc closes the notice', () => {
-    page(<input id="sw" type="checkbox" role="switch" />)
+    page(<Switch id="sw" label="on" checked onChange={() => undefined} />)
     press('save')
     act(() => q('#sw')!.focus())
     escape(q('#sw')!)

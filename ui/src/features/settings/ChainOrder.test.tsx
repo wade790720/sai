@@ -48,7 +48,7 @@ async function mount(start: ProviderCard[] = base()) {
   return { host, posts, onView, onEdit }
 }
 
-const order = (host: HTMLElement) => [...host.querySelectorAll('li')].map((li) => li.getAttribute('data-id'))
+const order = (host: HTMLElement) => [...host.querySelectorAll('.sai-chain__row')].map((li) => li.getAttribute('data-id'))
 
 describe('model chain order', () => {
   it('shows billing and status for each provider, and nothing to reorder by hand', async () => {
@@ -78,7 +78,7 @@ describe('model chain order', () => {
 
   it('drag and drop reorders and saves the whole order', async () => {
     const { host, posts, onView } = await mount()
-    const rows = host.querySelectorAll('li')
+    const rows = host.querySelectorAll('.sai-chain__row')
     await act(async () => {
       rows[2].dispatchEvent(new Event('dragstart', { bubbles: true }))
       rows[0].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
@@ -91,7 +91,7 @@ describe('model chain order', () => {
   it('the subscription row moves like the others while it is on, and the save names it', async () => {
     const { host, posts } = await mount([subscription(), ...base()])
     expect(host.textContent).not.toContain('固定排第一')
-    const rows = host.querySelectorAll('li')
+    const rows = host.querySelectorAll('.sai-chain__row')
     expect([...rows].map((li) => li.getAttribute('draggable'))).toEqual(['true', 'true', 'true', 'true'])
     await act(async () => {
       rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
@@ -105,7 +105,7 @@ describe('model chain order', () => {
   it('a failed save puts the old order back', async () => {
     const { host } = await mount()
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('down') }))
-    const rows = host.querySelectorAll('li')
+    const rows = host.querySelectorAll('.sai-chain__row')
     await act(async () => {
       rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
       rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
@@ -118,7 +118,7 @@ describe('model chain order', () => {
     const { host } = await mount()
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500,
       json: async () => ({ ok: false, error: 'settings_not_saved', reason: 'unreadable_file_not_kept' }) })))
-    const rows = host.querySelectorAll('li')
+    const rows = host.querySelectorAll('.sai-chain__row')
     await act(async () => {
       rows[0].dispatchEvent(new Event('dragstart', { bubbles: true }))
       rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
