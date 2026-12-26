@@ -350,11 +350,11 @@ def test_an_item_read_before_a_newer_grant_left_it_out_is_not_sent(server, monke
     real = core.auto_growth.problem
     made: list[int] = []
 
-    def problem(step: str | None = None) -> Any:
+    def problem(step: str | None = None, **kwargs: Any) -> Any:
         if step and not made:
             made.append(1)
             turn_on(base, include="new")
-        return real(step)
+        return real(step, **kwargs)
 
     monkeypatch.setattr(core.auto_growth, "problem", problem)
     drain(core)

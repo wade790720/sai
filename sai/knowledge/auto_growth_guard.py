@@ -23,6 +23,9 @@ class PromptChanged(RuntimeError):
 
 
 class _Guard:
+    #: False for a run a person started, which does not wait as long as the queue after a rate limit.
+    queued = True
+
     def __init__(self, auto: Any, item: dict[str, Any], grant: dict[str, Any]) -> None:
         self._auto, self._item, self._router, self.grant = auto, item, auto.core.router, grant
         self._settle: tuple[str, int] | None = None
@@ -43,7 +46,7 @@ class _Guard:
         return getattr(self._router, name)
 
     def route_refusal(self, provider: str, model: str | None) -> str | None:
-        state = self._auto.cooling(provider, model, self._item["step"])
+        state = self._auto.cooling(provider, model, self._item["step"], queued=self.queued)
         if state is None:
             return None
         self.refused = state.last_error_code or "PROVIDER_ERROR"

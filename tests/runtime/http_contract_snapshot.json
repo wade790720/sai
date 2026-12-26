@@ -3020,6 +3020,7 @@
     "excluded_ids": [],
     "head_chars": "number",
     "held": [],
+    "later": "number",
     "max_calls": "number",
     "model": "null",
     "naming_calls": "number",
@@ -3029,7 +3030,8 @@
     "resend_batches": "number",
     "retries_per_batch": "number",
     "scope": "str",
-    "source_ids": []
+    "source_ids": [],
+    "unread": "number"
    },
    "request": "GET /v1/library/reorganize/preview",
    "status": 200

@@ -77,9 +77,14 @@ def sources_of(job: dict[str, Any], *, sent_only: bool = False) -> set[str]:
     return {s["id"] for s in job["inputs"]["sources"]} | {sid for b in job["batches"] for sid in b["source_ids"]}
 
 
+def waits_for_model(job: dict[str, Any]) -> bool:
+    """Whether a press can still change where this job goes: nothing of it is out, and it only waits for a model."""
+    return bool(job["state"] == PENDING and job.get("reason") == NO_MODEL_YET)
+
+
 def holds(job: dict[str, Any]) -> set[str]:
     if job.get("kind") != PURPOSE or job.get("v") != REORG_JOB_VERSION or job["state"] in (SUCCEEDED, CANCELLED):
         return set()
-    if job["state"] in (PENDING, RUNNING):
+    if job["state"] in (PENDING, RUNNING) and not waits_for_model(job):
         return {s["id"] for s in job["inputs"]["sources"]}
     return {sid for b in job["batches"] if b["status"] != BATCH_DONE for sid in b["source_ids"]}

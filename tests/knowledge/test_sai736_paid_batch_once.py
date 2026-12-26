@@ -134,7 +134,7 @@ def test_an_unusable_answer_whose_retry_may_not_leave_is_not_sent_again(
     second = sent[-1]
     assert sent == [first, second] and second != first, "only the batch that never left goes out by itself"
     assert _unplaced(core) == first, "the paid source stays under 未歸屬"
-    assert _offer(base) == (first, 1, 1)
+    assert _offer(base) == (first, 1, 0)
 
     assert core.library_jobs.process(_new_job(core)["id"])["state"] == SUCCEEDED
     assert sent == [first, second, first] and _unplaced(core) == []
@@ -174,7 +174,7 @@ def test_an_unusable_answer_is_marked_before_its_retry_leaves(server: Any, monke
     _drain(core)
     _runs_again(core, router)
 
-    assert len(sent) == 1 and _offer(server[1]) == (sent[0], 1, 1)
+    assert len(sent) == 1 and _offer(server[1]) == (sent[0], 1, 0)
 
 
 def _lost_from_a_stopped_job(server: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, Any, list[list[str]]]:
@@ -197,7 +197,7 @@ def test_a_batch_the_standing_run_lost_is_counted_before_a_stopped_job_goes_on(
     _runs_again(core, router)
     assert len(sent) == 2, "Sai does not send it again by itself"
 
-    assert core.library_jobs.retry_offer(stopped) == {"retryable": False, "resend_batches": 0}
+    assert core.library_jobs.retry_offer(stopped)["retryable"] is False
     core.library_jobs._save(stopped, reason="calls_used_up")
     job = ag.http("GET", f"{server[1]}/v1/library/jobs/{stopped['id']}")[1]["job"]
     assert (job["retryable"], job["resend_batches"]) == (True, 1)
@@ -213,7 +213,7 @@ def test_a_batch_lost_before_its_job_was_cancelled_is_counted_before_a_new_one(
 ) -> None:
     core, _router, stopped, _sent = _lost_from_a_stopped_job(server, monkeypatch)
     assert core.library_jobs.cancel(stopped["id"])["state"] == CANCELLED
-    assert _offer(server[1]) == (stopped["batches"][1]["source_ids"], 1, 1)
+    assert _offer(server[1]) == (stopped["batches"][1]["source_ids"], 1, 0)
 
 
 def test_an_answer_without_a_suggestion_is_a_result(server: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -240,4 +240,4 @@ def test_an_asked_row_from_before_this_version_still_loads(server: Any, monkeypa
 
     _drain(core)
 
-    assert sent == [] and _offer(server[1]) == ([sid], 1, 1), "it may be a lost request, so it is announced"
+    assert sent == [] and _offer(server[1]) == ([sid], 1, 0), "it may be a lost request, so it is announced"

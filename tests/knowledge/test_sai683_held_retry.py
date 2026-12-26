@@ -36,7 +36,7 @@ def test_a_held_job_says_what_its_retry_sends_again_and_whether_its_grant_can_pa
     assert offers() == {(stopped["id"], True, 1)}
     jobs.revoke(grant["id"])
     assert offers() == {(stopped["id"], False, 0)}, "the person revoked the grant"
-    assert jobs.retry_offer(jobs.get(stopped["id"])) == {"retryable": False, "resend_batches": 0}
+    assert jobs.retry_offer(jobs.get(stopped["id"])) == {"retryable": False, "resend_batches": 0, "asked_before": 0}
 
 
 def test_the_retry_offer_is_worked_out_once_for_a_job_that_holds_several_sources(
@@ -48,16 +48,16 @@ def test_the_retry_offer_is_worked_out_once_for_a_job_that_holds_several_sources
     cid = service.create(WS, "later")["id"]
     service.add_file(cid, WS, "x/new.html", _feed(_html("new", "新的")))
     service.inventory(cid, WS)
-    grants_read: list[str] = []
-    real = jobs.get_grant
+    offered: list[str] = []
+    real = jobs.retry_offer
 
-    def counted(grant_id: str) -> Any:
-        grants_read.append(grant_id)
-        return real(grant_id)
+    def counted(job: dict[str, Any]) -> Any:
+        offered.append(job["id"])
+        return real(job)
 
-    monkeypatch.setattr(jobs, "get_grant", counted)
+    monkeypatch.setattr(jobs, "retry_offer", counted)
 
     held = jobs.preview()["held"]
 
     assert len(ids) > 1 and sorted(row["source_id"] for row in held) == sorted(ids)
-    assert grants_read == [stopped["grant_id"]]
+    assert offered == [stopped["id"]]

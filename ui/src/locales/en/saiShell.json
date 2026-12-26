@@ -111,6 +111,9 @@
     "reorgRunning": "Organizing…",
     "reorgNone": "Nothing needs organizing.",
     "reorgBusy": "Some sources are not organized yet, but they cannot be sent now. Sai is organizing them, or their file on this computer cannot be read. Check again later.",
+    "reorgBusyMore": "Sources that cannot be sent now and are not part of this run: {{count}}. Sai is organizing them, or their file on this computer cannot be read. If they are still in Unplaced later, organize again.",
+    "reorgUnread": "Sources of this run whose file cannot be read now: {{count}}. The same job sends them by itself once it can read the file.",
+    "reorgLater": "Sources asked about before that are still in Unplaced and are not part of this run: {{count}}. Once every other source was asked once, organize again to send them.",
     "reorgOverLimit": "{{count}} suggestion(s) needed a new region, but regions are already full, so they are not listed. There are at most 8 regions.",
     "reorgFailed": "No suggestions came back. Nothing was written.",
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
@@ -193,7 +196,7 @@
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again.",
         "read_failed": "A file on this computer could not be read or written, so nothing was sent.",
         "file_unreadable": "The file of some sources cannot be read now, so they were not sent. Sai continues by itself once it can read the file.",
-        "waits_for_model": "No model can answer now, so the remaining sources were not sent yet. Sai continues by itself once one can."
+        "waits_for_model": "No model can answer now, so the remaining sources were not sent yet. Sai continues by itself once one can. To use another model service, choose it in Settings, then come back and press the button below."
       },
       "callLimit": "Limit of billed calls (at most {{max}})",
       "retry": "Retry",
@@ -212,6 +215,7 @@
         "no_free_quota": "no free quota left",
         "no_answer": "the model gave no suggestion for it",
         "source_changed": "it changed after your consent, so it was not sent",
+        "file_lost": "its file could not be read during the run, so it has no suggestion; once it can be read, organize again",
         "not_run": "not reached yet",
         "ambiguous": "the request got no answer; it may have been charged and is not resent",
         "provider_error": "the model service returned an error: {{detail}} ({{code}})",
@@ -669,7 +673,7 @@
     "reorgResend": "Batches that may already be paid for and will be sent again: {{count}}. They were sent before and counted against the call limit, but left no result.",
     "reorgHeld": "{{count}} more sources belong to another organise job. This run leaves them out, and the batches and calls above do not include them:",
     "reorgHeldBy": "handled by organise job {{job}} ({{state}})",
-    "reorgAskedBefore": "A model was asked about these sources before and gave no suggestion: {{count}}. Sending them again is billed again.",
+    "reorgAskedBefore": "Sources a model was asked about before without giving a suggestion: {{count}}. Sending them again is billed again.",
     "reorgHeldLater": "A stopped job continues on the next organise press after every source of this run was asked once.",
     "import": {
       "pick": "Import files",

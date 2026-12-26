@@ -32,7 +32,6 @@ import hashlib
 import json
 import re
 import threading
-from collections.abc import Collection
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
@@ -245,7 +244,7 @@ class LibraryReorg:
         """Sources of an ASKED row or of a batch of an organise job that left, whatever came back (jobs.jsonl, written
         by LibraryJobs next to proposals.jsonl). A patch row names only its job's id. A batch that failed without a
         call did not leave, nor did a request that a later row names in `unsent`, and `skipped` names the sources left
-        out of one that did."""
+        out of one that did. A request that every model `refused` was not billed, so it does not count."""
         out: set[str] = set()
         for row in self._current().values():
             if row.get("status") == ASKED:
@@ -267,7 +266,9 @@ class LibraryReorg:
                     status, request = batch.get("status"), (job["id"], n, batch.get("request_id"))
                     if batch.get("unsent"):
                         left.pop((job["id"], n, batch["unsent"]), None)
-                    if status != "pending" and (status != "failed" or batch.get("calls")):
+                    if batch.get("refused"):
+                        left.pop(request, None)
+                    elif status != "pending" and (status != "failed" or batch.get("calls")):
                         ids = set(batch.get("source_ids") or []).difference(batch.get("skipped") or [])
                         left.setdefault(request, set()).update(ids)
         return out.union(*left.values())
@@ -403,21 +404,35 @@ class LibraryReorg:
         """Names the exact set of sources a consent covers."""
         return hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:16]
 
-    def preview(self, skip: Collection[str] = ()) -> dict[str, Any]:
+    def preview(self, groups: list[list[str]] | None = None, *, split: int = 0) -> dict[str, Any]:
         """What one organize call would send, and to which provider. Sends nothing (ADR-081).
-        `skip`: sources another organise job holds, left out of this run."""
-        rows = [row for row in self.catalogue() if row["id"] not in skip]
-        ids = [row["id"] for row in rows]
+        `groups`: the sources of each batch, else one run over the whole catalogue. `split`: how many batches leave in
+        two requests, as the file of some of their sources cannot be read now."""
+        if groups is None:
+            groups = self.batches([row["id"] for row in self.catalogue()])
+        ids = [sid for group in groups for sid in group]
         provider, model = self.route()
-        batches = len(self.batches(ids))
-        naming_calls = 1 if batches > 1 and self.free_slots() else 0
+        batches = len(groups) + split
+        naming_calls = 1 if len(groups) > 1 and self.free_slots() else 0
         excluded = self.excluded()
-        return {"ok": provider is not None or not rows, "error": None if provider or not rows else "no_model",
-                "purpose": PURPOSE, "provider": provider, "model": model, "chain": self.chain(provider),
-                "source_ids": ids, "count": len(ids), "head_chars": HEAD_CHARS, "scope": self.scope(ids),
-                "excluded_ids": [item["id"] for item in self.library.list_sources() if item["id"] in excluded],
-                "batch_size": BATCH_SIZE, "batches": batches, "retries_per_batch": RETRIES_PER_BATCH,
-                "naming_calls": naming_calls, "max_calls": naming_calls + batches * (1 + RETRIES_PER_BATCH)}
+        return {
+            "ok": provider is not None or not ids,
+            "error": None if provider or not ids else "no_model",
+            "purpose": PURPOSE,
+            "provider": provider,
+            "model": model,
+            "chain": self.chain(provider),
+            "source_ids": ids,
+            "count": len(ids),
+            "head_chars": HEAD_CHARS,
+            "scope": self.scope(ids),
+            "excluded_ids": [item["id"] for item in self.library.list_sources() if item["id"] in excluded],
+            "batch_size": BATCH_SIZE,
+            "batches": batches,
+            "retries_per_batch": RETRIES_PER_BATCH,
+            "naming_calls": naming_calls,
+            "max_calls": naming_calls + batches * (1 + RETRIES_PER_BATCH),
+        }
 
     def build_request(
         self, rows: list[dict[str, Any]], run_titles: list[str] | None = None, planned: list[str] | None = None

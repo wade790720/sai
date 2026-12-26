@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from typing import Any
@@ -12,7 +13,7 @@ from sai.knowledge.job_rows import BATCH_PENDING, FAILED, FILE_UNREADABLE, NO_MO
 
 _log = logging.getLogger(__name__)
 
-#: How long a job that waits for a model is left alone: doubled after each look, up to the cap.
+#: How long a waiting job is left alone: doubled after each look, up to the cap.
 MODEL_WAIT_S, MODEL_WAIT_CAP_S = 5, 300
 #: What a model answers until a person acts, so a job does not wait for it.
 NEEDS_A_PERSON = frozenset({"AUTH_FAILED", "BILLING_REQUIRED", "INVALID_MODEL", "NOT_CONFIGURED"})
@@ -26,13 +27,15 @@ class _JobLoop:
     _thread: threading.Thread | None
     #: Jobs that go on without a person: a stop interrupted them, or they waited for a file.
     _unattended: set[str]
-    #: Looks in a row that found no model, and when the next one may come, for each job that waits for one.
-    _model_waits: dict[str, tuple[int, float]]
+    #: For each job that waits for a file or a model: how many looks were in vain since the first, and when the last
+    #: one was. A run that ended in another wait counts as one, so no job runs again at once, whatever it holds.
+    _looks: dict[str, tuple[int, float]]
     get_grant: Any
     grant_problem: Any
     _usable_grant: Any
     _all_refused: Any
-    _hidden: Any
+    _covered_rows: Any
+    _held_back: Any
     _jobs: Any
     _save: Any
     get: Any
@@ -40,20 +43,25 @@ class _JobLoop:
 
     def _waits(self, job: dict[str, Any]) -> bool:
         """Whether there is still nothing this job can do. A job whose grant ended stops waiting, so that it says so."""
-        if job.get("reason") == FILE_UNREADABLE:
-            return self.grant_problem(self.get_grant(job["grant_id"])) is None and all(
-                self._hidden(b["source_ids"]) for b in job["batches"] if b["status"] == BATCH_PENDING
-            )
-        if job.get("reason") != NO_MODEL_YET:
+        if job.get("reason") not in (FILE_UNREADABLE, NO_MODEL_YET) or self.grant_problem(
+            self.get_grant(job["grant_id"])
+        ):
             return False
-        looks, until = self._model_waits.get(job["id"], (0, 0.0))
-        if time.monotonic() < until:
+        looks, last = self._looks.get(job["id"], (0, -math.inf))
+        if time.monotonic() < last + min(MODEL_WAIT_S * 2**looks, MODEL_WAIT_CAP_S):
             return True
-        if not self._no_model_yet(job):
-            self._model_waits.pop(job["id"], None)
-            return False
-        self._model_waits[job["id"]] = (looks + 1, time.monotonic() + min(MODEL_WAIT_S * 2**looks, MODEL_WAIT_CAP_S))
-        return True
+        if job["reason"] == FILE_UNREADABLE:
+            pending = [b["source_ids"] for b in job["batches"] if b["status"] == BATCH_PENDING]
+            still = all(self._held_back(*self._covered_rows(job, ids)) for ids in pending)
+        else:
+            still = self._no_model_yet(job)
+        if still:
+            self._look_later(job["id"])
+        return bool(still)
+
+    def _look_later(self, job_id: str) -> None:
+        looks = self._looks[job_id][0] + 1 if job_id in self._looks else 0
+        self._looks[job_id] = (looks, time.monotonic())
 
     def _still_waits(self, job: dict[str, Any]) -> bool:
         """`_waits`, where a look that failed (a file another program holds) counts as waiting, so the thread lives on."""
@@ -72,8 +80,10 @@ class _JobLoop:
         return any(row["error_code"] not in NEEDS_A_PERSON for row in refused)
 
     def start(self) -> None:
-        """Run PENDING jobs on one background thread. It ends after a few idle seconds."""
+        """Run PENDING jobs on one background thread, which ends after a few idle seconds. After a press, or while the
+        organise page is open, a waiting job is looked at after the shortest wait again."""
         with self._lock:
+            self._looks = {job_id: (0, last) for job_id, (_looks, last) in self._looks.items()}
             self._wake.set()
             if self._thread is not None and self._thread.is_alive():
                 return

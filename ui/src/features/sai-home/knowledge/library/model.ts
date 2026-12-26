@@ -194,6 +194,8 @@ export interface ReorgBatch {
   error_code?: string
   missing?: string[]
   skipped?: string[]
+  /** The skipped ones whose file could not be read. */
+  unread?: string[]
 }
 
 /** LIBRARY-JOBS-001. A job as the runtime shows it (the model's raw answer is not sent). */
@@ -209,6 +211,8 @@ export interface LibraryJob {
   retryable?: boolean
   /** Batches a retry sends again although their request may already be charged. */
   resend_batches?: number
+  /** Sources a retry sends that a model was asked about before without giving a suggestion. */
+  asked_before?: number
   result: { proposals: number; counts?: Record<string, number>; batches_done?: number; batches_failed?: number } | null
 }
 
@@ -240,10 +244,12 @@ export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reas
   for (const b of job.batches ?? []) {
     if (b.status === 'done') {
       for (const id of b.missing ?? []) out.push({ id, reason: 'no_answer' })
-      for (const id of b.skipped ?? []) out.push({ id, reason: 'source_changed' })
+      for (const id of b.skipped ?? []) out.push({ id, reason: b.unread?.includes(id) ? 'file_lost' : 'source_changed' })
     } else {
       const why = b.status === 'failed' || b.status === 'ambiguous' ? b.reason : job.reason
-      const reason = why ? jobReasonKey(why) : 'not_run'
+      const key = why ? jobReasonKey(why) : 'not_run'
+      // The lost request of the job was the one of another batch: this one never went out.
+      const reason = b.status === 'pending' && key === 'ambiguous' ? 'not_run' : key
       for (const id of b.source_ids) out.push(b.error_code ? { id, reason, code: b.error_code } : { id, reason })
     }
   }

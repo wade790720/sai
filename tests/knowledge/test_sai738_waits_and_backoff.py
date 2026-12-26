@@ -150,6 +150,7 @@ def test_the_looks_for_a_model_get_rarer(server: Any, monkeypatch: pytest.Monkey
     _no_model(router, monkeypatch, "provider")
     jobs, job = core.library_jobs, _interrupted(core)
     waits = jobs.process(job["id"])
+    jobs._looks.clear()
     looks: list[float] = []
     clock = [1000.0]
     real = jobs._no_model_yet
@@ -178,7 +179,7 @@ def test_a_job_that_waits_says_so_when_its_grant_ends(
     with _unreadable(core, *([sid] if waits_for == FILE_UNREADABLE else [])):
         waits = jobs.process(job["id"])
         assert waits["reason"] == waits_for and jobs._waits(waits)
-        jobs._model_waits.clear()
+        jobs._looks.clear()
         grant = jobs.get_grant(job["grant_id"])
         jobs._append(jobs.grants_file, {**grant, "expires_at": "2020-01-01T00:00:00+00:00"})
 

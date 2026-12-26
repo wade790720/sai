@@ -6,6 +6,14 @@ from typing import Any
 
 PENDING, SENT, DONE, SKIPPED, UNCERTAIN, FAILED = "pending", "sent", "done", "skipped", "uncertain", "failed"
 
+#: The origin of an item a person asked for again. It goes first, and once without the longer rest after rate limits.
+RETRY = "retry"
+
+
+def rests(item: dict[str, Any] | None) -> bool:
+    """Whether this item waits as long as the queue does after a rate limit."""
+    return item is None or item["origin"] != RETRY
+
 
 class _Queue:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
@@ -48,5 +56,6 @@ class _Queue:
 
     def pending(self) -> list[dict[str, Any]]:
         return sorted(
-            (i for i in self.items.values() if i["state"] == PENDING), key=lambda i: i["origin"] == "backfill"
+            (i for i in self.items.values() if i["state"] == PENDING),
+            key=lambda i: (rests(i), i["origin"] == "backfill"),
         )

@@ -188,7 +188,8 @@ def test_a_grant_with_calls_for_the_batches_only_spends_none_on_naming(tmp_path)
     assert done["state"] == SUCCEEDED and sim.naming == [] and done["naming"]["reason"] == "calls_used_up"
 
 
-def test_a_grant_whose_consent_named_no_naming_call_sends_none(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("left", "batches"), [("one batch", 1), ("half of each batch", 2)])
+def test_a_resumed_job_sends_a_naming_call_only_when_its_consent_named_one(tmp_path, monkeypatch, left, batches):
     sim = Namer(PLAN)
     jobs, reorg = _library(tmp_path, 16, _router(sim))
     with monkeypatch.context() as down:
@@ -196,12 +197,13 @@ def test_a_grant_whose_consent_named_no_naming_call_sends_none(tmp_path, monkeyp
         job = jobs.process(jobs.create(jobs.grant(consent=_consent(reorg))["id"])["id"])
     assert job["state"] == WAITING_APPROVAL and job["naming"] == {"status": "pending"}
     ids = reorg.preview()["source_ids"]
-    for sid in ids[:4] + ids[8:12]:
+    for sid in ids[:8] if left == "one batch" else ids[:4] + ids[8:12]:
         reorg._append({"v": 2, "id": f"r_{sid}", "source_id": sid, "status": "REJECTED", "to": {}})
-    assert reorg.preview()["naming_calls"] == 0
+    view = jobs.preview()
+    assert (view["batches"], view["naming_calls"]) == (batches, batches - 1)
     done = _press_organise(jobs, reorg)
     assert done["id"] == job["id"] and done["state"] == SUCCEEDED
-    assert sim.naming == [] and len(sim.batches) == 2 and done["naming"]["reason"] == "not_needed"
+    assert (len(sim.batches), len(sim.naming)) == (batches, batches - 1)
 
 
 @pytest.mark.parametrize("limit", [

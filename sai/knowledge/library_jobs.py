@@ -51,6 +51,7 @@ from uuid import uuid4
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge import auto_growth, retrieval_grant
 from sai.knowledge.job_loop import _JobLoop
+from sai.knowledge.job_offer import _Offers
 from sai.knowledge.job_requests import (
     _Counted,
     _NotPaid,
@@ -86,6 +87,7 @@ from sai.knowledge.job_rows import (
     sources_of,
 )
 from sai.knowledge.library_reorg import (
+    HEAD_CHARS,
     NAMING_PURPOSE,
     PIPELINE_VERSION,
     PURPOSE,
@@ -125,7 +127,7 @@ def _iso(when: datetime | None = None) -> str:
     return (when or _now()).isoformat()
 
 
-class LibraryJobs(_JobLoop):
+class LibraryJobs(_JobLoop, _Offers):
     def __init__(self, reorg: Any) -> None:
         self.reorg = reorg
         self.library = reorg.library
@@ -136,7 +138,7 @@ class LibraryJobs(_JobLoop):
         self._thread: threading.Thread | None = None
         self._wake = threading.Event()
         self._unattended: set[str] = set()
-        self._model_waits: dict[str, tuple[int, float]] = {}
+        self._looks: dict[str, tuple[int, float]] = {}
         self.retrieval: Any = None
         self.auto_growth: Any = None
         self.on_finish: Any = None
@@ -216,7 +218,7 @@ class LibraryJobs(_JobLoop):
         if not isinstance(consent, dict) or consent.get("purpose") != PURPOSE:
             raise ReorgError("consent_required")
         self._check_budgets(max_calls, max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
-        preview = self.preview()
+        preview, parts = self._offer()
         if not preview.get("provider"):
             raise ReorgError("no_model")
         if not preview["source_ids"]:
@@ -232,12 +234,24 @@ class LibraryJobs(_JobLoop):
             raise ReorgError("price_required")
         router = self.reorg.router
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
-        sources = [{"id": sid, "content_hash": self.library.content_hash(sid)} for sid in preview["source_ids"]]
+        unread = self._unread_hashes(preview["source_ids"])
+        sources = [
+            {"id": sid, "content_hash": unread[sid] if sid in unread else self.library.content_hash(sid)}
+            for sid in preview["source_ids"]
+        ]
         plan_calls = int(preview["max_calls"])
         if max_tokens is None:
             titles = self.reorg.run_titles(preview["source_ids"])
-            per_call = max(estimate_tokens(self.reorg.build_request(self.reorg.catalogue(ids), titles))
-                           for ids in self.reorg.batches(preview["source_ids"])) + PROMPT_SLACK
+            # A source whose file cannot be read now counts with the longest title and text a row can hold.
+            longest = {"title": "x" * 200, "head": "x" * HEAD_CHARS, "region_id": None}
+            per_call = PROMPT_SLACK + max(
+                estimate_tokens(
+                    self.reorg.build_request(
+                        [*self.reorg.catalogue(ids), *({"id": sid, **longest} for sid in ids if sid in unread)], titles
+                    )
+                )
+                for ids in parts
+            )
             max_tokens = (plan_calls - preview["naming_calls"]) * per_call
             if preview["naming_calls"]:
                 max_tokens += PROMPT_SLACK + estimate_tokens(
@@ -268,50 +282,6 @@ class LibraryJobs(_JobLoop):
         }
         with self._lock:
             return self._append(self.grants_file, row)
-
-    def preview(self) -> dict[str, Any]:
-        """The organise preview the consent is made from, sized to the run a press starts. On a partial overlap
-        that run covers only the sources no unfinished organise job holds, so the preview, its batches and its
-        max_calls cover those alone and `held` names each other source with its job. When every source is held
-        the press resumes the holder instead, so the preview stays whole and `held` is empty.
-
-        A source a model was already asked about, with no suggestion, waits until nothing else is left: a press
-        takes the sources never asked first, then a stopped holder, and only then those (`asked_before` counts
-        them). So such a source is not paid for again on every press, and it never keeps a holder waiting.
-
-        `busy` counts the 未歸屬 sources no press can send now: a standing request has them out, or the file of
-        their collection cannot be read."""
-        with self._lock:
-            out = self._standing_out()
-            busy = len(out.intersection(row["id"] for row in self.reorg.catalogue())) if out else 0
-            busy += len(self.reorg.unreadable())
-            view = self.reorg.preview(skip=out)
-            ids = set(view["source_ids"])
-            held, holders = self._held(ids)
-            again = (ids & self.reorg.unanswered()).difference(held)
-            jobs = {job["id"]: job for job in holders}
-            waiting: list[str] = []
-            skip: set[str] = set()
-            if ids - again - held.keys():
-                skip = again | held.keys()
-                waiting = [sid for sid in view["source_ids"] if sid in held]
-            elif held:
-                skip = again
-            offers = {job_id: self.retry_offer(jobs[job_id]) for job_id in {held[sid] for sid in waiting}}
-            return {
-                **(self.reorg.preview(skip=skip | out) if skip else view),
-                "held": [
-                    {
-                        "source_id": sid,
-                        "job_id": held[sid],
-                        "job_state": jobs[held[sid]]["state"],
-                        **offers[held[sid]],
-                    }
-                    for sid in waiting
-                ],
-                "asked_before": len(again - skip),
-                "busy": busy,
-            }
 
     def retrieval_preview(self) -> dict[str, Any]:
         return retrieval_grant.preview(self)
@@ -361,31 +331,18 @@ class LibraryJobs(_JobLoop):
         if not plan:
             raise ReorgError("outdated_grant", 409)
         with self._lock:
-            wanted = {s["id"] for s in grant["sources"]}
-            held, holders = self._held(wanted)
-            busy = held.keys() | self.in_flight()
-            sources = [s for s in grant["sources"] if s["id"] not in busy]
-            if not sources and not holders:
-                raise ReorgError("sources_busy", 409)
+            out = self._standing_out()
+            wanted = [s for s in grant["sources"] if s["id"] not in out]
+            held, holders = self._held({s["id"] for s in wanted})
+            sources = [s for s in wanted if s["id"] not in held]
+            if jobs := self._resumed(holders, sources):
+                for job in reversed(jobs[1:]):
+                    self._go_on(job, grant)
+                return self._go_on(jobs[0], grant, sources)
             if not sources:
-                job = self._press_joins(holders)
-                if job["state"] in (PENDING, RUNNING):
-                    return copy.deepcopy(job)
-                rest = holds(job)
-                fresh = {s["id"]: s for s in grant["sources"]}
-                kept = [
-                    fresh.get(s["id"], s) for s in job["inputs"]["sources"] if s["id"] in fresh or s["id"] not in rest
-                ]
-                have = {s["id"] for s in kept}
-                kept += [fresh[sid] for sid in sorted(rest & wanted) if sid not in have]
-                return self._resume(
-                    {
-                        **job,
-                        "grant_id": grant_id,
-                        "provider": grant["provider"],
-                        "inputs": {**job["inputs"], "sources": kept},
-                    }
-                )
+                if not holders:
+                    raise ReorgError("sources_busy", 409)
+                return copy.deepcopy(self._press_joins(holders))
             ids = [s["id"] for s in sources]
             size = plan["batch_size"]
             return self._append(self.jobs_file, {
@@ -410,22 +367,55 @@ class LibraryJobs(_JobLoop):
                 "at": _iso(),
             })
 
-    def _held(self, wanted: set[str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
-        held: dict[str, str] = {}
-        holders = []
-        for job in self._jobs():
-            mine = holds(job) & wanted
-            if mine:
-                holders.append(job)
-            held.update({sid: job["id"] for sid in mine if sid not in held})
-        return held, holders
+    def _unread_hashes(self, source_ids: builtins.list[str]) -> dict[str, str | None]:
+        """The content hash of each of these sources whose file cannot be read now, from the job that holds it. The
+        source leaves only if its content is still the same once the file can be read."""
+        hidden, out = self._hidden(source_ids), {}
+        for job in reversed(self._jobs()):
+            out.update({s["id"]: s.get("content_hash") for s in job["inputs"]["sources"] if s["id"] in hidden})
+        return out
+
+    def _go_on(
+        self, job: dict[str, Any], grant: dict[str, Any], more: builtins.list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
+        """A press goes on with this job under its new grant, and with the sources `more` in new batches behind it.
+
+        The planned region names came from the titles the older consent named, so they are asked for again when this
+        one names other sources: a name can tell what a title said, and the new sources may need others."""
+        ids, plan = [s["id"] for s in more or []], grant.get("plan") or {}
+        size = int(plan.get("batch_size") or 1)
+        left = {sid for batch in self._unfinished(job) for sid in batch["source_ids"]}
+        kept = {s["id"]: s for s in job["inputs"]["sources"] if s["id"] not in left}
+        kept |= {s["id"]: s for s in grant["sources"] if s["id"] in left or s["id"] in ids}
+        fresh = [
+            {"source_ids": ids[i : i + size], "status": BATCH_PENDING, "reason": None, "calls": 0}
+            for i in range(0, len(ids), size)
+        ]
+        names: dict[str, Any] = {}
+        if set((job.get("naming") or {}).get("source_ids") or ()) != {s["id"] for s in grant["sources"]}:
+            names = {"naming": {"status": BATCH_PENDING} if plan.get("naming_calls") else None}
+        return self._resume(
+            {
+                **job,
+                **names,
+                "grant_id": grant["id"],
+                "provider": grant["provider"],
+                "batches": [*job["batches"], *fresh],
+                "inputs": {**job["inputs"], **plan, "scope": grant["scope"], "sources": [*kept.values()]},
+            }
+        )
 
     def _standing_out(self) -> set[str]:
         return self.auto_growth.queue().out() if self.auto_growth is not None else set()
 
-    def job_sources(self) -> set[str]:
-        """The sources of every organise job that waits to run or runs."""
-        return {sid for job in self._jobs() if job["state"] in (PENDING, RUNNING) for sid in holds(job)}
+    def job_sources(self, *, other_than: str | None = None) -> set[str]:
+        """The sources of every organise job that waits to run or runs, without the job `other_than`."""
+        return {
+            sid
+            for job in self._jobs()
+            if job["state"] in (PENDING, RUNNING) and job["id"] != other_than
+            for sid in holds(job)
+        }
 
     def working(self) -> bool:
         """Whether an organise job runs or is about to. One that waits for a file or a model does not count."""
@@ -436,71 +426,10 @@ class LibraryJobs(_JobLoop):
             for job in self._jobs()
         )
 
-    def _hidden(self, source_ids: list[str]) -> bool:
-        """Whether a collection file that cannot be read hides one of these sources."""
-        unread = self.library.unread(self.library.workspace_id)
-        return any(unread.hides(sid) for sid in source_ids)
-
     def in_flight(self) -> set[str]:
         """The sources nobody else may send now: a waiting or running job holds them, or a standing organise request
         with them is out. A press and the standing run both ask here, under `_lock`, before they take a source."""
         return self.job_sources() | self._standing_out()
-
-    @staticmethod
-    def _press_joins(holders: list[dict[str, Any]]) -> dict[str, Any]:
-        return next((j for j in holders if j["state"] in (PENDING, RUNNING)), holders[0])
-
-    def resend_batches(self, source_ids: list[str]) -> int:
-        """How many batches a press over these sources sends again although their request may already be
-        paid for: of the stopped job that press resumes, or of the new job it starts (`_unanswered`)."""
-        wanted = set(source_ids)
-        with self._lock:
-            held, holders = self._held(wanted)
-        fresh = [sid for sid in source_ids if sid not in held]
-        if fresh:
-            paid = self._without_result()
-            return sum(1 for ids in self.reorg.batches(fresh) if paid.intersection(ids))
-        if not wanted:
-            return 0
-        job = self._press_joins(holders)
-        if job["state"] in (PENDING, RUNNING):
-            return 0
-        return sum(1 for b in self._unanswered(job) if wanted & set(b["source_ids"]))
-
-    def _unanswered(self, job: dict[str, Any]) -> list[dict[str, Any]]:
-        """The batches a retry sends whose request may be paid for and has had no result since, whoever sent it."""
-        paid = self._without_result()
-        return [
-            b
-            for b in job.get("batches") or []
-            if b["status"] not in (BATCH_DONE, ANSWERED)
-            and paid.intersection(b["source_ids"])
-            and (self._covered_rows(job, b["source_ids"])[0] or self._hidden(b["source_ids"]))
-        ]
-
-    def _without_result(self) -> set[str]:
-        """The sources of each request that left and has had no result since, from the standing run or any job.
-        The standing run never sends what a job sent, so its requests come before those of the jobs."""
-        out: set[str] = self.reorg.without_result()
-        for job in reversed(self._jobs()):
-            for batch in job.get("batches") or []:
-                if batch.get("calls") and not batch.get("refused"):
-                    ids = set(batch["source_ids"]).difference(batch.get("skipped") or [])
-                    out = out - ids if batch["status"] in (BATCH_DONE, ANSWERED) else out | ids
-        return out
-
-    def retry_offer(self, job: dict[str, Any]) -> dict[str, Any]:
-        """retryable: a retry of this stopped job can still be paid by its own grant. resend_batches: how many
-        batches that retry sends again although their request may already be paid for."""
-        grant = self.get_grant(str(job.get("grant_id") or ""))
-        spent = str(job.get("reason") or "").split(":")[0] in ("token_budget", "cost_budget", "egress_host_changed")
-        retryable = (
-            job.get("v") == REORG_JOB_VERSION
-            and job["state"] in (FAILED, PARTIAL, WAITING_APPROVAL)
-            and not spent
-            and self.grant_problem(grant) is None
-        )
-        return {"retryable": retryable, "resend_batches": len(self._unanswered(job)) if retryable else 0}
 
     def get(self, job_id: str) -> dict[str, Any] | None:
         return copy.deepcopy(self._mine(self._latest(self.jobs_file).get(job_id)))
@@ -543,7 +472,7 @@ class LibraryJobs(_JobLoop):
         expired. It must cover the same sources (same scope).
         """
         with self._lock:
-            job = self.get(job_id)
+            job, grant = self.get(job_id), None
             if job is None:
                 raise ReorgError("not_found", 404)
             if job["state"] not in (FAILED, PARTIAL, WAITING_APPROVAL):
@@ -558,7 +487,6 @@ class LibraryJobs(_JobLoop):
                     raise ReorgError("grant_wrong_purpose", 409)
                 if grant["scope"] != job["inputs"]["scope"]:
                     raise ReorgError("consent_mismatch", 409)
-                job = {**job, "grant_id": grant_id}
             mine, newer = holds(job), True
             for other in self._jobs():
                 if other["id"] == job["id"]:
@@ -567,14 +495,20 @@ class LibraryJobs(_JobLoop):
                     other, sent_only=other["state"] == CANCELLED
                 ) & mine:
                     raise ReorgError("sources_held", 409)
-            return self._resume(job)
+            return self._go_on(job, grant) if grant is not None else self._resume(job)
 
     def _resume(self, job: dict[str, Any]) -> dict[str, Any]:
+        """Back in line at once. A source that another job or a standing request has out leaves this job."""
+        self._unattended.discard(job["id"])
+        self._looks.pop(job["id"], None)
+        busy = self.job_sources(other_than=job["id"]) | self._standing_out()
+        again = {"status": BATCH_PENDING, "reason": None}
         batches = [
-            b if b["status"] in (BATCH_DONE, ANSWERED) else {**b, "status": BATCH_PENDING, "reason": None}
+            b
+            if b["status"] in (BATCH_DONE, ANSWERED)
+            else {**b, **again, "source_ids": [sid for sid in b["source_ids"] if sid not in busy]}
             for b in job["batches"]
         ]
-        busy = self.in_flight()
         inputs = {**job["inputs"], "sources": [s for s in job["inputs"]["sources"] if s["id"] not in busy]}
         return self._save(job, state=PENDING, reason=None, batches=batches, inputs=inputs, cancel_requested_at=None)
 
@@ -606,8 +540,9 @@ class LibraryJobs(_JobLoop):
         return None
 
     def _wait_unattended(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
-        """Back to PENDING, unless a person cancelled while the run was busy."""
+        """Back to PENDING, unless a person cancelled while the run was busy. The next look comes later than now."""
         with self._lock:
+            self._look_later(job["id"])
             return self._stop_if_cancelled(job) or self._save(job, state=PENDING, reason=reason)
 
     def _wait(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -619,22 +554,25 @@ class LibraryJobs(_JobLoop):
                 for n, b in enumerate(job["batches"])]
 
     def _batch(self, job: dict[str, Any], i: int, **values: Any) -> dict[str, Any]:
+        if values.get("status") == BATCH_DONE:  # the screen names the reason of each skipped source
+            values["unread"] = sorted(self._hidden(values["skipped"]))
         batches = list(job["batches"])
         batches[i] = {**batches[i], **values}
         return self._save(job, batches=batches)
 
     def process(self, job_id: str) -> dict[str, Any]:
         """Run one job from its last checkpoint. Never sends a request twice on its own."""
-        job = self.get(job_id)
-        if job is None:
-            raise ReorgError("not_found", 404)
-        if job["state"] != PENDING:
-            return job
-        if job.get("cancel_requested_at"):
-            return self._save(job, state=CANCELLED, reason="cancelled")
+        with self._lock:  # a press can give a waiting job another grant, so nothing comes between the read and the save
+            job = self.get(job_id)
+            if job is None:
+                raise ReorgError("not_found", 404)
+            if job["state"] != PENDING:
+                return job
+            if job.get("cancel_requested_at"):
+                return self._save(job, state=CANCELLED, reason="cancelled")
+            job = self._save(job, state=RUNNING, reason=None)
         if job.get("v") != REORG_JOB_VERSION:
             return self._save(job, state=FAILED, reason="outdated_job")
-        job = self._save(job, state=RUNNING, reason=None)
         if (job.get("naming") or {}).get("status") in (BATCH_PENDING, SENT):
             job = self._name_regions(job)
         for i in range(len(job["batches"])):
@@ -678,12 +616,31 @@ class LibraryJobs(_JobLoop):
         return self._save(job, state=state, reason=None if state == SUCCEEDED else "batches_failed", result=result)
 
     def _covered_rows(
-        self, job: dict[str, Any], ids: builtins.list[str]
+        self, job: dict[str, Any], ids: builtins.list[str], *, answered: bool = False
     ) -> tuple[builtins.list[dict[str, Any]], builtins.list[str]]:
-        granted = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}
-        rows = [r for r in self.reorg.catalogue(ids) if self.library.content_hash(r["id"]) == granted.get(r["id"])]
+        """The rows of these sources that go out now, and the sources left out. A source with a suggestion that another
+        run was paid for is in neither, unless the batch is `answered` and has only to be written."""
+        if not answered:
+            suggested = {p["source_id"] for p in self.reorg.pending()}
+            ids = [sid for sid in ids if sid not in suggested]
+        may = set(self._consented(job, answered=answered))
+        rows = [r for r in self.reorg.catalogue(ids) if r["id"] in may]
         sent = {r["id"] for r in rows}
         return rows, [sid for sid in ids if sid not in sent]
+
+    def _consented(self, job: dict[str, Any], *, answered: bool = False) -> builtins.list[str]:
+        """The sources of the run whose text or title a request may hold: the grant in force names them, and their
+        content is the one it names. A press can give the job a grant for another service and fewer sources, so
+        `inputs` alone does not say it. It does for an `answered` batch, which only has to be written."""
+        inputs = {s["id"]: s.get("content_hash") for s in job["inputs"]["sources"]}
+        grant = {} if answered else self.get_grant(job["grant_id"]) or {}
+        named = inputs if answered else {s["id"]: s.get("content_hash") for s in grant.get("sources") or []}
+        return [sid for sid in inputs if sid in named and self.library.content_hash(sid) == named[sid]]
+
+    def _held_back(self, rows: builtins.list[dict[str, Any]], skipped: builtins.list[str]) -> bool:
+        """Whether nothing of a batch (its `_covered_rows`) can go out before a file can be read. The run and the wait
+        both ask here."""
+        return not rows and bool(skipped) and self._hidden(skipped) == set(skipped)
 
     def _usable_grant(self, job: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
         grant = self.get_grant(job["grant_id"])
@@ -722,7 +679,7 @@ class LibraryJobs(_JobLoop):
                 return end(reason="not_needed")
             if int(grant["max_calls"]) - int(grant["used_calls"]) <= len(waiting):
                 return end(reason="calls_used_up")
-            titles = self.reorg.run_titles([s["id"] for s in job["inputs"]["sources"]])
+            titles = self.reorg.run_titles(self._consented(job))
             to_send = [[r for r in rows if r["id"] in b["source_ids"]] for b in waiting]
             batch_tokens = sum(estimate_tokens(self.reorg.build_request(batch_rows, titles)) + PROMPT_SLACK
                                for batch_rows in to_send if batch_rows)
@@ -777,14 +734,43 @@ class LibraryJobs(_JobLoop):
             return end(reason=problem, **seen)
         return end(status=BATCH_DONE, names=names, source_ids=[row["id"] for row in asking.rows], **seen)
 
+    def _set_aside(
+        self, job: dict[str, Any], i: int, batch: dict[str, Any], out: builtins.list[str]
+    ) -> tuple[dict[str, Any], builtins.list[str]]:
+        """Moves the sources of batch i that only an unreadable file keeps out to a last batch, which waits for the
+        file. `batch`: the row before this request. Returns the job and the rest of `out`, the sources left out."""
+        hidden = self._hidden(out)
+        if not hidden:
+            return job, out
+        batches = [*job["batches"]]
+        batches[i] = {**batches[i], "source_ids": [sid for sid in batches[i]["source_ids"] if sid not in hidden]}
+        later: dict[str, Any] = {
+            "source_ids": [sid for sid in out if sid in hidden],
+            "status": BATCH_PENDING,
+            "reason": None,
+            "calls": batch.get("calls") or 0,
+            "refused": bool(batch.get("refused")),
+            "set_aside": True,
+        }
+        last = batches[-1]
+        same = last.get("set_aside") and all(last[k] == later[k] for k in ("status", "calls", "refused"))
+        if i < len(batches) - 1 and same:
+            ids = [*last["source_ids"], *later["source_ids"]]
+            if len(ids) <= int(job["inputs"].get("batch_size") or 0):
+                later = {**last, "source_ids": ids}
+                batches.pop()
+        return self._save(job, batches=[*batches, later]), [sid for sid in out if sid not in hidden]
+
     def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], dict[str, Any] | None]:
         batch = job["batches"][i]
-        rows, skipped = self._covered_rows(job, batch["source_ids"])
+        rows, skipped = self._covered_rows(job, batch["source_ids"], answered=batch["status"] == ANSWERED)
         if batch["status"] == ANSWERED:
             return self._write_batch(job, i, rows, skipped)
+        if self._held_back(rows, skipped):
+            return job, None  # still pending: `process` waits for the file
+        job, skipped = self._set_aside(job, i, batch, skipped)
+        batch = job["batches"][i]
         if not rows:
-            if self._hidden(skipped):
-                return job, None  # still pending: `process` waits for the file
             return self._batch(job, i, status=BATCH_DONE, skipped=skipped, proposals=0, missing=[]), None
         called = [a for a in batch.get("attempts") or [] if not a.get("skipped_known")]
         router = self.reorg.router
@@ -815,7 +801,7 @@ class LibraryJobs(_JobLoop):
                 )
                 return job, (None if reason == TIMED_OUT else self._wait(job, reason))
             naming = job.get("naming") or {}
-            run = [s["id"] for s in job["inputs"]["sources"]]
+            run = self._consented(job)
             named = naming.get("source_ids") or run  # a job from before the field
             try:
                 stale = bool(naming.get("names")) and bool(
@@ -839,6 +825,8 @@ class LibraryJobs(_JobLoop):
             if problem:
                 return job, self._wait(job, problem)
 
+        left: set[str] = set()  # the sources of the request that left
+
         def count() -> Callable[[], None]:
             nonlocal job
             first, request_id = not counted.calls, f"req_{uuid4().hex[:12]}"
@@ -849,6 +837,7 @@ class LibraryJobs(_JobLoop):
                         raise _NotPaid(problem)
                 self._charge(job, tokens)
                 if first:
+                    left.update(r["id"] for r in asking.rows)
                     left_here = [*skipped, *(r["id"] for r in rows if r not in asking.rows)]
                     job = self._batch(
                         job,
@@ -866,6 +855,7 @@ class LibraryJobs(_JobLoop):
                 nonlocal job
                 with self._lock:
                     if first:
+                        left.clear()
                         batches = [
                             {**batch, "unsent": request_id} if n == i else b for n, b in enumerate(job["batches"])
                         ]
@@ -909,7 +899,8 @@ class LibraryJobs(_JobLoop):
                 charge=charge,
             )
         except TakenAway:
-            skipped = [*skipped, *(r["id"] for r in rows)]
+            job, late = self._set_aside(job, i, batch, [r["id"] for r in rows if r["id"] not in left])
+            skipped = [*skipped, *late, *left]
             calls = counted.calls or batch.get("calls") or 0
             return self._batch(job, i, status=BATCH_DONE, skipped=skipped, proposals=0, missing=[], calls=calls), None
         except _NotPaid as exc:
@@ -921,7 +912,8 @@ class LibraryJobs(_JobLoop):
             return job, self._save(
                 job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent"
             )
-        skipped = [*skipped, *(r["id"] for r in rows if r not in asking.rows)]
+        job, late = self._set_aside(job, i, batch, [r["id"] for r in rows if r["id"] not in left])
+        skipped = [*skipped, *late, *(r["id"] for r in rows if r["id"] in left and r not in asking.rows)]
         rows = asking.rows
         seen: dict[str, Any] = {"attempts": [*called, *attempts], "skipped": skipped}
         if counted.calls:

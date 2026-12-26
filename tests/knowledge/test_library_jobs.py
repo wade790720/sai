@@ -386,10 +386,19 @@ def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp
     new = [f"source.ingest.{i['run_id']}" for i in service.inventory(cid, WS)["items"] if i["status"] == "STAGED"]
     assert reorg.preview()["batches"] == 4 and reorg.preview()["max_calls"] == 1 + 4 * 3
     view = jobs.preview()
-    assert view["source_ids"] == reorg.preview(skip=ids)["source_ids"] and sorted(view["source_ids"]) == sorted(new)
+    assert view["source_ids"] == [r["id"] for r in reorg.catalogue() if r["id"] not in ids] and sorted(
+        view["source_ids"]
+    ) == sorted(new)
     assert view["count"] == 2 and view["batches"] == 2 and view["max_calls"] == 1 + 2 * 3
     assert view["held"] == [
-        {"source_id": sid, "job_id": held["id"], "job_state": WAITING_APPROVAL, "retryable": False, "resend_batches": 0}
+        {
+            "source_id": sid,
+            "job_id": held["id"],
+            "job_state": WAITING_APPROVAL,
+            "retryable": False,
+            "resend_batches": 0,
+            "asked_before": 0,
+        }
         for sid in ids
     ], "its own grant has no tokens left"
     with pytest.raises(ReorgError) as stale:
@@ -701,8 +710,8 @@ def test_the_money_cap_counts_the_whole_grant(tmp_path):
     from sai.knowledge.job_requests import estimate_tokens
 
     router = FakeRouter()
-    jobs, reorg, _s, ids = _setup(tmp_path, router)
-    router.reply = _reply(ids)
+    jobs, reorg, _s, _ids = _setup(tmp_path, router)
+    router.reply = json.dumps({"proposals": []})  # a source with a suggestion would not be sent a second time
     tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
     grant = jobs.grant(consent=_consent(reorg), max_calls=3, max_cost_usd=tokens * 2.5 / 1_000_000,
                        price_per_mtok_usd=1.0)

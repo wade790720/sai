@@ -175,6 +175,7 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
 
     r = _router({"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "RATE_LIMITED"})
     jobs, reorg = _setup(tmp_path, r)
+    r.providers["qwen"].reply = '{"proposals": []}'  # a source with a suggestion would not be sent a second time
     tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=2, max_tokens=tokens + 10,
                        max_cost_usd=tokens * 1.5 / 1_000_000, price_per_mtok_usd=1.0)

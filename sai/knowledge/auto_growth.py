@@ -43,7 +43,7 @@ from uuid import uuid4
 from sai.file_lock import file_lock, try_lock
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.auto_growth_guard import Stopped, _Guard
-from sai.knowledge.auto_growth_queue import DONE, FAILED, PENDING, SENT, SKIPPED, UNCERTAIN, _Queue
+from sai.knowledge.auto_growth_queue import DONE, FAILED, PENDING, RETRY, SENT, SKIPPED, UNCERTAIN, _Queue, rests
 from sai.knowledge.auto_organize import organise
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.job_rows import _stat
@@ -221,8 +221,8 @@ class AutoGrowth:
                 used += int(row["tokens"]) - int(sent["tokens"])
         return used
 
-    def problem(self, step: str | None = None) -> dict[str, Any] | None:
-        """{reason, until} when nothing may be sent now, else None."""
+    def problem(self, step: str | None = None, *, queued: bool = False) -> dict[str, Any] | None:
+        """{reason, until} when nothing may be sent now, else None. `queued`: by the queue, not by a person."""
         grant = self.grant()
         reason = self._grant_problem(grant)
         if reason is None and grant is not None:
@@ -238,7 +238,7 @@ class AutoGrowth:
         for name in (_chain_of(step),) if step else (GROWTH, REFINE):
             cooling: list[Any] = []
             for model in live[name] or grant["chains"][name]:
-                state = self.cooling(grant["provider"], model, name)
+                state = self.cooling(grant["provider"], model, name, queued=queued)
                 if state is None:
                     cooling = []
                     break
@@ -273,15 +273,15 @@ class AutoGrowth:
             return "no_model"
         return None
 
-    def cooling(self, provider: str, model: str | None, step: str) -> Any:
-        """The route's health while it cools down, else None."""
+    def cooling(self, provider: str, model: str | None, step: str, *, queued: bool = False) -> Any:
+        """The route's health while it cools down, else None. The queue waits longer after a rate limit."""
         from sai.models.schema import Capability
 
         router = self.core.router
-        if not model:
-            capability = Capability.KNOWLEDGE_EXTRACTION if step == GROWTH else Capability.FAST
-            model = next(iter(router.model_chain(provider, capability.value)), PLAN_DEFAULT)
-        return router.health.cooling(provider, model)
+        capability = Capability.KNOWLEDGE_EXTRACTION if step == GROWTH else Capability.FAST
+        chain = router.model_chain(provider, capability.value) or [PLAN_DEFAULT]
+        model = model or chain[0]
+        return router.health.resting(provider, model, len(chain)) if queued else router.health.cooling(provider, model)
 
     def _source_check(self) -> Any:
         library = self.library
@@ -393,7 +393,7 @@ class AutoGrowth:
         for item in queue.items.values():
             counts[PENDING if item["state"] == SENT else item["state"]] += 1
         on = grant is not None and not grant.get("revoked_at")
-        problem = self.problem()
+        problem = self.problem(queued=True)
         paused = on and is_paused(problem)
         names, uncertain = self.library.region_index().names, []
         for item in queue.items.values():
@@ -594,7 +594,7 @@ class AutoGrowth:
             if not items or not self.library._visible(source_id):
                 raise ReorgError("not_found", 404)
             for item in items:
-                self._set(item, PENDING, origin="retry")
+                self._set(item, PENDING, origin=RETRY)
         self._wake.set()
         return self.source_view(source_id)
 
@@ -603,7 +603,7 @@ class AutoGrowth:
         region placed already, not asked and not going to be."""
         from sai.runtime import refine
 
-        items, problem = self.queue().items, self.problem()
+        items, problem = self.queue().items, self.problem(queued=True)
         out: dict[str, Any] = {}
         for step in (GROWTH, REFINE):
             item = items.get(f"{step}:{source_id}")
@@ -616,7 +616,8 @@ class AutoGrowth:
                 off = not have and (problem or {}).get("reason") == "off"
                 out[step] = {"state": DONE if have else None, "reason": "off" if off else None, "until": None}
             elif item["state"] in (PENDING, SENT):
-                out[step] = {"state": PENDING, "reason": None, "until": None, **(problem or {})}
+                now = problem if rests(item) else self.problem()
+                out[step] = {"state": PENDING, "reason": None, "until": None, **(now or {})}
             else:
                 out[step] = {"state": item["state"], "reason": item["reason"], "until": None}
         return {**out, ORGANIZE: self._region_view(source_id, problem)}
@@ -756,7 +757,7 @@ class AutoGrowth:
         if grant is not None and grant["include"] == NEW and grant["id"] != item["grant_id"]:
             self._set(item, SKIPPED, "before_switch")
         else:
-            self._set(item, PENDING)
+            self._set(item, PENDING, origin=None if rests(item) else "retried")  # one press is one try
 
     def run_next(self) -> bool:
         """Work on the first item. False when there is nothing to do now."""
@@ -773,10 +774,11 @@ class AutoGrowth:
         item = next((i for i in self.queue().pending() if not unread.hides(i["source_id"])), None)
         if item is None and grant is not None:
             item = self._queue_organize()
-        if grant is None or item is None or self.problem(item["step"]):
+        if grant is None or item is None or self.problem(item["step"], queued=rests(item)):
             self._flush_grown()
             return False
         guard = _Guard(self, item, grant)
+        guard.queued = rests(item)
         gone = None if item["step"] == ORGANIZE else self._source_check()(item["source_id"])
         if gone:
             state, reason = SKIPPED, gone
@@ -917,7 +919,7 @@ class AutoGrowth:
             for i in self.queue().pending()
             if i["step"] == GROWTH and (item["origin"] == "backfill" or i["origin"] != "backfill")
         ]
-        if self.problem(GROWTH) or not waiting:
+        if self.problem(GROWTH, queued=True) or not waiting:
             self._flush_grown()
 
     def _flush_grown(self) -> None:

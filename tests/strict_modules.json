@@ -54,6 +54,7 @@
   "sai/knowledge/ingestion/stored.py",
   "sai/knowledge/ingestion/triage.py",
   "sai/knowledge/job_loop.py",
+  "sai/knowledge/job_offer.py",
   "sai/knowledge/job_requests.py",
   "sai/knowledge/job_rows.py",
   "sai/knowledge/library_lineage.py",

@@ -138,11 +138,60 @@ it.each([['file_unreadable', '讀得到之後，Sai 會自動接著整理'], ['w
   expect(el.querySelector('[data-testid="v85-reorg-job-reason"]')?.textContent).toContain(text)
 })
 
-it('says before the consent that every source was asked before and would be paid for again', async () => {
-  expect((await draw(0, { asked_before: 1 })).querySelector('[data-testid="v85-reorg-asked"]')?.textContent).toBe('這 1 份來源之前問過，模型沒有給建議。再送一次會再計費。')
+it.each([[1, ['a']], [1, ['a', 'b']]])('says before the consent how many sources (%i of %j) were asked before and are paid for again', async (asked, ids) => {
+  const line = (await draw(0, { count: ids.length, source_ids: ids, asked_before: asked })).querySelector('[data-testid="v85-reorg-asked"]')
+  expect(line?.textContent).toBe('有 1 份來源之前問過，模型沒有給建議。再送一次會再計費。')
+})
+
+it('says before 重試 how many sources of the job were asked before', async () => {
+  const el = await draw(0, {}, [{ ...stopped, state: 'WAITING_APPROVAL', reason: 'provider_unavailable', retryable: true, resend_batches: 0, asked_before: 2 }])
+  expect(retryButton(el)?.previousElementSibling?.textContent).toBe('有 2 份來源之前問過，模型沒有給建議。再送一次會再計費。')
+})
+
+it('does not call a source of a batch that never went out possibly billed', async () => {
+  const batch = { reason: null, proposals: 0, missing: [], skipped: [] }
+  const el = await draw(0, {}, [{ ...stopped, state: 'PARTIAL', reason: 'request_sent_no_answer: it may have been charged; not resent', batches: [
+    { ...batch, status: 'ambiguous', reason: 'ambiguous', source_ids: ['lost'] }, { ...batch, status: 'pending', source_ids: ['waiting'] }] }])
+  expect([...el.querySelectorAll('[data-testid="v85-reorg-without"] li')].map((li) => li.getAttribute('data-reason'))).toEqual(['ambiguous', 'not_run'])
+})
+
+it('says how many sources this run leaves out because they cannot be sent now', async () => {
+  expect((await draw(0, { busy: 2 })).querySelector('[data-testid="v85-reorg-busy"]')?.textContent).toContain('另外有 2 份來源現在不能送出，這次不會整理')
   act(() => root?.unmount())
   root = null
-  expect((await draw(0, { count: 2, source_ids: ['a', 'b'], asked_before: 1 })).querySelector('[data-testid="v85-reorg-asked"]')).toBeNull()
+  expect((await draw(0, { busy: 2 }, [{ ...running, state: 'PENDING', reason: 'file_unreadable' }])).querySelector('[data-testid="v85-reorg-busy"]'), 'the job that waits for them sends them').toBeNull()
+})
+
+it.each([
+  ['unread', 1, '其中 1 份的檔案現在讀不到，這次先不送。讀得到之後，同一個工作會自動送出。'],
+  ['later', 2, '另外有 2 份來源之前問過，還沒有歸屬，這次不送。'],
+])('says before the consent what happens to the sources that are %s', async (key, count, text) => {
+  const el = await draw(0, { [key]: count })
+  expect(el.querySelector(`[data-testid="v85-reorg-${key}"]`)?.textContent).toContain(text)
+  act(() => root?.unmount())
+  root = null
+  expect((await draw(0, { [key]: 0 })).querySelector(`[data-testid="v85-reorg-${key}"]`)).toBeNull()
+})
+
+it('does not say a source changed when its file could not be read', async () => {
+  const done = { status: 'done', reason: null, proposals: 0, missing: [], source_ids: ['lost', 'edited'], skipped: ['lost', 'edited'], unread: ['lost'] }
+  const el = await draw(0, {}, [{ ...stopped, state: 'SUCCEEDED', reason: null, batches: [done] }])
+  expect([...el.querySelectorAll('[data-testid="v85-reorg-without"] li')].map((li) => li.textContent)).toEqual([
+    'lost：途中讀不到檔案，所以沒有建議。讀得到之後，要再按一次整理', 'edited：來源在你同意之後變了，沒有送出'])
+})
+
+it('a job that waits for a model takes a press with the service chosen now', async () => {
+  const el = await draw(0, { provider: 'openai', chain: ['gpt-a'] }, [{ ...running, state: 'PENDING', reason: 'waits_for_model' }])
+  const go = el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')
+  expect(go?.disabled, 'only after the consent').toBe(true)
+  await click(el.querySelector('[data-testid="v85-reorg-agree"]'))
+  expect(go?.disabled).toBe(false)
+  const sent = answerPosts({ '/v1/library/grants': [201, { grant: { id: 'grant_new' } }], '/v1/library/jobs': [201, { job: { ...running, state: 'PENDING', reason: null, grant_id: 'grant_new' } }] })
+  await click(go)
+  expect(sent.map((s) => s.path)).toEqual(['/v1/library/grants', '/v1/library/jobs'])
+  expect(sent[0].body).toMatchObject({ consent: { provider: 'openai', chain: ['gpt-a'] } })
+  expect(el.querySelector('[data-testid="v85-reorg-joined"]')).toBeNull()
+  expect(go?.disabled, 'it runs now').toBe(true)
 })
 
 /** Records each POST and answers the ones whose path ends with a key of `replies`. */

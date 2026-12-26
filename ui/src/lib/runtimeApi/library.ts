@@ -331,12 +331,16 @@ export interface ReorgPreview {
   max_calls: number
   /** Batches of a stopped run that this press sends again although their request may already be charged. */
   resend_batches?: number
-  /** How many of source_ids a model was asked about before without giving a suggestion. */
+  /** How many of the sources this press sends a model was asked about before without giving a suggestion. */
   asked_before?: number
   /** Unassigned sources no run can send now: a request with them is out, or the file of their collection cannot be read. */
   busy?: number
+  /** Sources of this run whose file cannot be read now. The same job sends them later. */
+  unread?: number
+  /** Sources asked before that wait until every other source was asked once. */
+  later?: number
   /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */
-  held?: { source_id: string; job_id: string; job_state: LibraryJob['state']; retryable?: boolean; resend_batches?: number }[]
+  held?: { source_id: string; job_id: string; job_state: LibraryJob['state']; retryable?: boolean; resend_batches?: number; asked_before?: number }[]
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
   excluded_ids?: string[]
 }

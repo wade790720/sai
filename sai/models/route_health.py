@@ -20,7 +20,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -48,6 +48,11 @@ PASSING_FAILURES = frozenset({E.TIMEOUT.value, *_TRANSIENT})
 #: Refusals that come back after the cooldown: a route keeps them until it answers again.
 LASTING = frozenset(_BLOCKING)
 DEFAULT_TIMEOUT_COOLDOWN_S = 300.0
+#: Work nobody waits for leaves a rate-limited model alone for REST_S x the models of the chain, four times as long after
+#: each limit in a row, up to REST_CAP_S x the models. So a long chain is asked less often, and all its models together
+#: get at most 100 requests a day.
+#: shortcut: true for up to 14 models, the longest chain in config/models.yaml; count the requests for a longer one.
+REST_S, REST_CAP_S = 20, 1700
 
 _CHECK_REASON = {
     E.RATE_LIMITED.value: "rate_limit",
@@ -282,6 +287,16 @@ class RouteHealth:
         if s and s.cooldown_until is not None and s.cooldown_until > self._clock():
             return s
         return None
+
+    def resting(self, provider: str, model: str, chain: int) -> RouteState | None:
+        """`cooling` for work nobody waits for. After rate limits in a row the model is left alone longer, until it
+        answers anyone or the person saves a new key. `chain`: how many models the work asks in turn."""
+        s = self._routes.get((provider, model))
+        if s is None or s.last_error_code != E.RATE_LIMITED.value or not s.consecutive_failures:
+            return self.cooling(provider, model)
+        wait = chain * min(REST_S * 4 ** min(s.consecutive_failures - 1, 9), REST_CAP_S)
+        until = max(s.cooldown_until or 0, (s.last_failure_at or 0) + wait)
+        return replace(s, cooldown_until=until) if until > self._clock() else None
 
     def refusal(self, provider: str, model: str, *, lasting: bool = True) -> str | None:
         """Error code while the route cools down. With lasting, also while its provider carries a key mark

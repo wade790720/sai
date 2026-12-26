@@ -45,6 +45,7 @@ class _Once(_Guard):
     unknown."""
 
     bound = True
+    queued = False
 
     def active_answer_route(self, *, exclude: frozenset[str] = frozenset(), **kwargs: Any) -> Any:
         """None once the grant's provider was tried: its own refusal or empty answer is then the outcome."""
