@@ -180,8 +180,8 @@ def build_preview(root: Path, before: str | None) -> dict[str, Any]:
             key = ("adr069_demo", store, "")
         elif any(t in _text(store, row) for t in DEMO_TEXT) or TEST_WORDS.search(_text(store, row)):
             key = ("demo_or_test_wording", store, "")
-        elif _ingest_run(store, row):
-            key = ("ingest_batch", "", _ingest_run(store, row))
+        elif run := _ingest_run(store, row):
+            key = ("ingest_batch", "", run)
         elif before and it["created_at"] and it["created_at"][:10] < before:
             key = ("before_cutoff", store, f"< {before}")
         else:
@@ -274,7 +274,7 @@ def _service(root: Path):
     from sai.vocabulary import DEFAULT_WORKSPACE_ID
 
     data = root / "data"
-    stores = {
+    stores: dict[str, Any] = {
         "personal_context": PersonalContextStore(persist_dir=data / "context"),
         "domain_signals": DomainSignalStore(persist_dir=data / "world"),
         "domain_candidates": DomainCandidateStore(persist_dir=data / "world"),

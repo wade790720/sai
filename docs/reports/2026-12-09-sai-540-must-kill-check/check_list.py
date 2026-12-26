@@ -99,12 +99,18 @@ def source_items() -> dict[str, str]:
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+    return subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False
+    ).stdout
 
 
 def fixed_by(commit: str, paths: list[str]) -> bool:
-    ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=ROOT,
-                              capture_output=True).returncode == 0
+    ancestor = (
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=ROOT, capture_output=True, check=False
+        ).returncode
+        == 0
+    )
     files = [p for p in paths if not p.startswith("@")]
     return ancestor and bool(git("show", "--name-only", "--format=", commit, "--", *files).strip())
 
@@ -186,8 +192,9 @@ def list_rows(items: dict[str, str], errors: list[str], counts: dict[str, int]) 
         else:
             status, note = "已修", "全樹已搜尋不到"
         if probe:
-            res = subprocess.run([sys.executable, "-c", probe], cwd=ROOT, capture_output=True, text=True,
-                                 encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, "-c", probe], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False
+            )
             note += f"；實測 `{probe}` 輸出 `{res.stdout.strip() or res.stderr.strip()[-120:]}`"
         counts[status] = counts.get(status, 0) + 1
         item = items.get(src, "")

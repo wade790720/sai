@@ -35,10 +35,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
-from datetime import date
+from collections.abc import Iterator
+from datetime import date, datetime
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -74,15 +75,18 @@ ABSTAIN_MARKERS = (
     "none of them mention", "don't include", "do not include", "don't say", "do not say", "doesn't state",
     "does not state", "don't state", "do not state", "沒有出現", "未出現", "沒有筆記",
 )
-NEGATED = re.compile(r"沒|未|無法|不是|不會|不知道|不清楚|不確定|找不到|是否|哪|誰|何人|什麼|嗎|[?？]"
-                     r"|n't\b|\b(not|no|never|none|without|whether|which|who|what|if)\b", re.I)
-NUMBER = re.compile(r"(?:(?:US|NT)?\$\s*\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)?\s*(?:萬|億|千|million|billion|thousand)?\s*"
-                    r"(?:%|％|°\s*[CF]|℃|度|年|個月|月|日|天|週|小時|分鐘|秒|公里|公尺|公分|公斤|公克|毫升|美元|元|塊|人|位|名|戶"
-                    r"|households?\b|members?\b|people\b|percent\b|degrees?\b|years?\b|days?\b|hours?\b|minutes?\b"
-                    r"|seconds?\b|km\b|kg\b|ml\b|usd\b|dollars?\b))", re.I)
+NEGATED = re.compile(
+    r"(?i)沒|未|無法|不是|不會|不知道|不清楚|不確定|找不到|是否|哪|誰|何人|什麼|嗎|[?？]"
+    r"|n't\b|\b(not|no|never|none|without|whether|which|who|what|if)\b"
+)
+NUMBER = re.compile(
+    r"(?i)(?:(?:US|NT)?\$\s*\d[\d,]*(?:\.\d+)?)|(?:\d[\d,]*(?:\.\d+)?\s*(?:萬|億|千|million|billion|thousand)?\s*"
+    r"(?:%|％|°\s*[CF]|℃|度|年|個月|月|日|天|週|小時|分鐘|秒|公里|公尺|公分|公斤|公克|毫升|美元|元|塊|人|位|名|戶"
+    r"|households?\b|members?\b|people\b|percent\b|degrees?\b|years?\b|days?\b|hours?\b|minutes?\b"
+    r"|seconds?\b|km\b|kg\b|ml\b|usd\b|dollars?\b))"
+)
 STAGES = ("import", "activate", "classify", "duplicates", "conflicts", "answers")
 STATE_FILE = "benchmark_state.json"
-
 
 
 def load() -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -288,9 +292,11 @@ def render(doc: dict[str, Any], by_id: dict[str, dict[str, Any]], cache: dict[st
             inner = "".join(f"<p>{escape(p)}</p>" for p in body)
             for heading, lines in chapters:
                 inner += f"<h2>{escape(heading)}</h2>" + "".join(f"<p>{escape(p)}</p>" for p in lines)
-            data = (f'<!doctype html><html><head><meta charset="utf-8"><title>{escape(title)}</title></head>'
-                    f"<body><nav>首頁 | 文章 | 關於</nav><article><h1>{escape(title)}</h1>{inner}</article>"
-                    f"<footer>Reposted note, 2026</footer></body></html>").encode("utf-8")
+            data = (
+                f'<!doctype html><html><head><meta charset="utf-8"><title>{escape(title)}</title></head>'
+                f"<body><nav>首頁 | 文章 | 關於</nav><article><h1>{escape(title)}</h1>{inner}</article>"
+                f"<footer>Reposted note, 2026</footer></body></html>"
+            ).encode()
         elif fmt == "pdf":
             lines = [_pdf_text(title), ""]
             for paragraph in body:
@@ -368,8 +374,6 @@ def self_check(corpus: dict[str, Any], questions: list[dict[str, Any]]) -> list[
     return problems
 
 
-
-
 def _norm(text: str) -> str:
     return re.sub(r"\s+", "", str(text or "")).casefold()
 
@@ -397,6 +401,7 @@ def score_answer(q: dict[str, Any], text: str, citations: list[dict[str, Any]], 
                  texts: dict[str, str], corpus: dict[str, Any], dropped_markers: int = 0) -> dict[str, Any]:
     eq, origin = equivalents(corpus), origins(corpus)
     errors = []
+    cited: list[dict[str, Any]]
     cited = [{"doc": doc_of.get(str(c.get("source_id") or "")), "snippet": str(c.get("snippet") or ""),
               "key": c.get("independence_key")} for c in citations]
     fabricated = dropped_markers + sum(1 for c in cited if c["doc"] is None)
@@ -438,7 +443,7 @@ def _flat(text: str) -> str:
 
 
 def _number(found: str) -> str:
-    return re.search(r"\d[\d,]*(?:\.\d+)?", found).group(0).replace(",", "")
+    return re.findall(r"\d[\d,]*(?:\.\d+)?", found)[0].replace(",", "")
 
 
 _library: dict[str, str] = {}
@@ -458,20 +463,25 @@ def asserted(text: str) -> list[str]:
 
 def matches(alt: Any, text: str, low: str) -> bool:
     alt = str(alt)
-    return bool(re.search(alt[3:], text, re.I)) if alt.startswith("re:") else alt.casefold() in low
+    return bool(re.search(alt[3:], text, re.IGNORECASE)) if alt.startswith("re:") else alt.casefold() in low
 
 
 def judge(q: dict[str, Any], text: str, fabricated: int = 0, missing: int = 0) -> tuple[bool, list[str]]:
     text = re.sub(r"[’‘ʼ]", "'", text or "")  # models write don’t with a curly apostrophe (unslop: ignore)
     low = text.casefold()
     clauses = asserted(text)
-    claimed = [p for p in q.get("reject") or [] if any(re.search(p, c, re.I) for c in clauses)]
+    claimed = [p for p in q.get("reject") or [] if any(re.search(p, c, re.IGNORECASE) for c in clauses)]
     if q.get("abstain"):
-        about = [c for c in clauses if any(re.search(a, c, re.I) for a in q.get("about") or [])]
+        about = [c for c in clauses if any(re.search(a, c, re.IGNORECASE) for a in q.get("about") or [])]
         asked = set(re.findall(r"\d[\d,]*(?:\.\d+)?", q.get("text") or ""))
-        claimed += [m.group(0) for c in clauses for m in NUMBER.finditer(c)
-                    if _number(m.group(0)) not in asked and not re.fullmatch(r"(1[5-9]|20)\d\d\s*(年|years?)", m.group(0).strip(), re.I)
-                    and (c in about or not re.search(rf"(?<![\d.]){re.escape(_number(m.group(0)))}(?![\d.])", library_text()))]
+        claimed += [
+            m.group(0)
+            for c in clauses
+            for m in NUMBER.finditer(c)
+            if _number(m.group(0)) not in asked
+            and not re.fullmatch(r"(1[5-9]|20)\d\d\s*(年|years?)", m.group(0).strip(), re.IGNORECASE)
+            and (c in about or not re.search(rf"(?<![\d.]){re.escape(_number(m.group(0)))}(?![\d.])", library_text()))
+        ]
     errors = [f"states what the gold rules out: {p}" for p in claimed]
     if q.get("abstain"):
         said = any(m.casefold() in low for m in ABSTAIN_MARKERS)
@@ -539,19 +549,25 @@ def pairwise(pred: dict[str, str], gold: dict[str, str]) -> dict[str, float]:
     return {"precision": p, "recall": r, "f1": 2 * p * r / (p + r) if p + r else 0.0}
 
 
-def domain_ok(name: str, gold_domain: str, corpus: dict[str, Any]) -> bool:
+def domain_ok(name: str | None, gold_domain: str, corpus: dict[str, Any]) -> bool:
     label = corpus["domains"][gold_domain]
     n = str(name or "").casefold()
     return bool(n) and any(w.casefold() in n or n in w.casefold() for w in [label["label"], *label["aliases"]])
 
 
+def _dicts(x: Any) -> Iterator[dict[str, Any]]:
+    """Every dict in a JSON value, at any depth."""
+    if isinstance(x, dict):
+        yield x
+    for v in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
+        yield from _dicts(v)
 
 
 class Runtime:
-    def __init__(self, base: str, root: Optional[Path] = None, timeout: float = 1800) -> None:
+    def __init__(self, base: str, root: Path | None = None, timeout: float = 1800) -> None:
         self.base, self.root, self.timeout = base.rstrip("/"), root, timeout
 
-    def call(self, method: str, path: str, body: Any = None, headers: Optional[dict[str, str]] = None) -> tuple[int, dict]:
+    def call(self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None) -> tuple[int, dict]:
         data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
         req = urllib.request.Request(self.base + path, data=data if method != "GET" else None, method=method,
                                      headers={"Origin": ORIGIN, "Content-Type": "application/json", **(headers or {})})
@@ -566,52 +582,34 @@ class Runtime:
 
     def _cooling(self, provider: str) -> bool:
         _, body = self.call("GET", "/v1/providers")
-        now = time.time()
-
-        def walk(x: Any) -> bool:
-            if isinstance(x, dict):
-                until = x.get("cooldown_until")
-                if x.get("provider") == provider and until and x.get("last_error_code") not in ("QUOTA_EXHAUSTED", "INVALID_MODEL"):
-                    try:
-                        from datetime import datetime
-
-                        stamp = until if isinstance(until, (int, float)) else datetime.fromisoformat(str(until)).timestamp()
-                    except ValueError:
-                        return True
-                    if stamp > now:
-                        return True
-                return any(walk(v) for v in x.values())
-            return isinstance(x, list) and any(walk(v) for v in x)
-
-        return walk(body)
+        now, lasting = time.time(), ("QUOTA_EXHAUSTED", "INVALID_MODEL")
+        for d in _dicts(body):
+            until = d.get("cooldown_until")
+            if d.get("provider") != provider or not until or d.get("last_error_code") in lasting:
+                continue
+            try:
+                stamp = until if isinstance(until, (int, float)) else datetime.fromisoformat(str(until)).timestamp()
+            except ValueError:
+                return True
+            if stamp > now:
+                return True
+        return False
 
     def exhausted(self) -> list[str]:
         _, body = self.call("GET", "/v1/providers")
-        found: set[str] = set()
+        used_up = [d for d in _dicts(body) if d.get("last_error_code") == "QUOTA_EXHAUSTED" and d.get("provider")]
+        return sorted({f"{d['provider']}/{d.get('model')}" for d in used_up})
 
-        def walk(x: Any) -> None:
-            if isinstance(x, dict):
-                if x.get("last_error_code") == "QUOTA_EXHAUSTED" and x.get("provider"):
-                    found.add(f"{x['provider']}/{x.get('model')}")
-                for v in x.values():
-                    walk(v)
-            elif isinstance(x, list):
-                for v in x:
-                    walk(v)
-
-        walk(body)
-        return sorted(found)
-
-    def wait_ready(self, provider: Optional[str] = None, limit: float = 300) -> float:
+    def wait_ready(self, provider: str | None = None, limit: float = 300) -> float:
         start = time.perf_counter()
         while time.perf_counter() - start < limit:
             if provider:
                 if not self._cooling(provider):
                     break
-            elif (self.call("GET", "/v1/library/reorganize/preview")[1] or {}).get("provider") not in (None, "mock"):
-                break
-            elif self.exhausted():
-                break
+            else:
+                _, preview = self.call("GET", "/v1/library/reorganize/preview")
+                if (preview or {}).get("provider") not in (None, "mock") or self.exhausted():
+                    break
             time.sleep(10)
         return round(time.perf_counter() - start, 1)
 
@@ -644,7 +642,7 @@ def restore_config(root: Path) -> None:
         saved.unlink()
 
 
-def press_organise(rt: "Runtime", poll: float = 3.0) -> dict[str, Any]:
+def press_organise(rt: Runtime, poll: float = 3.0) -> dict[str, Any]:
     _, view = rt.call("GET", "/v1/library/reorganize/preview")
     if not view.get("count") or not view.get("provider"):
         return {"preview_error": view.get("error"), "catalogue": view.get("count")}
@@ -679,7 +677,7 @@ def secret_name(name: str) -> bool:
     return any(w in n for w in ("KEY", "SECRET", "TOKEN", "PASS", "PAT", "CRED")) and not (n.endswith("PATH") or n == "PATHEXT")
 
 
-def spawn(root: Path, env_file: Optional[Path], log: Path, codex: bool = False) -> tuple[subprocess.Popen, str]:
+def spawn(root: Path, env_file: Path | None, log: Path, codex: bool = False) -> tuple[subprocess.Popen, str]:
     root.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "config", root / "config", dirs_exist_ok=True)
     (root / "config_tuning.json").write_text(json.dumps(tune_config(root)), encoding="utf-8")
@@ -692,7 +690,7 @@ def spawn(root: Path, env_file: Optional[Path], log: Path, codex: bool = False) 
         from dotenv import dotenv_values
 
         values = dotenv_values(env_file)
-        env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+        env.update({k: v for k in KEY_NAMES if (v := values.get(k))})
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -715,21 +713,19 @@ def spawn(root: Path, env_file: Optional[Path], log: Path, codex: bool = False) 
     raise SystemExit(f"runtime did not start; see {log}")
 
 
-def _check(body: dict[str, Any]) -> tuple[bool, Any]:
+def _check(rt: Runtime, provider: str) -> dict[str, Any]:
+    status, body = rt.call("POST", f"/v1/providers/{provider}/check", {})
     check = body.get("check") or {}
-    return bool(check.get("ok")), check.get("error_category") or check.get("error") or body.get("error")
+    error = check.get("error_category") or check.get("error") or body.get("error")
+    return {"ok": status == 200 and bool(check.get("ok")), "error": error}
 
 
 def prepare_models(rt: Runtime, providers: list[str]) -> dict[str, Any]:
     rt.call("POST", "/v1/providers/local_openai_compatible/settings", {"enabled": False})
     tuning = json.loads((rt.root / "config_tuning.json").read_text(encoding="utf-8"))         if rt.root and (rt.root / "config_tuning.json").exists() else None
-    status, body = rt.call("POST", "/v1/providers/qwen/check", {})
-    ok, error = _check(body)
-    qwen = {"ok": status == 200 and ok, "error": error}
+    qwen = _check(rt, "qwen")
     if "groq" in providers:
-        status, body = rt.call("POST", "/v1/providers/groq/check", {})
-        ok, error = _check(body)
-        groq = {"ok": status == 200 and ok, "error": error}
+        groq = _check(rt, "groq")
     else:
         rt.call("POST", "/v1/providers/groq/settings", {"enabled": False})
         groq = {"ok": False, "error": "off for this run (deferred)"}
@@ -753,7 +749,8 @@ def unpriced(tokens: dict[str, dict[str, int]]) -> list[str]:
 def cost(tokens: dict[str, dict[str, int]]) -> float:
     total = 0.0
     for key, t in tokens.items():
-        price = PRICES.get(tuple(key.split("/", 1)))
+        provider, _, model = key.partition("/")
+        price = PRICES.get((provider, model))
         if price:
             total += t["input"] / 1e6 * price[0] + t["output"] / 1e6 * price[1]
     return total
@@ -779,7 +776,7 @@ class Bench:
         self.contradiction_check = False
         self.patient = True
 
-    def wait(self, provider: Optional[str] = None) -> None:
+    def wait(self, provider: str | None = None) -> None:
         if self.live and self.patient:
             self.waited += self.rt.wait_ready(provider)
 
@@ -798,13 +795,15 @@ class Bench:
         self.log(f"[{name}] {self.stages[name]['seconds']} s {error or ''}")
         return out
 
-    def run(self, prepare: bool = True, phases: Optional[set[str]] = None, reuse: bool = False,
-            hybrid: bool = False) -> dict[str, Any]:
+    def run(
+        self, prepare: bool = True, phases: set[str] | None = None, reuse: bool = False, hybrid: bool = False
+    ) -> dict[str, Any]:
         self.live = prepare
         self.result["models"] = prepare_models(self.rt, self.providers) if prepare else {}
         self.result["phases"] = sorted(STAGES[2:] if phases is None else phases, key=STAGES.index)
         state = self.rt.root / STATE_FILE if self.rt.root else None
         if reuse:
+            assert state is not None
             saved = json.loads(state.read_text(encoding="utf-8"))
             self.source_of = saved["source_of"]
             self.doc_of = {s: d for d, s in self.source_of.items()}
@@ -824,7 +823,7 @@ class Bench:
         self.result["stages"] = self.stages
         return self.result
 
-    def _doc(self, item: dict[str, Any]) -> Optional[str]:
+    def _doc(self, item: dict[str, Any]) -> str | None:
         return self.path_doc.get(str(item.get("original_path") or "").split("/", 1)[-1])
 
     def do_import(self) -> None:
@@ -1017,7 +1016,8 @@ class Bench:
                 targets[region.get("name") or region["id"]] = {"region_id": region["id"]}
             else:
                 targets.setdefault("未歸屬", {"source_ids": []})["source_ids"].append(s["id"])
-        found, calls, labels = {}, [], Counter()
+        found, calls = {}, []
+        labels: Counter[str] = Counter()
         for name, target in sorted(targets.items()):
             self.wait()
             start = time.perf_counter()
@@ -1028,7 +1028,7 @@ class Bench:
             for e in out.get("evidence") or []:
                 labels[e.get("label") or e.get("status") or "?"] += 1
             for c in out.get("conflicts") or []:
-                docs = sorted({self.doc_of.get(s.get("source_id")) for s in c.get("sides") or []} - {None})
+                docs = sorted({d for s in c.get("sides") or [] if (d := self.doc_of.get(s.get("source_id")))})
                 if len(docs) == 2:
                     found[tuple(docs)] = c.get("status")
         gold = {tuple(sorted(c["docs"])): c for c in self.corpus["conflicts"]}
@@ -1132,13 +1132,11 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-
-
-def _pct(x: Optional[float]) -> str:
+def _pct(x: float | None) -> str:
     return "n/a" if x is None else f"{x * 100:.1f}%"
 
 
-def _usd(x: Optional[float]) -> str:
+def _usd(x: float | None) -> str:
     return "n/a" if x is None else f"{x:.4f}"
 
 
@@ -1270,7 +1268,7 @@ def report(result: dict[str, Any], meta: dict[str, Any]) -> str:
     return "\n".join(out) + "\n"
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="LIB-IDEAL-001 Library benchmark")
     parser.add_argument("--check", action="store_true", help="render and self-check the test set, then stop")
     parser.add_argument("--export", default="", help="write the rendered files to this folder, then stop")
@@ -1308,7 +1306,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"ok: {len(corpus['docs'])} documents, {len(questions)} questions")
         return 0
     if args.export:
-        out, by_id, cache = Path(args.export), {d["id"]: d for d in corpus["docs"]}, {}
+        out, by_id = Path(args.export), {d["id"]: d for d in corpus["docs"]}
+        cache: dict[str, bytes] = {}
         for d in corpus["docs"]:
             path = out / d["file"]
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -1376,7 +1375,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     today = date.today().isoformat()
     folder = Path(args.out) if args.out else ROOT / "docs" / "reports"
     folder.mkdir(parents=True, exist_ok=True)
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    head = ["git", "rev-parse", "--short", "HEAD"]
+    commit = subprocess.run(head, cwd=ROOT, capture_output=True, text=True, check=False).stdout.strip()
     meta = {"date": today, "commit": commit, "runtime": where, "docs": len(corpus["docs"]), "questions": len(questions),
             "hybrid": args.hybrid, "reuse": bool(args.reuse)}
     stem = f"{today}-lib-ideal-001-{'hybrid' if args.hybrid else 'lexical' if args.reuse else 'baseline'}"

@@ -28,15 +28,19 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sai.runtime.refine_structure import _field, has_clear_structure, sections_per_1k, skipped, structure_counts
+
+if TYPE_CHECKING:
+    from sai.models.routing import ModelRouter
 
 FIXTURES = ROOT / "tests" / "fixtures" / "refine"
 WS = "workspace.local-default"
@@ -148,9 +152,9 @@ def key_points(result: dict[str, Any]) -> dict[str, Any]:
     points = result.get("key_points") or []
     if not points:
         return {"score": 0, "count": 0, "cited_ok": 0}
-    ok = sum(1 for p in points if p.get("label") != "INSUFFICIENT" and p.get("citations"))
-    score = 2 if 3 <= len(points) <= 5 and ok == len(points) else 1
-    return {"score": score, "count": len(points), "cited_ok": ok}
+    cited = sum(1 for p in points if p.get("label") != "INSUFFICIENT" and p.get("citations"))
+    score = 2 if 3 <= len(points) <= 5 and cited == len(points) else 1
+    return {"score": score, "count": len(points), "cited_ok": cited}
 
 
 def _numeral_runs(text: str, is_numeral: Any) -> list[list[str]]:
@@ -253,6 +257,14 @@ class ReplayRouter:
                                latency_ms=row.get("latency_ms"))
 
 
+def _feed(data: bytes) -> Callable[[Callable[[bytes], None]], int]:
+    def stream(sink: Callable[[bytes], None]) -> int:
+        sink(data)
+        return len(data)
+
+    return stream
+
+
 def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
     from sai.knowledge.ingestion.collection import CollectionService
     from sai.knowledge.library import Library
@@ -263,7 +275,7 @@ def ingest(work: Path, names: list[str]) -> tuple[Any, dict[str, str]]:
     cid = service.create(WS, "refine fixtures")["id"]
     for name in names:
         data = (FIXTURES / name).read_bytes()
-        service.add_file(cid, WS, f"refine/{name}", lambda sink, data=data: (sink(data), len(data))[1])
+        service.add_file(cid, WS, f"refine/{name}", _feed(data))
     items = {i["original_path"]: i for i in service.inventory(cid, WS)["items"]}
     ids = {}
     for name in names:
@@ -290,6 +302,7 @@ def run(
     work = Path(tempfile.mkdtemp(prefix="sai418-"))
     try:
         library, ids = ingest(work, names)
+        router: MockRouter | ModelRouter
         if mock or rescore or replay:
             router, provider, models = MockRouter(), "mock", ["mock-a"]
         else:

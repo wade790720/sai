@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import Any
 
 from sai.models import ModelRequest, ModelRouter
@@ -179,9 +178,9 @@ def main(argv: list[str] | None = None) -> int:
         for name, info in report["providers"].items():
             if info.get("configured") and not info.get("smoke_ok"):
                 return 1
-            if args.router and name in report.get("router", {}):
-                if info.get("configured") and not report["router"][name].get("ok"):
-                    return 1
+            routed = report.get("router", {})
+            if args.router and name in routed and info.get("configured") and not routed[name].get("ok"):
+                return 1
     return 0
 
 

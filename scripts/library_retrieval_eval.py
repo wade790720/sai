@@ -85,7 +85,8 @@ def build_library(root: Path, corpus: dict[str, Any]) -> dict[str, str]:
 
     by_id = {d["id"]: d for d in corpus["docs"]}
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
-    staging, files, cache = root / "staging", root / "files", {}
+    staging, files = root / "staging", root / "files"
+    cache: dict[str, bytes] = {}
     source_of = {}
     for n, d in enumerate(sorted(corpus["docs"], key=lambda d: d["file"])):
         path = files / d["file"]
@@ -143,7 +144,7 @@ def measure(assembler, lexical, questions, *, eq, doc_of, char_budget, setting) 
             assert [i.to_ref() for i in items] == a.knowledge_used, f"{q['id']}: the prompt is not what retrieval chose"
             gold = set().union(*(eq[s["doc"]] for s in q.get("support") or []))
 
-            def is_gold(source_id):
+            def is_gold(source_id, gold=gold):
                 return doc_of.get(source_id) in gold
 
             prompt = [doc_of.get(i.source_id) for i in items]
@@ -216,7 +217,7 @@ def summarize(rows: list[dict[str, Any]], groups: dict[str, list[str]]) -> dict[
 
 def git_version() -> str:
     def git(*a):
-        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=False).stdout.strip()
 
     return git("rev-parse", "--short=8", "HEAD") + (" (working tree has changes)" if git("status", "--porcelain") else "")
 
@@ -240,31 +241,53 @@ def floor_table(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def report(meta: dict[str, Any], results: dict[str, list[dict[str, Any]]], groups: dict[str, list[str]]) -> str:
-    lines = [f"# 對話檢索量尺：{meta['date']}", "",
-             f"- 版本：`{meta['version']}`", f"- 日期：{meta['date']}",
-             f"- 圖書館：{meta['library']}（{meta['sources']} 份來源）",
-             f"- 對話上限：{meta['limits']}",
-             f"- 檢索引擎：{meta['engine']}", f"- 指令：`{meta['command']}`", "",
-             "recall@k = 第一份支持文件在提示的知識區塊前 k 個段落內的題數。MRR = 1/排名的平均（沒進提示算 0）。"
-             "全部支持 = 每一份支持文件都進了提示。引文 = 至少一段金標引文完整出現在提示裡（字數上限會影響它）。", ""]
+    lines = [
+        f"# 對話檢索量尺：{meta['date']}",
+        "",
+        f"- 版本：`{meta['version']}`",
+        f"- 日期：{meta['date']}",
+        f"- 圖書館：{meta['library']}（{meta['sources']} 份來源）",
+        f"- 對話上限：{meta['limits']}",
+        f"- 檢索引擎：{meta['engine']}",
+        f"- 指令：`{meta['command']}`",
+        "",
+        (
+            "recall@k = 第一份支持文件在提示的知識區塊前 k 個段落內的題數。MRR = 1/排名的平均（沒進提示算 0）。"
+            "全部支持 = 每一份支持文件都進了提示。引文 = 至少一段金標引文完整出現在提示裡（字數上限會影響它）。"
+        ),
+        "",
+    ]
     for setting, rows in results.items():
-        s = summarize(rows, groups)
+        summary = summarize(rows, groups)
         lines += [f"## {setting}", "", "| 組別 | 題數 | recall@1 | recall@5 | recall@8 | MRR | 全部支持 | 引文 |",
                   "|---|---|---|---|---|---|---|---|"]
         for g, label in GROUPS.items():
-            x = s[g]
+            x = summary[g]
             lines.append(f"| {label} | {x['n']} | {x['recall@1']} | {x['recall@5']} | {x['recall@8']} | "
                          f"{x['mrr']} | {x['all_support']} | {x['quote']} |")
         chars = sorted(r["chars_used"] for r in rows)
-        lines += ["", f"無答案題的提示是空的：{s['abstain']['empty_prompt']}/{s['abstain']['n']}。"
-                  f"提示字數平均 {sum(chars) / len(chars):.0f}、最多 {chars[-1]}。", ""]
+        lines += [
+            "",
+            (
+                f"無答案題的提示是空的：{summary['abstain']['empty_prompt']}/{summary['abstain']['n']}。"
+                f"提示字數平均 {sum(chars) / len(chars):.0f}、最多 {chars[-1]}。"
+            ),
+            "",
+        ]
         if rows and "floors" in rows[0]:
             lines += floor_table(rows)
-    lines += ["## 每一題", "", "排名：第一份支持文件在提示的第幾個段落；— 表示沒進提示。"
-              "原因：not_found 檢索沒找到、below_floor 重排分數低於門檻、ranked_low 找到但排太後面、"
-              "cut_by_budget 被字數上限截掉、quote_elsewhere 排第一但金標引文不在那一段。", "",
-              "| 題 | 類型 | 組別 | " + " | ".join(f"{s} 排名 | {s} 原因" for s in results) + " |",
-              "|---|---|---|" + "---|---|" * len(results)]
+    lines += [
+        "## 每一題",
+        "",
+        (
+            "排名：第一份支持文件在提示的第幾個段落；— 表示沒進提示。"
+            "原因：not_found 檢索沒找到、below_floor 重排分數低於門檻、ranked_low 找到但排太後面、"
+            "cut_by_budget 被字數上限截掉、quote_elsewhere 排第一但金標引文不在那一段。"
+        ),
+        "",
+        "| 題 | 類型 | 組別 | " + " | ".join(f"{s} 排名 | {s} 原因" for s in results) + " |",
+        "|---|---|---|" + "---|---|" * len(results),
+    ]
     by_setting = {s: {r["id"]: r for r in rows} for s, rows in results.items()}
     for qid in by_setting[next(iter(results))]:
         r0 = by_setting[next(iter(results))][qid]

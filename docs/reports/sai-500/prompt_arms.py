@@ -74,8 +74,12 @@ for arm in arms:
 
 lines = [f"# SAI-500 prompt arms ({engine.embedding_model} + {engine.rerank_model} at {engine.base_url})", "",
          f"RELEVANCE_MIN = {RELEVANCE_MIN}. Arm = query prompt / passage prompt.", ""]
-lines += ["## Embedding alone (top %d by cosine, before fusion and rerank)" % VECTOR_TOP_N, "",
-          "| arm | group | n | recall@1 | recall@8 | recall@20 | MRR |", "|---|---|---|---|---|---|---|"]
+lines += [
+    f"## Embedding alone (top {VECTOR_TOP_N} by cosine, before fusion and rerank)",
+    "",
+    "| arm | group | n | recall@1 | recall@8 | recall@20 | MRR |",
+    "|---|---|---|---|---|---|---|",
+]
 for arm, ranks in vector.items():
     for g in ("all", "cross_language", "zh_zh", "synonym", "multi_step"):
         rs = [r for qid, r in ranks.items() if g in groups[qid]]

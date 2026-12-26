@@ -22,9 +22,15 @@ corpus, fixture, engine = C.ref.load_corpus(), C.load_fixture(), C.configured_em
 world = C.build_world(corpus, fixture)
 questions = [{"id": q["id"], "text": q["text"]} for q in corpus["questions"]]
 questions += [{"id": f"U{i}", "text": t} for i, t in enumerate(fixture["unrelated"], start=1)]
-lines = [f"# SAI-384 seed floors on {engine.embedding_model} ({engine.dim})", "",
-         "Median over candidate-r1..r3. Pass needs recall >= 0.50, relevance >= 0.50, mean_regions >= 2.0, "
-         "multi_region >= 4, unrelated_with_notes <= 1, violations 0.", ""]
+lines = [
+    f"# SAI-384 seed floors on {engine.embedding_model} ({engine.dim})",
+    "",
+    (
+        "Median over candidate-r1..r3. Pass needs recall >= 0.50, relevance >= 0.50, mean_regions >= 2.0, "
+        "multi_region >= 4, unrelated_with_notes <= 1, violations 0."
+    ),
+    "",
+]
 for label, prefix in (("no prompt (today)", ""), ("query prompt", QUERY)):
     per_floor = {f: [] for f in FLOORS}
     gaps = []

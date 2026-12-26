@@ -91,10 +91,10 @@ def check_text(path: str, line: int, col: int, text: str, markdown: bool = False
     for m in VOCAB.finditer(text):
         add(m, "7", f"'{m[0]}' reads as filler; say the plain thing")
     if markdown:
-        m = BOLD_LABEL.match(text)
-        rest = m[2].strip() if m else ""
-        if m and m[1].strip() not in FIELDS and (len(rest) > 25 or re.search(r"[。.!?！？]$", rest)):
-            add(m, "16", "bold label and colon before prose; end the label with a period")
+        label = BOLD_LABEL.match(text)
+        rest = label[2].strip() if label else ""
+        if label and label[1].strip() not in FIELDS and (len(rest) > 25 or re.search(r"[。.!?！？]$", rest)):
+            add(label, "16", "bold label and colon before prose; end the label with a period")
         if TITLE_CASE.match(text):
             out.append(Finding(path, line, col, "17", "Title Case heading; use sentence case"))
         if EMOJI.match(text):
@@ -118,7 +118,7 @@ def _python(src: str):
 
 def js_comments(src: str):
     i, n, out = 0, len(src), []
-    depth = []
+    depth: list[int] = []
     prev = ""
     regex_after = set("(,=:[!&|?{};+-*%<>~^") | {""}
     keywords = ("return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "yield", "await")
@@ -262,16 +262,17 @@ def tracked_files() -> list[str]:
 def changed_rows(base: str, paths: list[str] | None = None) -> dict[str, set[int] | None]:
     diff = _git("diff", "--unified=0", "--no-color", base, "--", *(paths or []))
     rows: dict[str, set[int] | None] = {}
-    current = None
+    touched: set[int] | None = None
     for line in diff.split("\n"):
         if line.startswith("+++ "):
-            current = line[6:] if line.startswith("+++ b/") else None
-            if current:
-                rows.setdefault(current, set())
-        elif line.startswith("@@") and current:
+            touched = None
+            if line.startswith("+++ b/"):
+                touched = rows.setdefault(line[6:], set())
+        elif line.startswith("@@") and touched is not None:
             m = re.search(r"\+(\d+)(?:,(\d+))?", line)
+            assert m is not None
             start, count = int(m[1]), int(m[2] or 1)
-            rows[current].update(range(start, start + count))
+            touched.update(range(start, start + count))
     for f in _git("ls-files", "--others", "--exclude-standard", "--", *(paths or [])).split("\n"):
         if f:
             rows[f] = None
@@ -298,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--hook", action="store_true", help="read a Claude Code PostToolUse event on stdin")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")  # file names and words may be Chinese
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")  # file names and words may be Chinese
 
     if args.hook:
         try:
@@ -322,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.files:
-        targets = {f: None for f in args.files}
+        targets: dict[str, set[int] | None] = {f: None for f in args.files}
     elif args.diff:
         targets = changed_rows(args.diff)
     else:

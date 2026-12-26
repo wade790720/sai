@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 from datetime import datetime
@@ -163,7 +164,8 @@ def cmd_add(args: argparse.Namespace) -> None:
 
 
 def cmd_tail(args: argparse.Namespace) -> None:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     log_path = project_root() / "docs" / "source" / "LOG.jsonl"
     for row in docs_source.log_tail(log_path, n=args.n, task=args.task):
         print(json.dumps(row, ensure_ascii=False, indent=2) if args.full else docs_source.log_line(row))

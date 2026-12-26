@@ -16,6 +16,7 @@ pair: a gold CONTRADICTED pair the checks leave UNCHECKED would then show ENTAIL
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -68,10 +69,17 @@ def render(r: dict[str, Any]) -> str:
     lines = [f"LIB-IDEAL-004 support checks ({r['version']}) on {r['fixture']}: {r['pairs']} pairs", "",
              "| gold \\ local | " + " | ".join(OUT) + " |", "|---|" + "---|" * len(OUT)]
     lines += [f"| {g} ({r['gold'][g]}) | " + " | ".join(str(r["matrix"][g][o]) for o in OUT) + " |" for g in GOLD]
-    lines += ["", f"errors: {r['errors']} / {r['pairs']} = {r['error_rate']}",
-              f"gold CONTRADICTED left UNCHECKED (would be false ENTAILED under an always-ENTAILED model): "
-              f"{len(r['false_entailed_on_contradicted_worst_model'])} {r['false_entailed_on_contradicted_worst_model']}",
-              f"gold ENTAILED marked CONTRADICTED: {r['false_contradicted_on_entailed']}", "", "misjudged:"]
+    lines += [
+        "",
+        f"errors: {r['errors']} / {r['pairs']} = {r['error_rate']}",
+        (
+            f"gold CONTRADICTED left UNCHECKED (would be false ENTAILED under an always-ENTAILED model): "
+            f"{len(r['false_entailed_on_contradicted_worst_model'])} {r['false_entailed_on_contradicted_worst_model']}"
+        ),
+        f"gold ENTAILED marked CONTRADICTED: {r['false_contradicted_on_entailed']}",
+        "",
+        "misjudged:",
+    ]
     lines += [f"- {w['id']} [{w['kind']}] gold {w['gold']}, got {w['got']}"
               f"{' (uncertain: a model may still answer)' if w['uncertain'] else ''}"
               f"{' by ' + w['set_by'] + ': ' + str(w['detail']) if w['set_by'] else ''}" for w in r["misjudged"]]
@@ -134,8 +142,11 @@ def render_live(r: dict[str, Any]) -> str:
     def table(m: dict[str, dict[str, int]], name: str) -> list[str]:
         return [f"| gold \\ {name} | " + " | ".join(SCORED) + " |", "|---|" + "---|" * len(SCORED)] + \
             [f"| {g} | " + " | ".join(str(m[g][o]) for o in SCORED) + " |" for g in GOLD]
-    lines = [f"LIB-IDEAL-004 live support check ({r['version']}), {r['provider']}, {r['pairs']} pairs, "
-             f"batch {r['batch']}", ""]
+
+    lines = [
+        (f"LIB-IDEAL-004 live support check ({r['version']}), {r['provider']}, {r['pairs']} pairs, batch {r['batch']}"),
+        "",
+    ]
     for c in r["calls"]:
         lines.append(f"call: asked {c.get('asked')}, labelled {c.get('labelled')}, model {c.get('answered_model')}, "
                      f"usage {c.get('usage')}, attempts {c.get('attempts')}, error {c.get('error')}")
@@ -169,7 +180,7 @@ def spawn(argv: list[str], env_file: Path | None, provider: str) -> int:
     child = [a for a in argv if a != "--spawn"]
     if env_file:
         values = dotenv_values(env_file)
-        env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+        env.update({k: v for k in KEY_NAMES if (v := values.get(k))})
         i = child.index("--env-file")
         del child[i : i + 2]
     try:
@@ -192,7 +203,8 @@ def main() -> int:
         if not args.env_file and args.provider != "codex_subscription":
             parser.error(f"--spawn --provider {args.provider} needs --env-file")
         return spawn(sys.argv[1:], args.env_file, args.provider)
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     if args.live:
         result = live(args.fixture.resolve(), args.provider, min(args.batch, support.MAX_MODEL_CLAIMS))
         print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_live(result))

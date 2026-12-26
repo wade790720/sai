@@ -14,6 +14,7 @@ facts behind the prompt-caching decision (cached input tokens per provider).
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 from collections import defaultdict
@@ -27,7 +28,7 @@ from sai.models.call_log import default_path, summarize
 
 
 def load(path: Path, kinds: tuple[str, ...] = ("model_call/",)) -> list[dict]:
-    rows = []
+    rows: list[dict] = []
     if not path.exists():
         return rows
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -82,7 +83,7 @@ def report(rows: list[dict], out=print) -> dict:
     out("Prompt caching: a provider with cached % above 0 already caches repeated prompt prefixes; one at 0%")
     out("either does not support it or never saw the same prefix twice. Caching pays when the answer stage")
     out("sends a large, stable prefix on every turn; compare its input tokens per call with the cached share.")
-    errors = defaultdict(int)
+    errors: dict[tuple[str | None, str | None], int] = defaultdict(int)
     for r in real:
         if not r.get("ok"):
             errors[(r.get("provider"), r.get("error_code"))] += 1
@@ -120,7 +121,8 @@ def tree(rows: list[dict], out=print) -> None:
 
 
 def main(argv=None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--file", type=Path)
     parser.add_argument("--since", help="ISO date or time; rows at or after it")

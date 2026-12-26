@@ -11,8 +11,8 @@ unless --force; its dates stay where they were written, so --force also brings a
 from __future__ import annotations
 
 import argparse
-import datetime as datetime_module
 import hashlib
+import importlib
 import json
 import os
 import random
@@ -26,7 +26,8 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -37,11 +38,56 @@ MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
 SCENARIOS: dict[str, dict[str, int]] = {
-    "empty": dict(days=0, domains=0, sources=0, concepts=0, threads=0, context=0, unknowns=0, claims=0),
-    "1m": dict(days=30, domains=3, sources=30, concepts=20, threads=40, context=10, unknowns=1, claims=8),
-    "3m": dict(days=90, domains=8, sources=100, concepts=60, threads=150, context=30, unknowns=2, claims=25),
-    "3y": dict(days=1095, domains=25, sources=1200, concepts=400, threads=1800, context=150, unknowns=3, claims=200),
-    "10y": dict(days=3650, domains=60, sources=4000, concepts=1200, threads=6000, context=400, unknowns=3, claims=600),
+    "empty": {
+        "days": 0,
+        "domains": 0,
+        "sources": 0,
+        "concepts": 0,
+        "threads": 0,
+        "context": 0,
+        "unknowns": 0,
+        "claims": 0,
+    },
+    "1m": {
+        "days": 30,
+        "domains": 3,
+        "sources": 30,
+        "concepts": 20,
+        "threads": 40,
+        "context": 10,
+        "unknowns": 1,
+        "claims": 8,
+    },
+    "3m": {
+        "days": 90,
+        "domains": 8,
+        "sources": 100,
+        "concepts": 60,
+        "threads": 150,
+        "context": 30,
+        "unknowns": 2,
+        "claims": 25,
+    },
+    "3y": {
+        "days": 1095,
+        "domains": 25,
+        "sources": 1200,
+        "concepts": 400,
+        "threads": 1800,
+        "context": 150,
+        "unknowns": 3,
+        "claims": 200,
+    },
+    "10y": {
+        "days": 3650,
+        "domains": 60,
+        "sources": 4000,
+        "concepts": 1200,
+        "threads": 6000,
+        "context": 400,
+        "unknowns": 3,
+        "claims": 600,
+    },
 }
 FIXTURE_MODEL = "fixture/no-model"
 CONTRADICTION = ("老苔酵種每 12 小時餵一次", "老苔酵種每 24 小時餵一次")
@@ -138,9 +184,8 @@ def _moved_clock(seed: int) -> Iterator[None]:
         return uuid.UUID(int=ids.getrandbits(128), version=4)
 
     def swap(old_clock: Any, new_clock: Any, old_uuid: Any, new_uuid: Any) -> None:
-        datetime_module.datetime, uuid.uuid4 = new_clock, new_uuid
         for name, module in list(sys.modules.items()):
-            if name == "sai" or name.startswith("sai."):
+            if name in ("datetime", "uuid", "sai") or name.startswith("sai."):
                 for attr, value in list(vars(module).items()):
                     if value is old_clock:
                         setattr(module, attr, new_clock)
@@ -227,16 +272,13 @@ def _write_sources(rng: random.Random, spec: dict[str, int], moments: list[datet
     from sai.knowledge.ingestion import collection as col_mod
     from sai.knowledge.ingestion import stored as stored_mod
 
-    real_secrets = col_mod.secrets
-    col_mod.secrets = stored_mod.secrets = types.SimpleNamespace(token_hex=lambda n: rng.randbytes(n).hex())
-    try:
+    seeded = types.SimpleNamespace(token_hex=lambda n: rng.randbytes(n).hex())
+    with patch.object(col_mod, "secrets", seeded), patch.object(stored_mod, "secrets", seeded):
         return _stage_all(rng, spec, moments, stores)
-    finally:
-        col_mod.secrets = stored_mod.secrets = real_secrets
 
 
 def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime], stores: dict[str, Any]) -> dict[str, tuple[str, str]]:
-    service, library = stores["collections"], stores["library"]
+    service = stores["collections"]
     domains = _domain_names(spec["domains"])
     total = spec["sources"]
     shelves: dict[str, tuple[str, str]] = {}
@@ -371,7 +413,7 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
     names = _domain_names(spec["domains"])
     plan = _world_plan(spec["concepts"], len(names)) if names else []
     moments = _spread(rng, as_of, spec["days"], len(plan))
-    formed = {}
+    formed: dict[int, datetime] = {}
     for moment, placed in zip(moments, plan):
         for d in placed:
             formed.setdefault(d, moment)
@@ -380,9 +422,15 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
     domain_ids = []
     for d, name in enumerate(names):
         _Clock.at(formed.get(d, as_of))
-        domain_ids.append(domain_store.form_or_reinforce(
-            workspace_id=WS, label=name, observation=DomainObservation(
-                SupportKind.EXPLICIT_USER_NAMED, f"fixture:{name}", reason="fixture", explicit_user_named=True)).id)
+        candidate = domain_store.form_or_reinforce(
+            workspace_id=WS,
+            label=name,
+            observation=DomainObservation(
+                SupportKind.EXPLICIT_USER_NAMED, f"fixture:{name}", reason="fixture", explicit_user_named=True
+            ),
+        )
+        assert candidate is not None
+        domain_ids.append(candidate.id)
     rng = random.Random(SEED + 1)
     placements: list[tuple[datetime, dict[str, Any]]] = []
     for n, (moment, placed) in enumerate(zip(moments, plan)):
@@ -406,7 +454,7 @@ def _write_world(spec: dict[str, int], as_of: datetime, rng: random.Random) -> d
 def _write_relations(candidates: Any, plan: list[list[int]], moments: list[datetime]) -> dict[str, int]:
     from sai.cognition.candidates import CandidateKind, KnowledgeCandidate, approve_candidate
     from sai.cognition.universe import UniverseRef
-    from sai.knowledge.models import Relation, RelationType
+    from sai.knowledge.models import Relation, RelationStatus, RelationType
 
     kinds = [RelationType.SUPPORTS, RelationType.RELATED_TO, RelationType.APPLIES_TO, RelationType.CONTRADICTS]
     total = cross = confirmed = 0
@@ -417,8 +465,14 @@ def _write_relations(candidates: Any, plan: list[list[int]], moments: list[datet
         _Clock.at(max(moments[n], moments[target]))
         kind = kinds[total % len(kinds)]
         source, dest = f"cand_fixture{n:04d}", f"cand_fixture{target:04d}"
-        relation = Relation(id=f"relation.fixture.{n:04d}", source_ref=source, target_ref=dest, relation_type=kind,
-                            status="HYPOTHESIZED", notes=f"測試連結 {n}：兩個概念在同一份來源一起出現。")
+        relation = Relation(
+            id=f"relation.fixture.{n:04d}",
+            source_ref=source,
+            target_ref=dest,
+            relation_type=kind,
+            status=RelationStatus.HYPOTHESIZED,
+            notes=f"測試連結 {n}：兩個概念在同一份來源一起出現。",
+        )
         row = candidates.append(KnowledgeCandidate(
             id=f"cand_fixture_rel{n:04d}", kind=CandidateKind.RELATION, owner=UniverseRef.for_workspace(WS),
             title=f"{source} {kind.value} {dest}", payload=relation.model_dump(mode="json"),
@@ -478,9 +532,9 @@ def _write_snapshots(days: int, as_of: datetime, library: Any, world: dict[str, 
 
     if not days or not world["domains"]:
         return 0
-    graph = {"domains": [], "placements": []}
+    graph: dict[str, list[dict[str, Any]]] = {"domains": [], "placements": []}
     core = types.SimpleNamespace(library=library, workspace_id=WS, world_graph=types.SimpleNamespace(build=lambda: graph))
-    read_rows, versions._rows = versions._rows, lambda _path: []
+    read_rows, versions._rows = versions._rows, lambda path: []
     try:
         for back in range(days, -1, -1):
             day = as_of - timedelta(days=back)
@@ -506,7 +560,9 @@ def _write_letters(rng: random.Random, days: int, as_of: datetime) -> int:
                 "insight": None, "questions": []}
         return json.dumps(body, ensure_ascii=False), "", {"provider": "fixture", "model": FIXTURE_MODEL}
 
-    offset = int(as_of.astimezone().utcoffset().total_seconds() // 60)
+    from_utc = as_of.astimezone().utcoffset()
+    assert from_utc is not None
+    offset = int(from_utc.total_seconds() // 60)
     written = 0
     step = max(1, days // MAX_LETTERS)
     for back in sorted(range(0, days + 1, step), reverse=True):
@@ -538,7 +594,7 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
         _Clock.at(moments[n * (len(moments) - 1) // (version_count - 1)])
         versions += add_version(core, f"region:{region_ids[first[0]]}", texts[n], whys[n], same, LANGUAGE) is not None
 
-    def ref(sid: str, origin: str) -> tuple[EvidenceRef, str]:
+    def ref(sid: str, origin: Literal["essence", "contradiction"]) -> tuple[EvidenceRef, str]:
         texts = [str((s.get("text") if isinstance(s, dict) else getattr(s, "text", "")) or "") for s in library.segments(sid)]
         text = next((t for t in texts if "，" in t), texts[-1])
         quote = text.split("，")[0][:60]
@@ -622,7 +678,7 @@ def generate(scenario: str, root: Path, *, force: bool = False, as_of: datetime 
     marker.write_text(json.dumps({**stamp, "incomplete": True}), encoding="utf-8")
     os.environ["SAI_ROOT"] = str(root)
     os.environ["SAI_REQUIRE_ISOLATED_ROOT"] = "1"
-    import sai.runtime.core
+    importlib.import_module("sai.runtime.core")  # the clock is swapped only in modules already loaded
 
     with _moved_clock(SEED + 2):
         return _generate(scenario, root, spec, stamp, marker, as_of or _REAL_DATETIME.now(timezone.utc))

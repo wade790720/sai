@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +58,7 @@ PRICES = {
 
 def _load_module(path: Path) -> Any:
     spec = importlib.util.spec_from_file_location("library_benchmark_for_003", path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -64,7 +66,8 @@ def _load_module(path: Path) -> Any:
 
 def documents(gold: dict[str, Any], benchmark: Path | None, corpus: Path | None) -> dict[str, tuple[str, bytes]]:
     out: dict[str, tuple[str, bytes]] = {}
-    bench = by_id = None
+    bench = None
+    by_id: dict[str, Any] = {}
     if benchmark and benchmark.is_file() and corpus and corpus.is_file():
         bench = _load_module(benchmark)
         data = yaml.safe_load(corpus.read_text(encoding="utf-8"))
@@ -80,6 +83,14 @@ def documents(gold: dict[str, Any], benchmark: Path | None, corpus: Path | None)
     return out
 
 
+def _feed(data: bytes) -> Callable[[Callable[[bytes], None]], int]:
+    def stream(sink: Callable[[bytes], None]) -> int:
+        sink(data)
+        return len(data)
+
+    return stream
+
+
 def ingest(root: Path, docs: dict[str, tuple[str, bytes]]) -> tuple[Any, dict[str, str]]:
     from sai.knowledge.ingestion.collection import CollectionService
     from sai.knowledge.library import Library
@@ -89,7 +100,7 @@ def ingest(root: Path, docs: dict[str, tuple[str, bytes]]) -> tuple[Any, dict[st
     service.library = library
     cid = service.create(WS, "long documents")["id"]
     for path, data in docs.values():
-        service.add_file(cid, WS, path, lambda sink, data=data: (sink(data), len(data))[1])
+        service.add_file(cid, WS, path, _feed(data))
     items = {i["original_path"]: i for i in service.inventory(cid, WS)["items"]}
     ids = {}
     for doc_id, (path, _data) in docs.items():
@@ -184,7 +195,7 @@ def _tokens(calls: list[dict[str, Any]]) -> tuple[int, int, float]:
 
 
 
-def _probe(router: Any, provider: str, model: str) -> str | None:
+def _probe(router: Any, provider: str, model: str | None) -> str | None:
     from sai.models.schema import ModelRequest
 
     try:
@@ -197,7 +208,7 @@ def _probe(router: Any, provider: str, model: str) -> str | None:
 
 
 def run(
-    models: list[tuple[str, str]],
+    models: Sequence[tuple[str, str | None]],
     mock: bool,
     benchmark: Path | None,
     corpus: Path | None,
@@ -272,7 +283,7 @@ def totals(run_row: dict[str, Any]) -> dict[str, Any]:
     keys = ("claims_gold", "claims_covered", "concepts_gold", "concepts_covered", "flags_expected", "flags_caught",
             "contradictions_expected", "contradictions_caught", "because_expected", "because_caught",
             "extracted_claims", "supported", "cited", "calls", "input_tokens", "output_tokens", "model_ms")
-    out = {k: sum(int(d.get(k) or 0) for d in run_row["docs"].values()) for k in keys}
+    out: dict[str, float] = {k: sum(int(d.get(k) or 0) for d in run_row["docs"].values()) for k in keys}
     out["cost_usd"] = round(sum(float(d.get("cost_usd") or 0) for d in run_row["docs"].values()), 5)
     return out
 
@@ -296,7 +307,7 @@ def spawn(argv: list[str], env_file: Path | None, provider_timeout: float | None
         from dotenv import dotenv_values
 
         values = dotenv_values(env_file)
-        env.update({k: values[k] for k in KEY_NAMES if values.get(k)})
+        env.update({k: v for k in KEY_NAMES if (v := values.get(k))})
     child = [a for a in argv if a != "--spawn"]
     if "--env-file" in child:
         i = child.index("--env-file")

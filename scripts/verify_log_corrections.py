@@ -26,6 +26,7 @@ import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = "docs/source/LOG.jsonl"
@@ -79,7 +80,9 @@ def load_rev(rev: str, root: Path = ROOT) -> dict[str, list[bytes]]:
     out = {}
     for p in FILES:
         proc = subprocess.run(
-            ["git", "-C", str(root), "show", f"{rev}:{p}"], capture_output=True,
+            ["git", "-C", str(root), "show", f"{rev}:{p}"],
+            capture_output=True,
+            check=False,
         )
         if proc.returncode != 0 and p == MIRROR:
             out[p] = _lines_from_bytes(_mirror_bytes(root))
@@ -170,7 +173,7 @@ def verify(rows: dict[str, list[bytes]], declarations: dict | None = None) -> di
                 claims.append((host, idx, ref))
 
     bad_hosts = {f["host"] for f in findings}
-    edges = {}
+    edges: dict[Any, set[tuple[Any, Any]]] = {}
     for host, _, ref in claims:
         edges.setdefault(host, set()).add((ref.get("file"), ref.get("row")))
     cyclic = _cycle_nodes(edges)

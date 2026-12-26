@@ -71,7 +71,7 @@ def main() -> int:
         print("\n".join(errors))
         return 1
     commit = subprocess.run(
-        ["git", "rev-parse", "--short=8", "HEAD"], cwd=ROOT, capture_output=True, text=True
+        ["git", "rev-parse", "--short=8", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
     ).stdout.strip()
     prog["roadmap"] = roadmap
     prog["scenarios"] = [[s["id"], s["title"], s["summary"]] for s in doc["scenarios"]]

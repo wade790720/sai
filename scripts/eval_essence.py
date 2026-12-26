@@ -11,9 +11,13 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sai.models.schema import ModelResponse
 from sai.runtime.essence import synthesize
+
+if TYPE_CHECKING:
+    from sai.models.routing import ModelRouter
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "essence"
@@ -56,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     if not paths:
         print(f"no fixtures in {folder}", file=sys.stderr)
         return 1
+    router: ModelRouter | _Mock
     if args.live:
         from sai.models.routing import ModelRouter
 

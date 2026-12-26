@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -30,7 +30,7 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def parse_requirements(path: Path) -> list[dict]:
-    deps = []
+    deps: list[dict] = []
     if not path.exists():
         return deps
     for line in path.read_text(encoding="utf-8").splitlines():

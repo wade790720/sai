@@ -46,7 +46,7 @@ for g in ("candidate-r1", "candidate-r2", "candidate-r3"):
     for c in concepts:
         old = [o for o in concepts if pos[o["source"]] < pos[c["source"]]]
         top[c["id"]] = [o["id"] for o in sorted(old, key=lambda o: -ref.cosine(vec[c["id"]], vec[o["id"]]))]
-    for k in reach:
+    for k, counts in reach.items():
         both = hit = 0
         for e in corpus["expected_links"]:
             ca, cb = ends(graph, e)
@@ -54,7 +54,7 @@ for g in ("candidate-r1", "candidate-r2", "candidate-r3"):
                 continue
             both += 1
             hit += any(y["id"] in top[x["id"]][:k] or x["id"] in top[y["id"]][:k] for x in ca for y in cb)
-        reach[k].append((hit, both))
+        counts.append((hit, both))
 for k, rows in reach.items():
     lines.append(f"| {k} | {', '.join(f'{h}/{b}' for h, b in rows)} | {sum(h for h, _ in rows)}/{sum(b for _, b in rows)} |")
 

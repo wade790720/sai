@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -103,7 +104,7 @@ def ledger_relation(claim: str, quote: str, generate: Callable[[str, str], str])
     return "INSUFFICIENT" if said == "SUPPORTS" and not _detail_in_quote(claim, quote) else said
 
 
-def _qwen_generate() -> Callable[[str, str], str] | None:
+def _qwen_generate() -> ChainGenerate | None:
     from sai.models.providers.openai_compatible import OpenAICompatibleProvider
     from sai.models.secrets import get_api_keys
     from sai.paths import load_models_config
@@ -129,31 +130,37 @@ class LedgerTimeout(RuntimeError):
 TIMED_OUT = "TIMEOUT"
 
 
-def chain_generate(chain: list[str], make: Callable[[str], Any]) -> Callable[[str, str], str]:
-    from sai.models.provider_chain import CHAIN_SWITCH
+class ChainGenerate:
+    """Asks the chain's current model and moves on when it is used up. `models` are the ones that answered."""
 
-    state = {"i": 0, "provider": make(chain[0])}
+    def __init__(self, chain: list[str], make: Callable[[str], Any]) -> None:
+        self.chain, self.make = chain, make
+        self.at, self.provider = 0, make(chain[0])
+        self.models: set[str] = set()
 
-    def generate(system: str, prompt: str) -> str:
+    def __call__(self, system: str, prompt: str) -> str:
+        from sai.models.provider_chain import CHAIN_SWITCH
+
         timeouts = 0
         while True:
-            response = state["provider"].generate(prompt, system=system, max_tokens=1800)
+            response = self.provider.generate(prompt, system=system, max_tokens=1800)
             if response.status == "ok":
-                generate.models.add(chain[state["i"]])
+                self.models.add(self.chain[self.at])
                 return response.text or ""
             code = getattr(response.error_code, "value", response.error_code)
             if code == "TIMEOUT":
                 if timeouts < 1:
                     timeouts += 1
                     continue
-                raise LedgerTimeout(f"qwen {chain[state['i']]}: {code}")
-            if code not in CHAIN_SWITCH or state["i"] + 1 >= len(chain):
-                raise RuntimeError(f"qwen {chain[state['i']]}: {code}")
-            state["i"] += 1
-            state["provider"] = make(chain[state["i"]])
+                raise LedgerTimeout(f"qwen {self.chain[self.at]}: {code}")
+            if code not in CHAIN_SWITCH or self.at + 1 >= len(self.chain):
+                raise RuntimeError(f"qwen {self.chain[self.at]}: {code}")
+            self.at += 1
+            self.provider = self.make(self.chain[self.at])
 
-    generate.models = set()
-    return generate
+
+def chain_generate(chain: list[str], make: Callable[[str], Any]) -> ChainGenerate:
+    return ChainGenerate(chain, make)
 
 
 def _input_text(kind: str, item: dict[str, Any]) -> str:
@@ -215,12 +222,17 @@ def _replay_one(shadow: ReflexShadow, kind: str, item: dict[str, Any], ledger: C
             baseline = ledger_relation(item["claim"], item["evidence"], ledger) if ledger else None
         except LedgerTimeout:
             baseline = TIMED_OUT
-        shadow.evidence(item["claim"], item["evidence"], "INSUFFICIENT" if baseline in (None, TIMED_OUT) else baseline)
-    else:
-        baseline = sorted(item["touched"])
-        shadow.domain_placement(item["title"], item["summary"],
-                                [SimpleNamespace(display_name=d["label"], **d) for d in item["domains"]], baseline)
-    return baseline
+        relation = "INSUFFICIENT" if baseline is None or baseline == TIMED_OUT else baseline
+        shadow.evidence(item["claim"], item["evidence"], relation)
+        return baseline
+    touched = sorted(item["touched"])
+    shadow.domain_placement(
+        item["title"],
+        item["summary"],
+        [SimpleNamespace(display_name=d["label"], **d) for d in item["domains"]],
+        touched,
+    )
+    return touched
 
 
 def _read_label_rows(path: Path) -> list[dict[str, str]]:
@@ -389,7 +401,8 @@ def _replay_main(argv: list[str]) -> None:
         replay(args.out, JevProvider(), ledger, limit=args.limit, resume=args.resume)
         if ledger is not None:
             print(f"evidence current path answered by: {sorted(ledger.models)}", file=sys.stderr)
-    sys.stdout.reconfigure(encoding="utf-8")  # the report holds Chinese; a Windows redirect defaults to cp950
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")  # the report holds Chinese; a Windows redirect defaults to cp950
     print(json.dumps(replay_report(args.out if args.replay else args.replay_report), indent=2, ensure_ascii=False))
 
 
