@@ -19,7 +19,7 @@ from urllib.parse import urljoin
 
 import httpx
 
-from sai.models.base import LOOPBACK
+from sai.models.base import LOOPBACK, http_client
 from sai.models.errors import classify_response
 from sai.models.schema import ProviderErrorCode
 from sai.models.secrets import get_api_key, redact
@@ -96,7 +96,7 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
         self.host = httpx.URL(self.base_url).host
         self._api_key, self._timeout = api_key, timeout
         # A request to this computer never goes through a proxy, which may be elsewhere.
-        self._client_factory = http_client_factory or partial(httpx.Client, trust_env=self.host not in LOOPBACK)
+        self._client_factory = http_client_factory or partial(http_client, trust_env=self.host not in LOOPBACK)
         self._on_call = on_call
 
     def _post(self, url: str, model: str, payload: dict[str, Any]) -> dict[str, Any]:

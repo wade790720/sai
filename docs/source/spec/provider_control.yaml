@@ -39,6 +39,7 @@ provider_control:
     endpoint: "POST /v1/providers/check-all: starts one round in the background and answers at once with {started, ...Settings view}; started false when a round is already running (no second round). Behind the usual mutation origin guard."
     state: "GET /v1/providers (and every reply carrying the Settings view) has check_all = {running, checking: {provider: [models still waiting this round]}, started_at, finished_at}"
     failures: "a crash in one check or one model list never stops the round; a crash in the round never reaches the runtime; nothing waits on it"
+  tls: "SAI-772. Model, model list and embedding requests share one TLS context per process (sai/models/base.py tls_context), loaded by the first request and never while Sai starts. An embedding engine on this computer has its own and does not read SSL_CERT_FILE or SSL_CERT_DIR. httpx otherwise loads the certificates for each client and each proxy in the environment; with OpenSSL 3 on Windows (Python 3.11 and up) one load takes over half a second. A certificate file that cannot be read fails that request, and the next request reads it again. After a load that worked, a changed file is read at the next start."
   local_model:
     source_task: MODEL-STATUS-LIVE-001
     rule: "local_openai_compatible is hidden until any of its models has answered once (route health has a success for it): Settings does not list it and the automatic chain does not include it. An explicit provider pin still reaches it."

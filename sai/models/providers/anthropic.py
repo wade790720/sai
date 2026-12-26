@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 import httpx
 
-from sai.models.base import ModelProvider
+from sai.models.base import ModelProvider, http_client
 from sai.models.errors import http_error_response
 from sai.models.schema import (
     Capability,
@@ -70,7 +70,7 @@ class AnthropicProvider(ModelProvider):
         return self._enabled and self.configured()
 
     def _client(self, timeout: float | None = None) -> httpx.Client:
-        return httpx.Client(
+        return http_client(
             timeout=self.timeout if timeout is None else timeout,
             transport=self._transport,
         )

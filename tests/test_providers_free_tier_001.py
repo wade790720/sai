@@ -32,7 +32,7 @@ class FakeHTTP:
         self.script = script
         self.keys: list[str] = []
 
-    def __call__(self, timeout: float = 0) -> FakeHTTP:
+    def __call__(self, timeout: float = 0, **_client_settings: Any) -> FakeHTTP:
         return self
 
     def __enter__(self) -> Self:

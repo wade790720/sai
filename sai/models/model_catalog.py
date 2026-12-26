@@ -16,6 +16,8 @@ from typing import Any
 
 import httpx
 
+from sai.models.base import tls_context
+
 CACHE_S = 600.0
 
 #: Ids of models that are not chat models: speech, TTS, safety classifiers, embeddings, images.
@@ -52,7 +54,7 @@ def fetch_models(provider: Any, *, timeout: float = 8.0) -> list[str]:
     else:
         url, headers = f"{provider.base_url}/models", {"Authorization": f"Bearer {key}"}
     try:
-        r = httpx.get(url, headers=headers, timeout=timeout, params={"limit": 200})
+        r = httpx.get(url, headers=headers, timeout=timeout, params={"limit": 200}, verify=tls_context(True))
     except httpx.HTTPError:
         raise CatalogError("UNREACHABLE") from None
     if r.status_code in (401, 403):

@@ -24,7 +24,7 @@ def groq(model: str = "openai/gpt-oss-120b", key: str = "gsk_test"):
 
 
 def fake_get(status: int = 200, ids=GROQ_LIVE, calls: list | None = None):
-    def get(url, headers=None, timeout=None, params=None):
+    def get(url, headers=None, timeout=None, params=None, verify=None):
         if calls is not None:
             calls.append((url, headers))
         return httpx.Response(status, json={"data": [{"id": i} for i in ids]},

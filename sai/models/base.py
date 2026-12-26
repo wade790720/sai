@@ -1,12 +1,30 @@
 from __future__ import annotations
 
+import ssl
 from abc import ABC, abstractmethod
+from functools import cache
 from typing import Any, ClassVar
+
+import httpx
 
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderStatus
 
 #: The hosts that are this computer. Text sent to any other host leaves it, whatever the provider is called.
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+@cache
+def tls_context(trust_env: bool) -> ssl.SSLContext:
+    """The TLS context that model requests share. httpx loads the certificates again for each client and each proxy
+    in the environment, and with OpenSSL 3 on Windows (Python 3.11 and up) one load takes over half a second.
+
+    Call it where the request handles its errors: an SSL_CERT_FILE that cannot be read raises here. A failed load
+    is not kept, so the next request tries again."""
+    return httpx.create_ssl_context(trust_env=trust_env)
+
+
+def http_client(*, trust_env: bool = True, **kwargs: Any) -> httpx.Client:
+    return httpx.Client(trust_env=trust_env, verify=tls_context(trust_env), **kwargs)
 
 
 def configured_now(provider: Any) -> bool:

@@ -25,7 +25,8 @@ export const LIBRARY_PROPOSALS = {
     await expect(crumbs.getByRole('button', { name: placed.region_name })).toBeVisible({ timeout: 30_000 })
     const source = page.getByRole('main').getByRole('button', { name: new RegExp(`^${placed.title}`) })
     await expect(source).toBeVisible({ timeout: 30_000 })
-    await source.scrollIntoViewIfNeeded()
+    // The region page may redraw the row meanwhile, and the scroll does not look it up again.
+    await expect(() => source.scrollIntoViewIfNeeded()).toPass({ timeout: 30_000 })
     await proof('library-region', { themes: true })
     // 週回顧 opens the newest ended week the first time and the current week, where the placement is, from then on.
     await side.getByRole('button', { name: '週回顧' }).click()

@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 import httpx
 
-from sai.models.base import ModelProvider
+from sai.models.base import ModelProvider, http_client
 from sai.models.errors import http_error_response, stream_error_response
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
@@ -84,7 +84,7 @@ class OpenAICompatibleProvider(ModelProvider):
         if not self._enabled or not self.configured():
             return False
         try:
-            with httpx.Client(timeout=2.0) as client:
+            with http_client(timeout=2.0) as client:
                 r = client.get(
                     f"{self.base_url}/models",
                     headers={"Authorization": f"Bearer {self.api_key}"},
@@ -162,7 +162,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 continue
             payload[key] = value
 
-        client_factory = kwargs.get("http_client_factory") or httpx.Client
+        client_factory = kwargs.get("http_client_factory") or http_client
         # LIB-LIBRARY-TIMEOUT-001: ModelRouter may pass a higher floor for library jobs.
         call_timeout = kwargs.get("timeout")
         try:
