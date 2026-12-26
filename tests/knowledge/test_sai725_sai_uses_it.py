@@ -3,8 +3,9 @@ the next start. The person turns a source off afterwards."""
 
 from __future__ import annotations
 
-import time
+import os
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -112,12 +113,14 @@ def test_the_start_can_run_twice_and_leaves_out_what_the_person_took_away(server
     assert sid_of(mine["私人.txt"]) not in in_use(core)
 
 
+@pytest.mark.parametrize("clock", ["right", "20 ms back"])
 @pytest.mark.parametrize("step", ["inventory", "promote", "queue", "mark"])
 def test_a_stop_at_any_step_ends_in_the_same_state_after_the_next_start(
-    server: Any, monkeypatch: pytest.MonkeyPatch, step: str
+    server: Any, monkeypatch: pytest.MonkeyPatch, step: str, clock: str
 ) -> None:
     core, base = server
     turn_on(base)
+    given = datetime.fromisoformat(core.auto_growth.grant()["authorization"]["at"]).timestamp()
     cid = post(base, "/v1/collections", {"name": "", "loose_is_new": True})[1]["collection"]["id"]
     for name, text in {"甲.txt": "甲的筆記。\n", "乙.txt": "乙的筆記。\n"}.items():
         assert put(base, cid, name, text.encode())[0] == 201
@@ -151,6 +154,9 @@ def test_a_stop_at_any_step_ends_in_the_same_state_after_the_next_start(
         for item in state["items"]:
             item.pop("activated", None)
         core.collections._save(state)
+    if clock == "20 ms back":
+        for path in safe_scope_dir(core.knowledge.root, core.workspace_id).glob("bundle.workspace.*.yaml"):
+            os.utime(path, (given - 0.02, given - 0.02))
 
     assert activate_staged(core) is True
     items = by_path(core.collections.get(cid, core.workspace_id))
@@ -168,7 +174,6 @@ def test_a_source_in_use_before_the_switch_is_marked_and_not_sent(server: Any) -
     _cid, items = add(base, {"其他.txt": OTHER.decode()}, loose=False)
     run_id = items["其他.txt"]["run_id"]
     assert post(base, f"/v1/knowledge/{run_id}/activate", {})[0] == 200
-    time.sleep(0.05)
     turn_on(base)
     assert activate_staged(core) is True
     assert core.auto_growth.queue().pending() == []

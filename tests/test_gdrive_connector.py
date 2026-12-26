@@ -431,3 +431,65 @@ def test_the_next_start_finishes_a_drive_import_that_stopped(served, monkeypatch
     assert staged_activation.activate_staged(core) is True and _drive_states(base) == {run_id: "off"}
     again = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]
     assert again["state"] == "off" and again["activated"] is False
+
+
+@pytest.mark.parametrize("stop", ["before the Library row", "before the queue"])
+@pytest.mark.parametrize("consent", ["before the import", "after the import"])
+def test_a_stopped_drive_import_joins_the_queue_only_under_an_earlier_consent(served, monkeypatch, consent, stop):
+    from sai.runtime import server as srv
+    from sai.runtime import staged_activation
+    from sai.runtime.routes import gdrive
+    from tests.knowledge.test_auto_growth import Model, turn_on, use
+    from tests.knowledge.test_lib_grant_chain_001 import _router
+
+    base, auth, _oauth, core = served
+    core.growth.enabled = True
+    use(core, _router())
+    core.router.providers["qwen"] = Model("qwen", "qwen-a")
+    _signed_in(base, auth)
+    monkeypatch.setattr(staged_activation, "DriveAdapter", lambda *_a, **_kw: srv._gdrive_adapter(core))
+    if consent == "before the import":
+        turn_on(base)
+    with monkeypatch.context() as patch:
+        if stop == "before the queue":
+            patch.setattr(core.auto_growth, "on_activated", lambda _ids: None)
+        else:
+            patch.setattr(gdrive, "_shelve_activated", lambda *_a: False)
+        run_id = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]["run_id"]
+    sid = f"source.ingest.{run_id}"
+    assert (core.library._current(sid) is None) is (stop == "before the Library row")
+    if consent == "after the import":
+        turn_on(base)
+    assert staged_activation.activate_staged(core) is True
+    assert core.library._current(sid) is not None and _drive_states(base) == {run_id: "active"}
+    waiting = {item["source_id"] for item in core.auto_growth.queue().pending()}
+    assert waiting == ({sid} if consent == "before the import" else set())
+
+
+@pytest.mark.parametrize("state", ["pending", "sent", "done", "skipped", "failed", "uncertain", "taken away"])
+def test_a_start_queues_no_drive_file_again(served, monkeypatch, state):
+    from sai.runtime import server as srv
+    from sai.runtime import staged_activation
+    from tests.knowledge.test_auto_growth import Model, turn_on, use
+    from tests.knowledge.test_lib_grant_chain_001 import _router
+
+    base, auth, _oauth, core = served
+    core.growth.enabled = True
+    use(core, _router())
+    core.router.providers["qwen"] = Model("qwen", "qwen-a")
+    _signed_in(base, auth)
+    monkeypatch.setattr(staged_activation, "DriveAdapter", lambda *_a, **_kw: srv._gdrive_adapter(core))
+    turn_on(base)
+    run_id = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID})[1]["import"]["run_id"]
+    auto = core.auto_growth
+    items = auto.queue().pending()
+    assert {item["source_id"] for item in items} == {f"source.ingest.{run_id}"} and len(items) == 2
+    if state == "taken away":
+        assert _req("POST", f"{base}/v1/library/sources/source.ingest.{run_id}/deactivate", {})[0] == 200
+    else:
+        for item in items:
+            auto._set(item, state)
+    before = auto.file.read_bytes()
+    for _ in range(2):
+        assert staged_activation.activate_staged(core) is True
+    assert auto.file.read_bytes() == before

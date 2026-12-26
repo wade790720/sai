@@ -48,6 +48,7 @@ from sai.knowledge.auto_organize import organise
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.job_rows import _stat
 from sai.knowledge.library_reorg import ReorgError
+from sai.knowledge.standing_grant import fold_file, period_start, stored_list
 from sai.models.provider_chain import CHAIN_SWITCH
 
 PURPOSE = "library_auto_growth"
@@ -192,18 +193,15 @@ class AutoGrowth:
         )
 
     def grant(self) -> dict[str, Any] | None:
-        """The newest standing grant, revoked or not. A revoke row wins whatever the order."""
-        from sai.knowledge.standing_grant import fold_file
-
+        """The newest standing grant by its place in the file, revoked or not: two times can be in the wrong order when
+        the clock went back. A revoke row wins whatever the order."""
         mine = [
             g for g in fold_file(self.jobs.grants_file).values() if self.jobs._mine(g) and g.get("purpose") == PURPOSE
         ]
-        return max(mine, key=lambda g: (g.get("authorization") or {}).get("at") or g.get("at") or "", default=None)
+        return mine[-1] if mine else None
 
     def used_tokens(self, grant: dict[str, Any] | None = None) -> int:
         """Tokens counted in the current 30-day period of this grant."""
-        from sai.knowledge.standing_grant import period_start
-
         grant = grant or self.grant()
         if grant is None:
             return 0
@@ -410,7 +408,9 @@ class AutoGrowth:
             "paused": paused,
             "paused_line": "自動整理已暫停" if paused else None,
             "uncertain": uncertain,
-            "grant": {**grant, "used_tokens": self.used_tokens(grant)} if on and grant is not None else None,
+            "grant": {**{k: v for k, v in grant.items() if k != "in_use"}, "used_tokens": self.used_tokens(grant)}
+            if on and grant is not None
+            else None,
         }
 
     def turn_on(
@@ -422,8 +422,12 @@ class AutoGrowth:
         max_cost_usd: float | None,
         price_per_mtok_usd: float | None,
         via: str = "POST /v1/library/grants",
+        same_consent: bool = False,
     ) -> dict[str, Any]:
-        """Called only from a person's first-run or Settings action."""
+        """Called only from a person's first-run or Settings action. `same_consent`: Sai writes the grant after a
+        provider change, so the older sources stay those of the consent the person gave."""
+        from sai.knowledge.standing_grant import in_use, older_sources
+
         self.jobs._check_budgets(max_tokens, ttl_hours, max_cost_usd, price_per_mtok_usd)
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")
@@ -476,6 +480,7 @@ class AutoGrowth:
             }
             old = self.grant()
             with self.jobs._lock:
+                row["in_use"] = older_sources(self, old) if same_consent and old is not None else sorted(in_use(self))
                 if old is not None:
                     self.jobs.revoke(old["id"])
                 self.jobs._append(self.jobs.grants_file, row)
@@ -492,6 +497,7 @@ class AutoGrowth:
         max_tokens: int | None = None,
         max_cost_usd: float | None = None,
         price_per_mtok_usd: float | None = None,
+        same_consent: bool = False,
     ) -> dict[str, Any]:
         """Write one grant from first run or Settings. Sends nothing."""
         shown = self.preview()
@@ -509,6 +515,7 @@ class AutoGrowth:
             max_cost_usd=max_cost_usd,
             price_per_mtok_usd=price_per_mtok_usd,
             via=via,
+            same_consent=same_consent,
         )
 
     def on_settings_change(self) -> None:
@@ -541,6 +548,7 @@ class AutoGrowth:
                 max_tokens=grant.get("max_tokens"),
                 max_cost_usd=grant.get("max_cost_usd"),
                 price_per_mtok_usd=grant.get("price_per_mtok_usd"),
+                same_consent=True,
             )
         except ReorgError:
             _log.exception("standing grant: Settings change did not write a new grant")
@@ -873,12 +881,18 @@ class AutoGrowth:
         return rows if came is None else [row for row in rows if row["id"] in came]
 
     def _came(self, grant: dict[str, Any]) -> set[str] | None:
-        """The sources that came under this grant; None: every source."""
+        """The sources that came under this grant; None: every source. One that was in use when it was given did not,
+        whatever the times say, unless this grant sent it."""
         if grant["include"] == ALL:
             return None
         queue, given = self.queue(), str((grant.get("authorization") or {}).get("at") or grant.get("at") or "")
         mine = queue.sent_under.get(grant["id"], set())
-        after = {key for key, at in queue.queued_at.items() if given and at >= given}
+        older = set(stored_list(grant) or ())
+        after = {
+            key
+            for key, at in queue.queued_at.items()
+            if given and at >= given and queue.items[key]["source_id"] not in older
+        }
         ours = [queue.items[key] for key in queue.items if key in mine | after]
         return {item["source_id"] for item in ours if item["step"] != ORGANIZE}
 

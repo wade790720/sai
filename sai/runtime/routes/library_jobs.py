@@ -20,6 +20,9 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
     def public(job: dict[str, Any]) -> dict[str, Any]:
         return {**{k: v for k, v in job.items() if k != "checkpoint"}, **jobs.retry_offer(job)}
 
+    def answer(grant: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in grant.items() if k != "in_use"}
+
     if kind == "retrieval":
         if method == "GET" and not ident:
             h._json(200, {"ok": True, **jobs.retrieval_preview()})
@@ -70,7 +73,7 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
                 if getattr(jobs.retrieval, "service", None) is not None:
                     jobs.retrieval.service.retry()
                 retrieval_service.prepare(jobs.retrieval, core.workspace_id)
-            h._json(201, {"ok": True, "grant": grant})
+            h._json(201, {"ok": True, "grant": answer(grant)})
         elif method == "POST" and ident and action == "revoke":
             grant = jobs.revoke(ident)
             if (
@@ -79,12 +82,12 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
                 and not jobs.retrieval.consented()
             ):
                 jobs.retrieval.service.cancel()
-            h._json(200, {"ok": True, "grant": grant})
+            h._json(200, {"ok": True, "grant": answer(grant)})
         elif method == "GET" and ident and not action:
             grant = jobs.get_grant(ident)
             h._json(
                 200 if grant else 404,
-                {"ok": bool(grant), "grant": grant} if grant else {"ok": False, "error": "not_found"},
+                {"ok": True, "grant": answer(grant)} if grant else {"ok": False, "error": "not_found"},
             )
         else:
             h._json(404, {"ok": False, "error": "not_found"})

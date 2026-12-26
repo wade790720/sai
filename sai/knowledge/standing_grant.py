@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
+from sai.knowledge.workspace_store import safe_scope_dir
 from sai.models.provider_keys import billing
 
 PURPOSE = "library_auto_growth"
@@ -60,6 +61,36 @@ def fold_rows(rows: list[Any]) -> dict[str, dict[str, Any]]:
 def fold_file(path: Any) -> dict[str, dict[str, Any]]:
     rows, _stats = read_jsonl_safe(path)
     return fold_rows(rows)
+
+
+def in_use(auto: Any) -> set[str]:
+    """The sources in use now. The files count too: a stop can come before Knowledge has read a new one."""
+    folder = safe_scope_dir(auto.core.knowledge.root, auto.library.workspace_id)
+    start, end = "bundle.workspace.", ".yaml"
+    runs = {path.name[len(start) : -len(end)] for path in folder.glob(f"{start}*{end}")}
+    return {f"source.ingest.{run}" for run in runs}.union(auto.library._active_ids())
+
+
+def stored_list(grant: dict[str, Any]) -> list[str] | None:
+    """The older sources this grant names. None: it is from before `in_use`, or the field is damaged."""
+    ids = grant.get("in_use")
+    return ids if isinstance(ids, list) and all(isinstance(sid, str) for sid in ids) else None
+
+
+def older_sources(auto: Any, grant: dict[str, Any]) -> list[str]:
+    """The stored list. Without one, every source in use now counts as older, except those that came under this grant,
+    so nothing is sent that the grant did not send before."""
+    ids = stored_list(grant)
+    return sorted(in_use(auto) - (auto._came(grant) or set())) if ids is None else ids
+
+
+def list_in_use(auto: Any) -> None:
+    """Gives a grant without a usable list one, once."""
+    with auto._locked(), auto.jobs._lock:
+        grant = auto.grant()
+        if grant is None or grant.get("revoked_at") or stored_list(grant) is not None:
+            return
+        auto.jobs._append(auto.jobs.grants_file, {**grant, "in_use": older_sources(auto, grant)})
 
 
 def pay_per_use(provider: str | None) -> bool:
