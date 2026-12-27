@@ -1372,7 +1372,7 @@ nodes:
       - {text: "讀到主題內所有來源", state: done, ticket: SAI-355, version: "v2"}
       - {text: "一份來源整理成筆記", state: done, ticket: SAI-353, version: "v2"}
       - {text: "新來源自動成長", state: done, ticket: SAI-351, version: "v2"}
-      - {text: "超過 12,000 字的來源分段讀到最後，後半的概念也變成待確認的候選，每個版本最多 40 個。來源頁寫讀了幾段，中斷後只送沒有回答的段落。最後的程式還沒用真的 ChatGPT 跑完過一次", state: done, ticket: SAI-352, version: "v2.5"}
+      - {text: "超過 12,000 字的來源分段讀到最後，後半的概念也變成待確認的候選，每個版本最多 40 個。來源頁寫讀了幾段，中斷後只送沒有回答的段落。用真的 ChatGPT 讀完過一份 14 段的報告", state: done, ticket: SAI-352, version: "v2.5"}
       - {text: "來源改版後自動重算", state: todo, version: "v1.5"}
       - {text: "編者補充", state: todo}
       - {text: "同名小標題各放各的內容，一次逾時不丟後面的段落", state: done, ticket: SAI-515}
