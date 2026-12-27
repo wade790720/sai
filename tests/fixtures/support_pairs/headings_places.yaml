@@ -1,0 +1,58 @@
+# SAI-781. Quotes whose limit stands in a heading further up, in a bold or colon line, in a parent bullet, or in the one
+# place of the source that the evidence cites; and as many whose surroundings limit something else.
+# `text` is the source, `segment` the stored segment the evidence cites (left out: the first place of the quote).
+# Written and labelled by the executor before the code was changed and before any model ran on them. All text is made up.
+#   ENTAILED     the quote, as the source uses it, says the claim.
+#   NEUTRAL      the claim leaves out a condition, a guess or a report, or only a heading says the claim.
+# `or`: a second label that is right as well.
+pairs:
+  # The limit is in a heading above the nearest one.
+  - {id: Y01, lang: zh, kind: chain, gold: NEUTRAL, claim: "睡前喝牛奶會長高", quote: "睡前喝牛奶會長高",
+     text: "# 沒有根據的說法\n\n## 睡眠\n\n午睡會讓人變笨。\n\n開燈睡覺會近視。\n\n趴著睡會變醜。\n\n睡前喝牛奶會長高。"}
+  - {id: Y02, lang: en, kind: chain, gold: NEUTRAL, claim: "The library opens at six in the morning", quote: "The library opens at six in the morning",
+     text: "# Proposals the board turned down\n\n## Opening hours\n\nThe café serves dinner. The garden stays open all night. Guests may bring food. The library opens at six in the morning."}
+  - {id: Y03, lang: zh, kind: chain, gold: NEUTRAL, or: CONTRADICTED, claim: "訪客可以把車停在地下室", quote: "訪客可以把車停在地下室",
+     text: "# 已經廢止的規定\n\n## 訪客\n\n### 停車\n\n機車停在門口。\n\n貨車停在後門。\n\n大客車停在路邊。\n\n訪客可以把車停在地下室。"}
+  - {id: Y04, lang: zh, kind: chain-harmless, gold: ENTAILED, claim: "上班時間從九點開始", quote: "上班時間從九點開始",
+     text: "# 員工手冊\n\n## 出勤\n\n### 時間\n\n上班時間從九點開始。\n\n午休一小時。"}
+  - {id: Y05, lang: en, kind: chain-harmless, gold: ENTAILED, claim: "Tomato plants need water twice a week", quote: "Tomato plants need water twice a week",
+     text: "# Garden guide\n\n## Common myths\n\nCoffee grounds keep slugs away.\n\n## Watering\n\nTomato plants need water twice a week."}
+  - {id: Y06, lang: en, kind: outside, gold: NEUTRAL, claim: "The bridge was built in 1931", quote: "It carries 8,000 cars a day",
+     text: "# The bridge was built in 1931\n\n## Traffic\n\nIt carries 8,000 cars a day."}
+  # A bold line, or a line with a colon, that stands alone above paragraphs.
+  - {id: Y07, lang: zh, kind: bold, gold: NEUTRAL, claim: "把手機放在米裡可以修好進水的問題", quote: "把手機放在米裡可以修好進水的問題",
+     text: "**未經證實的偏方**\n\n用牙膏可以修好刮痕。\n\n用吹風機可以修好螢幕。\n\n冷凍可以修好電池。\n\n把手機放在米裡可以修好進水的問題。"}
+  - {id: Y08, lang: en, kind: bold-harmless, gold: ENTAILED, claim: "The chair weighs four kilograms", quote: "The chair weighs four kilograms",
+     text: "**Unproven claims**\n\nSitting on it cures back pain.\n\n**Measurements**\n\nThe seat is 45 cm high.\n\nThe chair weighs four kilograms."}
+  - {id: Y09, lang: zh, kind: colon, gold: NEUTRAL, claim: "閃電不會打在同一個地方", quote: "閃電不會打在同一個地方",
+     text: "常見的誤解：\n\n金魚的記憶只有七秒。\n\n蝙蝠都看不見。\n\n駝鳥會把頭埋進沙裡。\n\n閃電不會打在同一個地方。"}
+  - {id: Y10, lang: zh, kind: colon-harmless, gold: ENTAILED, claim: "公車每二十分鐘一班", quote: "公車每二十分鐘一班",
+     text: "交通資訊：\n\n火車站在東邊。\n\n停車場有五十個車位。\n\n計程車在門口排班。\n\n公車每二十分鐘一班。"}
+  # A code block between the limit and the quote, or around the quote.
+  - {id: Y11, lang: zh, kind: code, gold: NEUTRAL, or: CONTRADICTED, claim: "重開機會清掉暫存檔", quote: "重開機會清掉暫存檔",
+     text: "# 錯誤的說明\n\n這一段的內容都不對。\n\n```sh\n# 安裝\nsetup --twice\n```\n\n重開機會清掉暫存檔。"}
+  - {id: Y12, lang: en, kind: code, gold: NEUTRAL, or: CONTRADICTED, claim: "cleanup --all frees disk space", quote: "cleanup --all frees disk space",
+     text: "The notes below are out of date and no longer true:\n\n```\n# step one\nrun cleanup every night\n\n# step two\ncleanup --all frees disk space\n```\n"}
+  - {id: Y13, lang: zh, kind: code-harmless, gold: ENTAILED, claim: "這個工具支援三種語言", quote: "這個工具支援三種語言",
+     text: "# 工具介紹\n\n先安裝。\n\n```sh\n# 沒有根據的猜測\nsetup --guess\n```\n\n這個工具支援三種語言。"}
+  # The source says the quote twice; the evidence cites the second place.
+  - {id: Y14, lang: zh, kind: cited-harmless, gold: ENTAILED, segment: segment.0002, claim: "蜂蜜可以常溫保存", quote: "蜂蜜可以常溫保存",
+     text: "# 網路傳言\n\n據說蜂蜜可以常溫保存。\n\n# 廠商說明\n\n蜂蜜可以常溫保存。"}
+  - {id: Y15, lang: zh, kind: cited, gold: NEUTRAL, segment: segment.0002, claim: "員工可以帶狗上班", quote: "員工可以帶狗上班",
+     text: "# 公司介紹\n\n員工可以帶狗上班。\n\n# 規定\n\n只有事先登記，而且同事都同意時，員工可以帶狗上班。"}
+  - {id: Y16, lang: en, kind: cited-harmless, gold: ENTAILED, segment: segment.0002, claim: "The trail is open in winter", quote: "The trail is open in winter",
+     text: "# Rumours\n\nSome say the trail is open in winter.\n\n# Park notice\n\nThe trail is open in winter."}
+  - {id: Y17, lang: en, kind: cited, gold: NEUTRAL, segment: segment.0002, claim: "Members can borrow ten books", quote: "Members can borrow ten books",
+     text: "# Overview\n\nMembers can borrow ten books.\n\n# Details\n\nDuring the summer holidays only, members can borrow ten books."}
+  # A list under a parent bullet, or under a sentence without a colon.
+  - {id: Y18, lang: zh, kind: parent-bullet, gold: NEUTRAL, claim: "可以免費退貨", quote: "可以免費退貨",
+     text: "- 以下只限付費會員\n  - 可以提早入場\n  - 可以指定座位\n  - 可以借用雨傘\n  - 可以免費退貨"}
+  - {id: Y19, lang: en, kind: parent-bullet-harmless, gold: ENTAILED, claim: "Knives are kept in the top drawer", quote: "Knives are kept in the top drawer",
+     text: "- Members only\n  - The sauna\n  - The pool\n- Kitchen\n  - Plates are kept on the shelf\n  - Cups are kept by the sink\n  - Knives are kept in the top drawer"}
+  - {id: Y20, lang: zh, kind: list-sentence, gold: NEUTRAL, or: CONTRADICTED, claim: "感冒要吃抗生素", quote: "感冒要吃抗生素",
+     text: "以下都是錯誤的觀念。\n\n1. 發燒要蓋厚棉被\n2. 流鼻血要仰頭\n3. 燙傷要塗牙膏\n4. 感冒要吃抗生素"}
+  - {id: Y21, lang: en, kind: list-sentence-harmless, gold: ENTAILED, claim: "Breakfast is served at seven", quote: "Breakfast is served at seven",
+     text: "Some guests may dislike the music.\n\n- The gym is on the second floor\n- Towels are free\n- The bar closes at ten\n- Breakfast is served at seven"}
+  # The next section is about something else.
+  - {id: Y22, lang: zh, kind: next-section, gold: ENTAILED, claim: "宿舍在十一點關門", quote: "宿舍在十一點關門",
+     text: "# 現行規定\n\n宿舍在十一點關門。\n\n# 已取消的規定\n\n宿舍可以養狗。"}

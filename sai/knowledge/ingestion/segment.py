@@ -7,7 +7,7 @@ import re
 from sai.knowledge.ingestion.models import SourceSegment
 from sai.knowledge.ingestion.normalize import content_sha256
 
-_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+_HEADING = re.compile(r"^(#{1,6})\s(.+)$")
 
 
 def segment_text(

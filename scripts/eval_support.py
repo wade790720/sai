@@ -28,7 +28,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sai.runtime import support
-from sai.runtime.source_passage import passage
+from sai.runtime.source_passage import headed_markdown, passage
 
 FIXTURE = ROOT / "tests" / "fixtures" / "support_pairs" / "pairs.yaml"
 GOLD = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL)
@@ -38,9 +38,12 @@ RIGHT = {support.ENTAILED: support.UNCHECKED, support.CONTRADICTED: support.NEUT
 
 def around(pair: dict[str, Any]) -> tuple[str | None, str | None]:
     """(the sentence the local checks read, the context the model is sent), read from the pair's `text`. A `context`
-    is a source of one sentence; without either the quote is all there is."""
+    is a source of one sentence; without either the quote is all there is. `segment` is the one the evidence cites."""
     source = pair.get("text") or pair.get("context")
-    return (support.sentence_around(source, pair["quote"]), passage(source, pair["quote"])) if source else (None, None)
+    if not source:
+        return None, None
+    shown = passage(headed_markdown(source), pair["quote"], pair.get("segment"))
+    return support.sentence_around(source, pair["quote"]), shown
 
 
 def evaluate(path: Path = FIXTURE) -> dict[str, Any]:

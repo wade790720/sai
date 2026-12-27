@@ -16,6 +16,7 @@ from sai.knowledge.claim_models import claim_keys
 from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef, ResearchBlock
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
+from sai.runtime.source_passage import Headed
 from tests.knowledge.test_source_revisions import _present
 
 WS = "workspace.local-default"
@@ -35,8 +36,8 @@ class FakeLibrary:
         return RegionIndex(source_ids=tuple(self.placed), names={"dom_a": "企業管理", "dom_b": "人工智慧"},
                            primary={sid: dom for sid, dom in self.placed.items() if dom})
 
-    def headed_text(self, _source_id):
-        return ""
+    def headed(self, _source_id):
+        return Headed("")
 
 
 def _store(tmp: Path, placed: dict[str, str | None] | None = None) -> ClaimStore:

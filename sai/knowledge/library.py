@@ -29,6 +29,7 @@ from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.taken_away import left_out, with_drive_copies
 from sai.knowledge.workspace_store import safe_scope_dir
+from sai.runtime.source_passage import Headed, headed
 from sai.text_fold import fold_script
 from sai.vocabulary import REJECTED_STATUS
 
@@ -853,18 +854,17 @@ class Library:
         except OSError:
             return ""
 
-    def headed_text(self, source_id: str) -> str:
-        """The text of a source with its headings on lines of their own and a blank line between paragraphs. The segments
-        keep a heading apart from its text, so `_text` leaves it out."""
-        segments = self.knowledge.get_segments(source_id, scope_id=self.workspace_id) if self.knowledge else []
-        parts, last = [], None
-        for seg in segments:
-            if seg.heading and seg.heading != last:
-                parts.append(f"# {seg.heading}")
-            last = seg.heading
-            if seg.text != seg.heading:
-                parts.append(seg.text)
-        return "\n\n".join(parts) if any(part.strip() for part in parts) else self._text(source_id)
+    def headed(self, source_id: str) -> Headed:
+        """The text of a source with its headings, which `_text` leaves out: the segments keep a heading apart."""
+        segments = self.segments(source_id)
+        named = any(seg.get("heading") if isinstance(seg, dict) else seg.heading for seg in segments)
+        path = self._staged.file(source_id, "normalized.txt") if named else None
+        try:
+            markdown = path.read_text(encoding="utf-8") if path else ""
+        except OSError:
+            markdown = ""
+        found = headed(segments, markdown)
+        return found if found.text else Headed(self._text(source_id))
 
     def _active_ids(self) -> set[str]:
         if self.knowledge is None:

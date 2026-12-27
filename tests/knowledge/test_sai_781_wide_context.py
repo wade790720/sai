@@ -5,19 +5,21 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
 import pytest
 
 from sai.knowledge import claim_check, contradictions
 from sai.knowledge.claims import ClaimStore, EvidenceRef
-from sai.runtime import support
+from sai.runtime import source_passage, support
 from sai.runtime import understand_numbers as numbers
-from sai.runtime.source_passage import MAX_AFTER, MAX_BEFORE, passage
+from sai.runtime.source_passage import MAX_AFTER, MAX_BEFORE, headed_markdown, passage
 from sai.runtime.support import ENTAILED, NEUTRAL
 from tests.knowledge.test_claim_store import OK, _ref, _store
+from tests.knowledge.test_claim_store_library import regions
 from tests.knowledge.test_claim_support_check import ROUTE, _consent
 from tests.knowledge.test_contradictions import _library, _two
-from tests.knowledge.test_library_reorg import FakeRouter
+from tests.knowledge.test_library_reorg import FakeRouter, _setup
 
 CONDITION = "不過只有切開之後才需要"
 
@@ -33,20 +35,140 @@ CONDITION = "不過只有切開之後才需要"
         ("以下說法沒有根據。很多人都聽過。喝冰水會變胖。", "喝冰水會變胖", "以下說法沒有根據"),
         ("以下說法沒有根據。\n很多人\n都聽過。喝冰水會變胖。", "喝冰水會變胖", "以下說法沒有根據"),
         ("這種蘑菇可以生吃。不過只限人工栽培的品種。", "這種蘑菇可以生吃。", "不過只限人工栽培"),
+        ("Unless the patient is over 65, e.g. Mr. Lee vs. Dr. Wu, the drug helps.", "the drug helps", "over 65"),
         ("Unless taken with\nalcohol, the drug\nhelps; most people agree.", "the drug helps", "Unless taken with"),
     ],
 )
 def test_a_limit_outside_the_quotes_clause_is_shown(source, quote, shown):
-    assert shown in (passage(source, quote) or "")
+    assert shown in (passage(headed_markdown(source), quote) or "")
 
 
 def test_another_section_and_a_far_sentence_are_not_shown_and_the_passage_is_bounded():
     source = "# 甲\n\n甲段的條件。\n\n# 乙\n\n第一句話。第二句話。第三句話。番茄要冷藏。下一句話。再下一句。\n\n# 丙\n\n丙段。"
-    assert passage(source, "番茄要冷藏") == "[乙] 第二句話。第三句話。番茄要冷藏。下一句話。"
-    assert passage("甲" * 5000 + "番茄要冷藏" + "乙" * 5000, "番茄要冷藏") == (
+    assert passage(headed_markdown(source), "番茄要冷藏") == "[乙] 第二句話。第三句話。番茄要冷藏。下一句話。"
+    assert passage(headed_markdown("甲" * 5000 + "番茄要冷藏" + "乙" * 5000), "番茄要冷藏") == (
         "…" + "甲" * MAX_BEFORE + "番茄要冷藏" + "乙" * MAX_AFTER + "…"
     )
-    assert passage(source, "沒有這一句") is None
+    assert passage(headed_markdown(source), "沒有這一句") is None
+
+
+WAYS = "\n\n甲說法很多。\n\n乙說法很多。\n\n丙說法很多。\n\n喝冰水會變胖。"
+ITEMS = "\n  - 甲說法\n  - 乙說法\n  - 丙說法\n  - 喝冰水會變胖"
+
+
+@pytest.mark.parametrize(
+    "source, names",
+    [
+        (f"# 常見迷思\n\n## 飲食{WAYS}", "[常見迷思 › 飲食] "),
+        (f"# 手冊\n\n## 常見迷思\n\n甲。\n\n## 飲食{WAYS}", "[手冊 › 飲食] "),
+        (f"# 手冊\n\n## 迷思\n\n```sh\n# 飲食\nrun\n```\n\n### 飲食{WAYS}", "[手冊 › 迷思 › 飲食] "),
+        (f"**常見迷思**{WAYS}", "[常見迷思] "),
+        (f"**常見迷思**\n\n甲。\n\n**飲食**{WAYS}", "[飲食] "),
+        (f"常見迷思：{WAYS}", "[常見迷思：] "),
+        (f"# 手冊\n\n常見迷思{WAYS}", "[手冊 › 常見迷思] "),
+        (f"- 以下只限冬天{ITEMS}", "[以下只限冬天] "),
+        (f"以下都是錯的。\n\n- 飲食{ITEMS}", "[以下都是錯的。 › 飲食] "),
+        (f"有四種說法。以下都是錯的。{ITEMS}", "[以下都是錯的。] "),
+        (f"以下是重點：\n\n- 甲\n- 乙{WAYS}", ""),
+        (
+            "天氣很好。\n\n- 甲\n- 乙\n\n以下是錯的：\n1. 甲說法\n   很長\n2. 乙說法\n3. 丙說法\n4. 丁說法\n5. 喝冰水會變胖",
+            "[以下是錯的：] ",
+        ),
+        ("常見錯誤，不要這樣做：\n\n```sh\n# install\n\nrun\n\nrun. run. run.\n# 喝冰水會變胖\n```", ""),
+    ],
+)
+def test_the_headings_and_the_lines_a_quote_stands_under_are_named(source, names):
+    shown = passage(headed_markdown(source), "喝冰水會變胖") or ""
+    assert re.findall(r"\A\[.*?\] ", shown) == ([names] if names else [])
+
+
+def test_a_code_block_counts_as_one_sentence_and_its_comment_is_no_heading():
+    code = "```sh\n# install\nrun. twice.\n\nagain.\n```"
+    source = headed_markdown(f"# 常見錯誤\n\n以下做法不要用。\n\n{code}\n\n重開機會清掉設定。")
+    assert passage(source, "重開機會清掉設定") == f"[常見錯誤] 以下做法不要用。\n\n{code}\n\n重開機會清掉設定。"
+    assert (passage(source, "run. twice") or "").startswith("[常見錯誤] 以下做法不要用。")
+
+
+@pytest.mark.parametrize(
+    "source, shown",
+    [
+        ("# 常見迷思\n\n據說番茄要冷藏。\n\n# 保存方法\n\n番茄要冷藏。", "[保存方法] 番茄要冷藏。"),
+        ("# 保存\n\n番茄要冷藏。\n\n# 規定\n\n只有夏天時，番茄要冷藏。", "[規定] 只有夏天時，番茄要冷藏。"),
+    ],
+)
+def test_the_cited_place_is_shown_and_not_the_first_one(source, shown):
+    assert passage(headed_markdown(source), "番茄要冷藏", "segment.0002") == shown
+    assert passage(headed_markdown(source), "番茄要冷藏") != shown
+    assert passage(headed_markdown(source), "番茄要冷藏", "segment.0009") == passage(
+        headed_markdown(source), "番茄要冷藏"
+    )
+
+
+def _imported(tmp_path, markdown: str, quote: str) -> tuple[ClaimStore, str]:
+    """A Markdown file imported through the Library, with one claim that cites `quote` where `locate` finds it."""
+    library, _service, ids, _view = _setup(tmp_path, {"drop/a.md": markdown.encode()})
+    ((sid, rid),) = [(sid, regions(library, "飲食")[0]) for sid in ids.values()]
+    library.move_to_region(sid, rid)
+    store = ClaimStore.for_library(library)
+    place = library.locate(sid, quote)
+    ref = EvidenceRef(source_id=sid, quote=quote, independence_key=sid, origin="essence", context=quote,
+                      segment_id=place["segment_id"])  # fmt: skip
+    store.propose(quote, [ref], [OK])
+    return store, rid
+
+
+def _sent(store: ClaimStore, region_id: str) -> str:
+    router = FakeRouter(_reader)
+    claim_check.run(store, router, ROUTE, {"region_id": region_id,
+                                           "consent": _consent(claim_check.preview(store, router, ROUTE, region_id))})  # fmt: skip
+    return router.requests[-1].prompt
+
+
+def test_the_headings_of_an_imported_file_reach_the_model(tmp_path):
+    store, region = _imported(tmp_path, f"# 常見迷思\n\n## 飲食{WAYS}", "喝冰水會變胖")
+    assert "context: [常見迷思 › 飲食] 乙說法很多。" in _sent(store, region)
+
+
+def test_the_place_the_evidence_cites_reaches_the_model(tmp_path):
+    markdown = "# 常見迷思\n\n據說番茄要冷藏。\n\n# 保存方法\n\n番茄要冷藏。"
+    store, region = _imported(tmp_path, markdown, "番茄要冷藏")
+    assert "context: [保存方法] 番茄要冷藏。\n" in _sent(store, region)
+
+
+def test_a_section_that_starts_within_one_sentence_stays_out(tmp_path):
+    markdown = "# 保存\n\n番茄要冷藏。\n\n# 舊規定\n\n以上都不對。\n\n# 其他\n\n天氣很好。"
+    store, region = _imported(tmp_path, markdown, "番茄要冷藏")
+    assert "context: [保存] 番茄要冷藏。\n" in _sent(store, region)
+
+
+def test_a_long_indented_list_does_not_hold_the_check_up(tmp_path):
+    items = "".join(f"    - 第 {n} 項工具要擦乾淨\n" for n in range(40))
+    markdown = f"# 工具\n\n每週要做的事：\n{items}\n收納時要注意：\n- 刀具要收在乾燥的地方\n"
+    store, region = _imported(tmp_path, markdown, "刀具要收在乾燥的地方")
+    began = time.perf_counter()
+    ((shown,),) = [row["citations"] for row in store.to_check(region)]
+    assert time.perf_counter() - began < 1 and "\n\n收納時要注意：\n- 刀具" in shown["context"]
+
+
+@pytest.mark.parametrize(
+    "part",
+    ["    - 工具\n", "- a\n", "\n", "  \n", " ", "。", ". ", "甲", "甲乙\n\n", "要做的事：\n\n", "**甲乙**\n\n", "**", "# a\n## b\n",
+     "```\n# a\n\n```\n\n", "# a" + " " * 5000 + "b\n"],
+)  # fmt: skip
+def test_no_text_makes_a_passage_slow(part):
+    text = (part * (300_000 // len(part)))[:300_000] + "\n\n收納時要注意：\n    - 刀具要收在乾燥的地方\n"
+    source = headed_markdown(text)
+    began = time.perf_counter()
+    assert "刀具要收在乾燥的地方" in (passage(source, "刀具要收在乾燥的地方") or "")
+    assert time.perf_counter() - began < 1  # about 0.1 s here; a pattern that backtracks takes minutes
+
+
+def test_no_text_of_a_source_stays_in_memory_after_the_check(tmp_path):
+    store, region = _imported(tmp_path, f"# 常見迷思{WAYS}", "喝冰水會變胖")
+    store.to_check(region)
+    assert source_passage._PLACES
+    assert all(type(key) is bytes and len(key) == 20 for key in source_passage._PLACES)
+    assert all(place is None or all(type(at) is int for at in place) for place in source_passage._PLACES.values())
 
 
 def _reader(request) -> str:
@@ -150,6 +272,9 @@ HABIT = "早睡是一種好習慣。"
         ("他吃了一些水果。", "他吃了少許水果，花了 50 元。"),
         ("兩位專家的看法一致。", "兩位專家的看法相同，共 3 點。"),
         ("他每週一定要運動。", "他每週都非運動不可。"),
+        ("他每天跑一些路。", "他每天跑 5 公里。"),
+        ("票價一直是 80 元。", "票價始終是 80 元。"),
+        (HABIT, "幾個小時後他說早睡是好習慣。"),
     ],
 )
 def test_a_word_a_time_or_people_leave_no_number_missing(claim, source):
@@ -169,6 +294,22 @@ def test_a_word_a_time_or_people_leave_no_number_missing(claim, source):
         ("方案一直到五月才通過。", "方案二直到五月才通過。"),
         ("週一定期打掃。", "每月定期打掃。"),
         ("票價一直是 300 元。", "票價是 200 元。"),
+        ("方案一定於五月實施。", "方案 2 定於五月實施。"),
+        ("方案一定於五月實施。", "方案\u30002 定於五月實施。"),
+        ("方案一定於五月實施。", "方案乙定於五月實施。"),
+        ("方案一定於五月實施。", "方案 B 定於五月實施。"),
+        ("方案一定於五月實施。", "方案定於五月實施。"),
+        ("方案一直到五月才通過。", "方案二在五月通過。"),
+        ("路線一直達機場。", "第三條路線直達機場。"),
+        ("選項一致命錯誤。", "第二個選項致命錯誤。"),
+        ("第一致詞人是他。", "首位致詞人是他。"),
+        ("表一些許錯誤。", "表二些許錯誤。"),
+        ("他買了一種季刊。", "他買了幾個季刊。"),
+        ("他設計了一種週邊。", "他設計了幾個週邊。"),
+        ("他買了一種月刊。", "他買了幾個月刊。"),
+        ("他買了一種週刊。", "他買了幾週刊。"),
+        ("他買了一件年貨。", "他買了十幾年貨。"),
+        ("他養一種夜鶯。", "他養幾夜鶯。"),
     ],
 )
 def test_a_count_of_things_and_a_label_are_still_compared(claim, source):

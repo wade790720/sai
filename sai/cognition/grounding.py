@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
@@ -89,21 +90,26 @@ def framing(text: str) -> bool:
     return bool(_FRAMING.search(text) or "?" in text or "？" in text)
 
 
-@lru_cache(maxsize=4)  # many quotes of one long source are looked up in a row
-def _flat(text: str) -> tuple[str, list[int]]:
+def flatten(text: str) -> tuple[str, list[int]]:
     """`text` normalized, and where each kept character stands in it."""
-    kept = [(c, i) for i, ch in enumerate(text or "") for c in normalize(ch)]
+    folded = {ch: normalize(ch) for ch in set(text or "")}
+    kept = [(c, i) for i, ch in enumerate(text or "") for c in folded[ch]]
     return "".join(c for c, _i in kept), [i for _c, i in kept]
 
 
-def find_quote(text: str, quote: str) -> tuple[int, int] | None:
+_flat = lru_cache(maxsize=4)(flatten)  # many quotes of one long source are looked up in a row
+
+
+def find_quote(
+    text: str, quote: str, flat_of: Callable[[str], tuple[str, list[int]]] = _flat
+) -> tuple[int, int] | None:
     """(start, end) of the first `quote` in `text`, matched as check_support does: width, case, spaces and punctuation
-    do not count."""
+    do not count. The default `flat_of` keeps the last few texts."""
     at = text.find(quote) if quote else -1
     if at >= 0:
         return at, at + len(quote)
     wanted = normalize(quote)
-    flat, raw_at = _flat(text) if wanted else ("", [])
+    flat, raw_at = flat_of(text) if wanted else ("", [])
     at = flat.find(wanted) if flat else -1
     return (raw_at[at], raw_at[at + len(wanted) - 1] + 1) if at >= 0 else None
 
@@ -229,6 +235,8 @@ __all__ = [
     "bounded_materials",
     "check_support",
     "figures",
+    "find_quote",
+    "flatten",
     "framing",
     "normalize",
     "quote_in_segment",

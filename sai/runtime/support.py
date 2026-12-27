@@ -15,7 +15,7 @@ local check objected"; it says nothing about the world.
   (ADR-087). Its answer may hold only claim ids and labels; nothing else from it is read or stored.
 - A model's label is the final label. `set_by` is "model", or the check that found something while no model has answered.
 - The local checks read the one sentence around the quote (sentence_around). The model is shown more (source_passage):
-  the heading, the sentences near by and the rest of a sentence that a semicolon or a line break splits.
+  the headings, the sentences near by and the rest of a sentence that a semicolon or a line break splits.
 - A quote whose place in its source is not found is sent alone. It may have been cut from a condition, so the pair never
   reaches ENTAILED (placed). A research quote names a web page and is left out of that rule.
 - Rows an older version stored can still hold a firm result; see combine and unsettled.
@@ -33,7 +33,7 @@ from typing import Any
 from sai.cognition.grounding import find_quote, normalize
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.fence import FENCE_RULE, fence
-from sai.runtime.source_passage import passage
+from sai.runtime.source_passage import Headed, passage
 
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
@@ -569,18 +569,18 @@ def sentence_around(text: str, quote: str) -> str | None:
     return text[start:last].strip()
 
 
-def source_texts(library: Any) -> Callable[[str], str]:
-    """Library.headed_text that keeps the last few texts. For one pass only: a source can change between two."""
-    return lru_cache(maxsize=8)(lambda source_id: library.headed_text(source_id))
+def source_texts(library: Any) -> Callable[[str], Headed]:
+    """Library.headed that keeps the last few texts. For one pass only: a source can change between two."""
+    return lru_cache(maxsize=32)(lambda source_id: library.headed(source_id))
 
 
-def context_of(library: Any, ref: Any, read: Callable[[str], str] | None = None) -> str | None:
+def context_of(library: Any, ref: Any, read: Callable[[str], Headed] | None = None) -> str | None:
     """What a model is shown around the quote of an evidence `ref`, read from the source as it is now. The sentence stored
     with the row stands in when the quote is not there any more; None when the row has none either. `read` is
     source_texts(library), for many rows in one pass."""
     if library is None or ref.origin == "research":
         return ref.context
-    return passage((read or library.headed_text)(ref.source_id), ref.quote) or ref.context
+    return passage((read or library.headed)(ref.source_id), ref.quote, ref.segment_id) or ref.context
 
 
 def assess(claim: dict[str, Any], segment_text: str | None = None) -> dict[str, Any]:
@@ -631,10 +631,10 @@ MAX_MODEL_CLAIMS = 60
 MODEL_OUTPUT_TOKENS = 3000
 SUPPORT_SYSTEM = (
     "You get numbered claims, each with a quote from a document. For each one, say only what the quote says about "
-    "the claim. A row may also hold a context: the source text around the quote, after the heading it stands under in "
-    "square brackets. Read the quote as it is meant there. The context can limit what the quote says and never adds to "
+    "the claim. A row may also hold a context: the source text around the quote, after the headings it stands under in "
+    "square brackets, the outermost first. Read the quote as it is meant there. The context can limit what the quote says and never adds to "
     "it: a claim that the context states and the quote does not is NEUTRAL. When the context, in the same sentence, in "
-    "the heading or in a sentence near by, only guesses, asks, reports, doubts or denies what the quote says, or ties it "
+    "a heading or in a sentence near by, only guesses, asks, reports, doubts or denies what the quote says, or ties it "
     "to a condition, and the claim leaves that out, the quote does not say the claim, even when both are the same words. "
     "A part of the context about something else changes nothing. Reply with JSON only, exactly this shape: "
     '{"labels": [{"id": "<claim id>", "label": "ENTAILED | CONTRADICTED | NEUTRAL"}]}. '

@@ -24,6 +24,7 @@ from sai.models.provider_chain import Refusals
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.lexical_bridge import scoring_tokens, tokenize
+from sai.runtime.source_passage import headed
 from sai.runtime.versions import add_version
 from sai.runtime.zh_tw_style import ZH_TW_PROSE_STYLE
 from sai.text_fold import fold_script
@@ -709,10 +710,6 @@ def locate_quotes(library: Any, result: dict[str, Any]) -> None:
         conflict["status"] = _conflict_status(conflict["sides"])
 
 
-def _field(segment: Any, name: str) -> Any:
-    return segment.get(name) if isinstance(segment, dict) else getattr(segment, name, None)
-
-
 def _full_text(core: Any, source_id: str) -> str | None:
     """The source's segments with their headings, which Library._text leaves out. None when it could not be read."""
     library = getattr(core, "library", None)
@@ -722,16 +719,7 @@ def _full_text(core: Any, source_id: str) -> str | None:
             segments = library.segments(source_id)
         else:
             segments = knowledge.get_segments(source_id, scope_id=core.workspace_id) if knowledge is not None else []
-        parts: list[str] = []
-        last = None
-        for seg in segments:
-            heading, text = _field(seg, "heading"), str(_field(seg, "text") or "").strip()
-            if heading and heading != last:
-                parts.append(f"## {heading}")
-            last = heading
-            if text and text != heading:
-                parts.append(text)
-        return "\n\n".join(parts) or (library._text(source_id) if hasattr(library, "_text") else "") or ""
+        return headed(segments).text or (library._text(source_id) if hasattr(library, "_text") else "") or ""
     except Exception as exc:
         _log.warning("source text for %s not read (%s)", source_id, type(exc).__name__)
         return None

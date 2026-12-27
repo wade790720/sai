@@ -30,10 +30,13 @@ meaning (support.py).
 
 The 一 of 一直, 一定, 一些 and 一致 begins a word. The span stays, so stored keys and merges read as before, but a claim's
 is forgiven, whatever other numbers the source holds, except where the 一 may be a label (方案一直接通過, 週一定期開會):
-before 直接, 定期, 定價 and 致使, and when the source holds another numeral in its place (方案二直到五月 for 方案一直到五月).
+before 直接, 定期, 定價, 致使, 些許 and 些微, after 第, and when the source holds another label by the same words (方案二直到五月
+or 第二套方案直到五月 for 方案一直到五月, see _may_be_a_label). No model reads the pair after the citation check, so a doubt is
+a number.
 
 A vague count (幾件, 十幾種) is compared like a number, but one of times or of people (幾十年, 幾位, 數百小時) is not: no 一種,
-一件, 一段, 一遍 or 一起 counts those. After 幾個 only 月, 星期, 小時 and the like are times, and 幾個月餅 counts cakes.
+一件, 一段, 一遍 or 一起 counts those. A unit of time counts time only where the word ends: 幾個月後 does, and 幾個月餅,
+幾個月刊 and 十幾年貨 count things.
 
 Up to three spaces may separate the parts. A span longer than 32 characters is cut to 32 characters plus a
 digest of the whole span, so it matches only itself. Every step is one left-to-right pass.
@@ -98,16 +101,20 @@ _HYPHEN_PREFIXES = frozenset({"pre", "post", "mid", "top", "over", "under"})
 _CODE = re.compile(r"([a-z]+)-([0-9]+)")
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
 _CODE_WORD = re.compile(r"(?<![a-z])([a-z]+)[-\s]?(?=[0-9])")
-#: What a vague count counts when it counts times or people. Both are closed classes. With 個 the noun follows at once, so
-#: only the times that take 個 stand there, and 月 is none where it begins the name of a thing that 個 counts.
+#: What a vague count counts when it counts times or people. Both are closed classes. Most units of time also begin the
+#: name of a thing (幾個月刊, 幾週刊, 十幾年貨), so they count time only where the word ends: before no letter, or before
+#: a word that places a time, a pronoun or an adverb. 幾天 and 幾年 with nothing before them need no such word.
+_WORD_ENDS = r"(?=[\W_]|\Z|[以之來內前間裡的才就都也已我你他她它]|後(?!賽)|左右|過後|大家|人們)"
 _TIMES_OR_PEOPLE = (
-    r"(?:個多?(?:月(?![餅亮球台臺曆牙])|星期|禮拜|小時|鐘頭|世紀|季|週|周)|"
-    r"[年月日天週周季秒晚夜代歲位名人]|分鐘|點鐘|刻鐘|小時|鐘頭|星期|禮拜|世紀)"
+    rf"(?:個多?(?:月|星期|禮拜|小時|鐘頭|世紀){_WORD_ENDS}|[年月日天週周季秒晚夜代歲]{_WORD_ENDS}|"
+    rf"(?:星期|禮拜|世紀){_WORD_ENDS}|分鐘|點鐘|刻鐘|小時(?!候)|鐘頭|[位名人])"
 )
-_VAGUE_NUMBER = rf"[{_NUM}]*幾[{_NUM}多]*|數[{_NUM}]+|[{_NUM}]+[多餘]"
-_NOT_COUNTED = re.compile(rf"(?:{_VAGUE_NUMBER}){_TIMES_OR_PEOPLE}|幾[乎何經許]")
+_VAGUE_NUMBER = rf"(?<![{_NUM}])[{_NUM}]*幾[{_NUM}多]*|數[{_NUM}]+|(?<![{_NUM}])[{_NUM}]+[多餘]"
+_NOT_COUNTED = re.compile(rf"(?:{_VAGUE_NUMBER}){_TIMES_OR_PEOPLE}|(?<![{_NUM}])幾[年月日天乎何經許]")
 _VAGUE_COUNT = re.compile(r"[多數][件段種遍起個次名場筆宗樁例項條]|幾")
-_ONE_WORD = re.compile(r"一(?:些|直(?!接)|定(?![期價])|致(?!使))")
+_ONE_WORD = re.compile(r"一(?:些(?![許微])|直(?!接)|定(?![期價])|致(?!使))")
+#: What names one of several plans, routes or stages: a numeral but 一, 甲 to 癸, or a Latin letter by itself.
+_LABEL = rf"(?:[{_NUM.replace('一', '')}]|[甲乙丙丁戊己庚辛壬癸]|(?<![a-z])[a-z](?![a-z]))"
 #: What makes the 一 after it a count (只一件, 同一起) or a label (週一, 星期一, 初一, 高一).
 _COUNTED = re.compile(r"(?:[第只僅同單共週周期拜初高]|只有|僅有|唯有)$")
 _MASK = "\x00"
@@ -385,10 +392,28 @@ def forgiven(claim: str, other: str, held: list[str] | None = None) -> Counter:
 
 
 def _words(claim: str, other: str) -> Counter:
-    """The claim's spans whose 一 begins 一直, 一定, 一些 or 一致, unless `other` writes another numeral in its place."""
-    return Counter(
-        s for s in tokens(claim) if _ONE_WORD.match(s) and not re.search(f"[{_NUM.replace('一', '')}]{s[1]}", other)
-    )
+    """The claim's spans whose 一 begins 一直, 一定, 一些 or 一致. A span is left out when its 一 may be a label
+    (see _may_be_a_label)."""
+    said = "".join(_normalize(claim).split())
+    source = "".join(other.split())
+    mine = {_value(run) for run in _RUN.findall(said)}
+    source = _RUN.sub(lambda m: " " if m.group() != "一" and _value(m.group()) in mine else m.group(), source)
+    spans = Counter(s for s in tokens(claim) if _ONE_WORD.match(s))
+    return Counter({s: n for s, n in spans.items() if not _may_be_a_label(s, said, source)})
+
+
+def _may_be_a_label(span: str, claim: str, other: str) -> bool:
+    """Whether the 一 of 一直 may name a thing in `claim` (路線一直達機場, 第一致詞人): after 第, or when `other` holds the
+    same words with another label, with the label moved (第三條路線直達) or with none. `other` holds no numeral that
+    `claim` holds too. 一些 names nothing: a label stands before 些許 and 些微 only, and _ONE_WORD leaves those out."""
+    if span[1] == "些":
+        return False
+    rest, near = re.escape(span[1:3]), r"[^\W\d_]{0,4}"
+    for noun in re.findall(rf"([^\W\d_a-z]{{1,2}}){re.escape(span)}", claim):
+        same = rf"{_LABEL}{span[1]}|{_LABEL}{near}{rest}|{noun[-1]}{rest}|{noun}{_LABEL}|{_LABEL}{near}{noun}"
+        if noun[-1] == "第" or re.search(same, other):
+            return True
+    return False
 
 
 def soft(text: str) -> tuple[str, ...]:
@@ -409,7 +434,9 @@ def without_numerals(text: str) -> str:
 
 def _value(run: str) -> str:
     """A run of numerals as a plain number: 第二型 and type-2 both hold 2, 2026 and 二〇二六 both 2026. A run with a
-    numeral outside 0-9, 〇 to 九 and the units (半, 壹, 廿) stays as written."""
+    numeral outside 0-9, 〇 to 九 and the units (半, 壹, 廿), and one longer than MAX_SPAN, stays as written."""
+    if len(run) > MAX_SPAN:
+        return run
     if run.isdigit():
         return str(int(run))
     total = section = digit = 0

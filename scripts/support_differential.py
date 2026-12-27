@@ -300,7 +300,10 @@ def _library(folder: Path, texts: dict[str, str]) -> Any:
         def _text(self, source_id: str) -> str:
             return texts[source_id]
 
-        headed_text = _text
+        def headed(self, source_id: str) -> Any:
+            from sai.runtime.source_passage import headed_markdown
+
+            return headed_markdown(texts[source_id])
 
     return Library()
 
