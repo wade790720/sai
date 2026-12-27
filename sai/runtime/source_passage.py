@@ -204,26 +204,28 @@ def _above(text: str, line: int, low: int) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
     indent = _indent(text[line : line + _LIST_REACH])
     lead: tuple[int, str] | None = None
+    kept: tuple[int, str] | None = None  # `lead` without the indented lines above it: they may belong to another list
     lead_indent, whole = 0, False  # whole: the start of the sentence in `lead` is found
     for start, row in _rows_above(text, line, low):
         if not row:
             if lead:
                 break
             continue
+        if lead and not (kept or lead_indent) and _indent(row):
+            kept = lead
         if item := _ITEM_LINE.match(row):
             rest = f" {lead[1]}" if lead else ""
             if _indent(row) < indent:
                 indent = _indent(row)
                 out.append((start, row[item.end() :] + rest))
-            elif lead and lead[1].endswith(("：", ":")):
+            elif kept or (lead and lead[1].endswith(("：", ":"))):
+                lead = kept or lead
                 break
-            lead, whole = None, False  # the lines right under an item are the rest of that item
+            lead, kept, whole = None, None, False  # the lines right under an item are the rest of that item
         elif lead and (whole or _CLOSED.search(row)):
             if not _indent(row):  # an indented line may still belong to a bullet further up
                 break
             whole = True
-        elif lead and _indent(row) > lead_indent:  # the rest of an item of another list
-            break
         elif lead or _indent(row) <= indent:
             if row.lstrip().startswith(("|", "#", "```", "~~~")):
                 break
