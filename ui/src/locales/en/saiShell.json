@@ -618,6 +618,8 @@
       "preparing": "Preparing the preview…",
       "previewFailed": "Could not load the preview. Check that Sai is running.",
       "noModel": "No model service can answer now, so nothing can be checked. Add a provider key in Settings → Models, then come back.",
+      "again_one": "{{count}} of these is already marked as support and is asked again, because the model could not see the text around the quote then. The label stays until the new answer arrives.",
+      "again_other": "{{count}} of these are already marked as support and are asked again, because the model could not see the text around the quotes then. The labels stay until the new answers arrive.",
       "plan_one": "Models in order: {{models}}. At most {{count}} call. Sai estimates about {{tokens}} tokens; the provider may add its own. Sai has no price list; the real cost follows the provider's pricing.",
       "plan_other": "Models in order: {{models}}. At most {{count}} calls. Sai estimates about {{tokens}} tokens; the provider may add its own. Sai has no price list; the real cost follows the provider's pricing.",
       "defaultModel": "the default model of {{provider}}",

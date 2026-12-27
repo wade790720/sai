@@ -22,7 +22,7 @@ const claim = (over: Partial<TopicClaim>): TopicClaim => ({
   support_count: 0, quote_only_count: 1, mismatch_count: 0, counter_count: 0, at: '2026-11-08T00:00:00Z', ...over,
 })
 const preview = (over: Partial<SupportCheckPreview> = {}): SupportCheckPreview => ({
-  ok: true, error: null, purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], evidence: 1, calls: 1,
+  ok: true, error: null, purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], evidence: 1, asked_again: 0, calls: 1,
   tokens_est: 2100, price: null, scope: 'sc1', ...over,
 })
 
@@ -499,6 +499,17 @@ describe('semantic support check', () => {
     expect(el.querySelector('[data-testid="v85-support-progress"]')).toBeNull()
     expect(el.querySelector('[data-testid="v85-support-result"]')?.textContent).toContain('問了 1 項：支持 1。')
   })
+})
+
+it('says how many items are asked again, only when there are some', async () => {
+  for (const [asked_again, shown] of [[2, '其中 2 項以前已標成「支持」，這次會重問'], [0, null]] as const) {
+    stub([], { claims: [claim({})], preview: preview({ evidence: 5, asked_again }) })
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    await click(el.querySelector('[data-testid="v85-support-ask"]'))
+    const line = el.querySelector('[data-testid="v85-support-again"]')
+    if (shown) expect(line?.textContent).toContain(shown)
+    else expect(line).toBeNull()
+  }
 })
 
 it('names a local engine by its name in the check consent', async () => {

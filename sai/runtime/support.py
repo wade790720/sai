@@ -40,6 +40,8 @@ LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
 SUPPORT_VERSION = "support/9"
 BASIS = "local_checks_then_consented_model"
+#: Until this version the model saw no text around the quote but its own clause.
+_WIDE_CONTEXT = 9
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
 
@@ -419,6 +421,11 @@ def answer_on(ev: Any, sup: Any) -> Any:
     return sup.model_label
 
 
+def ask_again(support_version: str) -> bool:
+    """Whether an ENTAILED of this version is asked about once more: the model did not see what limits the quote."""
+    return support_version in {f"support/{n}" for n in range(1, _WIDE_CONTEXT)}
+
+
 def wider(quote: str, context: str | None) -> str | None:
     """`context` when it holds `quote` and says more than the quote or asks it, else None. The model is shown it."""
     inner, outer = normalize(quote), normalize(context or "")
@@ -794,6 +801,7 @@ __all__ = [
     "UNCHECKED",
     "answer_on",
     "apply",
+    "ask_again",
     "assess",
     "claim_guard",
     "combine",

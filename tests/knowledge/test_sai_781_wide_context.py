@@ -10,7 +10,7 @@ import time
 import pytest
 
 from sai.knowledge import claim_check, contradictions
-from sai.knowledge.claims import ClaimStore, EvidenceRef
+from sai.knowledge.claims import ClaimError, ClaimStore, EvidenceRef
 from sai.runtime import source_passage, support
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.source_passage import MAX_AFTER, MAX_BEFORE, headed_markdown, passage
@@ -363,3 +363,51 @@ def test_a_word_a_time_or_people_leave_no_number_missing(claim, source):
 )
 def test_a_count_of_things_and_a_label_are_still_compared(claim, source):
     assert numbers.missing(claim, source)
+
+
+def _old_support(tmp_path, version="support/8", origin="essence", source=f"番茄要冷藏；{CONDITION}。"):
+    """A claim that a model called full support when it saw only the quote's own clause."""
+    library, ids = _library(tmp_path, source, "吐司要放涼再切。")
+    store = ClaimStore.for_library(library)
+    ref = EvidenceRef(
+        source_id=ids[0], quote="番茄要冷藏", independence_key=ids[0], context="番茄要冷藏", origin=origin
+    )
+    made = store.propose("番茄要冷藏", [ref], [OK])
+    return store, store.set_support(made.support[0].id, ENTAILED, "p/m", version)
+
+
+@pytest.mark.parametrize("origin", ["essence", "research"])
+def test_an_old_full_support_is_asked_again_once_and_counts_until_the_answer(tmp_path, origin):
+    store, claim = _old_support(tmp_path, origin=origin)
+    region = claim.region_ids[0]
+    before = store.file.read_text(encoding="utf-8")
+    (row,) = store.to_check(region)
+    assert row["again"] and store.get(claim.id)[0].support_count == 1
+    assert store.file.read_text(encoding="utf-8") == before
+    view, check = _run(store, region)
+    assert (view["evidence"], view["asked_again"], check["not_checked"]) == (1, 1, 0)
+    assert store.to_check(region) == []
+
+
+def test_the_new_answer_replaces_the_old_full_support(tmp_path):
+    store, claim = _old_support(tmp_path)
+    _view, check = _run(store, claim.region_ids[0])
+    seen = store.get(claim.id)[0]
+    assert [r["outcome"] for r in check["results"]] == ["unclear"]
+    assert (seen.support_count, seen.support[0].support_label) == (0, NEUTRAL)
+
+
+def test_a_check_that_fails_keeps_the_old_full_support_and_asks_again_next_time(tmp_path):
+    store, claim = _old_support(tmp_path)
+    router = FakeRouter(lambda _request: "")
+    view = claim_check.preview(store, router, ROUTE, claim.region_ids[0])
+    body = {"region_id": claim.region_ids[0], "consent": _consent(view)}
+    with pytest.raises(ClaimError, match="model_failed"):
+        claim_check.run(store, router, ROUTE, body)
+    assert store.get(claim.id)[0].support_count == 1 and len(store.to_check(claim.region_ids[0])) == 1
+
+
+@pytest.mark.parametrize("version", ["support/9", "support/10", "odd"])
+def test_a_full_support_that_saw_the_text_around_the_quote_is_not_asked_again(tmp_path, version):
+    store, claim = _old_support(tmp_path, version, source="番茄要冷藏。")
+    assert claim.support_count == 1 and store.to_check(claim.region_ids[0]) == []

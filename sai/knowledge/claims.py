@@ -269,11 +269,13 @@ class ClaimStore:
             apply_op(op, state)
         return state
 
-    def _checks(self, ev: ClaimEvidence, sup: ClaimSupport | None, state: ClaimState) -> list[dict[str, Any]]:
+    def _checks(
+        self, ev: ClaimEvidence, sup: ClaimSupport | None, state: ClaimState, again: bool = False
+    ) -> list[dict[str, Any]]:
         """The stored checks, or today's when an older version stored them. A row a model has answered keeps the checks it
-        was judged with: only a new check (set_support) may change its label, never a read."""
+        was judged with: only a new check (set_support, or a row asked `again`) may change its label, never a read."""
         checks = list(sup.checks) if sup else []
-        unread = sup and support.answer_on(ev, sup) in (None, support.UNCHECKED)
+        unread = sup and (again or support.answer_on(ev, sup) in (None, support.UNCHECKED))
         if sup and unread and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
         return support.unsettled(checks)
@@ -288,11 +290,7 @@ class ClaimStore:
     def _local_checks(ev: ClaimEvidence, state: ClaimState) -> list[dict[str, Any]] | None:
         wording = next((v.text for v in state.versions.get(ev.claim_id, [])
                         if (v.text_key, v.guard_key) == (ev.text_key, ev.guard_key)), None)
-        return None if wording is None else ClaimStore._checks_of(wording, ev.ref)
-
-    @staticmethod
-    def _checks_of(wording: str, ref: EvidenceRef) -> list[dict[str, Any]]:
-        return support.local_checks(wording, ref.quote, ref.context)
+        return None if wording is None else support.local_checks(wording, ev.ref.quote, ev.ref.context)
 
     def _bucket(self, ev: ClaimEvidence, label: str, open_: bool) -> str | None:
         if str(ev.quote_check.get("label")) != SUPPORTED:
@@ -468,19 +466,21 @@ class ClaimStore:
             return self._askable(self._load())
 
     def to_check(self, region_id: str) -> builtins.list[dict[str, Any]]:
-        """What the support check asks about: quote_only (awaits_model), current wording, an askable claim of the region."""
+        """What the support check asks about: quote_only (awaits_model), current wording, an askable claim of the region.
+        A full support that `support.ask_again` names goes along (`again`) and counts until its new answer is written."""
         with self._lock:
             state = self._load()
             rows: Any = []
             read = support.source_texts(self.library)
             for c in self._askable(state):
                 for ev in c.support if region_id in c.region_ids else ():
-                    if ev.counted == "quote_only" and ev.ref.quote:
+                    again = ev.counted == "support" and support.ask_again(ev.support_version)
+                    if (again or ev.counted == "quote_only") and ev.ref.quote:
                         context = support.context_of(self.library, ev.ref, read)
-                        checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state)
+                        checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state, again)
                         placed = support.placed(checks, ev.ref, context)
                         row = {"id": ev.id, "claim_id": c.id, "text": c.text, "support": {"checks": placed}}
-                        rows.append({**row, "citations": [{"quote": ev.ref.quote, "context": context}]})
+                        rows.append({**row, "again": again, "citations": [{"quote": ev.ref.quote, "context": context}]})
         return rows
 
     def integrity(self) -> dict[str, int]:
@@ -579,7 +579,7 @@ class ClaimStore:
                 ClaimSupport(
                     evidence_id=ev_id,
                     tenant_id=self.tenant_id,
-                    checks=self._checks_of(claim_text, ref),
+                    checks=support.local_checks(claim_text, ref.quote, ref.context),
                     support_version=support.SUPPORT_VERSION,
                     at=at,
                 )

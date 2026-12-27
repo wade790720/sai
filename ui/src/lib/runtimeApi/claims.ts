@@ -152,6 +152,8 @@ export interface SupportCheckPreview {
   provider: string | null
   models: string[]
   evidence: number
+  /** Of `evidence`: full supports from before the model saw the text around a quote. */
+  asked_again: number
   calls: number
   /** Upper bound, one token per character. Sai has no price table, so `price` stays null. */
   tokens_est: number

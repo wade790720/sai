@@ -157,6 +157,7 @@ def _plan(
         "provider": provider,
         "models": models,
         "evidence": _items(asked, lists),
+        "asked_again": sum(1 for r in asked if r.get("again")),
         "calls": len(lists) + len(batches),
         "tokens_est": tokens,
         "price": None,

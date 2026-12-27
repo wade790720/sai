@@ -419,6 +419,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
       <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to })}</p>
+      {shown.asked_again > 0 && <p className="why" data-testid={`${id}-again`}>{t('library.check.again', { count: shown.asked_again })}</p>}
       <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.map(modelName).filter(Boolean).join(' → ') || t('library.check.defaultModel', { provider: to }), tokens: shown.tokens_est.toLocaleString() })}</p>
       <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: to })}</label>
     </>
