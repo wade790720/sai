@@ -194,8 +194,6 @@ def _rows_above(text: str, line: int, low: int) -> Iterator[tuple[int, str]]:
     reach = max(low, line - _LIST_REACH)
     while line > reach:
         start = max(low, text.rfind("\n", low, line - 1) + 1)
-        if start < reach:  # a part of a line would be read as the sentence above the list
-            return
         yield start, text[start : line - 1].rstrip()
         line = start
 
@@ -206,7 +204,7 @@ def _above(text: str, line: int, low: int) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
     indent = _indent(text[line : line + _LIST_REACH])
     lead: tuple[int, str] | None = None
-    whole = False  # the start of the sentence in `lead` is found
+    lead_indent, whole = 0, False  # whole: the start of the sentence in `lead` is found
     for start, row in _rows_above(text, line, low):
         if not row:
             if lead:
@@ -224,17 +222,24 @@ def _above(text: str, line: int, low: int) -> list[tuple[int, str]]:
             if not _indent(row):  # an indented line may still belong to a bullet further up
                 break
             whole = True
+        elif lead and _indent(row) > lead_indent:  # the rest of an item of another list
+            break
         elif lead or _indent(row) <= indent:
             if row.lstrip().startswith(("|", "#", "```", "~~~")):
                 break
             cut = max((m.end() for m in _END.finditer(row) if m.end() < len(row)), default=0)
             lead = (start + cut, f"{row[cut:].strip()} {lead[1]}" if lead else row[cut:].strip())
-            whole = cut > 0
+            whole, lead_indent = cut > 0, _indent(row)
     return [*([lead] if lead else []), *reversed(out)]
 
 
+def _short(name: str, room: int) -> str:
+    """Both ends of a long name: a condition may stand at either."""
+    return name if len(name) <= room else f"{name[: room // 2]}…{name[1 - room // 2 :]}"
+
+
 def _named(names: list[str], room: int) -> str:
-    return f"[{' › '.join(name[:room] for name in names)}] " if names else ""
+    return f"[{' › '.join(_short(name, room) for name in names)}] " if names else ""
 
 
 def passage(source: Headed, quote: str, segment_id: str | None = None) -> str | None:

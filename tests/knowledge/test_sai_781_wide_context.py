@@ -93,12 +93,25 @@ TOOLS = "\n- 甲甲\n- 乙乙\n- 丙丙\n- 丁丁\n- 工具要上油"
         (f"天氣很好。\n注意事項如下：{TOOLS}", "[注意事項如下：] "),
         ("- 除非下雨，\n  否則要：" + TOOLS.replace("\n", "\n  "), "[除非下雨， 否則要：] "),
         ("- 只限冬天。\n  說明很長。\n  步驟如下：" + TOOLS.replace("\n", "\n  "), "[只限冬天。 步驟如下：] "),
+        (f"大家都這樣說，\n天氣很好。除非下雨，\n否則：{TOOLS}", "[除非下雨， 否則：] "),
+        (f"開門以前：\n- 甲甲\n以下是錯的：{TOOLS}", "[以下是錯的：] "),
+        (f"- 不要讓人進來\n  除非事先預約過\n每天都要做：{TOOLS}", "[每天都要做：] "),
+        (f"開門以前：\n- 檢查窗戶，\n  再把燈打開\n以下只有下雨天才要做{TOOLS}", "[以下只有下雨天才要做] "),
+        (f"{'說明很長。' * 420}以下只在整修時要做：{TOOLS}", "[以下只在整修時要做：] "),
         ("以下只適用於兒童：\n" + f"- {'說明很長' * 40}\n" * 14 + TOOLS[1:], ""),
     ],
 )
 def test_the_whole_sentence_above_a_list_is_named(source, names):
     shown = passage(headed_markdown(source), "工具要上油") or ""
     assert re.findall(r"\A\[.*?\] ", shown) == ([names] if names else [])
+
+
+def test_a_long_sentence_above_a_list_keeps_both_ends():
+    lead = f"除非下雨，{'說明很長' * 40}，\n否則只有晴天要做："
+    shown = passage(headed_markdown(lead + TOOLS), "工具要上油") or ""
+    name = shown[: shown.index("]")]
+    assert name.startswith("[除非下雨，") and name.endswith("否則只有晴天要做：") and "…" in name
+    assert len(name) <= source_passage.MAX_HEADING + 1
 
 
 TICKET = "門票每張十元。"
