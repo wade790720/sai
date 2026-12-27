@@ -23,7 +23,7 @@ function draw(page: Partial<LibraryPage>) {
   return host
 }
 const line = (el: HTMLElement) => el.querySelector('[data-testid="v85-auto"]')
-const step = (state: string | null, reason: string | null = null) => ({ state, reason, until: null })
+const step = (state: string | null, reason: string | null = null, parts?: { read: number; total: number }) => ({ state, reason, until: null, parts })
 const auto = (growth = step('done'), refine = step('done'), organize = step('done')) => ({ growth, refine, organize }) as LibraryPage['auto_growth']
 
 it.each([
@@ -38,6 +38,18 @@ it.each([
   expect(line(el)?.textContent).toBe(text)
   expect(Boolean(el.querySelector('[data-go="doc:settings"]'))).toBe(settings)
   expect(el.querySelector('[data-testid="v85-activate-open"], [data-testid="v85-auto-retry"]')).toBeNull()
+})
+
+it.each([
+  ['to the end', auto(step('done', null, { read: 12, total: 12 })), '整理好了。讀了 12 段，共 12 段。', 'done'],
+  ['up to a part whose answer could not be used', auto(step('failed', 'unusable_answer', { read: 11, total: 12 })), '整理沒有完成。模型的回答不能用。讀了 11 段，共 12 段。', 'stuck'],
+  ['up to the token limit', auto(step('pending', 'token_budget', { read: 3, total: 12 })), '還沒整理好。這 30 天的 token 上限用完了。讀了 3 段，共 12 段。 到設定', 'waiting'],
+  ['only at its start, by the old rule', auto(step('done', 'start_only')), '整理好了。這份比較長，Sai 之前只讀了開頭的 12,000 字。要讀到最後，請到設定把自動整理關掉再開啟，選「也處理現有的來源」。 到設定', 'done'],
+])('says how far a long source was read: %s', (_name, auto_growth, text, state) => {
+  const el = draw({ auto_growth })
+  expect(line(el)?.textContent).toBe(text)
+  expect(line(el)?.getAttribute('data-state')).toBe(state)
+  expect(Boolean(el.querySelector('[data-testid="v85-auto-retry"]'))).toBe(state === 'stuck')
 })
 
 it.each([[null, 'Sai 分不出這份屬於哪個區域'], ['new_region', 'Sai 建議為它開一個新區域']])('says why an organised source is in no region (%s)', (reason, text) => {

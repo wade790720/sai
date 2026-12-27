@@ -771,6 +771,8 @@
       "done": "Organized. ",
       "stuck": "Organizing did not finish. ",
       "not": "Not organized. ",
+      "parts_one": " {{read}} of {{count}} part read. ",
+      "parts_other": " {{read}} of {{count}} parts read. ",
       "unplaced": "Sai could not tell which region it belongs to, so it is in Unplaced.",
       "newRegion": "Sai suggests a new region for it in the weekly review. For now it is in Unplaced.",
       "toSettings": "Open settings"
@@ -811,6 +813,7 @@
       "interrupted": "Sai closed after sending it and got no answer. To avoid sending it twice, Sai does not try again by itself.",
       "unusable_answer": "The answer of the model could not be used.",
       "as_is": "Only the original is kept.",
+      "start_only": "This source is long, and Sai read only the first 12,000 characters. To have it read to the end, turn automatic organizing off and on again in Settings and choose the sources already here.",
       "other": "The model service did not answer normally."
     },
     "pausedWhy": ": {{reason}}",

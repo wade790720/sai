@@ -696,6 +696,36 @@ def _call(
     return response, round((time.perf_counter() - start) * 1000, 1)
 
 
+def map_prompt(part: dict[str, Any], total: int, title: str) -> str:
+    """The question about one part."""
+    return f"PART {part['index'] + 1} OF {total}:\n" + fence("DOCUMENT", f"DOCUMENT: {title}\n{part['text']}")
+
+
+def answer_row(
+    key: dict[str, Any], phase: str, digest: str, response: Any, ms: float, thinking_off: bool
+) -> dict[str, Any]:
+    """The stored row of one answer, with `bad` when a rerun has to ask again."""
+    text = getattr(response, "text", "") or ""
+    row = {
+        "type": "answer",
+        **key,
+        "phase": phase,
+        "hash": digest,
+        "text": text,
+        "usage": getattr(response, "usage", None),
+        "latency_ms": getattr(response, "latency_ms", None) or ms,
+        "answered_model": getattr(response, "model", None),
+        "truncated": bool(getattr(response, "truncated", False)),
+        "thinking_off": thinking_off,
+        "at": _now(),
+    }
+    if not answer_ok(phase, text):
+        row["bad"] = True
+        if not _encodable(text):
+            row["text"] = text.encode("utf-8", "backslashreplace").decode("utf-8")
+    return row
+
+
 _RUNNING: set[tuple[str, str]] = set()
 _RUNNING_LOCK = threading.Lock()
 
@@ -772,25 +802,21 @@ def _extract(
                           "detail": str(getattr(response, "error", "") or "")[:200]})
             return None
         text = getattr(response, "text", "") or ""
-        row = {"type": "answer", **key, "phase": phase, "hash": digest, "text": text,
-               "usage": getattr(response, "usage", None), "latency_ms": getattr(response, "latency_ms", None) or ms,
-               "answered_model": getattr(response, "model", None), "truncated": bool(getattr(response, "truncated", False)),
-               "thinking_off": thinking_off(provider, model, router), "at": _now()}
-        good = answer_ok(phase, text)
-        if not good:
-            row["bad"] = True
-            if not _encodable(text):
-                row["text"] = text.encode("utf-8", "backslashreplace").decode("utf-8")
+        row = answer_row(key, phase, digest, response, ms, thinking_off(provider, model, router))
+        good = "bad" not in row
         _append(library, row)
         calls.append({"phase": phase, "cached": False, **{k: row[k] for k in ("usage", "latency_ms", "answered_model", "truncated")},
                       **({} if good else {"error": "bad_answer"})})
         return text if good else None
 
     for part in parts:
-        text = ask(f"map:{part['index']}", part["hash"], MAP_SYSTEM,
-                   f"PART {part['index'] + 1} OF {len(parts)}:\n"
-                   + fence("DOCUMENT", f"DOCUMENT: {page.get('title') or source_id}\n{part['text']}"),
-                   MAX_OUTPUT_TOKENS)
+        text = ask(
+            f"map:{part['index']}",
+            part["hash"],
+            MAP_SYSTEM,
+            map_prompt(part, len(parts), page.get("title") or source_id),
+            MAX_OUTPUT_TOKENS,
+        )
         parsed = parse_window(text, part, by_id) if text is not None else None
         if parsed is None:
             failed.append(part["index"])

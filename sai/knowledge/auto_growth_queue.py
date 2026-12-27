@@ -27,7 +27,9 @@ class _Queue:
             kind, key = row.get("type"), str(row.get("id") or "")
             if kind == "item":
                 self.queued_at.setdefault(key, str(row.get("at") or ""))
-                self.items[key] = row
+                asked = row["state"] == PENDING and row.get("origin") == RETRY
+                pressed = row.get("at") if asked else self.items.get(key, {}).get("pressed")
+                self.items[key] = {**row, "pressed": pressed}  # when the person last pressed 再試一次
                 still_out = set(row.get("waiting") or [])
                 self.open[key] = {s: ids for s, ids in self.open.get(key, {}).items() if s in still_out}
             elif kind == "send":

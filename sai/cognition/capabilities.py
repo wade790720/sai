@@ -368,9 +368,11 @@ class CognitivePlane:
         domains: list[str] | None = None,
         galaxy_id: str | None = None,
         confidence: float | None = None,
+        quotes: dict[str, Any] | None = None,
     ) -> KnowledgeCandidate:
         """Propose a concept. Validated against the real Concept model, so an
-        approved candidate is promotable without re-interpretation."""
+        approved candidate is promotable without re-interpretation.
+        `quotes`: {v, items: [{segment_id, page, quote}]}, each place the source names it."""
         prov = self._provenance(provenance)
         name = str(canonical_name or "").strip()
         if not name:
@@ -392,7 +394,10 @@ class CognitivePlane:
             confidence=confidence,
             galaxy_id=galaxy_id,
             # LIVING-004R: a capability's aliases come from the model; say so.
-            metadata={"aliases_origin": "MODEL_DERIVED"} if concept.aliases else None,
+            metadata={
+                **({"aliases_origin": "MODEL_DERIVED"} if concept.aliases else {}),
+                **({"quotes": quotes} if quotes else {}),
+            },
         )
 
     def propose_relation(

@@ -54,13 +54,17 @@ function Organised({ page, onChanged }: { page: LibraryPage; onChanged: () => vo
   const state = stuck ? 'stuck' : pending ? (pending.reason ? 'waiting' : 'working') : auto.refine.state === 'done' || auto.refine.reason === 'as_is' ? 'done' : 'not'
   const reason = why.reason ?? (state === 'not' ? 'before_switch' : null)
   const toSettings = reason && !why.until && !stuck && state !== 'working' && !ABOUT_THE_SOURCE.has(reason)
+  const startOnly = state === 'done' && auto.growth.reason === 'start_only'
+  const parts = auto.growth.parts
   const unplaced = state === 'done' && !page.primary_region && auto.organize?.state === 'done'
   return <>
     <p className="why" role="status" data-testid="v85-auto" data-state={state} data-reason={reason || ''}>
       {t(`autoGrowth.page.${state}`)}
       {reason && autoGrowthReason(t, i18n.language, { reason, until: why.until })}
+      {parts && t('autoGrowth.page.parts', { read: parts.read, count: parts.total })}
       {unplaced && t(auto.organize?.reason === 'new_region' ? 'autoGrowth.page.newRegion' : 'autoGrowth.page.unplaced')}
-      {toSettings && <>{' '}<Link data-go="doc:settings">{t('autoGrowth.page.toSettings')}</Link></>}
+      {startOnly && t('autoGrowth.reason.start_only')}
+      {(toSettings || startOnly) && <>{' '}<Link data-go="doc:settings">{t('autoGrowth.page.toSettings')}</Link></>}
     </p>
     {stuck && <div className="opts"><Button data-testid="v85-auto-retry" disabled={retry.busy} onClick={() => void retry.run()}>{t('autoGrowth.retry')}</Button></div>}
     {retry.failed && <p className="lerr" role="alert">{t('autoGrowth.retryFailed')}</p>}

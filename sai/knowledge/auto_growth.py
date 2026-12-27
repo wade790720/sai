@@ -81,10 +81,6 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _run_id(source_id: str) -> str:
-    return source_id.removeprefix("source.ingest.")
-
-
 def on_plan_default(router: Any, provider: str | None) -> bool:
     engine = (getattr(router, "providers", None) or {}).get(provider)
     return provider == "codex_subscription" and getattr(engine, "model", None) == PLAN_DEFAULT
@@ -144,6 +140,8 @@ class AutoGrowth:
         #: include all, which fills in what the queue never held.
         self._looked: tuple[Any, bool] = (None, False)
         self._filled: Any = None
+        #: Whether a source is longer than one growth request (growth_parts.Grown).
+        self.long: dict[str, bool] = {}
         #: Organise runs in a row that failed or sent nothing and left this source, and when it may go again.
         self._spaced: dict[str, tuple[int, float]] = {}
         #: The unreadable files at the last placing. A stop can come between an answer and the placing of its sources,
@@ -303,20 +301,18 @@ class AutoGrowth:
 
         return check
 
-    def _grown_runs(self) -> set[str]:
-        events = self.core.growth.growth.list(owner=self.core.growth.ref, limit=100_000)
-        return {str(e.run_id) for e in events if e.run_id and not e.metadata.get("partial")}
-
     def _missing(self, source_ids: list[str]) -> list[dict[str, Any]]:
-        from sai.runtime import refine
+        """`again`: a long source of which growth read only the start (growth_parts.Grown)."""
+        from sai.runtime import growth_parts, refine
 
-        grown, refined, known = self._grown_runs(), refine.source_flags(self.library, source_ids), self.queue().items
+        grown, refined, known = growth_parts.Grown(self), refine.source_flags(self.library, source_ids), self.queue()
         out = []
         for sid in source_ids:
-            for step, have in ((GROWTH, _run_id(sid) in grown), (REFINE, refined[sid])):
-                key = f"{step}:{sid}"
-                if not have and (key not in known or known[key]["state"] == SKIPPED):
-                    out.append({"id": key, "step": step, "source_id": sid})
+            whole, again = grown.of(sid)
+            for step, have, over in ((GROWTH, whole, again), (REFINE, refined[sid], False)):
+                item = known.items.get(f"{step}:{sid}")
+                if not have and (item is None or item["state"] == SKIPPED or over and item["state"] == DONE):
+                    out.append({"id": f"{step}:{sid}", "step": step, "source_id": sid, "again": over})
         return out
 
     def _backfill(self) -> list[dict[str, Any]]:
@@ -329,18 +325,17 @@ class AutoGrowth:
         return [*waiting, *self._missing(ids)]
 
     def _requests(self, items: list[dict[str, Any]], provider: str, window_chars: int) -> list[int]:
-        from sai.cognition.growth_engine import EXTRACTION_MAX_OUTPUT_TOKENS, MAX_INPUT_CHARS
-        from sai.runtime import refine, understand
+        from sai.runtime import growth_parts, refine, understand
         from sai.runtime import refine_structure as structure
 
+        answers = understand._rows(self.library)
         extra = PROMPT_ALLOWANCE + (CODEX_OVERHEAD if provider == "codex_subscription" else 0)
         out = []
         for item in items:
             segments = self.library.segments(item["source_id"])
             if item["step"] == GROWTH:
-                chars = len(self._text(segments))
-                if chars:
-                    out.append(min(chars, MAX_INPUT_CHARS) + EXTRACTION_MAX_OUTPUT_TOKENS + extra)
+                held = growth_parts.answers_of(self.library, item["source_id"], answers)
+                out += [n + extra for n in growth_parts.sizes(held, item, segments, self._text(segments))]
             elif not structure.skipped(segments):
                 out += [
                     len(part["text"]) + refine.MAX_OUTPUT_TOKENS + extra
@@ -575,9 +570,11 @@ class AutoGrowth:
             grant = self.grant()
             if grant is None or grant.get("revoked_at"):
                 return
+            came = self._came(grant)
             with self._locked():
                 for item in self._missing(source_ids):
-                    self._set(item, PENDING, origin="activation")
+                    if not item["again"] or came is None or item["source_id"] in came:
+                        self._set(item, PENDING, origin="activation")
             for sid in source_ids:
                 self._spaced.pop(sid, None)
             self._wake.set()
@@ -601,15 +598,15 @@ class AutoGrowth:
     def source_view(self, source_id: str) -> dict[str, Any]:
         """{growth, refine, region: {state, reason, until}} for the source page. State None: never queued, or for the
         region placed already, not asked and not going to be."""
-        from sai.runtime import refine
+        from sai.runtime import growth_parts, refine
 
-        items, problem = self.queue().items, self.problem(queued=True)
+        items, problem, grown = self.queue().items, self.problem(queued=True), growth_parts.Grown(self)
         out: dict[str, Any] = {}
         for step in (GROWTH, REFINE):
             item = items.get(f"{step}:{source_id}")
             if item is None:
                 have = (
-                    _run_id(source_id) in self._grown_runs()
+                    grown.of(source_id)[0]
                     if step == GROWTH
                     else refine.source_flags(self.library, [source_id])[source_id]
                 )
@@ -620,6 +617,7 @@ class AutoGrowth:
                 out[step] = {"state": PENDING, "reason": None, "until": None, **(now or {})}
             else:
                 out[step] = {"state": item["state"], "reason": item["reason"], "until": None}
+        out[GROWTH] = growth_parts.view(self, source_id, grown, out[GROWTH])
         return {**out, ORGANIZE: self._region_view(source_id, problem)}
 
     def _region_view(self, source_id: str, problem: dict[str, Any] | None) -> dict[str, Any]:
@@ -769,7 +767,7 @@ class AutoGrowth:
             self.core.library_reorg.place_unplaced()
             self._placed_with = unread.ids
         grant = self.grant()
-        if grant is not None and grant["include"] == ALL:
+        if grant is not None:
             self._fill_in(grant, unread.ids)
         item = next((i for i in self.queue().pending() if not unread.hides(i["source_id"])), None)
         if item is None and grant is not None:
@@ -854,17 +852,19 @@ class AutoGrowth:
         return self.queue().items[item["id"]]
 
     def _fill_in(self, grant: dict[str, Any], unread: list[str]) -> None:
-        """Under include all, queue the sources the queue has never held: their collection file could not be read, or
-        they were not in use, when the grant was given."""
+        """Queue the sources of this grant of which growth read only the start. Under include all also those the queue
+        has never held: their collection file could not be read, or they were not in use, when the grant was given."""
         active = frozenset(self.library._active_ids())
         seen = (grant["id"], tuple(unread), active)
         if grant.get("revoked_at") or seen == self._filled:
             return
-        check = self._source_check()
+        check, came = self._source_check(), self._came(grant)
         with self._locked():
             known = self.queue().items
-            for item in self._missing([sid for sid in sorted(active) if check(sid) is None]):
-                if item["id"] not in known or known[item["id"]]["reason"] == "before_switch":
+            for item in self._missing([s for s in sorted(active) if (came is None or s in came) and check(s) is None]):
+                row = known.get(item["id"])
+                start_only = row is not None and row["state"] == DONE
+                if start_only or came is None and (row is None or row["reason"] == "before_switch"):
                     self._set(item, PENDING, origin="backfill")
         self._filled = seen
 
@@ -949,21 +949,24 @@ class AutoGrowth:
         return "\n\n".join(s.text for s in segments if (getattr(s, "text", "") or "").strip())
 
     def _grow(self, item: dict[str, Any], guard: _Guard) -> tuple[str, str | None]:
+        from sai.runtime import growth_parts
+
         sid = item["source_id"]
+        segments = self.library.segments(sid)
+        text = self._text(segments)
+        chain = route(self.core.router, prefer_mock=self.core.prefer_mock)[1][GROWTH] or guard.grant["chains"][GROWTH]
+        if growth_parts.is_long(text):
+            return growth_parts.grow(self, item, guard, segments, chain)
         source = self.library._find_source(sid)
         metadata = getattr(source, "metadata", None) or {}
         outcome = self.core.growth.from_activated_source(
-            run_id=_run_id(sid),
-            text=self._text(self.library.segments(sid)),
+            run_id=growth_parts.run_id_of(sid),
+            text=text,
             source_ref=source_independence_key(metadata, sid),
             title=getattr(source, "title", None),
             authority=metadata.get("transcript_authority"),
             source_origin=(metadata.get("source_envelope") or {}).get("provider"),
-            grant={
-                "provider": guard.grant["provider"],
-                "chain": route(self.core.router, prefer_mock=self.core.prefer_mock)[1][GROWTH]
-                or guard.grant["chains"][GROWTH],
-            },
+            grant={"provider": guard.grant["provider"], "chain": chain},
             router=guard,
         )
         if outcome.ok and (outcome.ran or outcome.already_grown):

@@ -103,6 +103,7 @@
   "sai/runtime/epistemics.py",
   "sai/runtime/essence_batches.py",
   "sai/runtime/fence.py",
+  "sai/runtime/growth_parts.py",
   "sai/runtime/handbook.py",
   "sai/runtime/handbook_passages.py",
   "sai/runtime/handbook_store.py",

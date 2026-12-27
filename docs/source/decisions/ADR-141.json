@@ -1,0 +1,51 @@
+{
+  "id": "ADR-141",
+  "title": "Growth reads a long source to its end, part by part, inside the same standing grant",
+  "status": "accepted",
+  "date": "2026-12-27",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-352. A growth request reads at most 12,000 characters of a source and the rest was dropped without a word, so what a long document says later never became a concept. The part reader of LIB-IDEAL-003 (understand/1) reads a source of any length, but no product path called it.",
+  "decision": "(1) A source of more than 12,000 characters is grown in parts. Its parts are the windows of understand/1 (at most 3,500 characters; a paragraph or table longer than that is one part of its own), with the questions of that pipeline unchanged. A shorter source and a conversation keep the one growth request, with the same prompt. (2) One request leaves for each part, then one that says which concepts are the same. Nothing else leaves: the claims in the answers are not used and no pairs request is made. (3) Each request goes through the guard of the standing grant, to the grant's provider and its growth models, and is checked and counted before it leaves. The preview counts the parts without an answer and the merge request. (4) A request that is lost, refused or stopped ends the run, and that run writes no candidate. Each answer is stored in understand.jsonl before its send is settled, so the next run sends only the parts without an answer. After a lost request only the person's 再試一次 goes on. (5) A part whose answer cannot be used does not end the run. The concepts of the other parts are written, the growth event says partial, and the item is failed with unusable_answer. Such a part is asked again only by 再試一次, once for each press, also when a rate limit or a restart comes in between: the stored answer names the press it came after. A merge answer that cannot be used leaves the concepts as the parts gave them. (6) Short and long sources have one quote check, quote_in_segment: a concept becomes a candidate only when its quote stands in the source text. Neither its figures nor whether the source only reports the statement is checked. The others are counted in the growth event (quotes_discarded). Concepts with the same key become one candidate that keeps every quote. One source, which is one version of a document, gives at most 40, counted from the rows and the growth events of its own run, with those the person rejected or merged. Concepts with most quotes come first. Among equals each part gives one in turn, and when the places end inside a turn, the parts left out are spread over the whole source. The part is read from the concept id, so a rerun makes the same choice. The rest are counted (over_bound). They are written through CognitivePlane with status CANDIDATE. understand.py still writes no candidate and no Knowledge. (7) A concept that this document gave before, in any version, keeps its row and its status and takes no place. That holds for a concept the person renamed too: its old names still count as its names. One the person rejected is not formed again, also under another of its names. One that another source gave gets this source too. (8) The growth event of a source read to its end carries reading {v, parts, read, merged}, also when it changed nothing. A long source with an older event or a finished queue item and no such mark was read only at its start. It is queued again, once, when the grant in force covers it: include all, or a source that came under this grant. Any other shows in the preview as an existing source, and turning it off and on again does not send it. (9) The source page says how many parts were read, of how many. A source read only at its start says so and points to Settings.",
+  "consequences": [
+    "A long source costs about one request for each 3,500 characters plus one. The estimate reserves about 23,500 tokens for a part on the ChatGPT subscription",
+    "The answer to a part also holds claims, which growth does not use. The questions stay those of understand/1, so an answer can serve both",
+    "Growth of a long source proposes concepts only. Links, evidence and reinforcement, which the one growth request can also propose, come from short sources",
+    "understand/1 names the segment that holds the quote when the model named another one, so such a concept is kept; a short source drops it. The numeral check of understand/1 is not used for candidates: in a first measurement it dropped 25 of 76 concepts, most of them for a word such as 一般 or for a name such as 3-2-1 訓練法 that the quote does hold",
+    "Known limit: a partial reading can fill the 40 places, and then a part that is read later adds nothing, because no candidate is taken away. The growth event counts what was left out",
+    "Known limit: the quotes of a concept that another source gave first are not stored, only that this source has it too. Its row keeps the metadata of the first source",
+    "Known limit: when the grant is turned off while the last request is out, its answer is stored and the candidates are written. Nothing is sent after it. A short source does the same",
+    "A paragraph or a table of any length is one part and gives at most 8 concepts. In a report whose table has 58,000 characters, 71,406 characters made 4 parts",
+    "A stop between storing an answer and settling its send still makes the item uncertain. 再試一次 then uses the stored answer and does not send that part again",
+    "SPEC knowledge_growth and long_document_understanding updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-035",
+    "ADR-037",
+    "ADR-040",
+    "ADR-045",
+    "ADR-053",
+    "ADR-064",
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-087",
+    "ADR-088",
+    "ADR-102",
+    "ADR-112",
+    "ADR-115",
+    "ADR-120",
+    "ADR-126",
+    "ADR-129",
+    "ADR-132",
+    "ADR-134",
+    "ADR-137",
+    "ADR-138",
+    "ADR-140"
+  ],
+  "replaces": [
+    "ADR-129 consequence 'A growth request still reads at most 12,000 characters of a source': it holds for a source of at most 12,000 characters; a longer one is read in parts",
+    "ADR-129 point 7, 'The queue sends each growth request and each refine window once', for the growth of a long source: 再試一次 also asks again about the parts whose answer could not be used, once per press"
+  ],
+  "acceptance_note": "The Owner asked in SAI-352 that a long source is read to its end. The bound of 40 concepts, one request per part and the rule for older sources are from that ticket. The executor chose, for Owner review: no candidate from a run that stopped early, a part with an unusable answer waits for the person, and a concept with an already rejected name among its other names is left out. The coordinator decided at review: one quote check for short and long sources, and the parts in turn among concepts with as many quotes."
+}

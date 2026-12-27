@@ -32,6 +32,7 @@ from sai.cognition.growth_engine import (
     GrowthOutcome,
     KnowledgeGrowthEngine,
     build_extraction_prompt,
+    independence_key,
 )
 from sai.cognition.projection import (
     CandidateLike,
@@ -41,12 +42,14 @@ from sai.cognition.projection import (
     project_knowledge_nodes,
 )
 from sai.cognition.universe import PersonalUniverse, UniverseRef
+from sai.knowledge.concept_key import concept_key
 from sai.knowledge.independence import KeyResolver
 from sai.knowledge.job_requests import grant_models
 from sai.knowledge.models import Concept
 from sai.knowledge.taken_away import PromptInUse
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
+from sai.runtime import growth_parts
 from sai.runtime.candidate_recall import (
     DEDUP_MIN_SCORE,
     RecalledCandidate,
@@ -349,6 +352,44 @@ class GrowthService:
             )
             # WORLD-001B: domain signals come from this pass's CONCEPT candidates, with no
             # extra model call and no rescan of the source text.
+            if self.domain_formation is not None:
+                self.domain_formation.evaluate_source_growth(outcome, source_ref=source_ref, run_id=run_id)
+            return outcome
+
+    def from_read_source(
+        self, reading: growth_parts.Reading, *, run_id: str, source_ref: str, title: str | None
+    ) -> GrowthOutcome:
+        """The concepts of a long source that growth_parts.read has read. No model call. The caller asks once per
+        reading; a second time finds the rows of the first one."""
+        resolver, only_gone, key = self._resolver(), self._only_gone(), independence_key(source_ref) or run_id
+        bundles = self.knowledge.list_bundles(scope_id=self.ref.workspace_id) if self.knowledge is not None else []
+        known = {
+            concept_key(name)
+            for bundle in bundles
+            for concept in bundle.concepts
+            if not only_gone(resolver.keys(concept.source_refs))
+            for name in [concept.canonical_name, *concept.aliases]
+        }
+        with self._one_pass_for_run(run_id):
+            plane = CognitivePlane(
+                self.ref, candidates=self.candidates, growth=self.growth, knowledge=self.knowledge, run_id=run_id
+            )
+            outcome = growth_parts.propose(
+                plane,
+                reading,
+                rows=self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000),
+                refs_of=resolver.candidate_refs,
+                known=known,
+                given={
+                    cid
+                    for e in self.growth.list(owner=self.ref, limit=100_000)
+                    if e.run_id == run_id
+                    for cid in e.candidate_ids
+                },
+                source_ref=key,
+                run_id=run_id,
+                title=title,
+            )
             if self.domain_formation is not None:
                 self.domain_formation.evaluate_source_growth(outcome, source_ref=source_ref, run_id=run_id)
             return outcome

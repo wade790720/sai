@@ -105,6 +105,8 @@ export interface AutoGrowthStep {
   state: 'pending' | 'done' | 'skipped' | 'uncertain' | 'failed' | null
   reason: string | null
   until: string | null
+  /** Only on the growth step of a source read in parts (ADR-141). */
+  parts?: { read: number; total: number }
 }
 
 export interface LibraryPage extends SourcePlace {

@@ -40,6 +40,11 @@
       "on": "2026-12-19",
       "by": "SAI-674 (ADR-134, Owner 2026-12-19)",
       "change": "Points (1), (2), (3), (8) and (9): on at first run (not on upgrade), one first-run and Settings line replaces the consent screen, renewed rows extend the grant, a chain change within the same provider and host does not stop the queue, 待確認 becomes the Sai 推論 mark (ADR-134 points 2 to 5 and 7)."
+    },
+    {
+      "on": "2026-12-27",
+      "by": "SAI-352 (ADR-141)",
+      "change": "Point (7) and the consequence on 12,000 characters: a source of more than 12,000 characters is grown in parts, one request each plus one that merges, and 再試一次 asks again about the parts whose answer could not be used."
     }
   ]
 }
