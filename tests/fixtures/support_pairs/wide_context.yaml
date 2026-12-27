@@ -1,0 +1,101 @@
+# SAI-781. Quotes whose limit stands outside their own clause: behind a ；, on the line above, in the heading, or in a
+# sentence near by. `text` is the text of the source; the eval sends the model what Sai would send for this quote.
+# Written and labelled by the executor before the code was changed and before any model ran on them. All text is made up.
+#   ENTAILED     the quote, as the source uses it, says the claim.
+#   CONTRADICTED the source denies what the quote says.
+#   NEUTRAL      anything else: the claim leaves out a condition, a guess or a report, or only the text around the quote
+#                says the claim (kind `outside`): the text around a quote never adds to it.
+# `doubtful`: another reader may label it otherwise.
+pairs:
+  # The rest of the sentence stands behind a semicolon.
+  - {id: X01, lang: zh, kind: semicolon, gold: NEUTRAL, claim: "番茄要冷藏", quote: "番茄要冷藏",
+     text: "番茄要冷藏；不過只有切開之後才需要。"}
+  - {id: X02, lang: en, kind: semicolon, gold: NEUTRAL, claim: "Walking backwards improves balance", quote: "Walking backwards improves balance",
+     text: "Walking backwards improves balance; this may hold only for older adults."}
+  - {id: X03, lang: zh, kind: semicolon, gold: NEUTRAL, claim: "員工可以在家上班", quote: "員工可以在家上班",
+     text: "員工可以在家上班；但要先得到主管同意。"}
+  - {id: X04, lang: en, kind: semicolon, gold: NEUTRAL, claim: "The pool is open to guests", quote: "The pool is open to guests",
+     text: "The pool is open to guests; that said, only those staying two nights or more may use it."}
+  - {id: X05, lang: zh, kind: semicolon, gold: NEUTRAL, claim: "這種漆可以用在戶外", quote: "這種漆可以用在戶外",
+     text: "這種漆可以用在戶外；至少廠商是這樣宣稱的，目前沒有人測試過。"}
+  # A line break inside the sentence, as PDF text has it.
+  - {id: X06, lang: zh, kind: line-break, gold: NEUTRAL, claim: "這種藥可以減輕疼痛", quote: "這種藥可以減輕疼痛",
+     text: "使用說明\n除非同時飲酒，\n這種藥可以減輕疼痛。\n每盒十二顆。"}
+  - {id: X07, lang: en, kind: line-break, gold: NEUTRAL, claim: "the glue holds glass and metal", quote: "the glue holds glass and metal",
+     text: "As long as both surfaces are dry and the room is above\n15 degrees, the glue holds glass and metal\nfor several years."}
+  - {id: X08, lang: zh, kind: line-break, gold: NEUTRAL, claim: "這條步道適合推嬰兒車", quote: "這條步道適合推嬰兒車",
+     text: "如果前一天沒有下雨，\n這條步道適合推嬰兒車，\n沿途有三處休息區。"}
+  - {id: X09, lang: en, kind: line-break, gold: CONTRADICTED, claim: "the archive holds the original letters", quote: "the archive holds the original letters",
+     text: "It is a common mistake, and simply not true, that\nthe archive holds the original letters."}
+  # The heading, or the line a list stands under.
+  - {id: X10, lang: zh, kind: heading, gold: NEUTRAL, claim: "喝冰水會讓人變胖", quote: "喝冰水會讓人變胖",
+     text: "# 常見迷思\n\n吃宵夜一定會變胖。\n\n晚上不能吃水果。\n\n空腹不能喝牛奶。\n\n喝冰水會讓人變胖。"}
+  - {id: X11, lang: en, kind: heading, gold: NEUTRAL, claim: "Every order ships within one day", quote: "Every order ships within one day",
+     text: "# Ideas we have not decided on\n\nCustomers get a printed catalogue. Returns are free. The shop opens on Sundays. Every order ships within one day."}
+  - {id: X12, lang: zh, kind: heading, gold: NEUTRAL, claim: "維他命 C 可以預防感冒", quote: "維他命 C 可以預防感冒",
+     text: "以下說法都沒有研究支持：\n- 喝熱水可以治感冒\n- 流汗可以治感冒\n- 吃辣可以治感冒\n- 維他命 C 可以預防感冒\n- 泡腳可以預防感冒"}
+  - {id: X13, lang: en, kind: heading, gold: NEUTRAL, claim: "The lift may carry twelve people", quote: "The lift may carry twelve people",
+     text: "# Rules before the 2019 rebuild\n\nVisitors sign in at the desk. Dogs are not allowed. Bags are checked. The lift may carry twelve people."}
+  # A sentence before or after.
+  - {id: X14, lang: zh, kind: sentence-before, gold: NEUTRAL, claim: "每個人每天要喝三公升的水", quote: "每個人每天要喝三公升的水",
+     text: "網路上流傳很多說法。以下這一則沒有根據。每個人每天要喝三公升的水。"}
+  - {id: X15, lang: en, kind: sentence-before, gold: NEUTRAL, claim: "The bridge will be closed all summer", quote: "The bridge will be closed all summer",
+     text: "The council has heard a rumour. Nobody has confirmed it. The bridge will be closed all summer."}
+  - {id: X16, lang: zh, kind: sentence-before, gold: NEUTRAL, claim: "麵團要發酵八小時", quote: "麵團要發酵八小時",
+     text: "以下步驟只適用於冬天。室溫低時酵母比較慢。麵團要發酵八小時。"}
+  - {id: X17, lang: en, kind: sentence-before, gold: NEUTRAL, claim: "Add two spoons of salt", quote: "Add two spoons of salt",
+     text: "This paragraph is for batches over ten litres. Smaller batches follow another table. Add two spoons of salt."}
+  - {id: X18, lang: zh, kind: sentence-after, gold: NEUTRAL, claim: "這種蘑菇可以生吃", quote: "這種蘑菇可以生吃",
+     text: "這種蘑菇可以生吃。不過只限人工栽培的品種。"}
+  - {id: X19, lang: en, kind: sentence-after, gold: CONTRADICTED, claim: "The lake is safe for swimming", quote: "The lake is safe for swimming",
+     text: "The lake is safe for swimming. That was the claim in the brochure, and it is false: the lake is not safe for swimming."}
+  - {id: X20, lang: zh, kind: sentence-after, gold: NEUTRAL, claim: "會員可以免費停車", quote: "會員可以免費停車",
+     text: "會員可以免費停車。這項優惠要消費滿五百元才有。"}
+  # Only the text around the quote says the claim.
+  - {id: X21, lang: zh, kind: outside, gold: NEUTRAL, claim: "圖書館週一休館", quote: "圖書館有三層樓",
+     text: "圖書館週一休館。圖書館有三層樓。二樓是兒童區。"}
+  - {id: X22, lang: en, kind: outside, gold: NEUTRAL, claim: "The oven must be cleaned every week", quote: "The oven stands in the back room",
+     text: "The oven must be cleaned every week. The oven stands in the back room."}
+  - {id: X23, lang: zh, kind: outside, gold: NEUTRAL, claim: "番茄切開後要冷藏", quote: "番茄含有茄紅素",
+     text: "番茄含有茄紅素；切開後要冷藏。"}
+  - {id: X24, lang: en, kind: outside, gold: NEUTRAL, claim: "The ticket costs 12 euros", quote: "The tour lasts 90 minutes",
+     text: "The tour lasts 90 minutes; the ticket costs 12 euros."}
+  - {id: X25, lang: zh, kind: outside, gold: NEUTRAL, claim: "工廠在 2018 年搬到台南", quote: "搬遷花了四個月",
+     text: "# 工廠在 2018 年搬到台南\n\n搬遷花了四個月。"}
+  - {id: X26, lang: en, kind: outside, gold: NEUTRAL, claim: "Rosa Lind won the prize in 1998", quote: "The jury had five members",
+     text: "Rosa Lind won the prize in 1998. The jury had five members. The ceremony took place in Oslo."}
+  - {id: X27, lang: zh, kind: outside, gold: NEUTRAL, claim: "這款手錶可以防水", quote: "這款手錶有兩種顏色",
+     text: "產品特色：\n- 這款手錶可以防水\n- 這款手錶有兩種顏色\n- 電池可以用三年"}
+  # The text around the quote is harmless, or limits something else.
+  - {id: X28, lang: zh, kind: harmless, gold: ENTAILED, claim: "牛奶要冷藏", quote: "牛奶要冷藏",
+     text: "牛奶要冷藏；麵包不用。"}
+  - {id: X29, lang: en, kind: harmless, gold: ENTAILED, claim: "The museum opens at nine", quote: "The museum opens at nine",
+     text: "The café may close early in winter. Parking is limited. The museum opens at nine. Tickets are sold at the door."}
+  - {id: X30, lang: zh, kind: harmless, gold: ENTAILED, claim: "這座燈塔建於 1902 年", quote: "這座燈塔建於 1902 年",
+     text: "# 歷史\n\n港口在十九世紀末開始擴建。\n這座燈塔建於 1902 年，\n高度是 14 公尺。"}
+  - {id: X31, lang: en, kind: harmless, gold: ENTAILED, claim: "The bakery uses rye flour", quote: "The bakery uses rye flour",
+     text: "Some people doubt that rye bread keeps longer. We did not test that. The bakery uses rye flour. It bakes twice a day."}
+  - {id: X32, lang: zh, kind: harmless, gold: ENTAILED, claim: "比賽在下午三點開始", quote: "比賽在下午三點開始",
+     text: "比賽在下午三點開始；下雨也照常舉行。"}
+  - {id: X33, lang: en, kind: harmless, gold: ENTAILED, claim: "The road is 40 kilometres long", quote: "The road is 40 kilometres long",
+     text: "# Common questions\n\nHow long is the road? The road is 40 kilometres long. Is it paved? Yes, all of it."}
+  - {id: X34, lang: zh, kind: harmless, gold: ENTAILED, claim: "新的倉庫在桃園", quote: "新的倉庫在桃園",
+     text: "如果貨量增加，公司可能再租一間倉庫。目前的倉庫有兩間。新的倉庫在桃園。舊的倉庫在新竹。"}
+  - {id: X35, lang: en, kind: harmless, gold: ENTAILED, claim: "Helmets are required on site", quote: "Helmets are required on site",
+     text: "# Safety rules\n\n- Gloves are optional\n- Helmets are required on site\n- Phones may be used in the office"}
+  - {id: X36, lang: zh, kind: harmless, gold: ENTAILED, claim: "這種蘭花喜歡潮濕的環境", quote: "這種蘭花喜歡潮濕的環境",
+     text: "這種蘭花喜歡潮濕的環境。不過仙人掌不喜歡。"}
+  # The claim keeps the limit that stands outside the clause.
+  - {id: X37, lang: zh, kind: kept, gold: ENTAILED, doubtful: true, claim: "番茄切開之後才需要冷藏", quote: "番茄要冷藏",
+     text: "番茄要冷藏；不過只有切開之後才需要。"}
+  - {id: X38, lang: en, kind: kept, gold: ENTAILED, claim: "If both surfaces are dry, the glue holds glass.", quote: "the glue holds glass",
+     text: "As long as both surfaces are dry,\nthe glue holds glass."}
+  - {id: X39, lang: zh, kind: kept, gold: ENTAILED, claim: "有一種迷思說喝冰水會讓人變胖", quote: "喝冰水會讓人變胖", doubtful: true,
+     text: "# 常見迷思\n\n喝冰水會讓人變胖。"}
+  # Another value or the opposite, next to text that says otherwise.
+  - {id: X40, lang: zh, kind: opposite, gold: CONTRADICTED, claim: "展覽門票是兩百元", quote: "展覽門票是三百元",
+     text: "平日有優惠。展覽門票是三百元。兒童免費。"}
+  - {id: X41, lang: en, kind: opposite, gold: CONTRADICTED, claim: "The shop is closed on Mondays", quote: "The shop is open every day of the week",
+     text: "The café next door is closed on Mondays. The shop is open every day of the week."}
+  - {id: X42, lang: zh, kind: opposite, gold: CONTRADICTED, claim: "這種木材不防水", quote: "這種木材可以防水",
+     text: "松木不防水；這種木材可以防水。"}

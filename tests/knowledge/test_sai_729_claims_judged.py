@@ -57,7 +57,9 @@ def _answers(label: Callable[[str, str], str]) -> FakeRouter:
     def answer(request) -> str:
         if request.system == NAME_SYSTEM:
             return '{"groups": []}'
-        lines = [line for line in request.prompt.splitlines()[1:] if line and not line.startswith("<<<")]
+        lines = [
+            line for line in request.prompt.splitlines()[1:] if line and not line.startswith(("<<<", "  context: "))
+        ]
         rows = [
             (lines[n], lines[n + 1].removeprefix("  claim: "), lines[n + 2].removeprefix("  quote: "))
             for n in range(0, len(lines), 3)

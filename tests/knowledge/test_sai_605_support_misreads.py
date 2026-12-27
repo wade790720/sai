@@ -11,7 +11,7 @@ from sai.runtime.support import CONTRADICTED, ENTAILED, NEUTRAL, UNCHECKED
 
 def _label(claim: str, quote: str, model: str | None = None) -> tuple[str, str | None]:
     """The verdict of the literal rules, which still choose the pairs of two sources (contradictions.py)."""
-    return support.combine(support.local_checks(claim, quote, new=False), model)
+    return support.combine(support._checks(claim, quote, None), model)
 
 
 @pytest.mark.parametrize("text", ["大家參與討論", "人參茶", "一併處理"])

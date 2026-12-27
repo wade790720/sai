@@ -28,11 +28,19 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from sai.runtime import support
+from sai.runtime.source_passage import passage
 
 FIXTURE = ROOT / "tests" / "fixtures" / "support_pairs" / "pairs.yaml"
 GOLD = (support.ENTAILED, support.CONTRADICTED, support.NEUTRAL)
 OUT = (support.CONTRADICTED, support.NEUTRAL, support.UNCHECKED)
 RIGHT = {support.ENTAILED: support.UNCHECKED, support.CONTRADICTED: support.NEUTRAL, support.NEUTRAL: support.NEUTRAL}
+
+
+def around(pair: dict[str, Any]) -> tuple[str | None, str | None]:
+    """(the sentence the local checks read, the context the model is sent), read from the pair's `text`. A `context`
+    is a source of one sentence; without either the quote is all there is."""
+    source = pair.get("text") or pair.get("context")
+    return (support.sentence_around(source, pair["quote"]), passage(source, pair["quote"])) if source else (None, None)
 
 
 def evaluate(path: Path = FIXTURE) -> dict[str, Any]:
@@ -43,7 +51,7 @@ def evaluate(path: Path = FIXTURE) -> dict[str, Any]:
     wrong: list[dict[str, Any]] = []
     unsafe: list[str] = []
     for pair in pairs:
-        checks = support.local_checks(pair["claim"], pair["quote"], pair.get("context"))
+        checks = support.local_checks(pair["claim"], pair["quote"], around(pair)[0])
         label, by = support.combine(checks)
         matrix[pair["gold"]][label] += 1
         if label != RIGHT[pair["gold"]]:
@@ -111,7 +119,7 @@ def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
     calls: list[dict[str, Any]] = []
     for at in range(0, len(pairs), batch):
         claims = [
-            {"id": p["id"], "text": p["claim"], "citations": [{"quote": p["quote"], "context": p.get("context")}]}
+            {"id": p["id"], "text": p["claim"], "citations": [{"quote": p["quote"], "context": around(p)[1]}]}
             for p in pairs[at : at + batch]
         ]
         got, record = support.model_check(router, claims, provider=provider, models=models,
@@ -124,7 +132,7 @@ def live(path: Path, provider: str, batch: int) -> dict[str, Any]:
     final_m = {g: {o: 0 for o in SCORED} for g in GOLD}
     rows = []
     for p in pairs:
-        checks = support.local_checks(p["claim"], p["quote"], p.get("context"))
+        checks = support.local_checks(p["claim"], p["quote"], around(p)[0])
         local, _ = support.combine(checks)
         model = labels.get(p["id"])
         final, by = support.combine(checks, None if support.firm(checks) else model)

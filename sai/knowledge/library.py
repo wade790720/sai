@@ -853,6 +853,19 @@ class Library:
         except OSError:
             return ""
 
+    def headed_text(self, source_id: str) -> str:
+        """The text of a source with its headings on lines of their own and a blank line between paragraphs. The segments
+        keep a heading apart from its text, so `_text` leaves it out."""
+        segments = self.knowledge.get_segments(source_id, scope_id=self.workspace_id) if self.knowledge else []
+        parts, last = [], None
+        for seg in segments:
+            if seg.heading and seg.heading != last:
+                parts.append(f"# {seg.heading}")
+            last = seg.heading
+            if seg.text != seg.heading:
+                parts.append(seg.text)
+        return "\n\n".join(parts) if any(part.strip() for part in parts) else self._text(source_id)
+
     def _active_ids(self) -> set[str]:
         if self.knowledge is None:
             return set()

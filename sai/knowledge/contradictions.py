@@ -5,10 +5,8 @@ in any region. The quote becomes counter evidence only through ClaimStore.add_ev
 counts as a counter only when a model said CONTRADICTED (ADR-137). There is no separate confidence.
 
 - `to_ask` lists the related pairs that name the same times and conditions and that no model has answered, for the
-  Owner-started model check (claim_check). A literal difference in a number or a negation is a reason to ask, not a
-  result. The model's answer on each pair is written, so a checked pair is not sent again.
-- A pair is read by the checks as they were before support/7 (`new=False`), and the claim store keeps those checks
-  on the counter row.
+  Owner-started model check (claim_check). No local check leaves a pair out: 票價一百二十元 and 票價 150 元 differ in a way
+  the literal rules cannot read. The model's answer on each pair is written, so a checked pair is not sent again.
 """
 
 from __future__ import annotations
@@ -22,6 +20,7 @@ from sai.knowledge.claim_meaning import ASK, MIN_SHARED, related
 from sai.knowledge.claim_models import claim_keys
 from sai.knowledge.claims import MAX_QUOTE, SUPPORTED, Claim, ClaimStore, EvidenceView, counter_quote_check
 from sai.runtime import support
+from sai.runtime import understand_numbers as numbers
 
 _PERIODS = re.compile(
     r"[春夏秋冬](?:天|季)|早上|上午|中午|下午|傍晚|晚上|夜間|夜裡|白天|凌晨|清晨|平日|週末|周末|假日|工作日|"
@@ -53,9 +52,18 @@ def _has(claim: Claim, ev: EvidenceView) -> bool:
     )
 
 
+def _related(texts: list[str]) -> dict[tuple[int, int], float]:
+    """The related pairs, read as written and again without the numerals: 一百二十元 shares no word with 150 元."""
+    out: dict[tuple[int, int], float] = {}
+    for reading in (texts, [numbers.without_numerals(text) for text in texts]):
+        for n, m, near in related(reading):
+            out[n, m] = max(near, out.get((n, m), 0.0))
+    return out
+
+
 def _pairs(claims: Sequence[Claim], region_id: str | None = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
     out = []
-    for n, m, near in related([c.text for c in claims]):
+    for (n, m), near in _related([c.text for c in claims]).items():
         a, b = claims[n], claims[m]
         if region_id and region_id not in a.region_ids and region_id not in b.region_ids:
             continue
@@ -93,24 +101,26 @@ def _pair_id(claim: Claim, evidence_id: str) -> str:
 
 
 def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
-    """The pairs touching this region that a consented model may judge, in support.model_check's shape. A pair whose
-    local checks found something other than a contradiction is left out: a model cannot raise it. No cap: claim_check sends them in batches, as it
-    does the support check."""
+    """The pairs touching this region that a consented model may judge, in support.model_check's shape. No cap: claim_check
+    sends them in batches, as it does the support check."""
     rows = []
+    around: dict[str, str | None] = {}
+    read = support.source_texts(store.library)
     for _near, a, b, ev in _pairs(store.askable(), region_id):
         if differs(a.text, b.text):
             continue
-        checks = support.unsettled(support.local_checks(a.text, ev.ref.quote, ev.ref.context, new=False))
+        if ev.id not in around:
+            around[ev.id] = support.context_of(store.library, ev.ref, read)
         rows.append(
             {
                 "id": _pair_id(a, ev.id),
                 "text": a.text,
-                "citations": [{"quote": ev.ref.quote, "context": support.context_of(store.library, ev.ref)}],
-                "support": {"checks": checks},
+                "citations": [{"quote": ev.ref.quote, "context": around[ev.id]}],
+                "support": {"checks": support.local_checks(a.text, ev.ref.quote, ev.ref.context)},
                 "pair": (a.id, ev),
             }
         )
-    return [r for r in rows if support.to_ask([r])]
+    return rows
 
 
 def writer(store: ClaimStore, library: Any):

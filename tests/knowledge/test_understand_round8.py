@@ -216,8 +216,8 @@ QUOTE_PROBES = [
 
 
 def test_the_known_cost_on_paraphrases_is_measured():
-    """A number written another way shows INSUFFICIENT. Measured in round 9 and again when 一起 joined the
-    words that may count nothing: 14 of 16 paraphrases, 6 of 6
+    """A number written another way shows INSUFFICIENT. Measured in round 9 and again when 一起, 一些 and 一直 joined the
+    words that may count nothing: 12 of 16 paraphrases, 6 of 6
     quote probes (the longer tails of round 9 also split 第 7 週第一次 from 第7週的重點)."""
-    assert sum(bool(numbers.missing(claim, segment)) for segment, claim in PARAPHRASES) == 14
+    assert sum(bool(numbers.missing(claim, segment)) for segment, claim in PARAPHRASES) == 12
     assert sum(bool(numbers.missing(claim, quote)) for quote, claim in QUOTE_PROBES) == 6

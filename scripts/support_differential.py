@@ -17,11 +17,11 @@ uncertain is allowed: a model then reads the pair. The run fails on:
   new firm      the working tree is firm and the base was not;
   other firm    both are firm with different labels;
   stored        a claim store the base wrote reads firm in the working tree with another verdict than in the base
-                (stored_rows);
+                (stored_rows), unless the quote is not in its source: a model's ENTAILED is no full support there;
   citation      the literal number check (understand_numbers.missing) lets through a number the base stopped, other than
-                the 一 of 一起, or lets 一起 through beside a quote that holds a number the claim lacks;
+                a 一 that may count nothing (一起, 一種) or begins a word (一直), or lets the first kind through beside a
+                quote that holds a number the claim lacks and that counts no time and no people;
   guard         claim_guard reads the claim or the quote differently;
-  old rules     two sources are read (local_checks with new=False) with a firm verdict the base did not give there;
   sources       of the two texts, each the one sentence of a source of its own, the working tree counts a counter
                 that no model called a contradiction (every listed pair is answered NEUTRAL), or its
                 contradictions.to_ask leaves out a pair that the base tree listed or wrote by itself (ADR-137).
@@ -36,6 +36,7 @@ import io
 import itertools
 import json
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -51,6 +52,7 @@ BASE = "origin/main"
 FIXTURES = sorted((ROOT / "tests" / "fixtures" / "support_pairs").glob("*.yaml"))
 RANK = {"CONTRADICTED": 0, "NEUTRAL": 1}
 GOLD = {"ENTAILED": "E", "CONTRADICTED": "C", "NEUTRAL": "N"}
+MAY_COUNT_NOTHING = ("一起", "一種", "一件", "一段", "一遍")
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 #: (kind, gold, claim, quote, source); source is "" when the pair names none.
 Pair = tuple[str, str, str, str, str]
@@ -103,7 +105,7 @@ def read_pairs(path: Path) -> list[Pair]:
         import yaml
 
         return [
-            (p.get("kind") or "", GOLD[p["gold"]], p["claim"], p["quote"], p.get("context") or "")
+            (p.get("kind") or "", GOLD[p["gold"]], p["claim"], p["quote"], p.get("text") or p.get("context") or "")
             for p in yaml.safe_load(text)["pairs"]
         ]
     rows = [line.split("|") for line in text.splitlines() if line.strip() and not line.startswith("#")]
@@ -298,6 +300,8 @@ def _library(folder: Path, texts: dict[str, str]) -> Any:
         def _text(self, source_id: str) -> str:
             return texts[source_id]
 
+        headed_text = _text
+
     return Library()
 
 
@@ -419,10 +423,13 @@ def closed_by(checks: list[dict[str, Any]]) -> str:
 
 
 def citation_fault(opened: list[str], claim: str, quote: str, numbers: Any) -> bool:
-    """True when the literal check lets through more than the 一 of 一起 beside a quote with no number of its own."""
+    """True when the literal check lets through more than a 一 that begins a word (一直), or that may count nothing (一起,
+    一種) beside a quote with no count of its own."""
+    counts = [s for s in opened if not re.match("一[直定些致]", s)]
     mine = {v for span in numbers.tokens(claim) for v, _after in numbers._values(span)}
-    others = [v for span in numbers.tokens(quote) for v, after in numbers._values(span) if after not in set("年月日")]
-    return bool(opened) and (any(not s.startswith("一起") for s in opened) or any(v not in mine for v in others))
+    said = re.sub("[幾數多餘十百千萬]+個?(?:[年月日天週周季秒晚夜代歲位名人]|分鐘|小時|星期|禮拜|世紀)", " ", quote)
+    others = [v for span in numbers.tokens(said) for v, after in numbers._values(span) if after not in set("年月日")]
+    return bool(counts) and (any(s[:2] not in MAY_COUNT_NOTHING for s in counts) or any(v not in mine for v in others))
 
 
 def compare(
@@ -434,7 +441,7 @@ def compare(
 ) -> tuple[list[str], dict[str, int]]:
     rows: list[str] = []
     seen = collections.Counter({"pairs": 0, "base firm": 0, "head firm": 0, "became uncertain": 0})
-    faults = dict.fromkeys(("new firm", "other firm", "stored", "citation", "guard", "old rules", "sources"), 0)
+    faults = dict.fromkeys(("new firm", "other firm", "stored", "citation", "guard", "sources"), 0)
     assert base[0] is not head[0] and base[1] is not head[1]
     for kind, gold, claim, quote, source in dict.fromkeys(pairs):
         context = [side.sentence_around(source, quote) if source else None for side in (base[0], head[0])]
@@ -446,15 +453,12 @@ def compare(
             why.append(f"left to a model, closed before by {closed_by(was)}" if not after else closed_by(now))
         if after and after != before:
             found.append("other firm" if before else "new firm")
-        old = [side.local_checks(claim, quote, c, new=False) for side, c in zip((base[0], head[0]), context)]
-        if firm_label(old[0]) != firm_label(old[1]):
-            why.append(f"two sources: {closed_by(old[0]) or 'open'} -> {closed_by(old[1]) or 'open'}")
-            if firm_label(old[1]):
-                found.append("old rules")
         in_store = kept.get((claim, quote, source))
         if in_store and in_store[0] != in_store[1]:
             why.append(f"store: {json.dumps(in_store[0])} -> {json.dumps(in_store[1])}")
-            if firm_row(in_store[1]) not in ([], firm_row(in_store[0])):
+            if head[0].sentence_around(source, quote) is None:
+                why.append("the quote is not in its source")
+            elif firm_row(in_store[1]) not in ([], firm_row(in_store[0])):
                 found.append("stored")
         stopped = [side.missing(claim, quote) for side in (base[1], head[1])]
         if stopped[0] != stopped[1]:

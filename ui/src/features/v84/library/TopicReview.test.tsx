@@ -178,10 +178,14 @@ describe('claims', () => {
 
   it('says so when a model read the quotes and none of them says the claim', async () => {
     stub([], { claims: [claim({ quote_only_count: 0, mismatch_count: 1, support: [ev({ counted: 'mismatch', model: 'm', model_label: 'NEUTRAL' })] }),
-      claim({ id: 'clm_2', quote_only_count: 0, mismatch_count: 1, support: [ev({ counted: 'mismatch', set_by: 'condition' })] })] })
+      claim({ id: 'clm_2', quote_only_count: 0, mismatch_count: 1, support: [ev({ counted: 'mismatch', set_by: 'condition' })] }),
+      claim({ id: 'clm_3', quote_only_count: 0, mismatch_count: 1, support: [ev({ counted: 'mismatch', set_by: 'source', model: 'm', model_label: 'ENTAILED' })] })] })
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect([...el.querySelectorAll('[data-testid="v85-claim"]')].map((c) => c.querySelector('[data-testid="v85-claim-not-in-quotes"]')?.textContent))
-      .toEqual(['模型讀過引文，引文沒有說到這句。', undefined])
+      .toEqual(['模型讀過引文和前後的原文，原文沒有完全這樣說。', undefined, undefined])
+    const last = el.querySelector('[data-claim-id="clm_3"]')!
+    await click(details(last))
+    expect(last.textContent).toContain('模型說支持，但來源裡找不到這段引文，所以不算支持')
   })
 
   it('names every book once and never an internal id', async () => {
@@ -585,7 +589,7 @@ describe('contradictions', () => {
     expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET'])
     await click(el.querySelector('[data-testid="v85-contra-ask"]'))
     expect(calls.filter((c) => c.url.includes('contradiction-check')).map((c) => c.method)).toEqual(['GET', 'GET'])
-    expect(el.querySelector('[data-testid="v85-contra-consent"]')?.textContent).toContain('2 組「主張、另一份來源的引文和引文所在的原文句子」')
+    expect(el.querySelector('[data-testid="v85-contra-consent"]')?.textContent).toContain('2 組「主張、另一份來源的引文、引文前後的原文和上方的標題」')
     await click(el.querySelector('[data-testid="v85-contra-agree"]'))
     await click(el.querySelector('[data-testid="v85-contra-go"]'))
     const sent = calls.find((c) => c.method === 'POST')

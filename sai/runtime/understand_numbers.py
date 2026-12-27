@@ -26,7 +26,14 @@ compare it (see forgiven): LIVING-002A against a text with no living code and no
 against 這件事, 一起討論 against 共同討論. GPT-5 against GPT 4, type-2 against 第一型, early-2020 against 2021, 一件衣服
 against 五個衣服 and 一起爆炸 against 爆炸了兩次 are still compared. The word 一起 is told from the count by the numbers
 of the other text alone, so a claim that adds "one case" to a text without any number passes here; a model reads the
-meaning (support.py). The 一 of 一直, 一定, 一些 and 一致 stays a numeral.
+meaning (support.py).
+
+The 一 of 一直, 一定, 一些 and 一致 begins a word. The span stays, so stored keys and merges read as before, but a claim's
+is forgiven, whatever other numbers the source holds, except where the 一 may be a label (方案一直接通過, 週一定期開會):
+before 直接, 定期, 定價 and 致使, and when the source holds another numeral in its place (方案二直到五月 for 方案一直到五月).
+
+A vague count (幾件, 十幾種) is compared like a number, but one of times or of people (幾十年, 幾位, 數百小時) is not: no 一種,
+一件, 一段, 一遍 or 一起 counts those. After 幾個 only 月, 星期, 小時 and the like are times, and 幾個月餅 counts cakes.
 
 Up to three spaces may separate the parts. A span longer than 32 characters is cut to 32 characters plus a
 digest of the whole span, so it matches only itself. Every step is one left-to-right pass.
@@ -91,7 +98,16 @@ _HYPHEN_PREFIXES = frozenset({"pre", "post", "mid", "top", "over", "under"})
 _CODE = re.compile(r"([a-z]+)-([0-9]+)")
 _YEAR = re.compile(r"(?:19|20)[0-9]{2}")
 _CODE_WORD = re.compile(r"(?<![a-z])([a-z]+)[-\s]?(?=[0-9])")
-_VAGUE_COUNT = re.compile(r"[多數][件段種遍起個次名場筆宗樁例項條]|幾(?![乎何]|個?[年月日天])")
+#: What a vague count counts when it counts times or people. Both are closed classes. With 個 the noun follows at once, so
+#: only the times that take 個 stand there, and 月 is none where it begins the name of a thing that 個 counts.
+_TIMES_OR_PEOPLE = (
+    r"(?:個多?(?:月(?![餅亮球台臺曆牙])|星期|禮拜|小時|鐘頭|世紀|季|週|周)|"
+    r"[年月日天週周季秒晚夜代歲位名人]|分鐘|點鐘|刻鐘|小時|鐘頭|星期|禮拜|世紀)"
+)
+_VAGUE_NUMBER = rf"[{_NUM}]*幾[{_NUM}多]*|數[{_NUM}]+|[{_NUM}]+[多餘]"
+_NOT_COUNTED = re.compile(rf"(?:{_VAGUE_NUMBER}){_TIMES_OR_PEOPLE}|幾[乎何經許]")
+_VAGUE_COUNT = re.compile(r"[多數][件段種遍起個次名場筆宗樁例項條]|幾")
+_ONE_WORD = re.compile(r"一(?:些|直(?!接)|定(?![期價])|致(?!使))")
 #: What makes the 一 after it a count (只一件, 同一起) or a label (週一, 星期一, 初一, 高一).
 _COUNTED = re.compile(r"(?:[第只僅同單共週周期拜初高]|只有|僅有|唯有)$")
 _MASK = "\x00"
@@ -345,19 +361,33 @@ def forgiven(claim: str, other: str, held: list[str] | None = None) -> Counter:
     A 19xx or 20xx year and a number before 年, 月 or 日 hold no such value, and 第二型 holds type-2's 2. 一件, 一起 and
     the like are compared when `other` holds any number but one with the character after it (5 個), or a word such as
     好幾個, more often than the claim does: another measure word is no reason to let 一件衣服 pass for 五個衣服. A date
-    counts on neither side: 5 月 in the claim says nothing about 5 個, and 這幾年 is no count."""
+    counts on neither side: 5 月 in the claim says nothing about 5 個, and a vague count of times or people is no reason
+    either (_NOT_COUNTED). 一直 and the like are words and forgiven by themselves (_words)."""
     held = tokens(other) if held is None else held
     plain = unicodedata.normalize("NFKC", other or "").lower()
+    no_count = _NOT_COUNTED.findall(plain)
+    plain_counts = _NOT_COUNTED.sub(" ", plain)
     keys = {_key(s) for s in held} | set(_CODE_WORD.findall(plain))
     claimed = [pair for s in tokens(claim) for pair in _values(s)]
     theirs = [pair for s in held for pair in _values(s) if not (pair[1] and pair[1] in "年月日")]
+    for pair in (pair for phrase in no_count for pair in _values(phrase)):
+        if pair in theirs:
+            theirs.remove(pair)
     coded = any(v not in {mine for mine, _after in claimed} and not _YEAR.fullmatch(v) for v, _after in theirs)
-    vague = Counter(_VAGUE_COUNT.findall(plain)) - Counter(_VAGUE_COUNT.findall(_normalize(claim)))
+    mine = _NOT_COUNTED.sub(" ", _normalize(claim))
+    vague = Counter(_VAGUE_COUNT.findall(plain_counts)) - Counter(_VAGUE_COUNT.findall(mine))
     counted = bool(vague or Counter(pair for pair in theirs if pair[0] not in ("1", "one")) - Counter(claimed))
     return Counter(
         s
         for s in soft(claim)
         if _key(s) not in keys and not (coded and _CODE.match(s)) and not (counted and _is_measured(s))
+    ) + _words(claim, plain)
+
+
+def _words(claim: str, other: str) -> Counter:
+    """The claim's spans whose 一 begins 一直, 一定, 一些 or 一致, unless `other` writes another numeral in its place."""
+    return Counter(
+        s for s in tokens(claim) if _ONE_WORD.match(s) and not re.search(f"[{_NUM.replace('一', '')}]{s[1]}", other)
     )
 
 
@@ -370,6 +400,11 @@ _DIGIT = {**{c: i for i, c in enumerate("〇一二三四五六七八九")}, "零
 _SMALL_UNIT = {"十": 10, "百": 100, "千": 1000}
 _BIG_UNIT = {"萬": 10**4, "万": 10**4, "億": 10**8, "亿": 10**8, "兆": 10**12}
 _RUN = re.compile(f"[{re.escape(_NUM)}]+")
+
+
+def without_numerals(text: str) -> str:
+    """`text` with a space for every run of numerals."""
+    return _RUN.sub(" ", text)
 
 
 def _value(run: str) -> str:

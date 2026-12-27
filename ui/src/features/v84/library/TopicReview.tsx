@@ -85,7 +85,7 @@ function evidenceNote(e: ClaimEvidenceView, t: TFunction): string {
   if (!e.current) return t('library.claim.note.old')
   if (e.quote_check.label !== 'SUPPORTED') return t('library.claim.note.quoteFailed')
   if (e.side === 'counter' && e.model && !e.counted) return t('library.claim.note.modelNotCounter')
-  if (e.counted === 'mismatch') return `${t('library.claim.bucket.mismatch')} · ${t(e.model_label ? 'library.claim.note.mismatchModel' : 'library.claim.note.mismatchLocal')}`
+  if (e.counted === 'mismatch') return `${t('library.claim.bucket.mismatch')} · ${t(`library.claim.note.${e.set_by === 'source' ? 'mismatchSource' : e.model_label ? 'mismatchModel' : 'mismatchLocal'}`)}`
   const hit = BUCKETS.find(([, key]) => key === e.counted)
   return hit ? t(`library.claim.bucket.${hit[1]}`) : t('library.claim.note.none')
 }
@@ -114,7 +114,7 @@ function sourceNames(claims: TopicClaim[], title: (id: string) => string): strin
 
 /** True when a model read the claim's quotes and none of them says it. */
 const notInQuotes = (c: TopicClaim) => !c.support_count && !c.quote_only_count &&
-  c.support.some((e) => e.current && e.model_label && (e.counted === 'mismatch' || e.counted === 'counter'))
+  c.support.some((e) => e.current && e.model_label && e.set_by !== 'source' && (e.counted === 'mismatch' || e.counted === 'counter'))
 
 /** Opens the source at the quoted passage. */
 function EvidenceSource({ e, title }: { e: ClaimEvidenceView; title: (id: string) => string }) {

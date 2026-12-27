@@ -143,6 +143,7 @@
   "sai/runtime/self_portrait/schema.py",
   "sai/runtime/self_portrait/store.py",
   "sai/runtime/session.py",
+  "sai/runtime/source_passage.py",
   "sai/runtime/staged_activation.py",
   "sai/runtime/standing_runs.py",
   "sai/runtime/sync_call.py",

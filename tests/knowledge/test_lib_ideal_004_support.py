@@ -14,7 +14,7 @@ from tests.knowledge.test_source_revisions import _present
 
 def _label(claim: str, quote: str, model: str | None = None) -> tuple[str, str | None]:
     """The verdict of the literal rules, which still choose the pairs of two sources (contradictions.py)."""
-    return support.combine(support.local_checks(claim, quote, new=False), model)
+    return support.combine(support._checks(claim, quote, None), model)
 
 
 @pytest.mark.parametrize("claim, quote", [
@@ -74,7 +74,7 @@ def test_a_model_contradiction_stands_beside_a_contrast(claim, quote):
          "紅曦七號的株距是 60 公分。" if "50" in claim else
          "The trial steeps coffee for 18 hours.")
     assert _label(y, quote)[0] == CONTRADICTED
-    assert support.firm(support.local_checks(y, quote, new=False)) and not support.firm(support.local_checks(y, quote))
+    assert support.firm(support._checks(y, quote, None)) and not support.firm(support.local_checks(y, quote))
     assert _label(y, quote, model=CONTRADICTED)[0] == CONTRADICTED
     assert _label(y, quote, model=ENTAILED)[0] == CONTRADICTED
 

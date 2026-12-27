@@ -14,10 +14,11 @@ local check objected"; it says nothing about the world.
 - A model check runs only under the understand consent (ADR-081), on the consented provider and its model chain
   (ADR-087). Its answer may hold only claim ids and labels; nothing else from it is read or stored.
 - A model's label is the final label. `set_by` is "model", or the check that found something while no model has answered.
-- A quote cut out of a longer sentence is sent with that sentence (wider), so the model sees the hedge or the condition
-  the checks saw. When a check found one that cannot be shown to the model, the pair never reaches ENTAILED.
-- Two sources set against each other (contradictions.py) and rows an older version stored can still hold a firm result;
-  see local_checks and combine.
+- The local checks read the one sentence around the quote (sentence_around). The model is shown more (source_passage):
+  the heading, the sentences near by and the rest of a sentence that a semicolon or a line break splits.
+- A quote whose place in its source is not found is sent alone. It may have been cut from a condition, so the pair never
+  reaches ENTAILED (placed). A research quote names a web page and is left out of that rule.
+- Rows an older version stored can still hold a firm result; see combine and unsettled.
 """
 
 from __future__ import annotations
@@ -26,16 +27,18 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 from sai.cognition.grounding import find_quote, normalize
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.fence import FENCE_RULE, fence
+from sai.runtime.source_passage import passage
 
 ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
-SUPPORT_VERSION = "support/8"
+SUPPORT_VERSION = "support/9"
 BASIS = "local_checks_then_consented_model"
 _RANK = {CONTRADICTED: 0, NEUTRAL: 1, ENTAILED: 2}
 CHECKS = ("negation", "direction", "unit", "condition", "hedge", "numbers")
@@ -377,29 +380,47 @@ def _unsure_of_bie(
     return found
 
 
-def local_checks(claim: str, quote: str, context: str | None = None, new: bool = True) -> list[dict[str, Any]]:
+def local_checks(claim: str, quote: str, context: str | None = None) -> list[dict[str, Any]]:
     """Every local check of one claim-quote pair: {check, result pass|fail, label?, detail?, uncertain?}. Each failure is
-    an uncertain NEUTRAL: a model reads the pair, and its label stands.
+    an uncertain NEUTRAL: a model reads the pair, and its label stands."""
+    return [_open(c) for c in _checks(claim, quote, context)]
 
-    With `new` False the result keeps the firm verdicts of the older versions. Two sources set against each other are
-    read this way, to choose which pairs a model is asked about (contradictions.py)."""
-    checks = _checks(claim, quote, context)
-    if not new:
+
+def placed(checks: list[dict[str, Any]], ref: Any, context: str | None) -> list[dict[str, Any]]:
+    """`checks` and whether `context`, what the model is shown around the quote of `ref`, holds that quote. When it does
+    not, nobody can tell which condition the quote was cut from, and combine reads ENTAILED as NEUTRAL."""
+    if ref.origin == "research":
         return checks
-    checks = [_open(c) for c in checks]
-    if not context or normalize(quote) in normalize(context):
-        return checks
-    in_quote = {c["check"] for c in _checks(claim, quote, None) if c.get("result") == "fail"}
-    return [
-        {**c, "not_shown": True}
-        if c["check"] in ("hedge", "condition") and c.get("result") == "fail" and c["check"] not in in_quote
-        else c
-        for c in checks
-    ]
+    found = normalize(ref.quote) in normalize(context or "")
+    row = (
+        {"check": "source", "result": "pass"}
+        if found
+        else {
+            "check": "source",
+            "result": "fail",
+            "label": NEUTRAL,
+            "detail": "the quote was not found in its source",
+            "uncertain": True,
+            "not_shown": True,
+        }
+    )
+    return [*(c for c in checks if c.get("check") != "source"), row]
+
+
+def answer_on(ev: Any, sup: Any) -> Any:
+    """The model's label on a stored evidence row, or None. An ENTAILED on a row that holds neither its source sentence
+    nor the result of `placed` is from before that check: nobody knows what the model was shown, so the row counts as
+    not answered and is asked about again."""
+    if sup is None:
+        return None
+    unplaced = ev.side == "support" and ev.ref.context is None and ev.ref.origin != "research"
+    if unplaced and sup.model_label == ENTAILED and all(c.get("check") != "source" for c in sup.checks):
+        return None
+    return sup.model_label
 
 
 def wider(quote: str, context: str | None) -> str | None:
-    """The source sentence around `quote` when it says more than the quote or asks it, else None. The model is shown it."""
+    """`context` when it holds `quote` and says more than the quote or asks it, else None. The model is shown it."""
     inner, outer = normalize(quote), normalize(context or "")
     asks = _ASKS.search(context or "") and not _ASKS.search(quote)
     return context if inner and inner in outer and (inner != outer or asks) else None
@@ -499,7 +520,7 @@ def combine(checks: list[dict[str, Any]], model_label: str | None = None) -> tup
     Until support/8 a check could carry `quote_contrast_x`, which turns a model's CONTRADICTED into NEUTRAL. No check
     writes it now; it is read so that a row a model answered back then keeps its label.
 
-    A `not_shown` check found a hedge or a condition in the source that the model did not see: ENTAILED is NEUTRAL then."""
+    A `not_shown` check stands for a part of the source the model did not see: ENTAILED is NEUTRAL then."""
     label, by = (model_label, "model") if model_label in _RANK else (None, None)
     for check in checks:
         got = check.get("label")
@@ -548,11 +569,18 @@ def sentence_around(text: str, quote: str) -> str | None:
     return text[start:last].strip()
 
 
-def context_of(library: Any, ref: Any) -> str | None:
-    """The source sentence around the quote of an evidence `ref`. A row stored without it is looked up in the source."""
-    if ref.context or library is None or ref.origin == "research":
+def source_texts(library: Any) -> Callable[[str], str]:
+    """Library.headed_text that keeps the last few texts. For one pass only: a source can change between two."""
+    return lru_cache(maxsize=8)(lambda source_id: library.headed_text(source_id))
+
+
+def context_of(library: Any, ref: Any, read: Callable[[str], str] | None = None) -> str | None:
+    """What a model is shown around the quote of an evidence `ref`, read from the source as it is now. The sentence stored
+    with the row stands in when the quote is not there any more; None when the row has none either. `read` is
+    source_texts(library), for many rows in one pass."""
+    if library is None or ref.origin == "research":
         return ref.context
-    return sentence_around(library._text(ref.source_id), ref.quote)
+    return passage((read or library.headed_text)(ref.source_id), ref.quote) or ref.context
 
 
 def assess(claim: dict[str, Any], segment_text: str | None = None) -> dict[str, Any]:
@@ -603,10 +631,12 @@ MAX_MODEL_CLAIMS = 60
 MODEL_OUTPUT_TOKENS = 3000
 SUPPORT_SYSTEM = (
     "You get numbered claims, each with a quote from a document. For each one, say only what the quote says about "
-    "the claim. A row may also hold a context: the source sentence the quote was cut from. Read the quote as it is meant "
-    "there. The context can limit what the quote says and never adds to it. When the context only guesses, asks, reports, "
-    "doubts or denies what the quote says, or ties it to a condition, and the claim leaves that out, the quote does not "
-    "say the claim, even when both are the same words. Reply with JSON only, exactly this shape: "
+    "the claim. A row may also hold a context: the source text around the quote, after the heading it stands under in "
+    "square brackets. Read the quote as it is meant there. The context can limit what the quote says and never adds to "
+    "it: a claim that the context states and the quote does not is NEUTRAL. When the context, in the same sentence, in "
+    "the heading or in a sentence near by, only guesses, asks, reports, doubts or denies what the quote says, or ties it "
+    "to a condition, and the claim leaves that out, the quote does not say the claim, even when both are the same words. "
+    "A part of the context about something else changes nothing. Reply with JSON only, exactly this shape: "
     '{"labels": [{"id": "<claim id>", "label": "ENTAILED | CONTRADICTED | NEUTRAL"}]}. '
     "ENTAILED: the quote, read that way, says the claim, with the same negation, direction, numbers, units, conditions "
     "and hedges. CONTRADICTED: the quote says something that cannot be true together with the claim. NEUTRAL: anything "
@@ -762,6 +792,7 @@ __all__ = [
     "NEUTRAL",
     "SUPPORT_VERSION",
     "UNCHECKED",
+    "answer_on",
     "apply",
     "assess",
     "claim_guard",
@@ -770,7 +801,9 @@ __all__ = [
     "local_checks",
     "model_check",
     "parse_labels",
+    "placed",
     "sentence_around",
+    "source_texts",
     "unsettled",
     "wider",
 ]

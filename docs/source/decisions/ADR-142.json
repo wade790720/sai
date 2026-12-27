@@ -1,0 +1,50 @@
+{
+  "id": "ADR-142",
+  "title": "A model that checks a quote is shown what limits it; a quote that is not in its source is no full support; no local check keeps two sources apart",
+  "status": "accepted",
+  "date": "2026-12-27",
+  "spec_version": "0.78",
+  "area": "runtime",
+  "context": "SAI-781. ADR-140 left the answer to the model, but the model saw only the quote's own clause. In 番茄要冷藏；不過只有切開之後才需要 the quote 番茄要冷藏 was sent alone and came back as full support, and so did a quote under a heading such as 常見迷思. An ENTAILED on a quote that nobody could find in its source counted as support. The literal number rules read the 一 of 一直 and 一定 as a count, took 幾十年 for another count beside 一種, took 幾個月餅 for 幾個月, and kept 票價一百二十元 and 票價 150 元 away from the model.",
+  "decision": "(1) The model is shown, beside the quote, the heading above it, the line with a colon above its list, up to two sentences before it, its own sentence and the one after it, from the same section of the source. A semicolon and a single line break end no sentence. Each heading has at most 120 characters, the text before the quote 600 and the text after it 300. The local checks and the stored row keep the narrow sentence. (2) That text is read from the source at each check, so a row stored earlier is shown it too. No stored row is rewritten. (3) The context can only limit a quote, never support a claim the quote does not state. The instructions to the model say so. (4) When neither the source nor the row holds a sentence with the quote, a model's ENTAILED is read as NEUTRAL, set by the check named source; CONTRADICTED stands. A research quote is left out, because Sai keeps no text of a web page and the rule would take away the support of all of them. (5) An ENTAILED given before this decision on a support row without its sentence counts as not answered and is asked again. An older ENTAILED on a row that holds its sentence stays, although the model saw less then. (6) The contradiction check asks about every related pair that names the same times and conditions. No local check leaves one out. Two claims are related when they share enough words as written or without their numerals. (7) In the literal citation check the 一 of 一直, 一定, 一些 and 一致 is part of a word, unless the source writes another numeral before the same character. An inexact number of a unit of time or of people is no count of things. These rules read the form around the numeral; no phrase is listed by itself. (8) The preview names the text around the quote and the heading in both languages, and its token estimate counts what is sent.",
+  "consequences": [
+    "With the ChatGPT subscription (codex-default), the unchanged code twice and the new code three times: wide_context.yaml (42 new pairs whose limit stands outside the quote's clause, labelled before the change) 22 and 22 wrong, 19 a false ENTAILED each time, became 2, 2 and 1 with no false ENTAILED; cut_quotes.yaml 1 and 2 became 1, 1 and 1; word_rules.yaml 2 and 2 became 1, 1 and 0; pairs.yaml 12 and 11 became 13, 12 and 11, a false CONTRADICTED 5 and 4 against 5, 6 and 4. No run on the three older sets gave a false ENTAILED. P132, P139 and P144 were right before and wrong in one of the three runs after; nothing but the instructions changed for them",
+    "The contradiction check asks about more pairs. On 200 made-up claims from 20 sources: 252, 241 and 265 calls became 275, 274 and 290 on varied claims; 98, 111 and 91 became 156, 178 and 159 when nearly all claims are about the same places. The preview shows the number before anything is sent",
+    "Known limit: a condition further than two sentences before the quote, or more than one sentence after it, is not shown, except in the heading or the line above a list",
+    "Known limit: only the nearest heading is shown. A heading of a PDF without Markdown marks is recognised only when it is a short line that stands alone",
+    "Known limit: when a source holds the quote more than once, the text around the first place is shown",
+    "Known limit: an exact number before people or a time in digits, such as 5 位專家, is still a count beside 一種 in the literal check",
+    "SPEC semantic_support and claims updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-045",
+    "ADR-056",
+    "ADR-064",
+    "ADR-073",
+    "ADR-084",
+    "ADR-085",
+    "ADR-086",
+    "ADR-087",
+    "ADR-088",
+    "ADR-110",
+    "ADR-112",
+    "ADR-115",
+    "ADR-121",
+    "ADR-124",
+    "ADR-126",
+    "ADR-132",
+    "ADR-134",
+    "ADR-135",
+    "ADR-137",
+    "ADR-138",
+    "ADR-140",
+    "ADR-141"
+  ],
+  "replaces": [
+    "ADR-140 point 5, 'The model is sent the source sentence around the quote': the heading and the sentences near by are sent too, and the rule for a sentence that cannot be shown covers every quote that is not in its source",
+    "ADR-140 point 6 (two sources are chosen by the literal results of the older rules): every related pair is asked about",
+    "ADR-140 point 7, only that the 一 of 一起 is the one 一 read as a word",
+    "ADR-140 consequence 'Stored rows are not rewritten. A row without a model's answer is read by today's rules': it still holds, and a support row with ENTAILED and no sentence counts as such a row"
+  ],
+  "acceptance_note": "Written by the executor of SAI-781 from the ticket's done conditions. The executor chose, for Owner review: the sentence after the quote is shown too, older ENTAILED labels on rows that hold their narrow sentence are not asked again, and research quotes keep the model's answer."
+}

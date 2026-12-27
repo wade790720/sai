@@ -64,12 +64,12 @@ QUESTIONS = [
 @pytest.mark.parametrize("stored_by", ["support/6", support.SUPPORT_VERSION])
 @pytest.mark.parametrize("claim, quote, source", QUESTIONS)
 def test_a_quote_cut_from_a_question_is_left_to_a_model(tmp_path, monkeypatch, claim, quote, source, stored_by):
-    store, now = _store(tmp_path), support.local_checks
+    store = _store(tmp_path)
     assert support.wider(quote, support.sentence_around(source, quote))
     with monkeypatch.context() as old:
         if stored_by != support.SUPPORT_VERSION:
             old.setattr(support, "SUPPORT_VERSION", stored_by)
-            old.setattr(support, "local_checks", lambda c, q, context=None, new=True: now(c, q, context, new=False))
+            old.setattr(support, "local_checks", lambda c, q, context=None: support._checks(c, q, context))
         made = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])
     row = store.get(made.id)[0]
     assert (row.support[0].support_label, row.support[0].counted, row.counter_count) == (NEUTRAL, "quote_only", 0)
@@ -168,7 +168,7 @@ PERIODS = [
 
 @pytest.mark.parametrize("claim, quote", PERIODS)
 def test_another_percentage_is_found_beside_a_period_or_a_share_word(claim, quote):
-    checks = support.local_checks(claim, quote, new=False)
+    checks = support._checks(claim, quote, None)
     assert support.combine(checks) == (CONTRADICTED, "numbers")
     assert _label(claim, quote) == (NEUTRAL, "numbers")
 
@@ -191,10 +191,9 @@ def test_the_citation_check_stops_every_generated_count():
         ("選項一直接採用。", "第二個選項直接採用。"),
         ("選項一定價較高。", "第二個選項定價較高。"),
         ("表一致使誤解。", "第二張表致使誤解。"),
-        ("他一直在等。", "他始終在等。"),
     ],
 )
-def test_the_citation_check_reads_every_one_as_a_number_and_the_support_check_asks_a_model(claim, quote):
+def test_the_citation_check_reads_a_label_as_a_number_and_the_support_check_asks_a_model(claim, quote):
     assert numbers.missing(claim, quote)
     assert not support.firm(support.local_checks(claim, quote))
 
@@ -358,7 +357,7 @@ def test_a_row_saved_before_this_version_loads_and_is_marked(tmp_path):
     assert got["support_version"] == support.SUPPORT_VERSION and got["counts"]["support"]["not_checked"] > 0
 
 
-@pytest.mark.parametrize("name", ["pairs.yaml", "word_rules.yaml", "cut_quotes.yaml"])
+@pytest.mark.parametrize("name", ["pairs.yaml", "word_rules.yaml", "cut_quotes.yaml", "wide_context.yaml"])
 def test_no_local_check_settles_a_claim(name):
     """Every rule on words was wrong on some sentence, so a model reads each pair and its answer stands."""
     found = 0
@@ -369,7 +368,7 @@ def test_no_local_check_settles_a_claim(name):
             assert not support.firm(checks) and support.combine(checks)[0] in (NEUTRAL, UNCHECKED)
             for label in (ENTAILED, CONTRADICTED, NEUTRAL):
                 assert support.combine(checks, label) == (label, "model")
-    assert found > 10
+    assert found > {"cut_quotes.yaml": 10, "wide_context.yaml": 10}.get(name, 100)
 
 
 @pytest.mark.parametrize(
@@ -403,31 +402,26 @@ def test_a_contrast_row_a_model_answered_under_support_7_keeps_its_label():
 
 
 @pytest.mark.parametrize(
-    "a, b, listed, literal",
+    "a, b",
     [
-        ("這款飲料無糖。", "這款飲料不含糖。", 2, {CONTRADICTED}),
-        ("他一直在月台等車。", "他始終在月台等車。", 1, set()),
-        ("票價是一百二十元。", "票價是 120 元。", 0, set()),
+        ("這款飲料無糖。", "這款飲料不含糖。"),
+        ("他一直在月台等車。", "他始終在月台等車。"),
+        ("票價是一百二十元。", "票價是 120 元。"),
+        ("票價是一百二十元。", "票價是 150 元。"),
+        ("藥每天吃 5 毫克。", "藥每月吃 5 毫克。"),
     ],
 )
-def test_two_sources_are_still_read_by_the_literal_rules(tmp_path, a, b, listed, literal):
+def test_no_local_check_keeps_two_sources_from_the_model(tmp_path, a, b):
     library, store, _ids, x, _y = _two(tmp_path, a=a, b=b)
     asked = contradictions.to_ask(store, x.region_ids[0])
-    assert len(asked) == listed and all(c.counter_count == 0 for c in store.list())
+    assert len(asked) == 2 and all(c.counter_count == 0 for c in store.list())
     write = contradictions.writer(store, library)
     for row in asked:
         write(row, NEUTRAL, "p/m")
     kept = [json.loads(line) for line in store.file.read_text(encoding="utf-8").splitlines()]
     counters = {e["id"] for op in kept for e in op["claim_evidence"] if e["side"] == "counter"}
-    found = {
-        c["label"]
-        for op in kept
-        for s in op["claim_support"]
-        if s["evidence_id"] in counters
-        for c in s["checks"]
-        if c["result"] == "fail"
-    }
-    assert len(counters) == listed and found == literal
+    checks = [c for op in kept for s in op["claim_support"] if s["evidence_id"] in counters for c in s["checks"]]
+    assert len(counters) == 2 and not support.firm(checks)
     assert all(c.counter_count == 0 for c in store.list())
 
 

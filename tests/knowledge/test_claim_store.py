@@ -35,6 +35,9 @@ class FakeLibrary:
         return RegionIndex(source_ids=tuple(self.placed), names={"dom_a": "企業管理", "dom_b": "人工智慧"},
                            primary={sid: dom for sid, dom in self.placed.items() if dom})
 
+    def headed_text(self, _source_id):
+        return ""
+
 
 def _store(tmp: Path, placed: dict[str, str | None] | None = None) -> ClaimStore:
     return ClaimStore.for_library(FakeLibrary(tmp, placed or {"s1": "dom_a", "s2": "dom_b", "s3": None}))
@@ -45,9 +48,11 @@ def _ref(
     quote: str,
     key: str | None = None,
     *,
-    context: str | None = None,
+    context: str | None = "",
     origin: Literal["essence", "contradiction", "conversation", "research"] = "essence",
 ) -> EvidenceRef:
+    """`context` left out: the quote is a whole sentence of its source."""
+    context = quote if context == "" else context
     return EvidenceRef(source_id=source, quote=quote, independence_key=key or source, context=context, origin=origin)
 
 
@@ -264,10 +269,10 @@ def test_model_labels_can_go_back_and_forth_and_every_write_lands(tmp_path):
 def test_an_older_support_version_is_rechecked_on_read_without_rewriting_the_file(tmp_path, monkeypatch):
     store = _store(tmp_path)
     c = store.propose("成本降低 30%", [_ref("s1", "成本增加 30%", context="導入後成本增加 30%。")], [OK])
-    before = store.file.read_text(encoding="utf-8")
+    before, now = store.file.read_text(encoding="utf-8"), support.SUPPORT_VERSION
     monkeypatch.setattr(support, "SUPPORT_VERSION", "support/999")
     again = store.get(c.id)[0]
-    assert again.support[0].support_label == "NEUTRAL" and again.support[0].support_version == "support/8"
+    assert again.support[0].support_label == "NEUTRAL" and again.support[0].support_version == now
     assert store.file.read_text(encoding="utf-8") == before
 
 
@@ -291,7 +296,7 @@ def test_a_counter_saved_by_an_older_negation_check_stops_counting_on_read(tmp_p
     store = _store(tmp_path)
     with monkeypatch.context() as old:
         old.setattr(support, "SUPPORT_VERSION", "support/4")
-        old.setattr(support, "local_checks", lambda c, q, context=None, new=True: support._checks(c, q, context))
+        old.setattr(support, "local_checks", lambda c, q, context=None: support._checks(c, q, context))
         pattern = support._NOT_NEGATION.pattern
         old.setattr(support, "_NOT_NEGATION", re.compile(pattern[pattern.index("不同|") :], re.IGNORECASE))
         c = store.propose(claim, [_ref("s1", quote, context=quote)], [OK])

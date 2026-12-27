@@ -271,17 +271,16 @@ class ClaimStore:
 
     def _checks(self, ev: ClaimEvidence, sup: ClaimSupport | None, state: ClaimState) -> list[dict[str, Any]]:
         """The stored checks, or today's when an older version stored them. A row a model has answered keeps the checks it
-        was judged with: only a new check (set_support) may change its label, never a read. A literal contradiction
-        is only a reason to ask the model (support.unsettled)."""
+        was judged with: only a new check (set_support) may change its label, never a read."""
         checks = list(sup.checks) if sup else []
-        unread = sup and sup.model_label in (None, support.UNCHECKED)
+        unread = sup and support.answer_on(ev, sup) in (None, support.UNCHECKED)
         if sup and unread and sup.support_version != support.SUPPORT_VERSION:
             checks = self._local_checks(ev, state) or checks
         return support.unsettled(checks)
 
     def _label(self, ev: ClaimEvidence, sup: ClaimSupport | None, state: ClaimState) -> tuple[str, str | None, bool]:
         checks = self._checks(ev, sup, state)
-        model_label = sup.model_label if sup else None
+        model_label = support.answer_on(ev, sup)
         label, by = support.combine(checks, model_label)
         return label, by, awaits_model(checks, model_label)
 
@@ -293,9 +292,7 @@ class ClaimStore:
 
     @staticmethod
     def _checks_of(wording: str, ref: EvidenceRef) -> list[dict[str, Any]]:
-        """Today's local checks of one quote. A quote of another source set against the claim (contradictions.py) is
-        read without the rules support/7 added, as that pass read the pair."""
-        return support.local_checks(wording, ref.quote, ref.context, new=ref.origin != "contradiction")
+        return support.local_checks(wording, ref.quote, ref.context)
 
     def _bucket(self, ev: ClaimEvidence, label: str, open_: bool) -> str | None:
         if str(ev.quote_check.get("label")) != SUPPORTED:
@@ -363,7 +360,7 @@ class ClaimStore:
                     quote_check=ev.quote_check,
                     support_label=label,
                     set_by=by,
-                    model_label=sup.model_label if sup else None,
+                    model_label=support.answer_on(ev, sup),
                     model=sup.model if sup else None,
                     support_version=sup.support_version if sup else support.SUPPORT_VERSION,
                     source_rev=ev.ref.source_rev,
@@ -475,13 +472,15 @@ class ClaimStore:
         with self._lock:
             state = self._load()
             rows: Any = []
+            read = support.source_texts(self.library)
             for c in self._askable(state):
                 for ev in c.support if region_id in c.region_ids else ():
                     if ev.counted == "quote_only" and ev.ref.quote:
+                        context = support.context_of(self.library, ev.ref, read)
                         checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state)
-                        rows.append({"id": ev.id, "claim_id": c.id, "text": c.text,
-                                     "citations": [{"quote": ev.ref.quote}], "support": {"checks": checks}})
-                        rows[-1]["citations"][0]["context"] = support.context_of(self.library, ev.ref)
+                        placed = support.placed(checks, ev.ref, context)
+                        row = {"id": ev.id, "claim_id": c.id, "text": c.text, "support": {"checks": placed}}
+                        rows.append({**row, "citations": [{"quote": ev.ref.quote, "context": context}]})
         return rows
 
     def integrity(self) -> dict[str, int]:
@@ -734,6 +733,7 @@ class ClaimStore:
             checks = list(cur.checks) if cur else []
             if cur is None or cur.support_version != support.SUPPORT_VERSION:
                 checks = self._local_checks(ev, state) or checks
+            checks = support.placed(checks, ev.ref, support.context_of(self.library, ev.ref))
             row = ClaimSupport(evidence_id=evidence_id, tenant_id=self.tenant_id, checks=checks,
                                model_label=model_label, model=model, support_version=support_version, at=_now())
             self._commit("set_support", op_id, supports=[row])
