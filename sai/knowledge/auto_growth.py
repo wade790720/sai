@@ -328,14 +328,14 @@ class AutoGrowth:
         from sai.runtime import growth_parts, refine, understand
         from sai.runtime import refine_structure as structure
 
-        answers = understand._rows(self.library)
+        answers, known = understand._rows(self.library), self.queue().items
         extra = PROMPT_ALLOWANCE + (CODEX_OVERHEAD if provider == "codex_subscription" else 0)
         out = []
         for item in items:
-            segments = self.library.segments(item["source_id"])
+            segments, row = self.library.segments(item["source_id"]), known.get(str(item.get("id")), item)
             if item["step"] == GROWTH:
                 held = growth_parts.answers_of(self.library, item["source_id"], answers)
-                out += [n + extra for n in growth_parts.sizes(held, item, segments, self._text(segments))]
+                out += [n + extra for n in growth_parts.sizes(held, row, segments, self._text(segments))]
             elif not structure.skipped(segments):
                 out += [
                     len(part["text"]) + refine.MAX_OUTPUT_TOKENS + extra

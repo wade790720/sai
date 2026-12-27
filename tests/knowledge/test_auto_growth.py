@@ -766,6 +766,19 @@ def test_a_source_deleted_while_it_waits_is_skipped(server) -> None:
     assert {items[f"{step}:{gone}"]["reason"] for step in ("growth", "refine")} == {"source_deleted"}
 
 
+def test_a_source_skipped_while_it_was_away_is_read_after_the_next_grant_for_all(server) -> None:
+    core, base, _router = server
+    turn_on(base)
+    [sid] = import_files(base, {"a.html": "甲"})
+    core.library.delete(sid)
+    drain(core)
+    assert core.auto_growth.queue().items[f"growth:{sid}"]["state"] == "skipped"
+    core.library.restore(sid, withdrawn_for="deleted", reason="restored")
+    turn_on(base, include="all")
+    drain(core)
+    assert states(base, sid) == ("done", "done")
+
+
 def test_a_source_deleted_during_its_run_gets_no_later_request(server) -> None:
     core, base, router = server
     turn_on(base)

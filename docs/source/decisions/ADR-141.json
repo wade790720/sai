@@ -15,6 +15,7 @@
     "Known limit: a partial reading can fill the 40 places, and then a part that is read later adds nothing, because no candidate is taken away. The growth event counts what was left out",
     "Known limit: the quotes of a concept that another source gave first are not stored, only that this source has it too. Its row keeps the metadata of the first source",
     "Known limit: when the grant is turned off while the last request is out, its answer is stored and the candidates are written. Nothing is sent after it. A short source does the same",
+    "Known limit: a process that ends between writing a concept another source gave first and writing the growth event can leave the source with 41 concepts",
     "A paragraph or a table of any length is one part and gives at most 8 concepts. In a report whose table has 58,000 characters, 71,406 characters made 4 parts",
     "A stop between storing an answer and settling its send still makes the item uncertain. 再試一次 then uses the stored answer and does not send that part again",
     "SPEC knowledge_growth and long_document_understanding updated in the same change"

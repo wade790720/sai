@@ -673,6 +673,24 @@ def test_the_estimate_leaves_out_the_parts_that_have_an_answer(server) -> None:
     assert len(core.auto_growth._requests([item], "qwen", 3500)) == total - 2 + 1
 
 
+def test_the_preview_counts_the_parts_a_press_still_asks_after_the_switch_set_it_aside(server) -> None:
+    core, base, _router = server
+    model = reader(core)
+    model.bad = {"part 2", "part 4"}
+    said = {"p1": "概念開頭：第一段。", "p2": "概念二：第二段。", "p4": "概念四：第四段。", "last": "概念結尾：最後。"}
+    _model, sid = grown_from(core, base, model, **said)
+    drain(core)
+    model.bad = set()
+    press(base, sid)
+    turn_on(base, include="new")
+    assert core.auto_growth.queue().items[f"growth:{sid}"]["state"] == "skipped"
+
+    preview, sent = shown(base)["preview"]["backfill"], len(model.asked)
+    turn_on(base, include="all")
+    drain(core)
+    assert model.asked[sent:] == ["part 2", "part 4", "merge"] and preview["calls"] == 3
+
+
 SAID = {"p1": "概念開頭：第一段。</p><p>概念留著：第一段也有。", "last": "概念結尾：最後一段。"}
 
 
