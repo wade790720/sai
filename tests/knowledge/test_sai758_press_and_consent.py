@@ -197,6 +197,17 @@ def test_a_stopped_job_tells_the_new_service_only_what_the_new_consent_names(
     assert [_named_in(prompt, titles) for prompt in prompts] == [{second}]
 
 
+def test_a_source_changed_after_the_consent_does_not_go_out(pressed_only: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    core, router, _region, [a, b] = pressed_only("甲乙", 2)
+    titles, prompts, job = _titles(core), _prompts(router, "qwen"), _new_job(core)
+    before = core.library.content_hash
+    monkeypatch.setattr(core.library, "content_hash", lambda sid: "new-text" if sid == b else before(sid))
+
+    core.library_jobs.process(job["id"])
+
+    assert {sid for prompt in prompts for sid in _named_in(prompt, titles)} == {a}
+
+
 # 3: the two buttons take the same path
 
 

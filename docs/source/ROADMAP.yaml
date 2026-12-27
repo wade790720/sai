@@ -647,7 +647,7 @@ nodes:
       - {text: "跨主題的矛盾寫成反證", state: half, ticket: SAI-200}
       - {text: "正反問句（能不能、是不是）不算否定", state: done, ticket: SAI-440}
       - {text: "引文檢查拿不準的主張交給模型，不再有 60 條上限，沒檢查到的會標示；本機的新規則只會把判定改成不確定", state: done, ticket: SAI-231, version: "v2.5"}
-      - {text: "引文有沒有支持主張，只由你同意過的模型判斷，本機的字詞規則不再下結論，截短的引文會連原句一起送。代價是有些說法會被誤標成矛盾，例如「每月 5 毫克」和「每天 5 毫克」；最後的指示還沒用 ChatGPT 量過", state: done, ticket: SAI-734, version: "v2.5"}
+      - {text: "引文有沒有支持主張，只由你同意過的模型判斷，本機的字詞規則不再下結論，截短的引文會連原句一起送。代價是有些說法會被誤標成矛盾，例如「每月 5 毫克」和「每天 5 毫克」", state: done, ticket: SAI-734, version: "v2.5"}
   - id: prediction-ledger
     title: 預測帳本
     layer: knowledge
@@ -1345,6 +1345,7 @@ nodes:
       - {text: "網頁檔的原文列出連結網址，並照檔案的編號顯示清單；掃描 PDF 先寫哪幾頁沒有文字；匯入紀錄檔被占用時說讀不到，不說找不到", state: done, ticket: SAI-743, version: "v2.5"}
       - {text: "回答已送達的整理批次，Sai 不會自己再送一次；按下「整理」前寫出有幾批可能已付費", state: done, ticket: SAI-736, version: "v2.5"}
       - {text: "自動整理依存下來的狀態決定要不要再整理：重新啟用、工作停下或檔案恢復可讀之後，不用再加新檔案；Sai 重開後，中斷的整理會接著跑，沒有模型可用時先等", state: done, ticket: SAI-738, version: "v2.5"}
+      - {text: "整理之前會寫明哪些來源之前問過、再送會再計費；暫時讀不到的來源，由同一個工作在讀得到之後補送；等模型時可以換服務，請求裡只有你同意給那個服務的來源和標題", state: done, ticket: SAI-758, version: "v2.5"}
       - {text: "開著自動整理時，同意之後加入的檔案一定會排進整理，同意之前已在使用的不會；改看同意當時記下的清單，不看檔案時間。例外：按下同意時正在匯入的檔案仍會送出；更新前剛好中斷的匯入當成舊的，不自動整理", state: done, ticket: SAI-771, version: "v2.5"}
       - {text: "透過執行中的 Sai 移除 21 份 Sai 專案文件，重做商業策略的跨書整理；備份放在 repo 之外，沒有改程式", state: done, ticket: SAI-724, version: "v2.5"}
   - id: essence-synthesis
@@ -1433,7 +1434,7 @@ nodes:
       - {text: "反例這一側列出所有反例，筆數等於「反例 n」", state: done, ticket: SAI-439}
       - {text: "主張由 Sai 自己判斷，不再逐條確認；主張卡只有「不對」和「詳細資料」", state: done, ticket: SAI-729, version: "v2.5"}
       - {text: "同一個意思的主張併成一條，可以分開；模型確認兩份來源說法相反時才問你，一次一組", state: done, ticket: SAI-729, version: "v2.5"}
-      - {text: "寫法不同、意思相同的主張，檢查時也會送去問模型，兩個方向都說相同才合併。自編的 20 對相同主張每次至少合併 13 對，20 對不同的沒有併錯；這是最後改寫指示之前的結果，超過 120 條主張的區域還沒用真模型跑完", state: done, ticket: SAI-740, version: "v2.5"}
+      - {text: "寫法不同、意思相同的主張，檢查時也會送去問模型，兩個方向都說相同才合併。自編的 20 對相同主張，用 ChatGPT 三次合併 14 到 16 對，20 對不同的沒有併錯，其中一次是 143 條主張的大區域", state: done, ticket: SAI-740, version: "v2.5"}
       - {text: "主題摘要的版本（Summary Versioning）", state: done, ticket: SAI-303}
       - {text: "Claim 資料模型（knowledge/models.py）", state: done}
       - {text: "主張層級的證據評估（ADR-056）", state: done}
