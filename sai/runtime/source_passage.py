@@ -8,8 +8,8 @@ block counts as one. It is at most MAX_NAMES + MAX_BEFORE + the quote + MAX_AFTE
 a side that was cut inside a sentence.
 
 A Markdown heading holds until the next one of its level or a higher one. A bold line, a line with a colon above
-paragraphs and a short line that stands alone are read as headings too. They may be part of the text, so they do not stop
-the sentences before them from being shown.
+paragraphs and a short line above a blank or a much longer line are read as headings too. They may be part of the text, so
+they do not stop the sentences before them from being shown.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from itertools import accumulate, pairwise
 from typing import Any
 
 from sai.cognition.grounding import find_quote, flatten
-from sai.runtime.refine_structure import run_spans
+from sai.runtime.refine_structure import _width, run_spans
 
 MAX_BEFORE, MAX_AFTER, MAX_HEADING, MAX_NAMES = 600, 300, 120, 400
 _ITEM = r"[ \t]*(?:[-*+•·]|\d{1,3}[.)、])[ \t]*(?=\S)"
@@ -81,8 +81,9 @@ class Headed:
         found = list(self.marked)
         for pattern, level in ((_ALONE, _LONE_LEVEL), (_BOLD, _BOLD_LEVEL), (_COLON, _COLON_LEVEL)):
             for m in pattern.finditer(self.text):
-                below = self.text[m.end() : m.end() + 40].lstrip()
-                if level != _COLON_LEVEL or not (_ITEM_LINE.match(below) or below.startswith(("```", "~~~"))):
+                if (level != _LONE_LEVEL or self._alone(*m.span())) and (
+                    level != _COLON_LEVEL or not self._leads(m.end())
+                ):
                     found.append((m.start(), m.end(), level))
         coded = self._in_code([start for start, _end, _level in found])
         found = sorted(row for row, inside in zip(found, coded) if not inside)
@@ -97,6 +98,17 @@ class Headed:
             ends.append(end)
             chains.append(tuple(sorted(holds.values())))
         return ends, chains
+
+    def _alone(self, start: int, end: int) -> bool:
+        """Whether the short line is no part of a sentence that a PDF broke over lines: it has words, and a blank line or a
+        much longer line follows. Lines broken at one width are about as long as each other."""
+        line, below = self.text[start:end], self.text[end + 1 : end + 1 + _LIST_REACH].split("\n", 1)[0]
+        return bool(_WORDS.search(line)) and (not below.strip() or _width(line) < 0.6 * _width(below))
+
+    def _leads(self, end: int) -> bool:
+        """Whether a list or a code block starts below `end`."""
+        below = self.text[end : end + 40].lstrip()
+        return bool(_ITEM_LINE.match(below)) or below.startswith(("```", "~~~"))
 
     def _in_code(self, places: list[int]) -> list[bool]:
         starts = [start for start, _end in self.code]
@@ -179,9 +191,11 @@ def _indent(row: str) -> int:
 
 def _rows_above(text: str, line: int, low: int) -> Iterator[tuple[int, str]]:
     """(start, line) of each line above the one that starts at `line`, nearest first."""
-    low = max(low, line - _LIST_REACH)
-    while line > low:
+    reach = max(low, line - _LIST_REACH)
+    while line > reach:
         start = max(low, text.rfind("\n", low, line - 1) + 1)
+        if start < reach:  # a part of a line would be read as the sentence above the list
+            return
         yield start, text[start : line - 1].rstrip()
         line = start
 
@@ -192,26 +206,30 @@ def _above(text: str, line: int, low: int) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
     indent = _indent(text[line : line + _LIST_REACH])
     lead: tuple[int, str] | None = None
+    whole = False  # the start of the sentence in `lead` is found
     for start, row in _rows_above(text, line, low):
         if not row:
             if lead:
                 break
             continue
-        item = _ITEM_LINE.match(row)
-        if lead and not item:
-            break
-        lead = None  # a line right under an item is the rest of that item
-        if item:
+        if item := _ITEM_LINE.match(row):
+            rest = f" {lead[1]}" if lead else ""
             if _indent(row) < indent:
                 indent = _indent(row)
-                out.append((start, row[item.end() :]))
-        elif _indent(row) <= indent:
+                out.append((start, row[item.end() :] + rest))
+            elif lead and lead[1].endswith(("：", ":")):
+                break
+            lead, whole = None, False  # the lines right under an item are the rest of that item
+        elif lead and (whole or _CLOSED.search(row)):
+            if not _indent(row):  # an indented line may still belong to a bullet further up
+                break
+            whole = True
+        elif lead or _indent(row) <= indent:
             if row.lstrip().startswith(("|", "#", "```", "~~~")):
                 break
             cut = max((m.end() for m in _END.finditer(row) if m.end() < len(row)), default=0)
-            lead = (start + cut, row[cut:].strip())
-            if row.endswith(("：", ":")):
-                break
+            lead = (start + cut, f"{row[cut:].strip()} {lead[1]}" if lead else row[cut:].strip())
+            whole = cut > 0
     return [*([lead] if lead else []), *reversed(out)]
 
 

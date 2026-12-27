@@ -82,6 +82,37 @@ def test_the_headings_and_the_lines_a_quote_stands_under_are_named(source, names
     assert re.findall(r"\A\[.*?\] ", shown) == ([names] if names else [])
 
 
+TOOLS = "\n- 甲甲\n- 乙乙\n- 丙丙\n- 丁丁\n- 工具要上油"
+
+
+@pytest.mark.parametrize(
+    "source, names",
+    [
+        (f"除非室溫高於三十度，\n否則要做到以下幾點：{TOOLS}", "[除非室溫高於三十度， 否則要做到以下幾點：] "),
+        (f"天氣很好。除非下雨，\n而且風很大，\n否則：{TOOLS}", "[除非下雨， 而且風很大， 否則：] "),
+        (f"天氣很好。\n注意事項如下：{TOOLS}", "[注意事項如下：] "),
+        ("- 除非下雨，\n  否則要：" + TOOLS.replace("\n", "\n  "), "[除非下雨， 否則要：] "),
+        ("- 只限冬天。\n  說明很長。\n  步驟如下：" + TOOLS.replace("\n", "\n  "), "[只限冬天。 步驟如下：] "),
+        ("以下只適用於兒童：\n" + f"- {'說明很長' * 40}\n" * 14 + TOOLS[1:], ""),
+    ],
+)
+def test_the_whole_sentence_above_a_list_is_named(source, names):
+    shown = passage(headed_markdown(source), "工具要上油") or ""
+    assert re.findall(r"\A\[.*?\] ", shown) == ([names] if names else [])
+
+
+TICKET = "門票每張十元。"
+
+
+def test_a_sentence_broken_over_lines_is_no_heading_and_a_short_line_above_long_ones_is():
+    broken = "有人謠傳館長下個月就要離職了\n這件事還沒有得到任何人的證實。"
+    rest = "花園全年都開放給大家參觀。\n\n咖啡廳每天中午供應午餐。\n\n今天的天氣一直都很好。\n\n"
+    assert (passage(headed_markdown(f"{broken}\n\n{rest}{TICKET}"), TICKET) or "").startswith("咖啡廳")
+    assert (passage(headed_markdown(f"[11]\n\n{rest}{TICKET}"), TICKET) or "").startswith("咖啡廳")
+    titled = f"未經證實\n有人說館長下個月就要離職，還有很多別的事。\n\n{rest}{TICKET}"
+    assert (passage(headed_markdown(titled), TICKET) or "").startswith("[未經證實] 咖啡廳")
+
+
 def test_a_code_block_counts_as_one_sentence_and_its_comment_is_no_heading():
     code = "```sh\n# install\nrun. twice.\n\nagain.\n```"
     source = headed_markdown(f"# 常見錯誤\n\n以下做法不要用。\n\n{code}\n\n重開機會清掉設定。")
