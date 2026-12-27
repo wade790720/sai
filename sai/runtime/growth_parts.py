@@ -338,7 +338,7 @@ def view(auto: Any, source_id: str, grown: Grown, step: dict[str, Any]) -> dict[
         return {**step, "parts": {"read": mark["read"], "total": mark["parts"]}}
     if not grown.long(source_id):
         return step
-    if grown.of(source_id)[1] and step["state"] in (None, DONE):
+    if grown.of(source_id)[1] and (step["state"] in (None, DONE) or step["reason"] == "before_switch"):
         return {**step, "state": DONE, "reason": START_ONLY}
     parts = understand.windows(auto.library.segments(source_id))
     held = answers_of(auto.library, source_id, understand._rows(auto.library))

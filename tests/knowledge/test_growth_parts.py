@@ -737,6 +737,15 @@ def test_a_later_grant_reads_an_older_source_again_only_when_the_person_included
     assert growth(base, sid)["reason"] == (None if read else "start_only")
 
 
+def test_the_page_says_only_the_start_was_read_after_a_new_switch_set_the_reading_aside(server, monkeypatch) -> None:
+    core, base, _router = server
+    _model, sid = grow_by_the_old_rule(core, base, monkeypatch, **SAID)
+    turn_on(base, include="all")
+    turn_on(base, include="new")
+    assert core.auto_growth.queue().items[f"growth:{sid}"]["reason"] == "before_switch"
+    assert (growth(base, sid)["state"], growth(base, sid)["reason"]) == ("done", "start_only")
+
+
 def test_a_concept_another_source_gave_gets_this_source_too(server) -> None:
     core, base, _router = server
     model = reader(core)
