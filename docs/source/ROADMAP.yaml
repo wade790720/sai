@@ -648,6 +648,7 @@ nodes:
       - {text: "正反問句（能不能、是不是）不算否定", state: done, ticket: SAI-440}
       - {text: "引文檢查拿不準的主張交給模型，不再有 60 條上限，沒檢查到的會標示；本機的新規則只會把判定改成不確定", state: done, ticket: SAI-231, version: "v2.5"}
       - {text: "引文有沒有支持主張，只由你同意過的模型判斷，本機的字詞規則不再下結論，截短的引文會連原句一起送。代價是有些說法會被誤標成矛盾，例如「每月 5 毫克」和「每天 5 毫克」", state: done, ticket: SAI-734, version: "v2.5"}
+      - {text: "檢查引文時，模型也看得到引文前後的原文和上方的標題，漏掉條件的引文不再算支持。來源裡找不到的引文也不算", state: done, ticket: SAI-781, version: "v2.5"}
   - id: prediction-ledger
     title: 預測帳本
     layer: knowledge
