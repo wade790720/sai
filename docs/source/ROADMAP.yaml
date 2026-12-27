@@ -1012,7 +1012,7 @@ nodes:
       - {text: "畫面上能按的東西都能只用鍵盤操作，讀螢幕軟體也認得；12 條無障礙規則打開，新的問題會讓 CI 失敗", state: done, ticket: SAI-767, version: "v2.5"}
       - {text: "舊的程式碼檢查問題從 1961 筆降到 190 筆，測試檔歸零；研究抓網頁時逾時的那次不會再開到下一個連結", state: done, ticket: SAI-766, version: "v2.5"}
       - {text: "CI 多了五條 Sai 自己的檢查，各對應一次出過的事，例如送出你拿走的檔案、用名稱停掉程式；新增同樣的寫法會讓 CI 失敗，每條看不到的寫法寫在規則檔裡", state: done, ticket: SAI-768, version: "v2.5"}
-      - {text: "CI 用到的外部動作都固定在確定的版本，兩個有高風險漏洞的套件（pypdf、es-toolkit）已換新。還沒完成：Pillow 的漏洞沒有修好的版本，每週的安全檢查仍是紅的，要不要先忽略這一筆等 Owner 決定", state: half, ticket: SAI-769, version: "v2.5"}
+      - {text: "CI 用到的外部動作都固定在確定的版本，兩個有高風險漏洞的套件（pypdf、es-toolkit）已換新。Pillow 的一筆漏洞（CVE-2026-137940）還沒有修好的版本，Owner 決定每週的安全檢查先忽略這一筆，其他漏洞照樣變紅", state: done, ticket: SAI-769, version: "v2.5"}
       - {text: "列出介面裡沒人用的程式：91 筆逐一判斷，真正能整個刪掉的只有 3 個型別。只出報告，沒有刪東西", state: done, ticket: SAI-770, version: "v2.5"}
       - {text: "兩份資料的來源編號相同時，測試會抓到文字混在一起；以前把這道過濾拿掉，測試照樣通過", state: done, ticket: SAI-774, version: "v2.5"}
   - id: kernel-workspace

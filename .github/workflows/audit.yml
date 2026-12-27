@@ -27,9 +27,10 @@ jobs:
           VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -e ".[dev]" -c constraints.txt
       - name: pip-audit
         # --path audits the packages in that venv, not the ones uvx installs pip-audit with.
+        # CVE-2026-137940 (Pillow) has no fixed release. Remove the ignore once there is one (SAI-769).
         run: |
           SITE=$("$RUNNER_TEMP/venv/bin/python" -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
-          uvx --from pip-audit==2.10.1 pip-audit --path "$SITE" --skip-editable --progress-spinner off
+          uvx --from pip-audit==2.10.1 pip-audit --path "$SITE" --skip-editable --progress-spinner off --ignore-vuln CVE-2026-137940
       # !cancelled(): a finding from pip-audit must not hide what npm audit finds.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         if: ${{ !cancelled() }}
