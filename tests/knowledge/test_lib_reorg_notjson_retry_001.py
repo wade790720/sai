@@ -86,7 +86,13 @@ def _setup(tmp_path, r: ModelRouter):
 
 def _consent(reorg: LibraryReorg, **extra: Any) -> dict[str, Any]:
     view = reorg.preview()
-    return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"], **extra}
+    return {
+        "purpose": view["purpose"],
+        "provider": view["provider"],
+        "egress_host": view["egress_host"],
+        "scope": view["scope"],
+        **extra,
+    }
 
 
 def test_first_not_json_second_json_succeeds_with_two_calls(tmp_path):

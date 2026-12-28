@@ -20,6 +20,7 @@ from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.knowledge.taken_away import StillInUse
 from sai.model_json import first_object
+from sai.models.egress import stays_here
 from sai.models.provider_chain import Refusals
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
@@ -443,10 +444,12 @@ def switch_rows(
     # The last attempt holds the model's name in the chain; a service may report another one.
     hop = ((getattr(response, "metadata", None) or {}).get("attempts") or [{}])[-1]
     model = str(hop.get("model", response.model) or "")
-    answered = {"to": model, "to_provider": str(response.provider)}
-    missed = passed_over(refusals, answered["to_provider"], model)
+    to = str(response.provider)
+    answered = {"to": model, "to_provider": to, **({"to_local": True} if stays_here(router, to) else {})}
+    missed = passed_over(refusals, to, model)
     if not missed:
         return []
+    missed = [{**miss, "local": True} if stays_here(router, miss["provider"]) else miss for miss in missed]
 
     def room(miss: dict[str, Any]) -> int:
         name = miss["provider"]

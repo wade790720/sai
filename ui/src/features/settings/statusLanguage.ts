@@ -70,7 +70,7 @@ export function providerStatus(
   if (card.login && card.login.state !== 'SIGNED_IN') return { text: LOGIN_TEXT[card.login.state], tone }
   if (!card.configured) return { text: BY_CODE.NOT_CONFIGURED, tone }
   const code = route?.last_error_code
-  if (card.kind === 'local' && health !== 'AVAILABLE' && (code === 'NETWORK' || code === 'NETWORK_ERROR')) {
+  if (card.kind === 'local' && card.local && health !== 'AVAILABLE' && (code === 'NETWORK' || code === 'NETWORK_ERROR')) {
     return { text: 'Ollama 沒有執行', tone: 'bad' }
   }
   return { text: humanStatus(health, route, true), tone }

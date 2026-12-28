@@ -646,8 +646,8 @@ def press_organise(rt: Runtime, poll: float = 3.0) -> dict[str, Any]:
     _, view = rt.call("GET", "/v1/library/reorganize/preview")
     if not view.get("count") or not view.get("provider"):
         return {"preview_error": view.get("error"), "catalogue": view.get("count")}
-    consent = {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"],
-               **({"chain": view["chain"]} if view.get("chain") else {"model": view.get("model")})}
+    keys = ("purpose", "provider", "egress_host", "scope", "chain" if view.get("chain") else "model")
+    consent = {k: view.get(k) for k in keys}
     start = time.perf_counter()
     status, made = rt.call("POST", "/v1/library/grants", {"consent": consent, "max_calls": view["max_calls"],
                                                           "ttl_hours": 24})
@@ -1055,7 +1055,7 @@ class Bench:
             if not view.get("ok"):
                 checks.append({"region_id": region_id, "error": view.get("error")})
                 continue
-            consent = {k: view[k] for k in ("purpose", "provider", "models", "scope")}
+            consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "models", "scope")}
             status, out = self.rt.call("POST", "/v1/claims/contradiction-check", {"region_id": region_id, "consent": consent})
             checks.append({"region_id": region_id, "status": status, "asked": out.get("asked"),
                            "labelled": out.get("labelled"), "model": out.get("model"), "error": out.get("error")})

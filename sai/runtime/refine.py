@@ -29,6 +29,7 @@ from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
 from sai.knowledge.taken_away import StillInUse
 from sai.model_json import first_object
+from sai.models.egress import egress_host, stays_here
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import essence, understand
 from sai.runtime import refine_structure as structure
@@ -174,6 +175,8 @@ def preview(
         "purpose": PURPOSE,
         "provider": provider,
         "model": model,
+        "egress_host": egress_host(router, provider) if provider else None,
+        "local": stays_here(router, provider),
         "chain": chain,
         "source_id": source_id,
         "title": page.get("title"),
@@ -393,6 +396,7 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         pipeline=PIPELINE_VERSION,
         mode="rebuild",
         provider=provider,
+        local=stays_here(router, provider),
         model=answered_model or (models[0] if models else None),
         chain=list(models),
         override=override,
@@ -615,6 +619,8 @@ def respond(
         return {"ok": False, "error": "no_text"}
     if consent.get("provider") != shown["provider"] or consent.get("scope") != shown["scope"]:
         return {"ok": False, "error": "consent_mismatch"}
+    if consent.get("egress_host") != shown["egress_host"]:
+        return {"ok": False, "error": "consent_mismatch", "reason": "egress_host_changed"}
     if "model" in consent and consent.get("model") != shown["model"]:
         return {"ok": False, "error": "consent_mismatch", "reason": "model_changed"}
     models = consented_models(consent, shown.get("model"), list(shown.get("chain") or []))

@@ -27,13 +27,13 @@ export function usePortrait(onChange?: () => void) {
       return null
     }), [onChange])
 
-  const refresh = useCallback(async (trigger: 'open' | 'button') => {
+  const refresh = useCallback(async (trigger: 'open' | 'button', egressHosts?: string[]) => {
     try {
-      const res = await runtimeRefreshPortrait(trigger, i18n.language)
+      const res = await runtimeRefreshPortrait(trigger, i18n.language, egressHosts)
       if (!res.started && trigger === 'button') toast(t(`portrait.reason.${res.reason ?? 'unchanged'}`))
     } catch (e) {
       const code = e instanceof RuntimeHttpError ? e.code : null
-      if (trigger === 'button') toast(t(code === 'portrait_off' ? 'portrait.off' : code === 'no_model_available' ? 'portrait.noModel' : code === 'portrait_running' ? 'portrait.running' : 'portrait.failed'), 'error')
+      if (trigger === 'button') toast(t(code === 'portrait_off' ? 'portrait.off' : code === 'no_model_available' ? 'portrait.noModel' : code === 'portrait_running' ? 'portrait.running' : code === 'consent_mismatch' ? 'portrait.moved' : 'portrait.failed'), 'error')
     }
     wasRunning.current = true
     await load()

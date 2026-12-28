@@ -71,6 +71,7 @@ class AnthropicProvider(ModelProvider):
 
     def _client(self, timeout: float | None = None) -> httpx.Client:
         return http_client(
+            ANTHROPIC_API_URL,
             timeout=self.timeout if timeout is None else timeout,
             transport=self._transport,
         )

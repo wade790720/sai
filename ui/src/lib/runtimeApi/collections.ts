@@ -57,6 +57,8 @@ export interface AutoGrowthPreview {
   /** The models each step may use. '' is the plan's default model. */
   chains: { growth: string[]; refine: string[] } | null
   egress_host: string | null
+  /** That host is this computer. */
+  local?: boolean
   default_tokens: number
   max_ttl_hours: number
   /** Characters of source text one refine call carries. */
@@ -72,7 +74,7 @@ export interface AutoGrowth {
   problem: { reason: string; until: string | null } | null
   counts: { pending: number; done: number; skipped: number; uncertain: number; failed: number }
   grant: {
-    id: string; provider: string; chains: { growth: string[]; refine: string[] }; egress_host: string
+    id: string; provider: string; chains: { growth: string[]; refine: string[] }; egress_host: string; local?: boolean
     max_tokens: number; used_tokens: number; max_cost_usd: number | null; expires_at: string
   } | null
   paused?: boolean

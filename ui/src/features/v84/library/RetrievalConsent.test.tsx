@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json:
 const grant = { id: 'grant_r1', expires_at: '2026-12-07T00:00:00+00:00', max_tokens: 20_000_000, used_calls: 3, used_tokens_est: 4200 }
 const offer: LibraryRetrieval = {
   purpose: 'library_retrieval', provider: 'local_retrieval', models: ['Qwen/Qwen3-Embedding-0.6B', 'Qwen/Qwen3-Reranker-0.6B'],
-  egress_host: '127.0.0.1', scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null, download: 'a1b2c3d4',
+  egress_host: '127.0.0.1', local: true, scope: { passages: 673, chars: 410_000 }, index: { rows: 0, pending: 673 }, grant: null, problem: null, download: 'a1b2c3d4',
 }
 
 let root: Root | null = null
@@ -89,12 +89,13 @@ describe('用語意找資料', () => {
   })
 
   it("on a hosted retrieval server names Sai's own service and its host", async () => {
-    const el = await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], [])
+    const el = await draw([{ ...offer, egress_host: 'retrieval.sai.example', local: false }], [])
     await showDetail(el)
     const sent = q(el, 'sent')?.textContent ?? ''
     expect(sent).toContain('Sai 自己的檢索服務（retrieval.sai.example）')
     expect(sent).toContain('不會送到其他公司')
     expect(sent).not.toContain('這台電腦')
+    expect(q(el, 'where')?.textContent).toBe('要送出這台電腦')
     expect(q(el, 'not-sent')?.textContent).toBe('不會送出：回答、個人脈絡、對話紀錄。')
   })
 
@@ -104,6 +105,7 @@ describe('用語意找資料', () => {
     await showDetail(el)
     const sent = q(el, 'sent')?.textContent ?? ''
     expect(sent).toContain('這台電腦上的 Sai 自己的檢索服務（127.0.0.1）')
+    expect(q(el, 'where')?.textContent).toBe('要交給本機的模型')
     expect(sent).toContain('文字留在這台電腦，不會送到網路上的伺服器')
     expect(sent).toContain('同意會自動延長')
     expect(sent).toContain('只有要下載新模型時，才會先問你')
@@ -144,7 +146,7 @@ describe('用語意找資料', () => {
     await showDetail(el)
     for (const said of ['2.7 GB', '0.3 GB', '2.4 GB', 'pypi.org', 'download.pytorch.org', 'huggingface.co', 'RTX 50 系列還不支援']) expect(q(el, 'download')?.textContent).toContain(said)
     await act(async () => { root?.unmount() })
-    const hosted = await draw([{ ...offer, egress_host: 'retrieval.sai.example' }], [])
+    const hosted = await draw([{ ...offer, egress_host: 'retrieval.sai.example', local: false }], [])
     await showDetail(hosted)
     expect(q(hosted, 'download')).toBeNull()
   })

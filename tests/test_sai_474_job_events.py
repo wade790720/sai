@@ -28,8 +28,10 @@ def _staged(core: Any) -> str:
 def _organise(core: Any) -> dict:
     jobs, reorg = core.library_jobs, core.library_reorg
     view = reorg.preview()
-    grant = jobs.grant(consent={"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]},
-                       max_calls=2)
+    grant = jobs.grant(
+        consent={k: view[k] for k in ("purpose", "provider", "egress_host", "scope")},
+        max_calls=2,
+    )
     return jobs.process(jobs.create(grant["id"])["id"])
 
 

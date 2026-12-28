@@ -189,7 +189,7 @@ function EngineDrawer({
     setCheck(null)
   }
   const subscription = card.kind === 'subscription'
-  const name = providerName(card.id, card.label, card.model)
+  const name = providerName(card.id, card.label, card.model, card.local)
   const position = providers.findIndex((p) => p.id === card.id)
 
   const routes = [card.route, ...card.other_routes].filter((r): r is RouteState => !!r)

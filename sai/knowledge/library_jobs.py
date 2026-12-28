@@ -56,7 +56,6 @@ from sai.knowledge.job_requests import (
     _Counted,
     _NotPaid,
     budget_problem,
-    egress_host,
     estimate_tokens,
     grant_models,
     grant_problem,
@@ -97,6 +96,7 @@ from sai.knowledge.library_reorg import (
     parse,
 )
 from sai.knowledge.taken_away import RowsInUse, TakenAway
+from sai.models.egress import egress_host
 from sai.models.provider_chain import (
     CHAIN_USED_UP,
     NOT_JSON,
@@ -223,7 +223,7 @@ class LibraryJobs(_JobLoop, _Offers):
             raise ReorgError("no_model")
         if not preview["source_ids"]:
             raise ReorgError("sources_busy", 409) if preview["busy"] else ReorgError("nothing_to_organize")
-        if consent.get("provider") != preview["provider"] or consent.get("scope") != preview["scope"]:
+        if any(consent.get(k) != preview[k] for k in ("provider", "egress_host", "scope")):
             raise ReorgError("consent_mismatch", 409)
         # ADR-087: the grant covers this provider, any model in the chain the preview listed.
         # A consent that names only one model keeps that meaning.
@@ -232,7 +232,6 @@ class LibraryJobs(_JobLoop, _Offers):
             raise ReorgError("consent_mismatch", 409)
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")
-        router = self.reorg.router
         hours = min(max(float(ttl_hours or MAX_TTL_HOURS), 0.01), MAX_TTL_HOURS)
         unread = self._unread_hashes(preview["source_ids"])
         sources = [
@@ -265,7 +264,7 @@ class LibraryJobs(_JobLoop, _Offers):
             "provider": preview["provider"],
             "model": models[0] if len(models) == 1 else None,
             "chain": models,
-            "egress_host": egress_host(router, preview["provider"]),
+            "egress_host": preview["egress_host"],
             "max_calls": min(int(max_calls or plan_calls), plan_calls),
             "max_tokens": max(int(max_tokens), 1),
             "plan": {"batch_size": preview["batch_size"], "batches": preview["batches"],
@@ -279,7 +278,7 @@ class LibraryJobs(_JobLoop, _Offers):
             "authorization": {"actor": "owner", "via": "POST /v1/library/grants", "at": _iso(),
                               "preview": {"count": preview["count"], "head_chars": preview["head_chars"]}},
             "at": _iso(),
-        }
+        }  # fmt: skip
         with self._lock:
             return self._append(self.grants_file, row)
 
@@ -989,4 +988,4 @@ class LibraryJobs(_JobLoop, _Offers):
             },
         )
 
-__all__ = ["LibraryJobs", "egress_host", "estimate_tokens"]
+__all__ = ["LibraryJobs", "estimate_tokens"]

@@ -27,14 +27,14 @@ import { SourceStatus } from './SourceStatus'
 import { StandingPaused } from './Standing'
 import { KeepAsIs, Loading, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
 import { useKeepAsIs } from './useKeepAsIs'
-import { engineName, modelName, providerName } from '../../../lib/engineName'
+import { engineName, modelName, providerName, whereTo } from '../../../lib/engineName'
 
 function OcrText({ ocr }: { ocr: NonNullable<LibraryPage['ocr']> }) {
   const { t } = useTranslation('saiShell')
   const empty = (ocr.pages ?? []).filter((p) => !p.text).map((p) => p.page)
   return (
     <div data-testid="v85-source-ocr">
-      <p className="why">{t('library.ocr.by', { route: engineName(ocr.provider, ocr.model) })}</p>
+      <p className="why">{t('library.ocr.by', { route: engineName(ocr.provider, ocr.model, ocr.local) })}</p>
       {empty.length > 0 && <p className="why" data-testid="v85-original-no-text-pages">{t('library.src.textNoPages', { pages: empty.join(t('library.src.pageComma')) })}</p>}
       {ocr.pages?.length
         ? ocr.pages.map((p) => (
@@ -398,6 +398,11 @@ function useRefine(id: string | null, revision: number, reload: () => void, refr
       // The grant went off, or does not cover this source: this run asks for its own consent.
       if (code === 'standing_off' || code === 'standing_uncovered') { setStanding(null); return }
       setError(code)
+      // The consent goes with what it was given for, so the next one is asked on what the runtime would send now.
+      if (code === 'consent_mismatch') {
+        setAgree(false)
+        void runtimeLibraryRefineGet(id).then((body) => setPreview(body.preview), () => undefined)
+      }
       if (err instanceof RuntimeHttpError && code === 'standing_stopped') {
         setStopped(err.reason ?? 'other')
         window.dispatchEvent(new Event('sai:library'))
@@ -485,9 +490,10 @@ function RefinePanel({ refine, page, onKept }: { refine: ReturnType<typeof useRe
     )}
     {refine.isOpen && !refine.standing && preview && (preview.mode !== 'skipped' || override) && (
       <div className="lconsent" data-testid="v85-refine-consent">
+        <small>{whereTo(preview.local)}</small>
         <p>{t('library.src.refineConsent', {
           title: preview.title || page.title,
-          provider: providerName(preview.provider) || '—',
+          provider: providerName(preview.provider, undefined, preview.model, preview.local) || '—',
           chain: (preview.chain || []).map(modelName).filter(Boolean).join(t('library.listSep')) || modelName(preview.model) || '—',
           calls: override ? preview.override_calls ?? preview.calls : preview.calls,
         })}</p>

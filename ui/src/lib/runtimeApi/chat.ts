@@ -286,6 +286,8 @@ export type AttachmentRead = {
     provider?: string | null
     model?: string | null
     egress_host?: string | null
+    /** Read on this computer. Missing in a message stored before the runtime kept it. */
+    local?: boolean
     image_kind?: string | null
     ocr_state?: string | null
     attempts?: { provider: string; model: string; egress_host: string | null; sent: boolean; outcome: string; error_code?: string | null }[]

@@ -22,7 +22,9 @@ const BY_MIME: Record<string, Family> = {
   'image/png': 'image', 'image/jpeg': 'image', 'image/webp': 'image',
 }
 
-export type EgressRoute = { provider: string; model: string; egress_host: string | null }
+/** `local`: the runtime said that its host is this computer. */
+export type EgressRoute = { provider: string; model: string; egress_host: string | null; local?: boolean }
+/** `external`: the text can leave this computer, also through a service asked after this one. */
 export type AnswerRoute = EgressRoute & { external?: boolean }
 
 /** The runtime's 201 / GET receipt (003A–003D). Never bytes, never a path. */
@@ -131,7 +133,7 @@ export function sendState(chips: Chip[]): { ids: string[]; busy: boolean } {
   }
 }
 
-export const routeName = (r: { provider?: string | null; model?: string | null }) => engineName(r.provider, r.model)
+export const routeName = (r: { provider?: string | null; model?: string | null; local?: boolean }) => engineName(r.provider, r.model, r.local)
 
 export const routeKey = (r: EgressRoute) => `${r.provider}|${r.model}|${r.egress_host ?? ''}`
 

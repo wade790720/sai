@@ -31,6 +31,7 @@ from sai.knowledge.auto_growth import (
     route,
 )
 from sai.knowledge.library_reorg import ReorgError
+from sai.models.egress import egress_host
 from sai.models.provider_chain import NOT_JSON
 
 HANDBOOK = "handbook"
@@ -265,7 +266,6 @@ def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[s
     shortcut: the job's whole token limit is counted, not what it used; settle with the job's use when a job reports
     tokens per call.
     """
-    from sai.knowledge.job_requests import egress_host
     from sai.knowledge.library_reorg import PURPOSE as REORG
 
     auto, jobs = core.auto_growth, core.library_jobs
@@ -281,7 +281,7 @@ def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[s
     if provider != grant["provider"] or egress_host(core.router, provider) != grant["egress_host"]:
         raise ReorgError("provider_changed", 409)
     row: dict[str, Any] = jobs.grant(
-        consent={"purpose": REORG, "provider": provider, "scope": consent.get("scope")},
+        consent={"purpose": REORG, **{k: grant[k] for k in ("provider", "egress_host")}, "scope": consent.get("scope")},
         **options,
     )
     with auto._locked():

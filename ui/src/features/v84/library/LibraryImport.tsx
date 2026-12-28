@@ -4,6 +4,7 @@ import { Upload } from 'lucide-react'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
+import { whereTo } from '../../../lib/engineName'
 import { runtimeDrivePicker, runtimeDriveStatus, RuntimeHttpError, type DriveStatus } from '../../../lib/runtimeApi'
 import { routeKey as egressKey, routeName, type EgressRoute } from '../../home/attachments/model'
 import { pickedFromDrop, type CollectionImport } from '../../sai-home/collection/useCollectionImport'
@@ -101,7 +102,7 @@ export function DriveButton() {
     : <Button data-testid="v85-lib-drive" data-go="doc:settings" onClick={driveArrival.open}>{t('library.import.drive.connect')}</Button>
 }
 
-const routeText = (r: EgressRoute) => `${routeName(r)}${r.egress_host ? `（${r.egress_host}）` : ''}`
+const routeText = (r: EgressRoute) => `${routeName(r)}${r.egress_host && r.egress_host !== 'unknown' ? `（${r.egress_host}）` : ''}`
 
 /**
  * The batch's unread images go only to the routes ticked here, the first one first (ADR-049). The ticks belong to
@@ -124,7 +125,7 @@ function ImageConsent({ routes, images, ticked, setTicked, onRead }: {
             else next.delete(egressKey(r))
             return next
           })} />
-          <span>{t('library.import.images.route', { route: routeText(r) })}</span>
+          <span>{t('library.import.images.route', { route: routeText(r), where: whereTo(r.local) })}</span>
         </label>
       ))}
       <Button data-testid="v85-lib-import-read-images" disabled={!approved.length} onClick={() => onRead(approved)}>

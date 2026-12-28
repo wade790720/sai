@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from sai.model_json import AnswerStart, has_answer
 from sai.models.base import configured_now
+from sai.models.egress import egress_host, stays_here
 from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
 from sai.models.schema import (
@@ -197,7 +198,8 @@ class RouterDispatch(RouterState):
         missed: list[dict[str, Any]] = []
 
         def miss(name: str, frm: str, reason: str | None) -> None:
-            missed.append({"provider": name, "from": frm, "reason": reason})
+            here = {"local": True} if stays_here(self, name) else {}
+            missed.append({"provider": name, "from": frm, "reason": reason, **here})
 
         def finish(result: ModelResponse, *, ok: bool) -> ModelResponse:
             meta = dict(result.metadata or {})
@@ -310,6 +312,8 @@ class RouterDispatch(RouterState):
                 if missed:
                     skipped = {"skipped": list(missed)} if len(missed) > 1 else {}
                     arrived = {**missed[0], "to": model_name, "to_provider": name, **skipped}
+                    if stays_here(self, name):
+                        arrived["to_local"] = True
                     switches.append(arrived)
                 missed.clear()
                 if on_attempt is not None:
@@ -530,8 +534,6 @@ class RouterDispatch(RouterState):
         entry), in Settings order, with whether it may be used now and the host
         the image goes to. Fallbacks only when the config allows them: a
         fallback sends the person's image to a second company."""
-        from urllib.parse import urlsplit
-
         cfg = self.config.get("vision") or {}
         if not cfg.get("enabled", False):
             return []
@@ -553,7 +555,7 @@ class RouterDispatch(RouterState):
                 reason = "COOLING_DOWN"
             elif self.route_refusal(name, model) is not None:
                 reason = "REFUSED"
-            host = urlsplit(str(getattr(p, "base_url", "") or "")).hostname
+            host = egress_host(self, name)
             out.append(
                 {"provider": name, "model": model, "egress_host": host, "eligible": reason is None, "reason": reason}
             )

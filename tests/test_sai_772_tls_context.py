@@ -50,8 +50,8 @@ def loads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     return seen
 
 
-def _local() -> OpenAICompatibleProvider:
-    return OpenAICompatibleProvider("local_openai_compatible", f"{NOBODY}/v1", "m")
+def _custom(url: str = "https://e.example/v1") -> OpenAICompatibleProvider:
+    return OpenAICompatibleProvider("local_openai_compatible", url, "m")
 
 
 def _engine(url: str) -> embedding.OpenAICompatibleEmbedding:
@@ -62,12 +62,13 @@ def _engine(url: str) -> embedding.OpenAICompatibleEmbedding:
 
 #: Each way a model request leaves Sai. The connection is refused.
 REQUESTS: dict[str, Callable[[], Any]] = {
-    "available": lambda: _local().available(),
-    "generate": lambda: _local().generate("hi").error_code,
-    "stream": lambda: _local().generate("hi", on_chunk=lambda _text: None).error_code,
+    "available": lambda: _custom().available(),
+    "generate": lambda: _custom().generate("hi").error_code,
+    "https on this computer": lambda: _custom("https://127.0.0.1:9/v1").generate("hi").error_code,
+    "stream": lambda: _custom().generate("hi", on_chunk=lambda _text: None).error_code,
     "openai": lambda: OpenAIProvider(api_key="test").generate("hi").error_code,
     "anthropic": lambda: AnthropicProvider(api_key="test").generate("hi").error_code,
-    "model list": lambda: model_catalog.fetch_models(_local()),
+    "model list": lambda: model_catalog.fetch_models(_custom()),
     "embedding": lambda: _engine("https://e.example/v1").embed(["hi"]),
     "embedding on this computer": lambda: _engine(f"{NOBODY}/v1").embed(["hi"]),
 }

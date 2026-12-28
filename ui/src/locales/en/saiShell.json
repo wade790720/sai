@@ -41,6 +41,7 @@
       "no_logic": "The model answered, but no usable sentences came back. Try again in a moment.",
       "rate_limited": "What was sent is over this service's size limit, so nothing was made. Try one source, or switch to an engine with a larger limit in Settings.",
       "failed": "Nothing came back. Try again in a moment.",
+      "consent_mismatch": "The model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
       "standing_stopped": "Automatic organizing cannot send now, so nothing was made this time.",
       "uncertain": "This request may have gone out and its outcome is unknown; its tokens were counted. Sai does not resend it; press again to send it once more."
     },
@@ -251,7 +252,6 @@
     "quote": "\"{{text}}\"",
     "versionN": "Version {{n}}",
     "versionRange": "Version {{from}} → {{to}}",
-    "consentLeaves": "Leaves this computer",
     "count": {
       "sources_one": "{{count}} source",
       "sources_other": "{{count}} sources",
@@ -357,7 +357,7 @@
       "regionKeepAsIsDone": "Marked {{count}} to keep only the original.",
       "regionToggle": "Collapse or expand {{name}}",
       "refineError": {
-        "consent_mismatch": "The consent no longer matches the preview. Press Make notes again.",
+        "consent_mismatch": "The content or the model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
         "consent_required": "Consent is required before sending.",
         "no_model": "No model provider is available.",
         "no_text": "This source has no readable text.",
@@ -390,6 +390,7 @@
       "unread": "This run did not finish. Still unread {{titles}}.",
       "agree": "I agree to send what is written above to the model",
       "needAgree": "Tick the agreement first, then I can send.",
+      "noReach": "Sai cannot read where the text would go, so nothing can be sent now.",
       "send": "Send and make them",
       "heading": "Cross-book notes · short version",
       "extractedOn": "made {{day}}",
@@ -610,7 +611,7 @@
       "error": {
         "model_failed": "The model did not answer, so the labels stay as they were. Try again later.",
         "named_too_many": "The model picked out too many claims that may mean the same, so Sai did not use its answer. You can run the check again. If this keeps happening, use another model.",
-        "consent_mismatch": "The content changed after the preview. I refreshed the preview. Please look again.",
+        "consent_mismatch": "The content or the model service changed after the preview, so nothing was sent. Read the new preview and agree again.",
         "failed": "The check did not finish. Try again.",
         "check_running": "This check is already running. Showing its progress instead.",
         "cancelFailed": "The check was not cancelled. It is still running; try again."
@@ -702,7 +703,7 @@
         "title": "Read text in images",
         "lead_one": "{{count}} image or scanned PDF in this batch is not read yet. A scanned PDF is turned into one image per page; Sai removes EXIF and GPS data and sends the images only to the services you tick. The text read from them becomes a source, with its page numbers, that chat can cite; it may have misread characters.",
         "lead_other": "{{count}} images or scanned PDFs in this batch are not read yet. A scanned PDF is turned into one image per page; Sai removes EXIF and GPS data and sends the images only to the services you tick. The text read from them becomes a source, with its page numbers, that chat can cite; it may have misread characters.",
-        "route": "Send to {{route}}",
+        "route": "Send to {{route}} · {{where}}",
         "read": "Read text in images"
       },
       "outcome": {
@@ -852,7 +853,6 @@
       "answers_other": "Your {{count}} answers are sent too.",
       "standing": "\"Let Sai organize new material automatically\" is on, so this run needs no new consent.",
       "agree": "I agree to send the content above this time",
-      "local": "Goes to the local model",
       "changed": "This is different from what was shown before. Read the new content, then decide.",
       "go": "Start"
     },

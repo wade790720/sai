@@ -37,6 +37,8 @@ const job = (over: Partial<ClaimCheckJob> = {}): ClaimCheckJob => ({
 interface StubOpts {
   claims?: TopicClaim[]
   act?: (url: string) => ReturnType<typeof json>
+  /** A press on send is refused with this code. */
+  refused?: string
   preview?: SupportCheckPreview
   versions?: unknown[]
   last?: Partial<Record<'support' | 'contradiction', ClaimCheckRecord>>
@@ -54,6 +56,7 @@ function stub(calls: Call[], opts: StubOpts = {}) {
     const check = /\/v1\/claims\/(support|contradiction)-check/.exec(url)
     if (check && url.includes('/jobs/') && opts.statusCode) return json({ ok: false, error: 'not_found' }, opts.statusCode)
     if (check && url.includes('/jobs/')) return json({ ok: true, job: opts.status ?? job({ state: 'done', done: 1, check: record({ kind: check[1] === 'support' ? 'support' : 'contradictions' }) }) })
+    if (check && url.includes('/jobs') && opts.refused) return json({ ok: false, error: opts.refused }, 409)
     if (check && url.includes('/jobs')) return json({ ok: true, job: job() }, 202)
     if (check && method === 'GET') {
       const kind = check[1] as 'support' | 'contradiction'
@@ -513,12 +516,37 @@ it('says how many items are asked again, only when there are some', async () => 
 })
 
 it('names a local engine by its name in the check consent', async () => {
-  stub([], { claims: [claim({})], preview: preview({ provider: 'local_openai_compatible', models: ['qwen2.5:7b'] }) })
+  stub([], { claims: [claim({})], preview: preview({ provider: 'local_openai_compatible', models: ['qwen2.5:7b'], local: true }) })
   const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
   await click(el.querySelector('[data-testid="v85-support-ask"]'))
   const box = el.querySelector('[data-testid="v85-support-consent"]')
+  expect(box?.querySelector('small')?.textContent).toContain(' · 要交給本機的模型')
   expect(box?.querySelector('p')?.textContent).toContain('qwen2.5:7b（本機）')
   expect(box?.querySelector('label')?.textContent).toContain('我同意把上面寫的內容送給 qwen2.5:7b（本機）')
+})
+
+it.each([false, undefined])('the check consent says the text leaves this computer when the runtime says local %s', async (local) => {
+  stub([], { claims: [claim({})], preview: preview({ provider: 'local_openai_compatible', models: ['qwen2.5:7b'], local }) })
+  const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+  await click(el.querySelector('[data-testid="v85-support-ask"]'))
+  const box = el.querySelector('[data-testid="v85-support-consent"]')
+  expect(box?.querySelector('small')?.textContent).toContain(' · 要送出這台電腦')
+  expect(box?.textContent).not.toContain('本機')
+})
+
+it('a check whose service moved asks again on the new description, without the old tick', async () => {
+  const opts: StubOpts = { claims: [claim({})], refused: 'consent_mismatch', preview: preview({ egress_host: '127.0.0.1', local: true }) }
+  const calls: Call[] = []
+  stub(calls, opts)
+  const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+  await click(el.querySelector('[data-testid="v85-support-ask"]'))
+  await click(el.querySelector('[data-testid="v85-support-agree"]'))
+  opts.preview = preview({ egress_host: '192.168.1.20', local: false })
+  await click(el.querySelector('[data-testid="v85-support-go"]'))
+  const box = el.querySelector('[data-testid="v85-support-consent"]')
+  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ consent: { egress_host: '127.0.0.1' } })
+  expect(box?.querySelector('small')?.textContent).toContain('要送出這台電腦')
+  expect(box?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
 })
 
 describe('contradictions', () => {

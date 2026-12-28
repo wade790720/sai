@@ -27,7 +27,7 @@ def test_an_organise_cut_off_by_a_restart_while_its_request_was_out_is_reported_
         _staged(core)
         jobs, reorg = core.library_jobs, core.library_reorg
         view = reorg.preview()
-        grant = jobs.grant(consent={"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]})
+        grant = jobs.grant(consent={k: view[k] for k in ("purpose", "provider", "egress_host", "scope")})
         job = jobs.create(grant["id"])
         jobs._save(job, state="RUNNING", batches=[{**b, "status": "sent"} for b in job["batches"]])
         assert jobs.recover() == [job["id"]]

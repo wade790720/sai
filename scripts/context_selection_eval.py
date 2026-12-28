@@ -101,13 +101,14 @@ def load(name: str) -> dict[str, Any]:
 
 def service(root: Path) -> Any:
     from sai.models import embedding
+    from sai.models.base import LOOPBACK
     from sai.models.routing import ModelRouter
     from sai.runtime import hybrid_retriever
     from sai.runtime.knowledge_retriever import KnowledgeRetriever
 
     config = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
     engine = embedding.from_router(ModelRouter(config=config))
-    if engine is None or engine.host not in embedding.LOOPBACK:
+    if engine is None or engine.host not in LOOPBACK:
         raise SystemExit("Personal Context goes only to a retrieval service on this computer")
     return hybrid_retriever.HybridRetriever(
         KnowledgeRetriever(), embedder=engine, index_root=root / "index", permit=lambda _tokens: None

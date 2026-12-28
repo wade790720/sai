@@ -54,7 +54,7 @@ function stub(calls: Call[], standing: StandingState, stops = false, reply: Reco
     if (path.endsWith('/v1/library/jobs') && method === 'POST') return json({ job: { id: 'job_1', v: 2, state: 'RUNNING', reason: null, grant_id: 'grant_1', batches: [{ source_ids: ['a'], status: 'pending', reason: null, calls: 0 }], result: null } })
     if (path.endsWith('/v1/library/jobs')) return json({ jobs: [] })
     if (path.endsWith('/v1/essence') && method === 'POST') return json({ ok: true, summary: '摘要。', logic: [{ text: '一句。', source_ids: ['a'] }], evidence: [], conflicts: [], used: ['a'] })
-    if (path.endsWith('/v1/essence')) return json({ essence: null })
+    if (path.endsWith('/v1/essence')) return json({ essence: null, reach: { egress_hosts: ['127.0.0.1'], local: true } })
     return json({ ok: true, claims: [], versions: [] })
   }))
 }

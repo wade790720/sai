@@ -55,7 +55,9 @@ def test_with_the_switch_off_refine_still_asks_for_its_own_consent(server) -> No
     assert _refine(base, sid)[1]["error"] == "consent_required"
     assert router.providers["qwen"].calls == []
     preview = http("GET", f"{base}/v1/library/sources/{sid}/refine")[1]["preview"]
-    status, doc = _refine(base, sid, consent={k: preview[k] for k in ("purpose", "provider", "chain", "scope")})
+    status, doc = _refine(
+        base, sid, consent={k: preview[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+    )
     assert status == 200 and doc["status"] == "SUCCEEDED"
 
 

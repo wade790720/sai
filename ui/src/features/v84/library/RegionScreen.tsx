@@ -5,7 +5,8 @@ import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { RowButton } from '../../../components/RowButton'
-import { runtimeEssence, runtimeEssenceSaved, runtimeStanding, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
+import { whereTo } from '../../../lib/engineName'
+import { runtimeEssence, runtimeEssenceReach, runtimeEssenceSaved, runtimeStanding, RuntimeHttpError, type EssenceReach, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
 import { arrivedAtEssence } from './arrival'
 import { ModelSwitchLines } from '../../sai-home/chat/ModelSwitchLines'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
@@ -95,12 +96,14 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
   }, [regionId, i18n.language])
 
   const [standing, setStanding] = useState<StandingState | null>(null)
+  const [reach, setReach] = useState<EssenceReach | null>(null)
+  const readReach = async () => setReach(await runtimeEssenceReach().catch(() => null))
   const title = (id: string) => lib.source(id)?.title ?? id
   const run = async (covered = false) => {
     if (!covered && !agree) { setNeedAgree(true); return }
     setBusy(true); setError(null); setAsking(false)
     try {
-      const result = await runtimeEssence({ region_id: regionId, language: i18n.language, ...(covered ? { standing: true } : {}) })
+      const result = await runtimeEssence({ region_id: regionId, language: i18n.language, ...(covered ? { standing: true } : { egress_hosts: reach?.egress_hosts ?? [] }) })
       if (result.error === 'standing_stopped') window.dispatchEvent(new Event('sai:library'))
       // The grant went off, or covers none of these sources: this run asks for its own consent.
       if (covered && (result.error === 'standing_off' || result.error === 'standing_uncovered')) { setStanding(null); setAsking(true); return }
@@ -109,15 +112,17 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
       const next = { ...result, stale: false }
       setEssence(next)
       lib.setEssence(regionId, next)
-    } catch {
-      setError('failed')
+    } catch (err) {
+      const changed = err instanceof RuntimeHttpError && err.code === 'consent_mismatch'
+      if (changed) { await readReach(); setAsking(true) }
+      setError(changed ? 'consent_mismatch' : 'failed')
     } finally {
       setBusy(false); setAgree(false)
     }
   }
   // The standing grant, read on the press: on, the run starts at once; paused, one line says why instead of a consent.
   const ask = async () => {
-    const now = await runtimeStanding().catch(() => null)
+    const [now] = await Promise.all([runtimeStanding().catch(() => null), readReach()])
     setStanding(now)
     if (now?.on && !now.paused) void run(true)
     else setAsking(true)
@@ -127,9 +132,14 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
       <StandingPaused problem={standing.problem} />
       <div className="opts"><Button variant="text" onClick={() => setAsking(false)}>{t('library.cancel')}</Button></div>
     </div>
+  ) : !reach ? (
+    <div className="lconsent" data-testid="v85-essence-no-reach">
+      <p className="lerr" role="alert">{t('library.ess.noReach')} <Link onClick={() => void readReach()}>{t('library.retry')}</Link></p>
+      <div className="opts"><Button variant="text" onClick={() => setAsking(false)}>{t('library.cancel')}</Button></div>
+    </div>
   ) : (
     <div className="lconsent" data-testid="v85-essence-consent">
-      <small>{t('library.consentLeaves')}</small>
+      <small>{whereTo(reach.local)}</small>
       <p data-testid="v85-essence-consent-body">{t('library.ess.consentBody', { count, calls: essenceCallCeiling(count) })}</p>
       <label className="tg"><Checkbox data-testid="v85-essence-agree" checked={agree} onChange={(on) => { setAgree(on); setNeedAgree(false) }} /> {t('library.ess.agree')}</label>
       {needAgree && <p className="lerr" role="alert">{t('library.ess.needAgree')}</p>}

@@ -52,13 +52,18 @@ describe('reading the text of imported images', () => {
     const read = el.querySelector<HTMLButtonElement>('[data-testid="v85-lib-import-read-images"]')!
     const boxes = el.querySelectorAll<HTMLInputElement>('[data-testid="v85-lib-import-images"] input[type="checkbox"]')
     expect([...boxes].map((b) => [b.checked, b.closest('label')?.textContent])).toEqual([
-      [false, '同意送到 Groq · qwen/qwen3.8-27b（api.groq.com）'],
-      [false, '同意送到 Qwen · qwen3-vl-plus（dashscope-intl.aliyuncs.com）'],
+      [false, '同意送到 Groq · qwen/qwen3.8-27b（api.groq.com） · 要送出這台電腦'],
+      [false, '同意送到 Qwen · qwen3-vl-plus（dashscope-intl.aliyuncs.com） · 要送出這台電腦'],
     ])
     expect(read.disabled).toBe(true)
     act(() => boxes[1].click())
     act(() => read.click())
     expect(readImages).toHaveBeenCalledWith([qwen])
+  })
+
+  it.each([[true, '同意送到 llava（本機）（127.0.0.1） · 要交給本機的模型'], [false, '同意送到 llava（127.0.0.1） · 要送出這台電腦']])('names a custom service by where its host is: local %s', (local, line) => {
+    const { el } = draw([{ provider: 'local_openai_compatible', model: 'llava', egress_host: '127.0.0.1', local }])
+    expect(el.querySelector('[data-testid="v85-lib-import-images"] label')?.textContent).toBe(line)
   })
 
   it('says why an image stays out when no route can read it', () => {

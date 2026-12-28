@@ -59,6 +59,8 @@ export type ProviderCard = {
   kind: 'cloud' | 'local' | 'subscription'
   /** How the provider bills; shown in the chain list. */
   billing?: 'subscription' | 'free' | 'paid' | 'local'
+  /** Its host is this computer. */
+  local?: boolean
   /** false: used only when it leads the chain, never fallen back to. */
   fallback?: boolean
   configured: boolean

@@ -20,6 +20,7 @@ from uuid import uuid4
 from sai.knowledge.job_rows import _patch, _stat
 from sai.knowledge.library_reorg import ReorgError
 from sai.knowledge.standing_grant import PERIOD, RENEW_WITHIN
+from sai.models.egress import host_stays_here
 
 RETRIEVAL = "library_retrieval"
 RETRIEVAL_MAX_TTL_HOURS = 24 * 30
@@ -85,6 +86,7 @@ def preview(jobs: Any) -> dict[str, Any]:
         "provider": embedder.name,
         "models": [embedder.embedding_model, embedder.rerank_model],
         "egress_host": embedder.host,
+        "local": host_stays_here(embedder.name, embedder.host),
         "scope": {"passages": scope["passages"], "chars": scope["chars"]},
         "index": {"rows": scope["rows"], "pending": scope["pending"]},
         "grant": grant,

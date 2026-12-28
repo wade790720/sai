@@ -111,7 +111,7 @@ export function RefinedScreen({ refinedId }: { refinedId: string | null }) {
       {sourceTitle && <h1 className="ttl" data-testid="v85-refined-title">{sourceTitle}</h1>}
       <div className="meta" data-testid="v85-refined-meta">
         {[
-          engineName(doc.provider, doc.model),
+          engineName(doc.provider, doc.model, doc.local),
           doc.at ? monthDay(doc.at) : '',
           doc.stale ? t('library.src.refineStale') : '',
           doc.partial ? t('library.src.refinePartial') : '',

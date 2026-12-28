@@ -167,6 +167,7 @@
       "safe_metadata": {
        "capability": "str",
        "latency_ms": "null",
+       "local": "bool",
        "model": "str",
        "provider": "str",
        "workspace_id": "str"
@@ -458,6 +459,7 @@
      "event_sequence": [
       "str"
      ],
+     "final_local": "bool",
      "final_model": "str",
      "final_provider": "str",
      "final_status": "str",
@@ -824,6 +826,7 @@
        "str"
       ],
       "label": "str",
+      "local": "bool",
       "login": "null",
       "model": "str",
       "model_chain": [],
@@ -860,6 +863,7 @@
        "str"
       ],
       "label": "str",
+      "local": "bool",
       "login": "null",
       "model": "str",
       "model_chain": [],
@@ -900,6 +904,7 @@
        "str"
       ],
       "label": "str",
+      "local": "bool",
       "login": "null",
       "model": "str",
       "model_chain": [
@@ -1430,6 +1435,7 @@
       "safe_metadata": {
        "capability": "str",
        "latency_ms": "null",
+       "local": "bool",
        "model": "str",
        "provider": "str",
        "workspace_id": "str"
@@ -1609,6 +1615,7 @@
      "event_sequence": [
       "str"
      ],
+     "final_local": "bool",
      "final_model": "str",
      "final_provider": "str",
      "final_status": "str",
@@ -1932,6 +1939,7 @@
      "event_sequence": [
       "str"
      ],
+     "final_local": "null",
      "final_model": "null",
      "final_provider": "null",
      "final_status": "str",
@@ -2091,6 +2099,7 @@
   },
   {
    "body": {
+    "egress_hosts": [],
     "enabled": "bool",
     "has_material": "bool",
     "last_outcome": "null",
@@ -2100,6 +2109,7 @@
     "reading_page": "bool",
     "route": {
      "external": "bool",
+     "local": "bool",
      "model": "null",
      "provider": "str"
     },
@@ -2127,6 +2137,7 @@
      ],
      "route": {
       "external": "bool",
+      "local": "bool",
       "model": "null",
       "provider": "str"
      },
@@ -2881,7 +2892,9 @@
      ],
      "chars": "number",
      "content_hash": "null",
+     "egress_host": "str",
      "error": "null",
+     "local": "bool",
      "mode": "str",
      "model": "null",
      "ok": "bool",
@@ -3016,11 +3029,13 @@
      "str"
     ],
     "count": "number",
+    "egress_host": "str",
     "error": "null",
     "excluded_ids": [],
     "head_chars": "number",
     "held": [],
     "later": "number",
+    "local": "bool",
     "max_calls": "number",
     "model": "null",
     "naming_calls": "number",
@@ -3067,6 +3082,7 @@
      "expires_at": "str",
      "id": "str",
      "include": "str",
+     "local": "bool",
      "max_cost_usd": "null",
      "max_tokens": "number",
      "period_started_at": "str",
@@ -3100,6 +3116,7 @@
      },
      "default_tokens": "number",
      "egress_host": "str",
+     "local": "bool",
      "max_ttl_hours": "number",
      "pay_per_use": "bool",
      "provider": "str",
@@ -3170,6 +3187,7 @@
      "pending": "number",
      "rows": "number"
     },
+    "local": "bool",
     "models": [
      "str"
     ],
@@ -3569,7 +3587,11 @@
   {
    "body": {
     "essence": "null",
-    "ok": "bool"
+    "ok": "bool",
+    "reach": {
+     "egress_hosts": [],
+     "local": "bool"
+    }
    },
    "request": "GET /v1/essence?topic=x",
    "status": 200

@@ -83,7 +83,8 @@ describe('which model wrote the essence', () => {
     ['another model, and fewer sources', [{ ...row, fewer_sources: true }], 'ChatGPT 訂閱 額度用完，改用 llama。這次讀的檔案庫內容比平常少'],
     ['another model of the same size', [row], 'ChatGPT 訂閱 額度用完，改用 llama'],
     ['a later model of the same service that answered last', [{ provider: 'qwen', from: 'qwen-a', to: 'qwen-b', reason: 'ANSWERED_LAST' }], 'qwen-a 這次沒有先試，因為後面的模型上次有回答，改用 qwen-b'],
-    ['a local engine, by its name', [{ ...row, to: 'qwen2.5:7b', to_provider: 'local_openai_compatible' }], 'ChatGPT 訂閱 額度用完，改用 qwen2.5:7b（本機）'],
+    ['a custom service whose host was not kept', [{ ...row, to: 'qwen2.5:7b', to_provider: 'local_openai_compatible' }], 'ChatGPT 訂閱 額度用完，改用 qwen2.5:7b'],
+    ['a local engine, by its name', [{ ...row, to: 'qwen2.5:7b', to_provider: 'local_openai_compatible', to_local: true }], 'ChatGPT 訂閱 額度用完，改用 qwen2.5:7b（本機）'],
     ['the first model', [], undefined],
     ['unknown, saved before this was kept', undefined, undefined],
   ])('%s', async (_case, model_switches, line) => {
@@ -92,5 +93,56 @@ describe('which model wrote the essence', () => {
     const page = await show({ view: 'shelf', shelf: KEY }, saved)
     expect(page.querySelector('[data-testid="v85-essence-prose"]')).not.toBeNull()
     expect(page.querySelector('[data-testid="v85-essence"] [role="note"]')?.textContent).toBe(line)
+  })
+})
+
+describe('where the text of the essence goes', () => {
+  const HERE = { egress_hosts: ['127.0.0.1'], local: true }
+  const AWAY = { egress_hosts: ['192.168.1.20'], local: false }
+  const consent = (page: HTMLElement) => page.querySelector('[data-testid="v85-essence-consent"]')
+  const press = async (page: HTMLElement, id: string) => { await act(async () => { page.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click(); await new Promise((r) => setTimeout(r, 0)) }) }
+
+  it.each([['here', HERE, '要交給本機的模型'], ['another computer', AWAY, '要送出這台電腦']])('%s', async (_case, reach, words) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => json(String(input).includes('/v1/essence') ? { essence: null, reach } : { claims: [], count: 0 })))
+    const page = await show({ view: 'shelf', shelf: KEY }, essence({}))
+    await press(page, 'v85-essence-ask')
+    expect(consent(page)?.querySelector('small')?.textContent).toBe(words)
+  })
+
+  it('nothing can be sent while the hosts cannot be read, and they can be read again', async () => {
+    let reach: typeof AWAY | undefined
+    const fetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => json(String(input).includes('/v1/essence') ? { essence: null, reach } : { claims: [], count: 0 }))
+    vi.stubGlobal('fetch', fetch)
+    const page = await show({ view: 'shelf', shelf: KEY }, essence({}))
+    await press(page, 'v85-essence-ask')
+    const unread = page.querySelector('[data-testid="v85-essence-no-reach"]')
+    expect(unread?.querySelector('[role="alert"]')?.textContent).toContain('讀不到文字會送到哪裡，所以現在不能送出。')
+    expect(page.querySelector('[data-testid="v85-essence-go"]')).toBeNull()
+
+    reach = AWAY
+    await act(async () => { [...unread!.querySelectorAll('button')].find((b) => b.textContent === '再試一次')!.click(); await new Promise((r) => setTimeout(r, 0)) })
+    expect(consent(page)?.querySelector('small')?.textContent).toBe('要送出這台電腦')
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+  })
+
+  it('a run whose hosts moved is refused, and the consent is asked again with the new words', async () => {
+    let reach = HERE
+    const sent: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(input).includes('/v1/essence')) {
+        sent.push(JSON.parse(String(init.body)))
+        reach = AWAY
+        return { ...json({ ok: false, error: 'consent_mismatch', reason: 'egress_host_changed' }), ok: false, status: 409 }
+      }
+      return json(String(input).includes('/v1/essence') ? { essence: null, reach } : { claims: [], count: 0 })
+    }))
+    const page = await show({ view: 'shelf', shelf: KEY }, essence({}))
+    await press(page, 'v85-essence-ask')
+    await press(page, 'v85-essence-agree')
+    await press(page, 'v85-essence-go')
+    expect(sent).toMatchObject([{ egress_hosts: ['127.0.0.1'] }])
+    expect(consent(page)?.querySelector('small')?.textContent).toBe('要送出這台電腦')
+    expect(consent(page)?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
+    expect(page.querySelector('[data-testid="v85-essence-error"]')?.getAttribute('data-error')).toBe('consent_mismatch')
   })
 })

@@ -12,7 +12,7 @@ import {
 } from '../../../lib/runtimeApi'
 import { routeKey } from '../../v84/library/model'
 import { autoGrowthReason } from '../knowledge/library/autoGrowth'
-import { grantEngine } from '../../../lib/engineName'
+import { grantEngine, whereTo } from '../../../lib/engineName'
 
 const positive = (text: string) => Number(text) > 0 && Number.isFinite(Number(text))
 
@@ -86,6 +86,7 @@ export function AutoGrowthSwitch() {
         <div>
           <b>{t('autoGrowth.title')}</b>
           <span>{t('autoGrowth.lead')}</span>
+          {preview?.provider && <span data-testid="auto-growth-row-where">{whereTo(preview.local)}</span>}
           {preview?.provider && <span data-testid="auto-growth-route">{t('autoGrowth.route', {
             provider: grantEngine(preview), host: preview.egress_host, cap: n(preview.default_tokens),
           })}</span>}
@@ -127,6 +128,7 @@ export function AutoGrowthSwitch() {
           <Button variant="primary" data-testid="auto-growth-send" disabled={busy || noModel || !valid} onClick={() => void turnOn()}>{paused ? t('autoGrowth.resume') : t('autoGrowth.turnOn')}</Button>
         </>}>
         {preview && <div className="sn-set-ask" data-testid="auto-growth-ask">
+          <p data-testid="auto-growth-where">{whereTo(preview.local)}</p>
           <p data-testid="auto-growth-sent">{t('autoGrowth.sent', { provider: grantEngine(preview), host: preview.egress_host })}</p>
           {preview.waiting.sources > 0 && <label><Radio name="auto-growth-scope" data-testid="auto-growth-waiting" checked={include === 'waiting'} onChange={() => setChoice('waiting')} /> {t('autoGrowth.waiting', {
             count: preview.waiting.sources, calls: n(preview.waiting.calls), tokens: n(preview.waiting.tokens),

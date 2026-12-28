@@ -12,6 +12,7 @@ from sai.connectors.web.extract import import_text_as_markdown, whole_page
 from sai.errors import PersistenceError
 from sai.knowledge.ingestion.intake import PDF_CUT, PDF_EMPTY_PAGES
 from sai.knowledge.ingestion.stored import CollectionBusy
+from sai.models.egress import host_stays_here
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.routes._handler import Body, Handler, Qs
@@ -462,7 +463,15 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         detail["auto_growth"] = core.auto_growth.source_view(rest)
         # An image source's text, its route and the model's description, which the page shows apart (ADR-048).
         ocr = (getattr(library._find_source(rest), "metadata", None) or {}).get("ocr")
-        detail["ocr"] = {**ocr, "text": library._text(rest).strip()} if isinstance(ocr, dict) else None
+        detail["ocr"] = (
+            {
+                **ocr,
+                "local": host_stays_here(ocr.get("provider"), ocr.get("egress_host")),
+                "text": library._text(rest).strip(),
+            }
+            if isinstance(ocr, dict)
+            else None
+        )
         h._json(200, {"ok": True, "source": detail})
         return
     h._json(404, {"ok": False, "error": "not_found"})

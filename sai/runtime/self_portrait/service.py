@@ -223,6 +223,10 @@ class PortraitService:
 
         return generation_route(self.core)
 
+    def egress_hosts(self) -> list[str]:
+        """Every host a write may send to, in order: what the line above the article speaks for."""
+        return self.core.router.answer_reach(None)["egress_hosts"]
+
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
@@ -286,8 +290,9 @@ class PortraitService:
             latest = self.store.latest(self.tenant_id)
             self._start("schedule", latest.locale if latest else DEFAULT_LOCALE, parts, stopping)
 
-    def refresh(self, trigger: str, locale: Any) -> dict[str, Any]:
-        """The screen asks: 'open' (the tab opened with no article) or 'button' (立即更新)."""
+    def refresh(self, trigger: str, locale: Any, egress_hosts: list[str] | None = None) -> dict[str, Any]:
+        """The screen asks: 'open' (the tab opened with no article) or 'button' (立即更新). egress_hosts are those the
+        person saw; nothing is sent when they are no longer the present ones."""
         if trigger not in ("open", "button"):
             raise PortraitError(400, "trigger_invalid")
         if self.running:
@@ -295,6 +300,8 @@ class PortraitService:
         decision, parts = self._decide(trigger)
         if decision != "write":
             return {"started": False, "reason": decision}
+        if egress_hosts is not None and egress_hosts != self.egress_hosts():
+            raise PortraitError(409, "consent_mismatch", reason="egress_host_changed")
         self._start(trigger, locale_of(locale), parts, _never)
         return {"started": True}
 
@@ -430,8 +437,14 @@ class PortraitService:
         """GET /v1/self/portrait."""
         tenant = self.tenant_id
         last = self.last_run()
-        return {"portrait": view(self.core, tenant, self.store.latest(tenant)), "running": self.running,
-                "enabled": self.enabled(), "route": self.route(),
-                "reading_page": self.core.about_you.reading_enabled(tenant),
-                "last_run": last.view() if last else None, "last_outcome": self.last_outcome,
-                "has_material": has_material(self.core, tenant)}
+        return {
+            "portrait": view(self.core, tenant, self.store.latest(tenant)),
+            "running": self.running,
+            "enabled": self.enabled(),
+            "route": self.route(),
+            "egress_hosts": self.egress_hosts(),
+            "reading_page": self.core.about_you.reading_enabled(tenant),
+            "last_run": last.view() if last else None,
+            "last_outcome": self.last_outcome,
+            "has_material": has_material(self.core, tenant),
+        }

@@ -7,6 +7,7 @@ from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
 from sai.knowledge.workspace_store import safe_scope_dir
+from sai.models.egress import egress_host, host_stays_here
 from sai.models.provider_keys import billing
 
 PURPOSE = "library_auto_growth"
@@ -157,10 +158,14 @@ def first_standing_provider(router: Any, *, prefer_mock: bool = False) -> str | 
     return None
 
 
+def shown_grant(grant: dict[str, Any], used_tokens: int) -> dict[str, Any]:
+    """The grant as Settings shows it."""
+    local = host_stays_here(grant["provider"], grant["egress_host"])
+    return {**{k: v for k, v in grant.items() if k != "in_use"}, "used_tokens": used_tokens, "local": local}
+
+
 def grant_ask(router: Any, grant: dict[str, Any], *, prefer_mock: bool = False) -> str | None:
     """Why the standing grant must stop and ask, or None."""
-    from sai.knowledge.job_requests import egress_host
-
     provider = grant["provider"]
     if router is None:
         return "no_model"

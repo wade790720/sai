@@ -194,7 +194,7 @@ describe('subscription sign in, in the editor', () => {
 
   it('titles a named local engine 名稱（本機）', async () => {
     const drawer = await mount({
-      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', model: 'qwen2.5:7b',
+      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', local: true, model: 'qwen2.5:7b',
     })
     expect(drawer.querySelector('.sai-dialog-shell__title')?.textContent).toBe('qwen2.5:7b（本機）')
     expect(document.querySelector('.sai-chain__name')?.textContent).toBe('qwen2.5:7b（本機）')
@@ -202,7 +202,7 @@ describe('subscription sign in, in the editor', () => {
 
   it('titles an unnamed local engine 本機模型', async () => {
     const drawer = await mount({
-      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', model: '',
+      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', local: true, model: '',
     })
     expect(drawer.querySelector('.sai-dialog-shell__title')?.textContent).toBe('本機模型')
     expect(document.querySelector('.sai-chain__name')?.textContent).toBe('本機模型')
@@ -369,7 +369,7 @@ describe('one status rule for the list and the editor', () => {
 
   it('says Ollama 沒有執行 for a local model that lost its connection', async () => {
     const card = {
-      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', model: 'qwen2.5:7b', health: 'DEGRADED',
+      ...keyCard('local_openai_compatible', '本機'), kind: 'local', billing: 'local', local: true, model: 'qwen2.5:7b', health: 'DEGRADED',
       route: { ...available('qwen2.5:7b'), health: 'DEGRADED', last_error_code: 'NETWORK' },
     }
     const drawer = await mount(card)

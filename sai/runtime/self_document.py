@@ -239,7 +239,7 @@ def _changes(items: list[Any], now: datetime) -> list[dict[str, Any]]:
 def generation_route(core: Any) -> dict[str, Any] | None:
     """Which engine 更新 would use: the same choice as an ordinary chat turn."""
     if core.prefer_mock:
-        return {"provider": "mock", "model": None, "external": False}
+        return {"provider": "mock", "model": None, "local": True, "external": False}
     return core.router.predicted_answer_route()
 
 

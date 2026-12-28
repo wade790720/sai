@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const base = () => [card('anthropic', 'paid', { health: 'AVAILABLE' }), card('qwen', 'free', { enabled: false }), card('local_openai_compatible', 'local')]
+const base = () => [card('anthropic', 'paid', { health: 'AVAILABLE' }), card('qwen', 'free', { enabled: false }), card('local_openai_compatible', 'local', { local: true })]
 const subscription = (extra: Partial<ProviderCard> = {}) =>
   card('codex_subscription', 'subscription', { kind: 'subscription', label: 'ChatGPT 訂閱（Codex）', ...extra })
 
@@ -62,10 +62,16 @@ describe('model chain order', () => {
   })
 
   it('shows a named local engine as 名稱（本機）, and 本機模型 when the model is empty', async () => {
-    const named = await mount([card('local_openai_compatible', 'local', { model: 'qwen2.5:7b' })])
+    const named = await mount([card('local_openai_compatible', 'local', { model: 'qwen2.5:7b', local: true })])
     expect(named.host.querySelector('.sai-chain__name')?.textContent).toBe('qwen2.5:7b（本機）')
-    const unnamed = await mount([card('local_openai_compatible', 'local', { model: '' })])
+    const unnamed = await mount([card('local_openai_compatible', 'local', { model: '', local: true })])
     expect(unnamed.host.querySelector('.sai-chain__name')?.textContent).toBe('本機模型')
+  })
+
+  it('says 本機 nowhere on a custom service at another address', async () => {
+    const { host } = await mount([card('local_openai_compatible', 'local', { model: 'qwen2.5:7b', local: false })])
+    expect(host.querySelector('.sai-chain__name')?.textContent).toBe('qwen2.5:7b')
+    expect(host.querySelector('.sai-chain__row')?.textContent).not.toContain('本機')
   })
 
   it('every row has 編輯, and it opens that provider', async () => {

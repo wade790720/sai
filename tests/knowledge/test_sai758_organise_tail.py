@@ -239,7 +239,7 @@ def test_a_job_with_no_call_left_for_the_unreadable_part_says_so(server: Any, mo
     sent = _record(router, region)
     jobs = core.library_jobs
     view = jobs.preview()
-    consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "chain")}
     job = jobs.create(jobs.grant(consent=consent, max_calls=1)["id"])
     with _unreadable(core, ids[0]):
         done = jobs.process(job["id"])

@@ -48,7 +48,8 @@ from sai.knowledge.auto_organize import organise
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.job_rows import _stat
 from sai.knowledge.library_reorg import ReorgError
-from sai.knowledge.standing_grant import fold_file, period_start, stored_list
+from sai.knowledge.standing_grant import fold_file, period_start, shown_grant, stored_list
+from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import CHAIN_SWITCH
 
 PURPOSE = "library_auto_growth"
@@ -345,7 +346,7 @@ class AutoGrowth:
 
     def preview(self) -> dict[str, Any]:
         """What turning it on would allow and what the backfill would send. Sends nothing."""
-        from sai.knowledge.job_requests import egress_host
+        from sai.knowledge.standing_grant import pay_per_use
         from sai.runtime import refine
 
         provider, chains = route(self.core.router, prefer_mock=self.core.prefer_mock)
@@ -364,13 +365,12 @@ class AutoGrowth:
                 "scope": scope,
             }
 
-        from sai.knowledge.standing_grant import pay_per_use
-
         return {
             "purpose": PURPOSE,
             "provider": provider,
             "chains": chains if provider else None,
             "egress_host": egress_host(self.core.router, provider) if provider else None,
+            "local": stays_here(self.core.router, provider),
             "window_chars": window_chars,
             "default_tokens": DEFAULT_TOKENS,
             "max_ttl_hours": MAX_TTL_HOURS,
@@ -403,9 +403,7 @@ class AutoGrowth:
             "paused": paused,
             "paused_line": "自動整理已暫停" if paused else None,
             "uncertain": uncertain,
-            "grant": {**{k: v for k, v in grant.items() if k != "in_use"}, "used_tokens": self.used_tokens(grant)}
-            if on and grant is not None
-            else None,
+            "grant": shown_grant(grant, self.used_tokens(grant)) if on and grant is not None else None,
         }
 
     def turn_on(
@@ -519,7 +517,6 @@ class AutoGrowth:
         A pay-per-use first provider is not written here. The grant stays, status pauses, and
         Settings asks for the cap and optional price before a new grant is written.
         """
-        from sai.knowledge.job_requests import egress_host
         from sai.knowledge.standing_grant import first_standing_provider, grant_ask, pay_per_use
 
         grant = self.grant()

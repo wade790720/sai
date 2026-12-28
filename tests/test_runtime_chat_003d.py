@@ -101,8 +101,9 @@ def test_19_receipt_discloses_image_route_fallbacks_and_answering_engine(tmp_pat
     core.router.providers["groq"] = ModelRouter().providers["groq"]
     rec = up(core.attachments, image(), "s.png")
     receipt = core.attachments.receipt(rec)
-    assert receipt["vision_egress"] == {"provider": "prim", "model": "see-1", "egress_host": "prim.vision.example"}
-    assert receipt["vision_fallbacks"] == [{"provider": "back", "model": "see-1", "egress_host": "back.vision.example"}]
+    away = {"model": "see-1", "local": False}
+    assert receipt["vision_egress"] == {"provider": "prim", "egress_host": "prim.vision.example", **away}
+    assert receipt["vision_fallbacks"] == [{"provider": "back", "egress_host": "back.vision.example", **away}]
     ans = receipt["answer_route"]
     assert ans["provider"] == "groq" and ans["egress_host"] == "api.groq.com" and ans["external"] is True
     pdf = up(core.attachments, make_pdf(PAGES), "p.pdf")

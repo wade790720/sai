@@ -4,6 +4,7 @@ import { Badge } from '../../../components/Badge'
 import { Checkbox } from '../../../components/Checkbox'
 import { IconButton } from '../../../components/IconButton'
 import { Link } from '../../../components/Link'
+import { whereTo } from '../../../lib/engineName'
 import type { AttachmentsApi } from './useAttachments'
 import { routeKey, routeName, type Chip, type EgressRoute } from './model'
 import './attachments.css'
@@ -60,14 +61,14 @@ function ChipView({ chip, preview, api }: { chip: Chip; preview?: string; api: A
   )
 }
 
-const routeText = (r: EgressRoute) => `${routeName(r)}${r.egress_host ? `（${r.egress_host}）` : ''}`
+const routeText = (r: EgressRoute) => `${routeName(r)}${r.egress_host && r.egress_host !== 'unknown' ? `（${r.egress_host}）` : ''}`
 
 function RouteConsent({ api, route }: { api: AttachmentsApi; route: EgressRoute }) {
   const { t } = useTranslation('home')
   return (
     <label className="sai-att__consent">
       <Checkbox checked={api.isApproved(route)} onChange={(on) => api.setApproved(route, on)} />
-      <span>{t('attachments.egress.approveRoute', { route: routeText(route) })}</span>
+      <span>{t('attachments.egress.approveRoute', { route: routeText(route), where: whereTo(route.local) })}</span>
     </label>
   )
 }
@@ -89,7 +90,7 @@ function EgressNotice({ api }: { api: AttachmentsApi }) {
       {api.approved.length > 1 && <p>{t('attachments.egress.fallback')}</p>}
       <p>
         {answer
-          ? t(answer.external === false ? 'attachments.egress.textLocal' : 'attachments.egress.text', { route: routeText(answer) })
+          ? t(`attachments.egress.${answer.external === false ? 'textLocal' : answer.local ? 'textMixed' : 'text'}`, { route: routeText(answer) })
           : t('attachments.egress.textUnknown')}
       </p>
       {api.approvalChanged && <p className="sai-att__warn">{t('attachments.egress.changed')}</p>}

@@ -15,6 +15,8 @@ export interface ProvenanceGroup {
 export interface CognitiveRunView {
   provider?: string
   model?: string
+  /** The answer was written on this computer. Missing in a run recorded before the runtime kept it. */
+  local?: boolean
   groups: ProvenanceGroup[]
   historyComplete: boolean
   developmentFallback: boolean
@@ -35,6 +37,7 @@ export function toCognitiveRunView(summary: Record<string, unknown>): CognitiveR
   return {
     provider: asString(summary.final_provider),
     model: asString(summary.final_model),
+    local: summary.final_local === true,
     groups: [
       { key: 'you', used: asArray(summary.personal_context_used).map((_, i) => asString(categories[i]) ?? null) },
       {

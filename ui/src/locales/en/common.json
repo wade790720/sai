@@ -171,6 +171,10 @@
     "warmC": "Third",
     "disabledItem": "Disabled item"
   },
+  "egress": {
+    "leaves": "Leaves this computer",
+    "local": "Goes to the local model"
+  },
   "engine": {
     "codex_subscription": "ChatGPT subscription",
     "local_openai_compatible": "Local model",

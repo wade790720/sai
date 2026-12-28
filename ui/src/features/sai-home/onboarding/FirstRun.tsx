@@ -16,7 +16,7 @@ import { emptyContextDraft, type ContextDraft } from './contextDraft'
 import { FirstRunSocial } from './FirstRunSocial'
 import { FirstRunChatGPT } from './FirstRunChatGPT'
 import { useCollectionImport } from '../collection/useCollectionImport'
-import { grantEngine, providerName } from '../../../lib/engineName'
+import { grantEngine, providerName, whereTo } from '../../../lib/engineName'
 import '../settings/sai-setup.css'
 
 const STEPS = ['tour', 'social', 'context', 'key'] as const
@@ -190,6 +190,7 @@ export function FirstRun({ onDone }: { onDone: (review?: boolean) => void }) {
         <div className="sn-set-row" data-testid="first-run-auto">
           <div>
             <b>{t('first.auto.title')}</b>
+            {preview?.provider && <span data-testid="first-run-auto-where">{whereTo(preview.local)}</span>}
             {preview?.provider && <span data-testid="first-run-auto-route">{t('first.auto.route', {
               provider: grantEngine(preview), host: preview.egress_host, cap: capMissing ? '—' : Number(cap || preview.default_tokens).toLocaleString(),
             })}</span>}

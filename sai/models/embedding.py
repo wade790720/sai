@@ -19,7 +19,7 @@ from urllib.parse import urljoin
 
 import httpx
 
-from sai.models.base import LOOPBACK, http_client
+from sai.models.base import http_client
 from sai.models.errors import classify_response
 from sai.models.schema import ProviderErrorCode
 from sai.models.secrets import get_api_key, redact
@@ -95,8 +95,7 @@ class OpenAICompatibleEmbedding(EmbeddingProvider):
         self.base_url, self.rerank_url = base_url.rstrip("/"), rerank_url
         self.host = httpx.URL(self.base_url).host
         self._api_key, self._timeout = api_key, timeout
-        # A request to this computer never goes through a proxy, which may be elsewhere.
-        self._client_factory = http_client_factory or partial(http_client, trust_env=self.host not in LOOPBACK)
+        self._client_factory = http_client_factory or partial(http_client, self.base_url)
         self._on_call = on_call
 
     def _post(self, url: str, model: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -172,8 +171,12 @@ def from_router(router: Any) -> EmbeddingProvider | None:
     api_key = get_api_key(str(engine.get("api_key_env") or "")) or SELF_HOSTED_KEY
     base_url = (os.environ.get("SAI_RETRIEVAL_BASE_URL") or "").strip() or str(engine["base_url"])
 
-    rerank_url = urljoin(str(base_url).rstrip("/") + "/", str(engine.get("rerank_path") or "reranks"))
-    there, here = httpx.URL(rerank_url), httpx.URL(str(base_url))
+    try:
+        rerank_url = urljoin(str(base_url).rstrip("/") + "/", str(engine.get("rerank_path") or "reranks"))
+        there, here = httpx.URL(rerank_url), httpx.URL(str(base_url))
+    except (httpx.InvalidURL, ValueError):
+        logging.getLogger(__name__).warning("retrieval: the address of %s cannot be read; turns stay lexical", name)
+        return None
     if (there.scheme, there.host, there.port) != (here.scheme, here.host, here.port):
         return None
 

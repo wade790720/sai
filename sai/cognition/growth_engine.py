@@ -34,6 +34,7 @@ from sai.cognition.projection import project_receipt_created
 from sai.knowledge.ingestion.segment import segment_text
 from sai.knowledge.models import RelationType
 from sai.model_json import only_object, without_reasoning
+from sai.models.egress import stays_here
 from sai.models.schema import Capability, ModelRequest
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 
@@ -122,6 +123,8 @@ class GrowthOutcome:
     input_chars: int = 0
     output_chars: int = 0
     provider: str | None = None
+    #: The text stayed on this computer. None: not known.
+    local: bool | None = None
     model: str | None = None
     #: LIVING-003-LIVE-003B: a GrowthEvent already exists for this run_id, so
     #: nothing ran. `delta` is empty because this call added nothing; `event`
@@ -143,6 +146,7 @@ class GrowthOutcome:
             "event_id": self.event.id if self.event else None,
             "created": project_receipt_created(list(added.values())),
             "provider": self.provider,
+            "local": self.local,
             "model": self.model,
         }
 
@@ -281,6 +285,7 @@ class KnowledgeGrowthEngine:
             outcome.ran = True
             outcome.output_chars = len(raw.text or "")
             outcome.provider = raw.provider
+            outcome.local = stays_here(self.router, raw.provider)
             outcome.model = raw.model
 
             proposal = parse_proposal(raw.text or "")

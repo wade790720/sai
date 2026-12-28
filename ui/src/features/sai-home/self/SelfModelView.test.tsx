@@ -34,7 +34,7 @@ const row = (id: string, category: string, text: string, over: Partial<SelfDocIt
 })
 
 const portraitState = (over: Partial<PortraitState> = {}): PortraitState => ({
-  portrait: null, running: false, enabled: true, route: null, reading_page: true, has_material: false,
+  portrait: null, running: false, enabled: true, route: null, egress_hosts: [], reading_page: true, has_material: false,
   last_run: null, last_outcome: null, ...over,
 })
 
@@ -345,6 +345,17 @@ const article = (over: Partial<Portrait['sections'][number]> = {}): Portrait => 
 })
 
 describe('the article Sai writes', () => {
+  it.each([
+    [true, false, '文字要交給本機的模型：qwen2.5:7b（本機）。'],
+    [true, true, '文字先交給本機的模型：qwen2.5:7b（本機）。它沒有回答時會改用其他服務，文字就要送出這台電腦。'],
+    [false, true, '文字要送出這台電腦，使用的模型：qwen2.5:7b。'],
+  ])('says where the text goes: local %s, can leave %s', async (local, external, line) => {
+    runtime([], undefined, portraitState({ portrait: article(), has_material: true,
+      route: { provider: 'local_openai_compatible', model: 'qwen2.5:7b', local, external } }))
+    await draw()
+    expect(text()).toContain(line)
+  })
+
   it('labels guesses and notes, opens a sentence\'s sources, and puts the cited claims under the section', async () => {
     runtime([row('ctx_v', 'VALUE', '你重視沉澱'), row('ctx_o', 'GOAL', '你想跑半馬')], undefined,
       portraitState({ portrait: article(), route: ROUTE, has_material: true }))
@@ -400,6 +411,26 @@ describe('the article Sai writes', () => {
     await draw()
     expect(posts.filter((p) => p.path === '/v1/self/portrait/refresh')).toEqual([
       { path: '/v1/self/portrait/refresh', body: { trigger: 'open', locale: 'zh-TW' } }])
+  })
+
+  it('a press sends the hosts of its line; when they changed nothing is written and the line is read again', async () => {
+    const custom = (local: boolean) => ({ provider: 'local_openai_compatible', model: 'qwen2.5:7b', local, external: !local })
+    const shown = portraitState({ portrait: article(), route: custom(true), egress_hosts: ['127.0.0.1'], has_material: true })
+    const { posts, fetch } = runtime([], undefined, shown)
+    const served = fetch.getMockImplementation()!
+    fetch.mockImplementation(async (url, init) => {
+      const answer = await served(url, init)
+      if (!url.endsWith('/refresh')) return answer
+      Object.assign(shown, { route: custom(false), egress_hosts: ['192.168.1.20'] })
+      return { ok: false, status: 409, json: async () => ({ ok: false, error: 'consent_mismatch', reason: 'egress_host_changed' }) }
+    })
+    await draw()
+    const press = async () => { await act(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === '立即更新')!.click() }); await settle() }
+    await press()
+    expect(text()).toContain('模型服務變了，所以沒有送出。')
+    expect(text()).toContain('文字要送出這台電腦，使用的模型：qwen2.5:7b。')
+    await press()
+    expect(posts.map((p) => p.body)).toEqual([['127.0.0.1'], ['192.168.1.20']].map((egress_hosts) => ({ trigger: 'button', locale: 'zh-TW', egress_hosts })))
   })
 
   it('says it is turned off, and asks for nothing', async () => {

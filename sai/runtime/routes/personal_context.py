@@ -63,7 +63,10 @@ def _portrait_post(h: Handler, core: Any, path: str, data: dict[str, Any]) -> No
     tenant = core.workspace_id
     try:
         if rest == ["refresh"]:
-            result = core.portrait.refresh(str(data.get("trigger") or ""), data.get("locale"))
+            trigger = str(data.get("trigger") or "")
+            # Only a press has a line on the screen. One that names no hosts agreed to none.
+            hosts = (data.get("egress_hosts") or []) if trigger == "button" else None
+            result = core.portrait.refresh(trigger, data.get("locale"), hosts)
             h._json(202 if result["started"] else 200, {"ok": True, **result})
             return
         if len(rest) == 2 and rest[0] == "sections":

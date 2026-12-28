@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from sai.errors import PersistenceError
+from sai.models.provider_chain import LIBRARY_ROUTE
 from sai.runtime.core import SaiCore
 from sai.runtime.routes._handler import Body, Handler, Qs
 
@@ -182,7 +183,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                     "language": (qs.get("language") or [""])[0],
                 },
             )
-            h._json(200, {"ok": True, "essence": found})
+            h._json(200, {"ok": True, "essence": found, "reach": core.router.answer_reach(LIBRARY_ROUTE)})
             return
 
         if path == "/v1/claims" or path.startswith("/v1/claims/"):
@@ -199,6 +200,11 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             from sai.runtime.standing_runs import essence
 
             body = data or {}
+            # An older page sends no hosts: it always said that the text leaves this computer.
+            agreed = body.get("egress_hosts")
+            if agreed is not None and agreed != core.router.answer_reach(LIBRARY_ROUTE)["egress_hosts"]:
+                h._json(409, {"ok": False, "error": "consent_mismatch", "reason": "egress_host_changed"})
+                return
             result = essence(core, body) if body.get("standing") is True else respond(core, body)
             status = 400 if result.get("error") in ("target_required", "topic_retired") else 200
             h._json(status, result)

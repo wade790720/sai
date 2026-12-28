@@ -23,6 +23,8 @@ export interface LibraryRetrieval {
   provider: string
   models: string[]
   egress_host: string
+  /** That host is this computer. */
+  local?: boolean
   scope: { passages: number; chars: number }
   index: { rows: number; pending: number }
   grant: RetrievalGrant | null
@@ -133,6 +135,9 @@ export interface RefinePreview {
   purpose: string
   provider: string | null
   model: string | null
+  egress_host?: string | null
+  /** That host is this computer. */
+  local?: boolean
   chain: string[]
   source_id: string
   title?: string
@@ -186,6 +191,8 @@ export interface RefinedDocument {
   content_hash?: string
   pipeline: string
   provider: string | null
+  /** Written on this computer. Missing in a document stored before the runtime kept it. */
+  local?: boolean | null
   model: string | null
   chain?: string[]
   at?: string
@@ -230,6 +237,7 @@ export async function runtimeLibraryRefine(id: string, preview: RefinePreview, o
   const consent = {
     purpose: preview.purpose,
     provider: preview.provider,
+    egress_host: preview.egress_host,
     model: preview.model,
     chain: preview.chain,
     scope: preview.scope,
@@ -314,6 +322,9 @@ export interface ReorgPreview {
   purpose: string
   /** The engine in use now: the one the next chat turn would use. */
   provider: string | null
+  egress_host?: string | null
+  /** That host is this computer. */
+  local?: boolean
   model?: string | null
   /** ADR-087: the consent covers this provider, any model in this chain. */
   chain?: string[]
@@ -357,7 +368,7 @@ export async function runtimeLibraryAskAgain(sourceId: string): Promise<void> {
 /** ADR-087: the consent names the purpose, the provider, its model chain and the exact source set. */
 function libraryConsent(preview: ReorgPreview) {
   const engine = preview.chain ? { chain: preview.chain } : { model: preview.model ?? null }
-  return { purpose: preview.purpose, provider: preview.provider, ...engine, scope: preview.scope }
+  return { purpose: preview.purpose, provider: preview.provider, egress_host: preview.egress_host, ...engine, scope: preview.scope }
 }
 
 /** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw, for at most `maxCalls` calls.

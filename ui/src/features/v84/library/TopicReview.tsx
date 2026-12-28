@@ -22,7 +22,7 @@ import { DEV_MODE } from '../../../lib/devMode'
 import { diff } from '../replica/diff'
 import { KeptScope, keepLeft, useKeptFlag, useKeptKey, useReturnToLeft } from './kept'
 import { monthDay, plainEssence, sourceRoute } from './model'
-import { modelName, providerName } from '../../../lib/engineName'
+import { modelName, providerName, whereTo } from '../../../lib/engineName'
 import { EssenceProse } from './EssenceProse'
 import { useJobPoll } from './useJobPoll'
 
@@ -385,7 +385,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   }
 
   const shown = state?.preview
-  const to = providerName(shown?.provider, undefined, shown?.models[0])
+  const to = providerName(shown?.provider, undefined, shown?.models[0], shown?.local)
   const running = job?.state === 'running' ? job : null
   const nothing = shown?.error === 'nothing_to_check'
   const last = state?.last ?? null
@@ -427,7 +427,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const ready = Boolean(shown && shown.ok && agree && !busy)
   return (
     <div className="lconsent" data-testid={`${id}-consent`}>
-      <small>{t(`library.check.${kind}.title`)}</small>
+      <small data-testid={`${id}-where`}>{t(`library.check.${kind}.title`)}{shown?.ok && ` · ${whereTo(shown.local)}`}</small>
       {body()}
       {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
       <div className="opts">

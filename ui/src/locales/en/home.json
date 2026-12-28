@@ -36,8 +36,6 @@
     "incompleteHistory": "Some reasoning history may be incomplete, so this list may not be the whole picture.",
     "noneUsed": "Nothing used.",
     "unknownUsed": "Cannot be determined from the recorded history.",
-    "trace": "{{provider}} · {{model}}",
-    "traceLocal": "{{provider}}",
     "devFallback": "development fallback",
     "group": {
       "you": "You",
@@ -123,11 +121,12 @@
       "image": "Image pixels (EXIF/GPS removed) go to {{routes}} for text recognition and a visual description.",
       "fallback": "They are tried in order; the next one gets the images only if the one before fails.",
       "listSeparator": ", ",
-      "text": "Recognised text goes to the answering model {{route}} (predicted; a fallback engine may answer instead).",
+      "text": "Recognised text leaves this computer and goes to the answering model {{route}} (predicted; a fallback engine may answer instead).",
       "textLocal": "Recognised text goes to the local answering model {{route}}.",
+      "textMixed": "Recognised text goes to the local answering model {{route}} first. If it does not answer, Sai asks another service and the text leaves this computer.",
       "textUnknown": "Recognised text goes to the answering model (which one cannot be predicted right now).",
       "changed": "The vision route has changed. Please confirm again.",
-      "approveRoute": "Allow sending to {{route}}",
+      "approveRoute": "Allow sending to {{route}} · {{where}}",
       "notApproved": "Nothing ticked: the images stay attached, but will not be read this time."
     },
     "delivery": {

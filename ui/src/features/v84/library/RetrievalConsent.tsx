@@ -8,11 +8,10 @@ import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { Spinner } from '../../../components/Spinner'
-import { providerName } from '../../../lib/engineName'
+import { providerName, whereTo } from '../../../lib/engineName'
 
 type View = LibraryRetrieval | 'missing' | 'failed' | null
 
-const LOOPBACK = ['127.0.0.1', 'localhost', '::1']
 const FAILURES = ['disk_full', 'no_network', 'python', 'vc_redist', 'gpu']
 const PROBLEMS = ['grant_expired', 'token_budget', 'cost_budget', 'engine_changed', 'download', 'weights']
 
@@ -108,15 +107,16 @@ export function RetrievalConsent() {
         })}</p>}
         {grant && <div className="opts"><Button data-testid="v85-retrieval-close" disabled={busy} onClick={() => void turnOff()}>{t('library.retrieval.close')}</Button></div>}
         {detail && <>
+          <small data-testid="v85-retrieval-where">{whereTo(preview.local)}</small>
           <p>{t('library.retrieval.lead')}</p>
           <p data-testid="v85-retrieval-sent" data-provider={preview.provider} data-host={preview.egress_host}>
-            {t(LOOPBACK.includes(preview.egress_host) ? 'library.retrieval.sentLocal' : 'library.retrieval.sent', {
+            {t(preview.local ? 'library.retrieval.sentLocal' : 'library.retrieval.sent', {
               host: preview.egress_host, passages: n(preview.scope.passages), chars: n(preview.scope.chars),
               embed: preview.models[0], rerank: preview.models[1],
             })}
           </p>
-          <p data-testid="v85-retrieval-not-sent">{t(LOOPBACK.includes(preview.egress_host) ? 'library.retrieval.notSentLocal' : 'library.retrieval.notSent')}</p>
-          {!on && LOOPBACK.includes(preview.egress_host) && <p data-testid="v85-retrieval-download">{t('library.retrieval.download')}</p>}
+          <p data-testid="v85-retrieval-not-sent">{t(preview.local ? 'library.retrieval.notSentLocal' : 'library.retrieval.notSent')}</p>
+          {!on && preview.local && <p data-testid="v85-retrieval-download">{t('library.retrieval.download')}</p>}
           <p data-testid="v85-retrieval-index">{t('library.retrieval.index', { rows: n(preview.index.rows), pending: n(preview.index.pending) })}</p>
           {on && <p className="why">{t('library.retrieval.onNote')}</p>}
           {!on && <>

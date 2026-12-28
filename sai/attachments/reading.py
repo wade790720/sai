@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from sai.attachments.extract import NO_TEXT, READY, REASONS, Snapshot
+from sai.models.egress import host_stays_here
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.lexical_bridge import tokenize
 
@@ -84,14 +85,15 @@ class FileRead:
             "attachment_id": self.attachment_id, "display_name": self.display_name, "kind": self.kind,
             "status": self.status, "failure_code": self.failure_code,
             **({"vision": {k: vision.get(k) for k in ("provider", "model", "egress_host", "image_kind", "ocr_state",
-                                                      "description_state", "attempts")},
+                                                      "description_state", "attempts")}
+                | {"local": host_stays_here(vision.get("provider"), vision.get("egress_host"))},
                 "representations": sorted({e.rep for e in self.excerpts})} if vision else {}),
             "reason": REASONS.get(self.failure_code or "") if self.failure_code else None,
             "reused": self.reused, "method": snap.method if snap else None,
             "chars": self.text_len, "page_count": snap.page_count if snap else None,
             "pages_shown": shown, "chars_shown": sum(e.end - e.start for e in self.excerpts),
             "truncated": bool(snap and snap.truncated), "authority": "USER_SUPPLIED",
-        }
+        }  # fmt: skip
 
 
 def file_read(

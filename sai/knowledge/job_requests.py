@@ -1,35 +1,12 @@
-"""One model request of a Library job: where it goes, what it may cost, and when it is counted."""
+"""One model request of a Library job: what it may cost, and when it is counted."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
 
 from sai.knowledge.auto_growth_guard import PromptChanged
-from sai.models.base import LOOPBACK
-
-
-def egress_host(router: Any, provider: str) -> str:
-    """The host a provider's requests go to. A local provider sends nothing out."""
-    if provider == "mock":
-        return "local"
-    if provider == "codex_subscription":
-        # The Codex CLI opens the connection itself, so the provider has no base URL.
-        return "chatgpt.com"
-    p = (getattr(router, "providers", None) or {}).get(provider)
-    base = getattr(p, "base_url", None)
-    if not base and provider == "anthropic":
-        from sai.models.providers.anthropic import ANTHROPIC_API_URL
-
-        base = ANTHROPIC_API_URL
-    return (urlparse(str(base)).hostname or "unknown") if base else "unknown"
-
-
-def stays_here(router: Any, provider: str | None) -> bool:
-    """Text sent to this provider stays on this computer. Its host decides, never its name; an unknown host is away."""
-    return provider == "mock" or bool(provider) and egress_host(router, str(provider)) in LOOPBACK
 
 
 def estimate_tokens(request: Any) -> int:

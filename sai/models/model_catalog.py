@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from sai.models.base import tls_context
+from sai.models.base import client_options
 
 CACHE_S = 600.0
 
@@ -54,8 +54,8 @@ def fetch_models(provider: Any, *, timeout: float = 8.0) -> list[str]:
     else:
         url, headers = f"{provider.base_url}/models", {"Authorization": f"Bearer {key}"}
     try:
-        r = httpx.get(url, headers=headers, timeout=timeout, params={"limit": 200}, verify=tls_context(True))
-    except httpx.HTTPError:
+        r = httpx.get(url, headers=headers, timeout=timeout, params={"limit": 200}, **client_options(url))
+    except (httpx.HTTPError, httpx.InvalidURL):
         raise CatalogError("UNREACHABLE") from None
     if r.status_code in (401, 403):
         raise CatalogError("AUTH_FAILED")

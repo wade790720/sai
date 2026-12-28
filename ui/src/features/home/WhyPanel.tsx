@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { runtimeRunSummary } from '../../lib/runtimeApi'
 import { LibrarySourceContext } from './citationTitle'
 import { toCognitiveRunView, type CognitiveRunView, type ProvenanceGroup } from './cognitiveViewModel'
-import { modelName, providerName } from '../../lib/engineName'
+import { engineName } from '../../lib/engineName'
 
 /**
  * Provenance body for one run (UI-HCI-002). Mount it only while open: the
@@ -84,14 +84,7 @@ export function WhyPanel({ runId }: { runId: string }) {
           ))}
 
           <div className="sai-why__trace">
-            {view.provider === 'local_openai_compatible'
-              ? t('why.traceLocal', {
-                provider: providerName(view.provider, undefined, view.model) || '—',
-              })
-              : t('why.trace', {
-                provider: providerName(view.provider) || '—',
-                model: modelName(view.model) || '—',
-              })}
+            {engineName(view.provider, view.model, view.local) || '—'}
             {view.developmentFallback && ` · ${t('why.devFallback')}`}
           </div>
         </>

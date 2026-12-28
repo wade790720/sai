@@ -221,7 +221,7 @@ def test_http_reads_only_through_a_route_the_person_ticked(served) -> None:
     status, body = post(base, f"/v1/collections/{cid}/inventory", {})
     routes = body["collection"]["vision_routes"]
     assert status == 200 and routes == [
-        {"provider": "fakevis", "model": "see-1", "egress_host": "fakevis.vision.example"}
+        {"provider": "fakevis", "model": "see-1", "egress_host": "fakevis.vision.example", "local": False}
     ]
 
     for consent in (None, [], [{**routes[0], "egress_host": "elsewhere.example"}]):

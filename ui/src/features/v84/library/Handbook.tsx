@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { Spinner } from '../../../components/Spinner'
-import { engineName, modelName, providerName } from '../../../lib/engineName'
+import { engineName, modelName, providerName, whereTo } from '../../../lib/engineName'
 import {
   RuntimeHttpError, runtimeHandbook, runtimeHandbookJob, runtimeHandbookStart,
   type HandbookDocument, type HandbookJob, type HandbookOverview, type HandbookPreview, type StandingState,
@@ -162,7 +162,7 @@ function Condition({ handbook, newer, title, children }: { handbook: HandbookDoc
   const { t } = useTranslation('saiShell')
   return <>
     <div className="meta" data-testid="v85-handbook-meta">
-      {[t('handbook.version', { version: handbook.version }), monthDay(handbook.at), engineName(handbook.provider, handbook.models.join(t('library.listSep')))].filter(Boolean).join(' · ')}
+      {[t('handbook.version', { version: handbook.version }), monthDay(handbook.at), engineName(handbook.provider, handbook.models.join(t('library.listSep')), handbook.local)].filter(Boolean).join(' · ')}
     </div>
     {handbook.status === 'PARTIAL' && (
       <div data-testid="v85-handbook-partial" role="status">
@@ -245,12 +245,12 @@ function Plan({ preview, standing, busy, onCancel, onSend }: {
   }
   const cancel = <Button variant="text" disabled={busy} onClick={onCancel}>{t('library.cancel')}</Button>
   if (standing?.paused) return <div><StandingPaused problem={standing.problem} /><div className="opts">{cancel}</div></div>
-  const engine = providerName(preview.provider, undefined, preview.model, !preview.local)
+  const engine = providerName(preview.provider, undefined, preview.model, preview.local)
   const chain = (preview.chain ?? []).map(modelName).filter((name) => name && !engine.includes(name)).join(t('library.listSep'))
   const rows = preview.sources ?? []
   return (
     <div className="lconsent" data-testid="v85-handbook-plan">
-      <small>{t(preview.local ? 'handbook.plan.local' : 'library.consentLeaves')}</small>
+      <small>{whereTo(preview.local)}</small>
       {changed && <p className="lerr" role="status" data-testid="v85-handbook-plan-changed">{t('handbook.plan.changed')}</p>}
       <p data-testid="v85-handbook-plan-engine">
         {t('handbook.plan.engine', { engine: [engine, chain].filter(Boolean).join(' · '), calls: preview.calls })}

@@ -168,7 +168,9 @@ def _object(value: Json) -> dict[str, Json]:
 
 def _get(path: str, query: dict[str, str]) -> tuple[int, dict[str, Json]]:
     try:
-        response = httpx.get(runtime_url() + path, params=query or None, timeout=5.0, follow_redirects=False)
+        response = httpx.get(
+            runtime_url() + path, params=query or None, timeout=5.0, follow_redirects=False, trust_env=False
+        )
     except httpx.HTTPError as exc:
         raise ConnectionError(str(exc)) from exc
     try:

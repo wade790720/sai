@@ -97,8 +97,12 @@ def test_1_png_jpeg_webp_read_through_the_declared_route(tmp_path: Path, monkeyp
     core = isolated_core(tmp_path, vision=fake)
     rec = up(core.attachments, image(fmt), name)
     receipt = core.attachments.receipt(rec)
-    assert receipt["vision_egress"] == {"provider": "fakevis", "model": "see-1",
-                                        "egress_host": "fakevis.vision.example"}
+    assert receipt["vision_egress"] == {
+        "provider": "fakevis",
+        "model": "see-1",
+        "egress_host": "fakevis.vision.example",
+        "local": False,
+    }
     resp, _ = turn(core, "看圖", [rec], monkeypatch)
     [sent] = fake.calls[0]["images"]
     assert sent.mime == mime and resp.metadata["attachment_reads"][0]["status"] == "READ"

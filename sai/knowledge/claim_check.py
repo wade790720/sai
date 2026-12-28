@@ -40,6 +40,7 @@ from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
 from sai.knowledge.claim_wordings import NAME_SYSTEM, TOO_MANY, name_prompt, name_same, to_compare
 from sai.knowledge.claims import ClaimError, ClaimStore
+from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import NOT_JSON
 from sai.models.schema import ProviderErrorCode
 from sai.runtime import support, understand
@@ -155,6 +156,8 @@ def _plan(
         "purpose": PURPOSE,
         "region_id": region_id,
         "provider": provider,
+        "egress_host": egress_host(router, provider) if provider else None,
+        "local": stays_here(router, provider),
         "models": models,
         "evidence": _items(asked, lists),
         "asked_again": sum(1 for r in asked if r.get("again")),
@@ -186,7 +189,7 @@ def _consented(
     shown, asked = _plan(store, router, route, region_id, kind)
     if shown["error"]:
         raise ClaimError(shown["error"], 409)
-    for field in ("provider", "models", "scope"):
+    for field in ("provider", "egress_host", "models", "scope"):
         if consent.get(field) != shown[field]:
             raise ClaimError("consent_mismatch", 409, reason=f"{field}_changed")
     return shown, asked

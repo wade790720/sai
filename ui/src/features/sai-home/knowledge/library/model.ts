@@ -121,7 +121,7 @@ export interface LibraryPage extends SourcePlace {
   same_content?: { id: string; title: string; path: string }[]
   source_kind: string | null
   unread_chars?: number
-  ocr?: { provider: string | null; model: string | null; egress_host: string | null; description: string; uncertain: string; text: string
+  ocr?: { provider: string | null; model: string | null; egress_host: string | null; local?: boolean; description: string; uncertain: string; text: string
     pages?: readonly { page: number; text: string }[] } | null
   summary: string
   original: { uri: string | null; location: 'WEB' | 'LOCAL_FILE' | 'CONVERSATION' | null; file?: boolean; markdown?: boolean }

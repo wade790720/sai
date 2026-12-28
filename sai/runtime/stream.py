@@ -307,6 +307,7 @@ class RuntimeEventPublisher:
         degraded = False
         development_fallback = False
         errors: list[str] = []
+        final_local = None
         latency_ms = None
         personal_context_used: list[str] = []
         personal_context_categories: list[str] = []
@@ -349,6 +350,7 @@ class RuntimeEventPublisher:
                 answer_then_relate = m.get("answer_then_relate")
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_COMPLETED.value:
                 final_provider = m.get("provider")
+                final_local = m.get("local")
                 final_model = m.get("model")
                 latency_ms = m.get("latency_ms")
             if ev.event_type == RuntimeEventType.MODEL_REQUEST_FAILED.value:
@@ -373,6 +375,7 @@ class RuntimeEventPublisher:
                 "capability": capability,
                 "provider_attempts": providers_attempted,
                 "final_provider": final_provider,
+                "final_local": final_local,
                 "final_model": final_model,
                 "degraded": degraded,
                 "development_fallback": development_fallback,

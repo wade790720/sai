@@ -73,6 +73,7 @@ class OpenAIProvider(ModelProvider):
 
     def _client(self, timeout: float | None = None) -> httpx.Client:
         return http_client(
+            self.base_url,
             timeout=self.timeout if timeout is None else timeout,
             transport=self._transport,
         )

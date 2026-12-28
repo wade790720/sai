@@ -33,7 +33,7 @@ export function PortraitArticle({ portrait: { state, failed, load, refresh, setS
 
   const route = state.route
   const routeText = !route ? t('portrait.routeNone')
-    : t(route.external ? 'portrait.routeExternal' : 'portrait.route', { route: engineName(route.provider, route.model, ' / ') })
+    : t(`portrait.${!route.external ? 'route' : route.local ? 'routeMixed' : 'routeExternal'}`, { route: engineName(route.provider, route.model, route.local, ' / ') })
   const openSettings = onOpenSettings ?? (() => setParams((p) => { p.set('view', 'settings'); return p }))
   const portrait = state.portrait
   const lastFailed = state.last_run && state.last_run.outcome !== 'written' ? state.last_run : null
@@ -74,7 +74,7 @@ export function PortraitArticle({ portrait: { state, failed, load, refresh, setS
             <h2>{portrait.title || t('portrait.untitled')}</h2>
             <div className="sn-portrait-meta">
               <span>{t('portrait.updated', { date: localDate(portrait.updated_at) })}</span>
-              <Button disabled={state.running || !state.enabled} onClick={() => void refresh('button')}>{t('portrait.refresh')}</Button>
+              <Button disabled={state.running || !state.enabled} onClick={() => void refresh('button', state.egress_hosts)}>{t('portrait.refresh')}</Button>
             </div>
           </header>
           {portrait.sections.map((section) => (
@@ -84,7 +84,7 @@ export function PortraitArticle({ portrait: { state, failed, load, refresh, setS
         </article>
       )}
       {!portrait && state.enabled && route && state.has_material && !state.running && (
-        <div className="sn-g-actions"><Button onClick={() => void refresh('button')}>{t('portrait.refresh')}</Button></div>
+        <div className="sn-g-actions"><Button onClick={() => void refresh('button', state.egress_hosts)}>{t('portrait.refresh')}</Button></div>
       )}
     </section>
   )

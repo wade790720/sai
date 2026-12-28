@@ -38,7 +38,7 @@ def _region_with_claim(tmp_path):
 
 
 def _consent(view: dict) -> dict:
-    return {k: view[k] for k in ("purpose", "provider", "models", "scope")}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "models", "scope")}
 
 
 def test_preview_sends_nothing_and_names_what_a_check_would_send(tmp_path):

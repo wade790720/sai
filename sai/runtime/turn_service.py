@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from sai.attachments import reading as file_reading
 from sai.models.call_log import call_scope, stage_ended_with, turn_scope
+from sai.models.egress import stays_here
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, ModelRequest, ModelResponse
 from sai.runtime import librarian
 from sai.runtime.answer_shape import split_follow_ups
@@ -216,6 +217,7 @@ class TurnService:
                             status="ok",
                             entity_ref=pref,
                             provider=pname,
+                            local=stays_here(self.core.router, pname),
                             model=info.get("model"),
                             latency_ms=info.get("latency_ms"),
                             capability=capability,

@@ -260,9 +260,9 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     expect(done).toHaveBeenCalledTimes(1)
   })
 
-  const preview = (provider: string | null, egress: string | null, chain: string[] = []) => json({
+  const preview = (provider: string | null, egress: string | null, chain: string[] = [], local?: boolean) => json({
     on: false, problem: null, counts: { pending: 0, done: 0, skipped: 0, uncertain: 0, failed: 0 }, grant: null,
-    preview: { purpose: 'library_auto_growth', provider, chains: { growth: chain, refine: chain }, egress_host: egress, window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: false,
+    preview: { purpose: 'library_auto_growth', provider, chains: { growth: chain, refine: chain }, egress_host: egress, local, window_chars: 3500, default_tokens: 8000000, max_ttl_hours: 720, pay_per_use: false,
       waiting: { sources: 0, calls: 0, tokens: 0, scope: 'none' }, backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' } },
   })
   const typeKey = async (v: string) => {
@@ -370,10 +370,11 @@ describe('first run: the route line is the consent (ADR-134)', () => {
     expect(done).toHaveBeenCalledTimes(1)
   })
 
-  it('names a local engine by its name on the switch line', async () => {
-    stub((url) => url.endsWith('/v1/library/auto-growth') ? preview('local_openai_compatible', '127.0.0.1', ['qwen2.5:7b']) : undefined)
+  it.each([[true, '要交給本機的模型', 'qwen2.5:7b（本機）（h）'], [false, '要送出這台電腦', 'qwen2.5:7b（h）'], [undefined, '要送出這台電腦', 'qwen2.5:7b（h）']])('a custom service, local %s, on the switch line', async (local, where, name) => {
+    stub((url) => url.endsWith('/v1/library/auto-growth') ? preview('local_openai_compatible', 'h', ['qwen2.5:7b'], local) : undefined)
     await draw()
     await settle()
-    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain('qwen2.5:7b（本機）')
+    expect(document.querySelector('[data-testid="first-run-auto-where"]')?.textContent).toBe(where)
+    expect(document.querySelector('[data-testid="first-run-auto-route"]')?.textContent).toContain(name)
   })
 })

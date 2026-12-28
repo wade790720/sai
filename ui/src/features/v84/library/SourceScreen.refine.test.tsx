@@ -39,14 +39,18 @@ const alerts = () => [...host.querySelectorAll('[role="alert"]')]
 
 /** `state.down`: which refine call fails, the preview read or the run itself. */
 async function draw(preview: Record<string, unknown> = PREVIEW, standing: unknown = { on: false }) {
-  const state = { down: 'preview' as 'preview' | 'run' | null, runs: 0 }
+  const state = { down: 'preview' as 'preview' | 'run' | null, runs: 0, preview, refused: '', consents: [] as { egress_host?: string }[] }
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input), 'http://sai.test')
     if (pathname.endsWith('/sources/a/refine')) {
       const run = init?.method === 'POST'
-      if (run) state.runs++
+      if (run) {
+        state.runs++
+        state.consents.push(JSON.parse(String(init?.body)).consent)
+        if (state.refused) return json({ ok: false, error: state.refused }, 409)
+      }
       if (state.down === (run ? 'run' : 'preview')) return json({ ok: false, error: 'boom' }, 500)
-      return json(run ? { ok: true, mode: 'rebuild', id: 'ref_1', status: 'DRAFT' } : { ok: true, preview, result: null })
+      return json(run ? { ok: true, mode: 'rebuild', id: 'ref_1', status: 'DRAFT' } : { ok: true, preview: state.preview, result: null })
     }
     if (pathname.endsWith('/sources/a/text')) return json({ ok: true, format: 'text', text: '', left_out: 0, cut: false })
     if (pathname.endsWith('/sources/a')) return json({ source: PAGE })
@@ -109,4 +113,37 @@ it('a source the gate skips says so when keeping it as is fails, and the retry s
   await click(alerts()[0].querySelector('button, a'))
   expect(state.runs).toBe(before + 1)
   expect(alerts()).toEqual([])
+})
+
+const consentBox = () => host.querySelector('[data-testid="v85-refine-consent"]')
+
+it.each([
+  ['local_openai_compatible', true, '要交給本機的模型', '要送出這台電腦'], ['local_openai_compatible', false, '要送出這台電腦', '本機'],
+  ['local_openai_compatible', undefined, '要送出這台電腦', '本機'], ['qwen', true, '要交給本機的模型', '要送出這台電腦'],
+])('the consent for %s, local %s, says %s', async (provider, local, line, not) => {
+  const state = await draw({ ...PREVIEW, provider, local })
+  state.down = null
+  await click(refineButton())
+  if (!consentBox()) await click(alerts()[0].querySelector('button, a'))
+  expect(consentBox()?.querySelector('small')?.textContent).toBe(line)
+  expect(consentBox()?.textContent).not.toContain(not)
+})
+
+it('a service that moved after the consent was shown is described again, with no tick, and can be agreed to', async () => {
+  const state = await draw({ ...PREVIEW, provider: 'local_openai_compatible', egress_host: '127.0.0.1', local: true })
+  state.down = null
+  await click(refineButton())
+  state.refused = 'consent_mismatch'
+  state.preview = { ...PREVIEW, provider: 'local_openai_compatible', egress_host: '192.168.1.20', local: false }
+  const agree = () => consentBox()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+  const send = () => host.querySelector('[data-testid="v85-refine-send"]')
+  await click(agree())
+  await click(send())
+  expect(alerts()[0].textContent).toContain('再同意一次')
+  expect(consentBox()?.querySelector('small')?.textContent).toBe('要送出這台電腦')
+  expect(agree().checked).toBe(false)
+  state.refused = ''
+  await click(agree())
+  await click(send())
+  expect(state.consents.map((c) => c.egress_host)).toEqual(['127.0.0.1', '192.168.1.20'])
 })

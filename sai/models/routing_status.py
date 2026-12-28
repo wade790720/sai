@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any, cast
 
-from sai.models.base import LOOPBACK, configured_now
+from sai.models.base import configured_now
+from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import ANSWERED_LAST, LIBRARY_LEAVES_OUT, LIBRARY_ROUTE
 from sai.models.route_health import check_reason
 from sai.models.routing_state import RouterState
@@ -95,8 +96,6 @@ class RouterStatus(RouterState):
         (configured, enabled, a chain model route_refusal allows, as chat picks it) and the host that would receive
         the prompt. Calls no provider: disclosing where text would go must not
         itself send anything."""
-        from urllib.parse import urlsplit
-
         for name in self._drop_no_fallback(self._settings_order()):
             p = self.providers.get(name)
             if name == "mock" or p is None or self.hidden(name):
@@ -106,15 +105,23 @@ class RouterStatus(RouterState):
             model = getattr(p, "model", None)
             if self.route_disabled(name) or all(self.route_refusal(name, m) for m in self.model_chain(name)):
                 continue
-            base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
-            host = urlsplit(str(base)).hostname
             return {
                 "provider": name,
                 "model": model,
-                "egress_host": host,
-                "external": host is not None and host not in LOOPBACK,
+                "egress_host": egress_host(self, name),
+                "local": stays_here(self, name),
+                "external": not self.answer_reach(None)["local"],
             }
         return None
+
+    def answer_reach(self, task_type: str | None) -> dict[str, Any]:
+        """Every host a call of this task type may send to, in order, as it can move on to the next provider.
+        `local`: the text stays on this computer whichever of them answers."""
+        names = list(self._answering_providers(task_type))
+        return {
+            "egress_hosts": [egress_host(self, name) for name in names],
+            "local": bool(names) and all(stays_here(self, name) for name in names),
+        }
 
     def _answering_providers(self, task_type: str | None) -> Iterator[str]:
         """The providers a call of this task type may reach, in order: never mock, and none that is off, has no key or
@@ -177,20 +184,15 @@ class RouterStatus(RouterState):
         Providers in `exclude` are skipped: a walk across providers never returns to one it
         already tried, whatever that provider's health says by then.
         """
-        from urllib.parse import urlsplit
-
         def usable(name: str, model: str | None) -> bool:
             return self.route_refusal(name, model) is None
 
         def make_entry(name: str, models: list[Any], found: list[Any], avail: list[Any]) -> dict[str, Any]:
-            p = self.providers[name]
-            base = getattr(p, "base_url", None) or {"anthropic": "https://api.anthropic.com"}.get(name, "")
-            host = urlsplit(str(base)).hostname
             return {
                 "provider": name,
                 "model": (avail or found)[0],
-                "egress_host": host,
-                "external": host is not None and host not in LOOPBACK,
+                "egress_host": egress_host(self, name),
+                "external": not stays_here(self, name),
                 **({"chain": list(models)} if chain else {}),
             }
 

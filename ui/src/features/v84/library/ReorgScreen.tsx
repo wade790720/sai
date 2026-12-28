@@ -12,7 +12,7 @@ import {
   JOB_WAITS, batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
-import { engineName, modelName, providerName } from '../../../lib/engineName'
+import { engineName, modelName, providerName, whereTo } from '../../../lib/engineName'
 import { StandingPaused } from './Standing'
 import { useJobPoll } from './useJobPoll'
 import { useStanding } from './useStanding'
@@ -123,10 +123,10 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     } finally { setBusy(false) }
   }
   const models = (preview?.chain ?? []).map(modelName).filter(Boolean)
-  const lead = providerName(preview?.provider, undefined, models[0])
+  const lead = providerName(preview?.provider, undefined, models[0], preview?.local)
   const engine = models.length > 1 || (models.length === 1 && !lead.includes(models[0]))
     ? t('library.reorgChain', { provider: lead, chain: models.join(' → ') })
-    : engineName(preview?.provider, models[0] ?? preview?.model)
+    : engineName(preview?.provider, models[0] ?? preview?.model, preview?.local)
   const disclosure = preview && preview.provider && preview.count > 0
     ? t(covered ? 'library.reorgStanding' : 'library.reorgDisclosure', { count: preview.count, provider: engine })
     : null
@@ -151,7 +151,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   )
   const start = (
     <div className="lconsent" data-testid="v85-reorg-consent">
-      <small>{t('library.consentLeaves')}</small>
+      {preview?.provider && <small data-testid="v85-reorg-where-to">{whereTo(preview.local)}</small>}
       <h4>{t('library.rp.askTitle')}</h4>
       {preview === null && note !== 'failed' && <p>{t('library.rp.checking')}</p>}
       {preview && preview.count === 0 && <p data-testid="v85-reorg-none">{t(preview.busy ? 'library.reorgBusy' : 'library.reorgNone')}</p>}

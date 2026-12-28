@@ -265,7 +265,7 @@ def test_the_standing_run_goes_on_after_a_lost_batch_and_a_press_ends_it(server:
     jobs, reorg = core.library_jobs, core.library_reorg
     view = reorg.preview()
     assert view["source_ids"] == lost
-    consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "chain")}
     done = jobs.process(jobs.create(jobs.grant(consent=consent)["id"])["id"])
 
     assert done["state"] == SUCCEEDED and asked == [*lost, other, *lost]
@@ -291,7 +291,7 @@ def _wait_is_over(core: Any, router: Any) -> None:
 
 def _new_job(core: Any) -> dict[str, Any]:
     view = core.library_jobs.preview()
-    consent = {k: view[k] for k in ("purpose", "provider", "scope", "chain")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "chain")}
     return core.library_jobs.create(core.library_jobs.grant(consent=consent)["id"])
 
 

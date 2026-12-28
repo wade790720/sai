@@ -63,7 +63,7 @@ export type SelfDocument = {
   sections: SelfDocSection[]
   changes: SelfDocChange[]
   /** The engine 更新 would use (null: none configured). */
-  route: { provider: string; model: string | null; external: boolean } | null
+  route: { provider: string; model: string | null; local?: boolean; external: boolean } | null
 }
 
 export async function runtimeSelfDocument(): Promise<SelfDocument> {
@@ -126,6 +126,8 @@ export type PortraitState = {
   running: boolean
   enabled: boolean
   route: SelfDocument['route']
+  /** Every host a write may send to. A press sends them back, and the runtime refuses it when they changed. */
+  egress_hosts: string[]
   reading_page: boolean
   has_material: boolean
   last_run: PortraitRun | null
@@ -138,8 +140,8 @@ export async function runtimePortrait(): Promise<PortraitState> {
 }
 
 /** 'open': the tab opened with no article; 'button': 立即更新. started: Sai is writing (202); otherwise `reason` says why not. */
-export async function runtimeRefreshPortrait(trigger: 'open' | 'button', locale: string): Promise<{ started: boolean; reason?: string }> {
-  return fetchJson('/v1/self/portrait/refresh', { method: 'POST', body: JSON.stringify({ trigger, locale }) })
+export async function runtimeRefreshPortrait(trigger: 'open' | 'button', locale: string, egress_hosts?: string[]): Promise<{ started: boolean; reason?: string }> {
+  return fetchJson('/v1/self/portrait/refresh', { method: 'POST', body: JSON.stringify({ trigger, locale, egress_hosts }) })
 }
 
 /** The person rewrites one section; 409 section_conflict when it changed since `baseRev`. */

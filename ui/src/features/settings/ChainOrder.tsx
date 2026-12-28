@@ -40,7 +40,7 @@ export function ChainOrder({ view, onView, onEdit }: {
     }
   }
 
-  const label = (c: ProviderCard) => providerName(c.id, c.label, c.model)
+  const label = (c: ProviderCard) => providerName(c.id, c.label, c.model, c.local)
 
   return (
     <div className="sai-chain">
@@ -65,7 +65,7 @@ export function ChainOrder({ view, onView, onEdit }: {
                 <span className="sai-chain__grip" aria-hidden="true">⋮⋮</span>
                 <span className="sai-chain__pos">{i + 1}</span>
                 <strong className="sai-chain__name">{label(c)}</strong>
-                {c.billing && <Badge>{copy(BILLING[c.billing] ?? c.billing)}</Badge>}
+                {c.billing && (c.billing !== 'local' || c.local) && <Badge>{copy(BILLING[c.billing] ?? c.billing)}</Badge>}
                 <Badge tone={TONE_BADGE[status.tone]} className="sai-chain__status" data-testid="provider-status">{copy(status.text)}</Badge>
                 <Button onClick={() => onEdit(c)} aria-label={`${copy('編輯')} ${label(c)}`}>{copy('編輯')}</Button>
               </div>

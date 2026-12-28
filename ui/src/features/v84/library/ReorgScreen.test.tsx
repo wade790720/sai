@@ -251,12 +251,21 @@ it('a retry that sends nothing again has no warning', async () => {
 })
 
 it.each([
-  [{ provider: 'local_openai_compatible', chain: ['qwen2.5:7b'] }, '送給 qwen2.5:7b（本機）。'],
-  [{ provider: 'local_openai_compatible', chain: ['a', 'b'] }, '送給 a（本機）（這個服務模型鏈裡的任一模型：a → b）。'],
-  [{ provider: 'local_openai_compatible', chain: [], model: 'a' }, '送給 a（本機）。'],
+  [{ provider: 'local_openai_compatible', local: true, chain: ['qwen2.5:7b'] }, '送給 qwen2.5:7b（本機）。'],
+  [{ provider: 'local_openai_compatible', local: true, chain: ['a', 'b'] }, '送給 a（本機）（這個服務模型鏈裡的任一模型：a → b）。'],
+  [{ provider: 'local_openai_compatible', local: true, chain: [], model: 'a' }, '送給 a（本機）。'],
+  [{ provider: 'local_openai_compatible', local: false, chain: ['a'] }, '送給 a。'],
   [{ provider: 'qwen', chain: ['qwen-a'] }, '（這個服務模型鏈裡的任一模型：qwen-a）。'],
 ])('the consent names the engine as the other screens do: %j', async (extra, words) => {
   expect((await draw(0, extra)).querySelector('[data-testid="v85-reorg-disclosure"]')?.textContent).toContain(words)
+})
+
+it.each([
+  ['local_openai_compatible', true, '要交給本機的模型'], ['local_openai_compatible', false, '要送出這台電腦'],
+  ['qwen', undefined, '要送出這台電腦'], ['qwen', true, '要交給本機的模型'],
+])('the consent for %s, local %s, says %s', async (provider, local, line) => {
+  const el = await draw(0, { provider, local })
+  expect(el.querySelector('[data-testid="v85-reorg-where-to"]')?.textContent).toBe(line)
 })
 
 it('a retry refused because another job has the sources says so', async () => {

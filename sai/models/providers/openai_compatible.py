@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from typing import Any, ClassVar
 
 import httpx
@@ -84,7 +85,7 @@ class OpenAICompatibleProvider(ModelProvider):
         if not self._enabled or not self.configured():
             return False
         try:
-            with http_client(timeout=2.0) as client:
+            with http_client(self.base_url, timeout=2.0) as client:
                 r = client.get(
                     f"{self.base_url}/models",
                     headers={"Authorization": f"Bearer {self.api_key}"},
@@ -162,7 +163,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 continue
             payload[key] = value
 
-        client_factory = kwargs.get("http_client_factory") or http_client
+        client_factory = kwargs.get("http_client_factory") or partial(http_client, self.base_url)
         # LIB-LIBRARY-TIMEOUT-001: ModelRouter may pass a higher floor for library jobs.
         call_timeout = kwargs.get("timeout")
         try:

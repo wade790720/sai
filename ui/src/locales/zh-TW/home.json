@@ -36,8 +36,6 @@
     "incompleteHistory": "這次的推理歷程可能不完整，以下列出的未必是全貌。",
     "noneUsed": "沒有用到。",
     "unknownUsed": "從已記錄的歷程無法判斷。",
-    "trace": "{{provider}} · {{model}}",
-    "traceLocal": "{{provider}}",
     "devFallback": "開發後備",
     "group": {
       "you": "關於你",
@@ -123,11 +121,12 @@
       "image": "圖片像素（已移除 EXIF/GPS）會送到 {{routes}} 做文字辨識與視覺解析。",
       "fallback": "依序嘗試，前一個失敗才改送下一個。",
       "listSeparator": "、",
-      "text": "辨識出的文字會送到回答模型 {{route}}（預估，實際可能改用備援引擎）。",
+      "text": "辨識出的文字要送出這台電腦，交給回答模型 {{route}}（預估，實際可能改用備援引擎）。",
       "textLocal": "辨識出的文字交給本機的回答模型 {{route}}。",
+      "textMixed": "辨識出的文字先交給本機的回答模型 {{route}}。它沒有回答時會改用其他服務，文字就要送出這台電腦。",
       "textUnknown": "辨識出的文字會交給回答模型（目前無法預估是哪一個）。",
       "changed": "影像辨識路線變了，請重新確認。",
-      "approveRoute": "同意送到 {{route}}",
+      "approveRoute": "同意送到 {{route}} · {{where}}",
       "notApproved": "一個都沒勾：圖片仍會附上，但這次不會被讀取。"
     },
     "delivery": {

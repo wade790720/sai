@@ -232,8 +232,8 @@ const JOURNEYS = {
   },
 
   async 'chat-image'({ page, side, goto, proof, api, meta, run }) {
-    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
-    const GROQ = '同意送到 Groq · qwen/qwen3.8-27b（127.0.0.1）'
+    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1） · 要交給本機的模型'
+    const GROQ = '同意送到 Groq · qwen/qwen3.8-27b（127.0.0.1） · 要交給本機的模型'
     const notice = page.getByRole('group', { name: '附件會送到哪裡' })
     const attach = async () => {
       await side.getByRole('button', { name: /^對話/ }).click()
@@ -352,7 +352,7 @@ const JOURNEYS = {
   },
 
   async 'library-image'({ page, side, goto, proof, api, meta, run }) {
-    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
+    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1） · 要交給本機的模型'
     await goto()
     // The fake Codex answers one fixed line, so the local model, which quotes the image, goes first.
     if (run.codex) expect(await page.evaluate(async (url) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: ['local_openai_compatible', 'codex_subscription'], fallback: {} }) })).status, `http://127.0.0.1:${run.ports.api}/v1/providers/chain`), 'setting the order').toBe(200)
@@ -393,7 +393,7 @@ const JOURNEYS = {
   },
 
   async 'library-scan'({ page, side, goto, proof, meta }) {
-    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1）'
+    const LOCAL = '同意送到 qwen2.5:7b（本機）（127.0.0.1） · 要交給本機的模型'
     await goto()
     await side.getByRole('button', { name: '檔案庫' }).click()
     const name = `verify-scan-${Date.now()}`

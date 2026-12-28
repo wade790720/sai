@@ -80,7 +80,7 @@ function stub(calls: Call[], opts: { naming?: number; excluded?: string[]; essen
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (url.includes('/v1/essence') && method === 'GET') {
       const id = new URL(url, 'http://sai.test').searchParams.get('region_id') ?? ''
-      return json({ essence: opts.essenceFor && id in opts.essenceFor ? opts.essenceFor[id] : opts.essence ?? null })
+      return json({ essence: opts.essenceFor && id in opts.essenceFor ? opts.essenceFor[id] : opts.essence ?? null, reach: { egress_hosts: ['127.0.0.1'], local: true } })
     }
     if (url.includes('/v1/essence') && method === 'POST') return json({ ...saved, at: '2026-11-07T00:00:00Z' })
     if (url.includes('/v1/library/reorganize/preview')) {
@@ -506,7 +506,7 @@ describe('region essence', () => {
     expect(calls.filter((c) => c.method === 'POST')).toEqual([])
     await click(el.querySelector('[data-testid="v85-essence-agree"]'))
     await click(el.querySelector('[data-testid="v85-essence-go"]'))
-    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ region_id: 'dom_sys', language: 'zh-TW' }])
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ region_id: 'dom_sys', language: 'zh-TW', egress_hosts: ['127.0.0.1'] }])
     expect(lib.setEssence).toHaveBeenCalledWith('dom_sys', expect.objectContaining({ summary: 'Kernel 是契約。' }))
   })
 

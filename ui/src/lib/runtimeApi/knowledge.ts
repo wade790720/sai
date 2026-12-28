@@ -17,6 +17,8 @@ export type GrowthReceipt = {
   created: { id: string; kind: string; title: string; status: string }[]
   /** ADR-087: the model that answered. */
   provider?: string | null
+  /** It answered on this computer. Missing in a receipt stored before the runtime kept it. */
+  local?: boolean | null
   model?: string | null
 }
 

@@ -107,7 +107,7 @@ def _queue(core: Any, _base: str, _sids: list[str]) -> None:
 
 def _organise(core: Any, base: str, _sids: list[str]) -> None:
     shown = core.library_jobs.preview()
-    consent = {k: shown[k] for k in ("purpose", "provider", "chain", "scope", "model") if k in shown}
+    consent = {k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "model") if k in shown}
     status, body = post(base, "/v1/library/grants", {"consent": consent})
     if status != 201:
         return
@@ -122,7 +122,7 @@ def _refine(_core: Any, base: str, sids: list[str]) -> None:
         status, body = http("GET", f"{base}/v1/library/sources/{sid}/refine")
         if status == 200:
             shown = body["preview"]
-            consent = {k: shown.get(k) for k in ("purpose", "provider", "scope")}
+            consent = {k: shown.get(k) for k in ("purpose", "provider", "egress_host", "scope")}
             post(base, f"/v1/library/sources/{sid}/refine", {"consent": consent})
 
 
@@ -155,7 +155,7 @@ def _claims(core: Any, _base: str, _sids: list[str]) -> None:
     region_id = next(iter(core.library.region_index().names))
     shown = claim_check.preview(store, core.router, route, region_id)
     if shown["ok"]:
-        consent = {k: shown[k] for k in ("purpose", "provider", "models", "scope")}
+        consent = {k: shown[k] for k in ("purpose", "provider", "egress_host", "models", "scope")}
         try:
             claim_check.run(store, core.router, route, {"region_id": region_id, "consent": consent})
         except ClaimError as exc:
@@ -605,7 +605,9 @@ def test_the_persons_retry_of_a_failed_organise_leaves_out_what_was_taken_away_s
     _asked(core, lambda: None)
     sent.clear()
     shown = core.library_jobs.preview()
-    grant = core.library_jobs.grant(consent={k: shown[k] for k in ("purpose", "provider", "chain", "scope")})
+    grant = core.library_jobs.grant(
+        consent={k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+    )
     core.library_jobs.create(grant["id"])
     assert core.library_jobs.process(job["id"])["state"] == "SUCCEEDED"
     assert sent and not any(MARK in prompt for prompt in sent)

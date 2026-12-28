@@ -44,7 +44,7 @@ export function GrowthReceipt({ receipt }: { receipt: Receipt }) {
 
       {receipt.model && (
         <p className="sai-growth__caveat" data-testid="growth-model">
-          {t('growth.model', 'Read by {{engine}}', { engine: engineName(receipt.provider, receipt.model) })}
+          {t('growth.model', 'Read by {{engine}}', { engine: engineName(receipt.provider, receipt.model, receipt.local) })}
         </p>
       )}
 

@@ -147,7 +147,7 @@ def test_a_lasting_naming_failure_still_closes_the_model(tmp_path, error):
 
 def _consent(reorg) -> dict[str, Any]:
     view = reorg.preview()
-    return {"purpose": view["purpose"], "provider": view["provider"], "chain": view["chain"], "scope": view["scope"]}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
 
 
 def test_a_restart_after_the_answer_uses_the_stored_names(tmp_path):

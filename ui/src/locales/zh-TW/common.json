@@ -171,6 +171,10 @@
     "warmC": "第三個",
     "disabledItem": "停用的項目"
   },
+  "egress": {
+    "leaves": "要送出這台電腦",
+    "local": "要交給本機的模型"
+  },
   "engine": {
     "codex_subscription": "ChatGPT 訂閱",
     "local_openai_compatible": "本機模型",

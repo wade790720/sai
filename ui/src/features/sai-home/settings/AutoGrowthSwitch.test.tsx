@@ -152,12 +152,31 @@ describe('讓 Sai 自動整理新資料', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('false')
   })
 
+  it.each([[false, '192.168.1.20'], [undefined, '']])('says the text leaves this computer when the runtime says local %s', async (local, egress_host) => {
+    const away = { provider: 'local_openai_compatible', chains: { growth: ['qwen2.5:7b'], refine: ['qwen2.5:7b'] }, egress_host, local }
+    await mount([{ ...on, grant: { ...on.grant!, ...away }, paused: true, preview: { ...preview, ...away } }])
+    await click(at('auto-growth-resume'))
+    expect(at('auto-growth-where')?.textContent).toBe('要送出這台電腦')
+    expect(document.body.textContent).not.toContain('本機')
+  })
+
+  it.each([[true, '要交給本機的模型'], [false, '要送出這台電腦'], [undefined, '要送出這台電腦']])('with nothing waiting and no price, says where the text goes before the press that writes the grant: local %s', async (local, words) => {
+    const empty = { ...preview, local, backfill: { sources: 0, calls: 0, tokens: 0, scope: 'none' } }
+    await mount([{ ...off, preview: empty }, on])
+    expect(at('auto-growth-row-where')?.textContent).toBe(words)
+    expect(sent).toEqual([])
+    await click(toggle())
+    expect(at('auto-growth-ask')).toBeNull()
+    expect(sent.map((s) => s.url)).toEqual([expect.stringContaining('/v1/library/grants')])
+  })
+
   it('names a local engine the way the engine list does, on every line', async () => {
-    const local = { provider: 'local_openai_compatible', chains: { growth: ['qwen2.5:7b'], refine: ['qwen2.5:7b'] }, egress_host: '127.0.0.1' }
+    const local = { local: true, provider: 'local_openai_compatible', chains: { growth: ['qwen2.5:7b'], refine: ['qwen2.5:7b'] }, egress_host: '127.0.0.1' }
     await mount([{ ...on, grant: { ...on.grant!, ...local }, paused: true, preview: { ...preview, ...local } }])
     expect(at('auto-growth-route')?.textContent).toContain('qwen2.5:7b（本機）（127.0.0.1）')
     expect(at('auto-growth-grant')?.textContent).toContain('qwen2.5:7b（本機）（127.0.0.1）')
     await click(at('auto-growth-resume'))
+    expect(at('auto-growth-where')?.textContent).toBe('要交給本機的模型')
     expect(at('auto-growth-sent')?.textContent).toBe('來源全文會送給 qwen2.5:7b（本機）（127.0.0.1）。')
   })
 

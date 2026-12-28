@@ -100,11 +100,11 @@ def _reply(ids):
 
 def _consent(reorg):
     view = reorg.preview()
-    return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
 
 
 def _consent_of(view):
-    return {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
 
 
 def _job(jobs, reorg, **grant_kw):
@@ -668,7 +668,7 @@ def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):
     try:
         view = get("/v1/library/reorganize/preview")
         assert view["resend_batches"] == 0
-        consent = {"purpose": view["purpose"], "provider": view["provider"], "scope": view["scope"]}
+        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
         assert _post(f"{base}/v1/library/grants", {"consent": {**consent, "scope": "x"}})[0] == 409
         status, body = _post(f"{base}/v1/library/grants", {"consent": consent})
         assert status == 201

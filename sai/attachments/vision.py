@@ -20,6 +20,7 @@ from PIL import Image, ImageOps
 
 from sai.attachments.extract import EXTRACTOR, FAILED, READY, Snapshot, _finish, normalize
 from sai.model_json import only_object
+from sai.models.egress import stays_here
 from sai.models.schema import ImageInput, ModelRequest
 
 VISION_VERSION = "003c.1"
@@ -125,7 +126,11 @@ class VisionExtractor:
     def eligible(self) -> list[dict[str, Any]]:
         """Every route that could receive an image now, in order (the first,
         then declared fallbacks when allow_fallback is on)."""
-        return [{k: r[k] for k in ("provider", "model", "egress_host")} for r in self.routes() if r["eligible"]]
+        return [
+            {**{k: r[k] for k in ("provider", "model", "egress_host")}, "local": stays_here(self.router, r["provider"])}
+            for r in self.routes()
+            if r["eligible"]
+        ]
 
     def disclosure(self) -> dict[str, Any] | None:
         """Where an image WOULD go now, shown before anything is sent."""

@@ -59,17 +59,20 @@ def _source(tmp_path: Path, text: str):
 
 def _consent(library, router, sid: str, **extra):
     shown = refine.preview(library, router, ("mock", "mock-a"), sid)
-    return {"consent": {
-        "purpose": refine.PURPOSE,
-        "provider": "mock",
-        "model": "mock-a",
-        "chain": shown["chain"] or ["mock-a"],
-        "scope": shown["scope"],
-        "windows": shown["windows"],
-        "calls": shown["calls"],
-        "sources": shown["sources"],
-        **extra,
-    }}
+    return {
+        "consent": {
+            "purpose": refine.PURPOSE,
+            "provider": "mock",
+            "egress_host": shown["egress_host"],
+            "model": "mock-a",
+            "chain": shown["chain"] or ["mock-a"],
+            "scope": shown["scope"],
+            "windows": shown["windows"],
+            "calls": shown["calls"],
+            "sources": shown["sources"],
+            **extra,
+        }
+    }
 
 
 def test_short_document_rearranges_with_citations(tmp_path: Path):

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sai.models.base import configured_now
+from sai.models.egress import stays_here
 from sai.models.secrets import get_api_key, remove_env_local, rotated_names, upsert_env_local
 
 
@@ -273,6 +274,7 @@ def control_view(router: Any) -> dict[str, Any]:
                 "label": label,
                 "kind": kind,
                 "billing": billing(name),
+                "local": stays_here(router, name),
                 "fallback": router.fallback_allowed(name),
                 "configured": configured,
                 "enabled": not router.route_disabled(name),

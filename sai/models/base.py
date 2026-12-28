@@ -4,6 +4,7 @@ import ssl
 from abc import ABC, abstractmethod
 from functools import cache
 from typing import Any, ClassVar
+from urllib.parse import urlparse
 
 import httpx
 
@@ -23,8 +24,23 @@ def tls_context(trust_env: bool) -> ssl.SSLContext:
     return httpx.create_ssl_context(trust_env=trust_env)
 
 
-def http_client(*, trust_env: bool = True, **kwargs: Any) -> httpx.Client:
-    return httpx.Client(trust_env=trust_env, verify=tls_context(trust_env), **kwargs)
+def host_of(url: object) -> str:
+    """The host that a request to this address goes to. An address that cannot be read has an "unknown" one."""
+    try:
+        return urlparse(str(url or "")).hostname or "unknown"
+    except ValueError:
+        return "unknown"
+
+
+def client_options(url: object) -> dict[str, Any]:
+    """httpx options for requests to this address. One to this computer never goes through a proxy from the
+    environment, which may be elsewhere; https to it still reads the person's SSL_CERT_FILE."""
+    away = host_of(url) not in LOOPBACK
+    return {"trust_env": away, "verify": tls_context(away or str(url).startswith("https:"))}
+
+
+def http_client(url: object, **kwargs: Any) -> httpx.Client:
+    return httpx.Client(**client_options(url), **kwargs)
 
 
 def configured_now(provider: Any) -> bool:

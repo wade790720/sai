@@ -44,12 +44,18 @@ export interface EssenceTarget {
   region_id?: string
 }
 
-/** `standing`: the standing grant covers this run; it goes to the grant's provider only. */
-export async function runtimeEssence(body: EssenceTarget & { question?: string; language?: string; standing?: boolean }): Promise<EssenceResult> {
+/** `standing`: the standing grant covers this run; it goes to the grant's provider only.
+ * `egress_hosts`: the hosts the person agreed to. The runtime refuses the run when they changed since. */
+export async function runtimeEssence(body: EssenceTarget & { question?: string; language?: string; standing?: boolean; egress_hosts?: string[] }): Promise<EssenceResult> {
   const result = await fetchJson<EssenceResult>('/v1/essence', { method: 'POST', body: JSON.stringify(body) })
   claimsChanged()
   return result
 }
+
+/** Every host an essence may be sent to, in order. `local`: all of them are this computer. */
+export interface EssenceReach { egress_hosts: string[]; local: boolean }
+
+export const runtimeEssenceReach = async (): Promise<EssenceReach> => (await fetchJson<{ reach: EssenceReach }>('/v1/essence')).reach
 
 /** The last saved essence for a region or a source set, or null. Never calls a model. */
 export async function runtimeEssenceSaved(target: EssenceTarget & { language?: string }): Promise<EssenceResult | null> {
@@ -150,6 +156,9 @@ export interface SupportCheckPreview {
   error: 'no_model' | 'nothing_to_check' | null
   purpose: string
   provider: string | null
+  egress_host?: string | null
+  /** That host is this computer. */
+  local?: boolean
   models: string[]
   evidence: number
   /** Of `evidence`: full supports from before the model saw the text around a quote. */
@@ -212,7 +221,7 @@ export async function runtimeClaimCheckState(regionId: string, kind: ClaimCheckK
 
 /** Starts the check as a job under the consent built from the preview the Owner saw. 409 check_running when one runs. */
 export async function runtimeStartClaimCheck(regionId: string, shown: SupportCheckPreview, kind: ClaimCheckKind = 'support'): Promise<ClaimCheckJob> {
-  const consent = { purpose: shown.purpose, provider: shown.provider, models: shown.models, scope: shown.scope }
+  const consent = { purpose: shown.purpose, provider: shown.provider, egress_host: shown.egress_host, models: shown.models, scope: shown.scope }
   return (await fetchJson<{ job: ClaimCheckJob }>(`/v1/claims/${kind}-check/jobs`, { method: 'POST', body: JSON.stringify({ region_id: regionId, consent }) })).job
 }
 

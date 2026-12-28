@@ -42,6 +42,7 @@ from sai.knowledge.library import _one_label
 from sai.knowledge.library_lineage import build_lineage_index
 from sai.knowledge.primary_region import RegionIndex
 from sai.knowledge.taken_away import left_out
+from sai.models.egress import egress_host, stays_here
 from sai.vocabulary import REJECTED_STATUS
 
 PROPOSAL_VERSION = 2
@@ -421,6 +422,8 @@ class LibraryReorg:
             "purpose": PURPOSE,
             "provider": provider,
             "model": model,
+            "egress_host": egress_host(self.router, provider) if provider else None,
+            "local": stays_here(self.router, provider),
             "chain": self.chain(provider),
             "source_ids": ids,
             "count": len(ids),
