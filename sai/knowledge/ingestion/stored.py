@@ -53,7 +53,10 @@ def new_collection_id(workspace_id: str) -> str:
     return f"col_{_workspace_part(workspace_id)}{secrets.token_hex(6)}"
 
 
-def new_collection(workspace_id: str, name: str, *, created_at: str, loose_is_new: bool) -> dict[str, Any]:
+def new_collection(
+    workspace_id: str, name: str, *, created_at: str, loose_is_new: bool, consent: str | None = None
+) -> dict[str, Any]:
+    """`consent`: the standing consent in force now, when the import begins."""
     return {
         "id": new_collection_id(workspace_id),
         "workspace_id": workspace_id,
@@ -64,6 +67,7 @@ def new_collection(workspace_id: str, name: str, *, created_at: str, loose_is_ne
         "items": [],
         "summary": None,
         **({"loose_is_new": True} if loose_is_new else {}),
+        **({"consent": consent} if consent else {}),
     }
 
 

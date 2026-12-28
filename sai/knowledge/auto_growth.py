@@ -48,7 +48,7 @@ from sai.knowledge.auto_organize import organise
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.job_rows import _stat
 from sai.knowledge.library_reorg import ReorgError
-from sai.knowledge.standing_grant import fold_file, period_start, shown_grant, stored_list
+from sai.knowledge.standing_grant import consent_of, held, newest, pay_per_use, period_start, shown_grant, stored_list
 from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import CHAIN_SWITCH
 
@@ -192,12 +192,7 @@ class AutoGrowth:
         )
 
     def grant(self) -> dict[str, Any] | None:
-        """The newest standing grant by its place in the file, revoked or not: two times can be in the wrong order when
-        the clock went back. A revoke row wins whatever the order."""
-        mine = [
-            g for g in fold_file(self.jobs.grants_file).values() if self.jobs._mine(g) and g.get("purpose") == PURPOSE
-        ]
-        return mine[-1] if mine else None
+        return newest(self.jobs.grants_file, self.library.workspace_id)
 
     def used_tokens(self, grant: dict[str, Any] | None = None) -> int:
         """Tokens counted in the current 30-day period of this grant."""
@@ -346,7 +341,6 @@ class AutoGrowth:
 
     def preview(self, *, wait: bool = True) -> dict[str, Any]:
         """What turning it on would allow and what the backfill would send. Sends nothing."""
-        from sai.knowledge.standing_grant import pay_per_use
         from sai.runtime import refine
 
         provider, chains = route(self.core.router, prefer_mock=self.core.prefer_mock, wait=wait)
@@ -472,6 +466,7 @@ class AutoGrowth:
                 "at": now.isoformat(),
             }
             old = self.grant()
+            row["consent"] = consent_of(old) if same_consent and old else {"id": row["id"], "include": include}
             with self.jobs._lock:
                 row["in_use"] = older_sources(self, old) if same_consent and old is not None else sorted(in_use(self))
                 if old is not None:
@@ -517,7 +512,7 @@ class AutoGrowth:
         A pay-per-use first provider is not written here. The grant stays, status pauses, and
         Settings asks for the cap and optional price before a new grant is written.
         """
-        from sai.knowledge.standing_grant import first_standing_provider, grant_ask, pay_per_use
+        from sai.knowledge.standing_grant import first_standing_provider, grant_ask
 
         grant = self.grant()
         if grant is None or grant.get("revoked_at"):
@@ -562,14 +557,14 @@ class AutoGrowth:
             return row
 
     def on_activated(self, source_ids: list[str]) -> None:
-        """Queue sources a person just activated. With the switch off this writes nothing."""
+        """Queue sources a person just activated, except those `held`. With the switch off this writes nothing."""
         try:
-            grant = self.grant()
-            if grant is None or grant.get("revoked_at"):
-                return
-            came = self._came(grant)
             with self._locked():
-                for item in self._missing(source_ids):
+                grant = self.grant()
+                if grant is None or grant.get("revoked_at"):
+                    return
+                came, left = self._came(grant), held(self, grant, source_ids)
+                for item in self._missing([sid for sid in source_ids if sid not in left]):
                     if not item["again"] or came is None or item["source_id"] in came:
                         self._set(item, PENDING, origin="activation")
             for sid in source_ids:
@@ -746,10 +741,12 @@ class AutoGrowth:
         return True
 
     def _back_in_line(self, item_id: str) -> None:
+        from sai.knowledge.standing_grant import sent_before
+
         item, grant = self.queue().items[item_id], self.grant()
         if item["state"] != SENT:
             return
-        if grant is not None and grant["include"] == NEW and grant["id"] != item["grant_id"]:
+        if grant is not None and sent_before(self, grant, item["grant_id"]):
             self._set(item, SKIPPED, "before_switch")
         else:
             self._set(item, PENDING, origin=None if rests(item) else "retried")  # one press is one try
@@ -880,18 +877,22 @@ class AutoGrowth:
         return rows if came is None else [row for row in rows if row["id"] in came]
 
     def _came(self, grant: dict[str, Any]) -> set[str] | None:
-        """The sources that came under this grant; None: every source. One that was in use when it was given did not,
-        whatever the times say, unless this grant sent it."""
-        if grant["include"] == ALL:
+        """The sources that came under the consent of this grant; None: every source. One that was in use when it was
+        given did not, whatever the times say, unless a grant of this consent sent it."""
+        from sai.knowledge.standing_grant import same_consent
+
+        if consent_of(grant)["include"] == ALL:
             return None
-        queue, given = self.queue(), str((grant.get("authorization") or {}).get("at") or grant.get("at") or "")
-        mine = queue.sent_under.get(grant["id"], set())
+        queue, (grants, given) = self.queue(), same_consent(self, grant)
+        mine = {key for one in grants for key in queue.sent_under.get(one, ())}
         older = set(stored_list(grant) or ())
         after = {
             key
             for key, at in queue.queued_at.items()
             if given and at >= given and queue.items[key]["source_id"] not in older
         }
+        left = held(self, grant, [queue.items[key]["source_id"] for key in after])
+        after = {key for key in after if queue.items[key]["source_id"] not in left}
         ours = [queue.items[key] for key in queue.items if key in mine | after]
         return {item["source_id"] for item in ours if item["step"] != ORGANIZE}
 

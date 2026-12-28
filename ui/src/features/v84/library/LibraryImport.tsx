@@ -90,7 +90,7 @@ export function DriveButton() {
     setOpening(true); setNote(null)
     try {
       const [ns, session] = await Promise.all([loadPicker(), runtimeDrivePicker()])
-      openPicker(ns, session, imp.startDrive)
+      openPicker(ns, session, (files) => imp.startDrive(files, session.consent))
     } catch (err) {
       setNote(err instanceof RuntimeHttpError && err.code === 'not_connected' ? 'driveGone' : 'driveFailed')
       await read()

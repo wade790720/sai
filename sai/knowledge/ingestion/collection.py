@@ -91,6 +91,7 @@ from sai.knowledge.ingestion.stored import (
 )
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.standing_grant import IMPORT_CONSENT
 from sai.knowledge.taken_away import left_out, personal_shas
 
 if TYPE_CHECKING:
@@ -261,8 +262,10 @@ class CollectionService:
         replace_when_free(tmp, path)
         self._kept.saved(state)
 
-    def create(self, workspace_id: str, name: str = "", *, loose_is_new: bool = False) -> dict[str, Any]:
-        state = new_collection(workspace_id, name, created_at=_now(), loose_is_new=loose_is_new)
+    def create(
+        self, workspace_id: str, name: str = "", *, loose_is_new: bool = False, consent: str | None = None
+    ) -> dict[str, Any]:
+        state = new_collection(workspace_id, name, created_at=_now(), loose_is_new=loose_is_new, consent=consent)
         with self._lock:
             self._save(state)
         return self.view(state)
@@ -615,10 +618,17 @@ class CollectionService:
             source_type=source_type,
             title=title,
             uri=f"collection:{collection_id}/{path}",
-            metadata={"collection_id": collection_id, "collection_path": path, "collection_folder": folder,
-                      "independence_key": key, **same, **({"reread": True} if reread_run_id else {}),
-                      **({"collection_root": root} if root and not folder else {}),
-                      **({"figures": figs} if figs else {})},
+            metadata={
+                "collection_id": collection_id,
+                "collection_path": path,
+                "collection_folder": folder,
+                "independence_key": key,
+                **same,
+                **({"reread": True} if reread_run_id else {}),
+                IMPORT_CONSENT: self._read_only(collection_id, scope.id).get("consent"),
+                **({"collection_root": root} if root and not folder else {}),
+                **({"figures": figs} if figs else {}),
+            },
         )
         # AUDIT-004: an inventory killed part way leaves its staged folders behind; reuse them.
         art = self.staging_root / run_id

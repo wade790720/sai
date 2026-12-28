@@ -39,7 +39,7 @@ export type CollectionImport = {
   /** `source: 'instagram'` marks one zip as an Instagram export; the runtime then reads its posts. */
   start: (files: Picked[], source?: 'instagram') => void
   /** Import files picked in Google Drive, one after the other. */
-  startDrive: (files: { id: string; name: string }[]) => void
+  startDrive: (files: { id: string; name: string }[], consent: string | null) => void
   /** Release Knowledge, then confirm Personal routes. */
   confirm: (routes: Record<string, Route>) => void
   activate: (folder?: string) => void
@@ -121,12 +121,12 @@ export function useCollectionImport({ looseIsNew = false }: { looseIsNew?: boole
     })()
   }, [looseIsNew, begin, stop, take])
 
-  const startDrive = useCallback((files: { id: string; name: string }[]) => {
+  const startDrive = useCallback((files: { id: string; name: string }[], consent: string | null) => {
     if (!files.length) return
     const ctl = begin(files.length)
     void (async () => {
       for (const { id, name } of files) {
-        const row: DriveRow = await runtimeDriveImport(id).then((result) => ({ name, result }), (err: unknown) => ({ name, code: codeOf(err) }))
+        const row: DriveRow = await runtimeDriveImport(id, consent).then((result) => ({ name, result }), (err: unknown) => ({ name, code: codeOf(err) }))
         if (ctl.signal.aborted) return
         setDriveRows((rows) => [...rows, row])
         setDone((n) => n + 1)

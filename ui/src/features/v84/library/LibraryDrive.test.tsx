@@ -16,7 +16,7 @@ vi.mock('./drivePicker', () => ({ loadPicker: async () => ({}), openPicker: vi.f
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const SET_UP = { ok: true, configured: true, picker_configured: true, connected: true }
-const SESSION = { ok: true, oauth_token: 't', developer_key: 'k', app_id: 'a' }
+const SESSION = { ok: true, oauth_token: 't', developer_key: 'k', app_id: 'a', consent: 'grant_1' }
 const DONE = { run_id: 'run_1', status: 'UNCHANGED', state: 'active', active: true, activated: false }
 let root: Root | null = null
 
@@ -81,6 +81,13 @@ it('picks files from Google Drive and says how each went', async () => {
     ['drive_gone', 'cut.pdf 沒有匯入，因為 Google Drive 已經斷線，請到「設定」重新連線。'],
   ])
   expect(host.querySelector('[data-outcome="off"] [data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.run_off')
+})
+
+it('sends every picked file with the consent of the pick, so one that waits for the others keeps it', async () => {
+  const host = await draw({}, { first: [413, { ok: false, error: 'too_large' }], second: [200, { ok: true, import: DONE }] })
+  await pick(host, ['first', 'second'])
+  const sent = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/gdrive/import')).map(([, init]) => JSON.parse(String(init?.body)))
+  expect(sent).toEqual([{ file_id: 'first', consent: 'grant_1' }, { file_id: 'second', consent: 'grant_1' }])
 })
 
 it('says what to do about a file Google Drive did not hand over, never a code', async () => {

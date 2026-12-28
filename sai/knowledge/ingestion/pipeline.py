@@ -105,6 +105,12 @@ def run_ingestion(
     No Concept extraction. A model reads only an image, through `ocr`, which
     the caller builds from the vision routes the person approved.
     """
+    from sai.knowledge.standing_grant import IMPORT_CONSENT, consent_on_file  # it imports this module
+
+    # An import that runs in Sai says which consent it began under. For the others it is read here, before any step.
+    metadata = dict(request.metadata)
+    if IMPORT_CONSENT not in metadata:
+        metadata[IMPORT_CONSENT] = consent_on_file(request.requested_destination_scope.id)
     root = Path(staging_root) if staging_root else default_staging_root()
     root.mkdir(parents=True, exist_ok=True)
 
@@ -239,14 +245,14 @@ def run_ingestion(
             "ingestion_run_id": run_id,
             "content_hash": content_hash,
             "source_type": source_type.value,
-            "fixture": bool(request.metadata.get("fixture")),
+            "fixture": bool(metadata.get("fixture")),
             **({"images": loaded.images} if loaded.images else {}),
             **({"unread_chars": loaded.unread_chars} if loaded.unread_chars else {}),
             # ADR-048: the citation profile and growth read transcript_authority, so a model's transcription says so.
             **({"ocr": loaded.ocr, "transcript_authority": "MODEL_DERIVED"} if loaded.ocr else {}),
             # INGEST-CLEAN-001: a garbled source is flagged for the Library, not activated in bulk.
             "text_quality": {"low_quality": run.text_quality["low_quality"], "flags": run.text_quality["flags"]},
-            **{k: v for k, v in request.metadata.items() if k != "fixture"},
+            **{k: v for k, v in metadata.items() if k != "fixture"},
         },
     )
 

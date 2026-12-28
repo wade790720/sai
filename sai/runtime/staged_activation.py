@@ -10,7 +10,7 @@ from typing import Any
 from sai.cognition.universe import UniverseRef
 from sai.connectors.gdrive import DriveAdapter, DriveClient
 from sai.knowledge.ingestion.stored import OPEN
-from sai.knowledge.standing_grant import list_in_use, older_sources
+from sai.knowledge.standing_grant import held, list_in_use, older_sources
 from sai.knowledge.taken_away import OFF, keep_original
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime.routes import collections, gdrive
@@ -57,8 +57,9 @@ def _activate_drive(core: Any, record: dict[str, Any]) -> None:
         gdrive._activate(core, run_id, added)
     elif state == "active":
         # The import may have stopped before the Library row or before the queue.
-        older, known = _before_switch(core, run_id), core.auto_growth.queue().items
+        older, known, grant = _before_switch(core, run_id), core.auto_growth.queue().items, core.auto_growth.grant()
         queued = older or {f"growth:{sid}", f"refine:{sid}"} <= known.keys()
+        queued = queued or grant is not None and bool(held(core.auto_growth, grant, [sid]))  # it never gets rows
         if core.library._current(sid) is None or not queued:
             bundles = [b for b in core.knowledge.list_bundles() if _brings(b, run_id)]
             if older:

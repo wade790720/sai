@@ -11,6 +11,7 @@ import pytest
 
 from sai.attachments.extract import FAILED
 from sai.knowledge.ingestion.collection import CollectionError, CollectionService
+from sai.knowledge.standing_grant import consent_id
 from sai.runtime import server as runtime_server
 from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.routes import collections as routes
@@ -198,7 +199,7 @@ def _start() -> Any:
 def _active(core: Any, data: bytes) -> tuple[str, str]:
     """Imports one text the way the inventory route does. Returns the collection and its run."""
     ws = core.workspace_id
-    cid = str(core.collections.create(ws, "", loose_is_new=True)["id"])
+    cid = str(core.collections.create(ws, "", loose_is_new=True, consent=consent_id(core.auto_growth))["id"])
     core.collections.add_file(cid, ws, "定價.txt", feed(data))
     view = routes._on_arrival(core, cid, core.collections.inventory(cid, ws))["collection"]
     return cid, str(by_path(view)["定價.txt"]["run_id"])

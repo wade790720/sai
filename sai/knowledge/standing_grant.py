@@ -6,12 +6,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
-from sai.knowledge.workspace_store import safe_scope_dir
+from sai.knowledge.workspace_store import default_workspace_root, safe_scope_dir
 from sai.models.egress import egress_host, host_stays_here
 from sai.models.provider_keys import billing
 
 PURPOSE = "library_auto_growth"
 PERIOD = timedelta(days=30)
+#: In a source's metadata: the consent that was in force when its import began.
+IMPORT_CONSENT = "import_consent"
 #: Renew when this much of the current 30-day period is left, so one daily check writes one row.
 RENEW_WITHIN = timedelta(days=29)
 ASK = frozenset(
@@ -64,6 +66,15 @@ def fold_file(path: Any) -> dict[str, dict[str, Any]]:
     return fold_rows(rows)
 
 
+def newest(path: Any, workspace_id: str) -> dict[str, Any] | None:
+    """The newest standing grant by its place in the file, revoked or not: two times can be in the wrong order when the
+    clock went back. A revoke row wins whatever the order."""
+    mine = [
+        g for g in fold_file(path).values() if g.get("workspace_id") == workspace_id and g.get("purpose") == PURPOSE
+    ]
+    return mine[-1] if mine else None
+
+
 def in_use(auto: Any) -> set[str]:
     """The sources in use now. The files count too: a stop can come before Knowledge has read a new one."""
     folder = safe_scope_dir(auto.core.knowledge.root, auto.library.workspace_id)
@@ -83,6 +94,62 @@ def older_sources(auto: Any, grant: dict[str, Any]) -> list[str]:
     so nothing is sent that the grant did not send before."""
     ids = stored_list(grant)
     return sorted(in_use(auto) - (auto._came(grant) or set())) if ids is None else ids
+
+
+def public(grant: dict[str, Any]) -> dict[str, Any]:
+    """The grant as an answer carries it, without what only this module reads."""
+    return {k: v for k, v in grant.items() if k not in ("in_use", "consent")}
+
+
+def consent_of(grant: dict[str, Any]) -> dict[str, Any]:
+    """{id, include} of the consent the person gave. A grant that Sai wrote after a provider change goes on with the
+    person's. One from before this field does not say what the person chose, so it counts as new sources only."""
+    kept = grant.get("consent")
+    if isinstance(kept, dict) and kept.get("id") and kept.get("include"):
+        return kept
+    by_sai = (grant.get("authorization") or {}).get("via") == "settings"
+    return {"id": grant["id"], "include": "new" if by_sai else grant["include"]}
+
+
+def _in_force(grant: dict[str, Any] | None) -> str | None:
+    return None if grant is None or grant.get("revoked_at") else str(consent_of(grant)["id"])
+
+
+def consent_id(auto: Any) -> str | None:
+    """The consent in force now. An import reads it before its first step and keeps it (IMPORT_CONSENT)."""
+    return _in_force(auto.grant())
+
+
+def consent_on_file(workspace_id: str) -> str | None:
+    """`consent_id` for an import from the command line, where no Sai runs."""
+    folder = safe_scope_dir(default_workspace_root(), workspace_id) / "library"
+    return _in_force(newest(folder / "grants.jsonl", workspace_id))
+
+
+def held(auto: Any, grant: dict[str, Any], source_ids: list[str]) -> set[str]:
+    """Those the person left out with new sources only: their import did not begin under this consent, or does not say
+    so. Every source comes from an import (run_ingestion), so none is held for want of one."""
+    consent = consent_of(grant)
+    if consent["include"] != "new":
+        return set()
+    metas = {sid: getattr(auto.library._find_source(sid), "metadata", None) or {} for sid in source_ids}
+    return {sid for sid, meta in metas.items() if meta.get(IMPORT_CONSENT) != consent["id"]}
+
+
+def same_consent(auto: Any, grant: dict[str, Any]) -> tuple[set[str], str]:
+    """The grants of this grant's consent, and when the person gave it. After a provider change there are several."""
+    consent = consent_of(grant)["id"]
+    grants = {key: g for key, g in fold_file(auto.jobs.grants_file).items() if g.get("purpose") == PURPOSE}
+    first = grants.get(consent, grant)
+    given = str((first.get("authorization") or {}).get("at") or first.get("at") or "")
+    return {grant["id"], *(key for key, g in grants.items() if consent_of(g)["id"] == consent)}, given
+
+
+def sent_before(auto: Any, grant: dict[str, Any], sent_under: str) -> bool:
+    """Whether the person, with new sources only, left out what went out under the grant `sent_under`. A grant that
+    Sai wrote belongs to the same consent. One that is not in the file counts as another consent."""
+    now, then = consent_of(grant), fold_file(auto.jobs.grants_file).get(sent_under)
+    return now["include"] == "new" and (then is None or consent_of(then)["id"] != now["id"])
 
 
 def list_in_use(auto: Any) -> None:
@@ -162,7 +229,7 @@ def first_standing_provider(router: Any, *, prefer_mock: bool = False, wait: boo
 def shown_grant(grant: dict[str, Any], used_tokens: int) -> dict[str, Any]:
     """The grant as Settings shows it."""
     local = host_stays_here(grant["provider"], grant["egress_host"])
-    return {**{k: v for k, v in grant.items() if k != "in_use"}, "used_tokens": used_tokens, "local": local}
+    return {**public(grant), "used_tokens": used_tokens, "local": local}
 
 
 def grant_ask(router: Any, grant: dict[str, Any], *, prefer_mock: bool = False) -> str | None:

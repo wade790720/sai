@@ -6,6 +6,7 @@ from typing import Any, cast
 
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.standing_grant import consent_id
 from sai.knowledge.taken_away import DELETED, keep_original, left_out
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, safe_scope_dir
 from sai.runtime.routes._handler import Handler
@@ -84,9 +85,12 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
             if not h._ui_request_allowed():
                 h._json(403, {"ok": False, "error": "forbidden_origin"})
                 return
-            h._json(200, {"ok": True, **oauth.picker_session()}, scrub=False)
+            # The page sends `consent` back with each file: a later file of the pick waits for the ones before it.
+            consent = consent_id(core.auto_growth)
+            h._json(200, {"ok": True, **oauth.picker_session(), "consent": consent}, scrub=False)
         elif method == "POST" and sub == "import":
-            summary = h.srv._gdrive_adapter(core).import_file(str(data.get("file_id") or ""))
+            consent = data["consent"] if "consent" in data else consent_id(core.auto_growth)
+            summary = h.srv._gdrive_adapter(core).import_file(str(data.get("file_id") or ""), consent=consent)
             run_id = str(summary.get("run_id") or "")
             sha = str(summary.pop("original_sha256", ""))
             keep_original(core.library, f"source.ingest.{run_id}", sha)

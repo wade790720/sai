@@ -372,7 +372,7 @@ def test_http_picker_gets_its_token_unscrubbed(served, monkeypatch):
     monkeypatch.setenv("GOOGLE_DRIVE_APP_ID", "123456")
     _signed_in(base, auth)
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/picker", {})
-    assert (status, body) == (200, {"ok": True, **oauth.picker_session()})
+    assert (status, body) == (200, {"ok": True, **oauth.picker_session(), "consent": None})
 
 
 def _drive_states(base):

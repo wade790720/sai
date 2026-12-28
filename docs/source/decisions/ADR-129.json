@@ -45,6 +45,11 @@
       "on": "2026-12-27",
       "by": "SAI-352 (ADR-141)",
       "change": "Point (7) and the consequence on 12,000 characters: a source of more than 12,000 characters is grown in parts, one request each plus one that merges, and 再試一次 asks again about the parts whose answer could not be used."
+    },
+    {
+      "on": "2026-12-29",
+      "by": "SAI-780",
+      "change": "Points (4) and (5): with new sources only, activation puts nothing in the queue for a source that was in use at the consent or whose import began before it, whatever step that import was at. The person can still press organise. The choice holds when Sai writes a new grant after a provider change."
     }
   ]
 }

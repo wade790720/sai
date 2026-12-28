@@ -856,12 +856,12 @@ class Bench:
     grow = True
 
     def _auto_growth_on(self) -> dict[str, Any]:
-        """The standing grant for new sources (ADR-129). Without it the benchmark would measure a library with no
-        Knowledge growth, so it stops here."""
+        """The standing grant (ADR-129), the files just imported included. Without it the benchmark would measure a
+        library with no Knowledge growth, so it stops here."""
         _, view = self.rt.call("GET", "/v1/library/auto-growth")
         shown = view["preview"]
-        consent = {**{k: shown[k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")},
-                   "include": "new", "scope": shown["waiting"]["scope"]}
+        keys = ("purpose", "provider", "chains", "egress_host", "window_chars")
+        consent = {k: shown[k] for k in keys} | {"include": "all", "scope": shown["backfill"]["scope"]}
         status, made = self.rt.call("POST", "/v1/library/grants", {"consent": consent, "max_tokens": 50_000_000})
         if status != 201:
             raise RuntimeError(f"auto growth grant: {status} {made.get('error')}")

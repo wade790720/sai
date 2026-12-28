@@ -138,8 +138,11 @@ def world(monkeypatch) -> Iterator[dict[str, Any]]:
     monkeypatch.setattr(core.growth, "from_activated_source", recorded)
     try:
         _status, view = _call(f"{base}/v1/library/auto-growth")
-        consent = {**{k: view["preview"][k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")},
-                   "include": "new", "scope": view["preview"]["waiting"]["scope"]}
+        consent = {
+            **{k: view["preview"][k] for k in ("purpose", "provider", "chains", "egress_host", "window_chars")},
+            "include": "all",
+            "scope": view["preview"]["backfill"]["scope"],
+        }
         status, made = _call(f"{base}/v1/library/grants", {"consent": consent, "max_tokens": 8_000_000})
         assert status == 201, made
         for row in staged:

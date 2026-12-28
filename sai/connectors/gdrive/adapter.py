@@ -28,6 +28,7 @@ from sai.connectors.gdrive.oauth import DriveError
 from sai.knowledge.ingestion.models import IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
 from sai.knowledge.ingestion.pipeline import run_ingestion
+from sai.knowledge.standing_grant import IMPORT_CONSENT
 
 GOOGLE_DOC = "application/vnd.google-apps.document"
 PDF = "application/pdf"
@@ -206,11 +207,12 @@ class DriveAdapter:
             },
         )
 
-    def import_file(self, file_id: str) -> dict[str, Any]:
+    def import_file(self, file_id: str, *, consent: str | None = None) -> dict[str, Any]:
         """One file, end to end. Unchanged content stages nothing; its answer then has the `original_sha256`, for a run
-        from before that was kept."""
+        from before that was kept. `consent`: the standing consent in force when the person picked the file."""
         fetched = self.fetch(file_id)
         envelope = self.to_envelope(fetched)
+        envelope.metadata[IMPORT_CONSENT] = consent
         previous = self._cache.previous(fetched.file_id)
         content_hash = content_sha256(normalize_text(fetched.text))
         path = self._cache.write(fetched.file_id, fetched.text)

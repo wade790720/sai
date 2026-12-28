@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from sai.knowledge.standing_grant import public as public_grant
 from sai.runtime import retrieval_service
 from sai.runtime.routes._handler import Handler
 
@@ -19,9 +20,6 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
 
     def public(job: dict[str, Any]) -> dict[str, Any]:
         return {**{k: v for k, v in job.items() if k != "checkpoint"}, **jobs.retry_offer(job)}
-
-    def answer(grant: dict[str, Any]) -> dict[str, Any]:
-        return {k: v for k, v in grant.items() if k != "in_use"}
 
     if kind == "retrieval":
         if method == "GET" and not ident:
@@ -73,7 +71,7 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
                 if getattr(jobs.retrieval, "service", None) is not None:
                     jobs.retrieval.service.retry()
                 retrieval_service.prepare(jobs.retrieval, core.workspace_id)
-            h._json(201, {"ok": True, "grant": answer(grant)})
+            h._json(201, {"ok": True, "grant": public_grant(grant)})
         elif method == "POST" and ident and action == "revoke":
             grant = jobs.revoke(ident)
             if (
@@ -82,12 +80,12 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
                 and not jobs.retrieval.consented()
             ):
                 jobs.retrieval.service.cancel()
-            h._json(200, {"ok": True, "grant": answer(grant)})
+            h._json(200, {"ok": True, "grant": public_grant(grant)})
         elif method == "GET" and ident and not action:
             grant = jobs.get_grant(ident)
             h._json(
                 200 if grant else 404,
-                {"ok": True, "grant": answer(grant)} if grant else {"ok": False, "error": "not_found"},
+                {"ok": True, "grant": public_grant(grant)} if grant else {"ok": False, "error": "not_found"},
             )
         else:
             h._json(404, {"ok": False, "error": "not_found"})

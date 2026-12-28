@@ -13,6 +13,7 @@ import pytest
 
 from sai.knowledge.ingestion import stored
 from sai.knowledge.ingestion.collection import CollectionError
+from sai.knowledge.standing_grant import consent_id
 from sai.runtime.routes import collections as routes
 from tests.knowledge.test_auto_growth import Model, drain, turn_on, use
 from tests.knowledge.test_intake_collection import feed, post, put
@@ -253,7 +254,7 @@ def test_an_import_that_reads_the_file_first_asks_for_the_folder_too(
 def _version(core: Any, data: bytes, path: str = "書/定價.txt") -> tuple[str, str]:
     """An import of the same uploaded path is the next version of one document."""
     svc, ws = core.collections, core.workspace_id
-    cid = str(svc.create(ws, "", loose_is_new=True)["id"])
+    cid = str(svc.create(ws, "", loose_is_new=True, consent=consent_id(core.auto_growth))["id"])
     svc.add_file(cid, ws, path, feed(data))
     svc.inventory(cid, ws)
     return cid, str(routes._activate_collection(core, cid, svc.knowledge_targets(cid, ws))["activated"][0])

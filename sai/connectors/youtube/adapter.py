@@ -28,6 +28,7 @@ from sai.knowledge.ingestion.models import IngestionRun, IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
 from sai.knowledge.ingestion.pipeline import run_ingestion
 from sai.knowledge.models import SourceKind
+from sai.knowledge.standing_grant import IMPORT_CONSENT, consent_on_file
 
 
 def _run_id(content_hash: str, variant: str) -> str:
@@ -161,6 +162,7 @@ class YouTubeAdapter:
         captions only for callers with edit permission on the video.
         """
         video_id = parse_video_ref(url_or_id)
+        consent = consent_on_file(self.owner.workspace_id)  # first: a model can take minutes to write the transcript
 
         if provider is None:
             if transcript is None:
@@ -188,7 +190,7 @@ class YouTubeAdapter:
 
         artifact = f"{variant}.{content_hash[:HASH_PREFIX_CHARS]}"
         envelope = envelope.model_copy(
-            update={"metadata": {**envelope.metadata, "transcript_artifact": artifact}}
+            update={"metadata": {**envelope.metadata, "transcript_artifact": artifact, IMPORT_CONSENT: consent}}
         )
         path = self.cache.write(
             video_id, body, variant=variant, content_hash=content_hash

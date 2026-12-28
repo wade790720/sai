@@ -11,6 +11,7 @@ from urllib.parse import unquote
 
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.standing_grant import consent_id
 from sai.knowledge.taken_away import RECLASSIFIED, document_is_off, list_drive_withdrawals, off_in_document
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
 from sai.runtime import http_input
@@ -311,7 +312,10 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                 {
                     "ok": True,
                     "collection": core.collections.create(
-                        core.workspace_id, str(data.get("name") or ""), loose_is_new=data.get("loose_is_new") is True
+                        core.workspace_id,
+                        str(data.get("name") or ""),
+                        loose_is_new=data.get("loose_is_new") is True,
+                        consent=consent_id(core.auto_growth),
                     ),
                 },
             )
