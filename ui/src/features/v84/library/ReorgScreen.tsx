@@ -9,7 +9,7 @@ import {
   runtimeLibraryProposals, runtimeLibraryReorgPreview, type ReorgPreview,
 } from '../../../lib/runtimeApi'
 import {
-  JOB_WAITS, batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, type LibraryJob,
+  JOB_WAITS, batchProgress, jobActive, jobReasonKey, needsSettings, providerErrorKey, sourcesWithoutSuggestion, waitingForFile, type LibraryJob,
 } from '../../sai-home/knowledge/library/model'
 import type { LibraryContext } from './LibraryScreens'
 import { engineName, modelName, providerName, whereTo } from '../../../lib/engineName'
@@ -45,7 +45,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
         .then((next) => {
           setPreview(next)
           setCalls(String(next.max_calls))
-          if (!next.provider && next.count > 0) setNote('nomodel')
+          if (!next.provider && next.count > 0 && !next.saved_job) setNote('nomodel')
         })
         .catch(() => {
           setPreview(null)
@@ -136,6 +136,8 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const active = jobActive(job)
   const locked = active && !waitsForModel
   const progress = job ? batchProgress(job) : null
+  // Only a row of an earlier version shows both, and Sai does not write its answer by itself.
+  const files = job && job.reason !== 'batches_failed' && ['PENDING', 'WAITING_APPROVAL', 'PARTIAL', 'FAILED'].includes(job.state) ? waitingForFile(job) : { unsent: 0, answered: 0 }
   const without = job && !active ? sourcesWithoutSuggestion(job) : []
   const excluded = preview?.excluded_ids ?? []
   const held = preview?.held ?? []
@@ -149,7 +151,10 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       <Button data-testid={testId} disabled={busy || active} onClick={() => void retry(id)}>{label}</Button>
     </div>
   )
-  const start = (
+  const saved = preview?.saved_job
+  const start = saved ? job?.id !== saved && (
+    <div className="lconsent" data-testid="v85-reorg-saved"><p>{t('library.job.saved')}</p>{retryOffer(saved, {}, 'v85-reorg-saved-retry', t('library.job.retry'))}</div>
+  ) : (
     <div className="lconsent" data-testid="v85-reorg-consent">
       {preview?.provider && <small data-testid="v85-reorg-where-to">{whereTo(preview.local)}</small>}
       <h4>{t('library.rp.askTitle')}</h4>
@@ -200,13 +205,14 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           {joined && active && <span data-testid="v85-reorg-joined">{t('library.job.joined')}</span>}
         </div>
       )}
-      {job && (!active || JOB_WAITS.includes(job.reason ?? '')) && job.state !== 'SUCCEEDED' && (
-        <p className={active || job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`)}</p>
+      {job && (!active || JOB_WAITS.includes(job.reason ?? '')) && job.state !== 'SUCCEEDED' && (job.reason !== 'file_unreadable' || files.unsent > 0) && (
+        <p className={active || job.state === 'CANCELLED' ? 'why' : 'lerr'} data-testid="v85-reorg-job-reason">{t(`library.job.reason.${jobReasonKey(job.reason)}`, { count: files.unsent })}</p>
       )}
+      {files.answered > 0 && <p className="why" data-testid="v85-reorg-answer-waits" data-count={files.answered}>{t('library.job.answerWaits', { count: files.answered })}</p>}
       {job?.retryable && retryOffer(job.id, job, 'v85-reorg-retry', t('library.job.retry'))}
       {without.length > 0 && (
         <div className="lerr" data-testid="v85-reorg-without">
-          <p>{t(waits ? 'library.job.withoutHeld' : 'library.job.without', { count: without.length })}</p>
+          <p>{t(saved === job?.id ? 'library.job.saved' : waits ? 'library.job.withoutHeld' : 'library.job.without', { count: without.length })}</p>
           <ul>
             {without.map(({ id, reason, code }) => (
               <li key={id} data-source-id={id} data-reason={reason} data-code={code ?? ''}>{lib.source(id)?.title ?? id}：{reason === 'provider_error'
@@ -221,7 +227,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {job?.state === 'SUCCEEDED' && (job.result?.counts?.region_full ?? 0) > 0 && (
         <p className="lerr">{t('library.reorgOverLimit', { count: job.result?.counts?.region_full })}</p>
       )}
-      {job && disclosure && <details className="lsent2"><summary>{t('library.rp.sent')}</summary><p>{disclosure} {plan}</p></details>}
+      {job && disclosure && !saved && <details className="lsent2"><summary>{t('library.rp.sent')}</summary><p>{disclosure} {plan}</p></details>}
       {note === 'failed' && <p className="lerr" role="alert">{t('library.reorgFailed')}</p>}
       {note === 'consent' && <p className="lerr" role="alert">{t('library.reorgConsentNeeded')}</p>}
       {note === 'changed' && <p className="lerr" role="alert">{t('library.reorgChanged')}</p>}

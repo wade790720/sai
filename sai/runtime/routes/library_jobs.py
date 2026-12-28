@@ -19,7 +19,7 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
         return
 
     def public(job: dict[str, Any]) -> dict[str, Any]:
-        return {**{k: v for k, v in job.items() if k != "checkpoint"}, **jobs.retry_offer(job)}
+        return {**{k: v for k, v in jobs.as_shown(job).items() if k != "checkpoint"}, **jobs.retry_offer(job)}
 
     if kind == "retrieval":
         if method == "GET" and not ident:

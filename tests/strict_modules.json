@@ -56,6 +56,7 @@
   "sai/knowledge/ingestion/segment.py",
   "sai/knowledge/ingestion/stored.py",
   "sai/knowledge/ingestion/triage.py",
+  "sai/knowledge/job_answers.py",
   "sai/knowledge/job_loop.py",
   "sai/knowledge/job_offer.py",
   "sai/knowledge/job_requests.py",

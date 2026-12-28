@@ -16,6 +16,7 @@ from sai.knowledge.job_rows import (
     RUNNING,
     WAITING_APPROVAL,
     holds,
+    owes_an_answer,
     waits_for_model,
 )
 
@@ -35,6 +36,7 @@ class _Offers:
     _covered_rows: Any
     _jobs: Any
     _standing_out: Any
+    _with_saved_answers: Any
 
     def preview(self) -> dict[str, Any]:
         """The organise preview the consent is made from: what one press sends, and to which provider.
@@ -48,7 +50,8 @@ class _Offers:
         `resend_batches` (the route) the batches that may be paid for and have no result. `unread` counts those whose
         file cannot be read now: the same job sends them later. `later` counts the sources asked before that this press
         leaves for a press after everything else was asked once. `busy` counts the other 未歸屬 sources no press can
-        send now: a standing request has them out, or their file cannot be read."""
+        send now: a standing request has them out, or their file cannot be read. `saved_job` is the stopped job a press
+        goes on with when nothing of it is left to send: only its saved answers are written."""
         return self._offer()[0]
 
     def _offer(self) -> tuple[dict[str, Any], list[list[str]]]:
@@ -68,13 +71,14 @@ class _Offers:
             taken = {sid for part in parts for sid in part}
             by_id = {job["id"]: job for job in holders}
             waiting = [sid for sid in ids if sid in held and sid not in taken and by_id[held[sid]] not in jobs]
-            offers = {job_id: self.retry_offer(by_id[job_id]) for job_id in {held[sid] for sid in waiting}}
+            offers = {
+                job_id: {"job_state": self.as_shown(by_id[job_id])["state"], **self.retry_offer(by_id[job_id])}
+                for job_id in {held[sid] for sid in waiting}
+            }
             view = {
                 **self.reorg.preview(groups, split=len(parts) - len(groups), route=route),
-                "held": [
-                    {"source_id": sid, "job_id": held[sid], "job_state": by_id[held[sid]]["state"], **offers[held[sid]]}
-                    for sid in waiting
-                ],
+                "saved_job": next((job["id"] for job in jobs if joins and not self._unfinished(job)), None),
+                "held": [{"source_id": sid, "job_id": held[sid], **offers[held[sid]]} for sid in waiting],
                 "asked_before": 0 if joins else len(self._asked_before(taken)),
                 "unread": len(taken & hidden),
                 "later": len(again.intersection(ids) - taken),
@@ -103,9 +107,8 @@ class _Offers:
         left = [[sid for sid in b["source_ids"] if sid in reach] for job in jobs for b in self._unfinished(job)]
         return jobs, [ids for ids in left if ids] + self.reorg.batches(fresh)
 
-    @staticmethod
-    def _unfinished(job: dict[str, Any]) -> list[dict[str, Any]]:
-        return [b for b in job.get("batches") or [] if b["status"] not in (BATCH_DONE, ANSWERED)]
+    def _unfinished(self, job: dict[str, Any]) -> list[dict[str, Any]]:
+        return [b for b in self._with_saved_answers(job)["batches"] if b["status"] not in (BATCH_DONE, ANSWERED)]
 
     @staticmethod
     def _press_joins(holders: list[dict[str, Any]]) -> dict[str, Any]:
@@ -144,22 +147,29 @@ class _Offers:
         The standing run never sends what a job sent, so its requests come before those of the jobs."""
         out: set[str] = self.reorg.without_result()
         for job in reversed(self._jobs()):
-            for batch in job.get("batches") or []:
+            for batch in self._with_saved_answers(job)["batches"]:
                 if batch.get("calls") and not batch.get("refused"):
                     ids = set(batch["source_ids"]).difference(batch.get("skipped") or [])
                     out = out - ids if batch["status"] in (BATCH_DONE, ANSWERED) else out | ids
         return out
 
+    def as_shown(self, job: dict[str, Any]) -> dict[str, Any]:
+        """The row the screen reads, as if this version had saved it. An earlier one could stop with a saved answer it
+        called lost or failed. Sai does not write that by itself, so such a job says to look at its list of sources."""
+        shown: dict[str, Any] = self._with_saved_answers(job)
+        if owes_an_answer(shown) and not owes_an_answer(job):
+            shown.update(state=FAILED, reason="batches_failed")
+        return shown
+
     def retry_offer(self, job: dict[str, Any]) -> dict[str, Any]:
-        """retryable: a retry of this stopped job can still be paid by its own grant. The two counts are those of the
-        consent, for what that retry sends."""
+        """retryable: a retry of this stopped job can still be paid by its own grant, or only writes saved answers. The
+        two counts are those of the consent, for what that retry sends."""
         grant = self.get_grant(str(job.get("grant_id") or ""))
         spent = str(job.get("reason") or "").split(":")[0] in ("token_budget", "cost_budget", "egress_host_changed")
         if (
             job.get("v") != REORG_JOB_VERSION
             or job["state"] not in (FAILED, PARTIAL, WAITING_APPROVAL)
-            or spent
-            or self.grant_problem(grant) is not None
+            or ((spent or self.grant_problem(grant) is not None) and self._unfinished(job))
         ):
             return {"retryable": False, "resend_batches": 0, "asked_before": 0}
         paid, sends = self._without_result(), []

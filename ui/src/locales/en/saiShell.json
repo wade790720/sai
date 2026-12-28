@@ -196,9 +196,11 @@
         "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again.",
         "read_failed": "A file on this computer could not be read or written, so nothing was sent.",
-        "file_unreadable": "The file of some sources cannot be read now, so they were not sent. Sai continues by itself once it can read the file.",
+        "file_unreadable": "Sources whose file cannot be read now, and that were not sent yet: {{count}}. Sai continues by itself once it can read the file.",
         "waits_for_model": "No model can answer now, so the remaining sources were not sent yet. Sai continues by itself once one can. To use another model service, choose it in Settings, then come back and press the button below."
       },
+      "answerWaits": "Sources whose suggestion is not written yet: {{count}}. The model has answered, but a file on this computer cannot be read or written now. Sai writes the suggestion by itself once it can, and does not send it again.",
+      "saved": "The model's answers are saved and not written yet. Retry writes them. Nothing is sent or billed again.",
       "callLimit": "Limit of billed calls (at most {{max}})",
       "retry": "Retry",
       "retryHeld": "Retry organize job {{job}}",
@@ -226,6 +228,7 @@
         "cancelled": "you cancelled the run",
         "read_failed": "a file on this computer could not be read or written, so it was not sent",
         "file_unreadable": "its file cannot be read now; it is sent once it can",
+        "answer_waits": "the model answered; it is not written yet, and it is not sent again",
         "other": "another reason"
       },
       "settingsHint": "This is a key or payment problem only you can fix. Check this service in Settings.",

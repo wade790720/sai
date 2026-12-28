@@ -19,7 +19,8 @@ BATCH_PENDING, BATCH_DONE, BATCH_FAILED = "pending", "done", "failed"
 #: Version of an organise job row. A row without `v` (one provider call, before SAI-408) still loads; it is
 #: never run or retried again (outdated_job): the Owner starts a new run.
 REORG_JOB_VERSION = 2
-#: A PENDING job whose remaining batches have a source in a collection file that cannot be read. It goes on by itself.
+#: A PENDING job whose remaining batches have a source in a collection file that cannot be read, or that has
+#: a saved answer this computer could not write yet. It goes on by itself.
 FILE_UNREADABLE = "file_unreadable"
 #: A PENDING job that goes on by itself once its provider, or one model of its grant, can answer.
 NO_MODEL_YET = "waits_for_model"
@@ -80,6 +81,15 @@ def sources_of(job: dict[str, Any], *, sent_only: bool = False) -> set[str]:
 def waits_for_model(job: dict[str, Any]) -> bool:
     """Whether a press can still change where this job goes: nothing of it is out, and it only waits for a model."""
     return bool(job["state"] == PENDING and job.get("reason") == NO_MODEL_YET)
+
+
+def owes_an_answer(job: dict[str, Any]) -> bool:
+    """Whether a job that stopped for a person has a saved answer. Writing it needs no person, so Sai still does, but
+    not after a cancel."""
+    if job.get("cancel_requested_at"):
+        return False
+    stopped = job["state"] in (WAITING_APPROVAL, PARTIAL, FAILED)
+    return stopped and any(b["status"] == ANSWERED for b in job.get("batches") or [])
 
 
 def holds(job: dict[str, Any]) -> set[str]:

@@ -9,7 +9,16 @@ import time
 from typing import Any
 
 from sai.knowledge.job_requests import grant_models
-from sai.knowledge.job_rows import BATCH_PENDING, FAILED, FILE_UNREADABLE, NO_MODEL_YET, PENDING, RUNNING
+from sai.knowledge.job_rows import (
+    ANSWERED,
+    BATCH_PENDING,
+    FAILED,
+    FILE_UNREADABLE,
+    NO_MODEL_YET,
+    PENDING,
+    RUNNING,
+    owes_an_answer,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -30,27 +39,39 @@ class _JobLoop:
     #: For each job that waits for a file or a model: how many looks were in vain since the first, and when the last
     #: one was. A run that ended in another wait counts as one, so no job runs again at once, whatever it holds.
     _looks: dict[str, tuple[int, float]]
+    #: Jobs whose run raised and whose end is not saved yet, because a full disk also refuses that row.
+    _broken: set[str]
+    #: For each of these whose answer came and could not be saved: its row with that answer.
+    _unsaved: dict[str, dict[str, Any]]
     get_grant: Any
     grant_problem: Any
+    _answer_waits: Any
     _usable_grant: Any
     _all_refused: Any
     _covered_rows: Any
     _held_back: Any
     _jobs: Any
     _save: Any
+    _stop_if_cancelled: Any
     get: Any
     process: Any
 
     def _waits(self, job: dict[str, Any]) -> bool:
-        """Whether there is still nothing this job can do. A job whose grant ended stops waiting, so that it says so."""
-        if job.get("reason") not in (FILE_UNREADABLE, NO_MODEL_YET) or self.grant_problem(
-            self.get_grant(job["grant_id"])
-        ):
+        """Whether there is still nothing this job can do. A job whose grant ended stops waiting, so that it says so,
+        unless it has a saved answer: writing that needs no grant. A job whose last run raised waits too."""
+        owed = owes_an_answer(job)
+        waits = owed or job.get("reason") in (FILE_UNREADABLE, NO_MODEL_YET)
+        answered = [b for b in job.get("batches") or [] if b["status"] == ANSWERED]
+        if waits and not answered and self.grant_problem(self.get_grant(job["grant_id"])):
             return False
         looks, last = self._looks.get(job["id"], (0, -math.inf))
         if time.monotonic() < last + min(MODEL_WAIT_S * 2**looks, MODEL_WAIT_CAP_S):
             return True
-        if job["reason"] == FILE_UNREADABLE:
+        if not waits or not all(self._answer_waits(b) for b in answered):
+            return False
+        if owed:
+            still = True
+        elif job["reason"] == FILE_UNREADABLE:
             pending = [b["source_ids"] for b in job["batches"] if b["status"] == BATCH_PENDING]
             still = all(self._held_back(*self._covered_rows(job, ids)) for ids in pending)
         else:
@@ -80,8 +101,9 @@ class _JobLoop:
         return any(row["error_code"] not in NEEDS_A_PERSON for row in refused)
 
     def start(self) -> None:
-        """Run PENDING jobs on one background thread, which ends after a few idle seconds. After a press, or while the
-        organise page is open, a waiting job is looked at after the shortest wait again."""
+        """Run PENDING jobs, and write the saved answers of stopped ones, on one background thread, which ends after a
+        few idle seconds. After a press, or while the organise page is open, a waiting job is looked at after the
+        shortest wait again."""
         with self._lock:
             self._looks = {job_id: (0, last) for job_id, (_looks, last) in self._looks.items()}
             self._wake.set()
@@ -90,14 +112,30 @@ class _JobLoop:
             self._thread = threading.Thread(target=self._loop, name="library-jobs", daemon=True)
             self._thread.start()
 
+    def _end_broken_runs(self) -> None:
+        with self._lock:
+            for job_id in [*self._broken]:
+                job, answered = self.get(job_id), self._unsaved.get(job_id)
+                if job and job["state"] == RUNNING and self._stop_if_cancelled(job) is None:
+                    if answered:
+                        self._save(answered, state=PENDING, reason=None)
+                    else:
+                        self._save(job, state=FAILED, reason="internal_error")
+                self._unsaved.pop(job_id, None)
+                self._broken.discard(job_id)
+
     def _loop(self) -> None:
         while True:
+            try:
+                self._end_broken_runs()
+            except Exception:
+                _log.exception("the end of a library job could not be saved")
             # Cleared before the read, so a start() after the read is still seen.
             self._wake.clear()
-            waiting = [j for j in self._jobs() if j["state"] == PENDING]
+            waiting = [j for j in self._jobs() if j["state"] == PENDING or owes_an_answer(j)]
             pending = [j for j in waiting if not self._still_waits(j)]
             if not pending:
-                if self._wake.wait(5) or waiting:
+                if self._wake.wait(5) or waiting or self._broken:
                     continue
                 with self._lock:
                     if self._wake.is_set():
@@ -109,6 +147,5 @@ class _JobLoop:
                     self.process(job["id"])
                 except Exception:
                     _log.exception("library job %s failed", job["id"])
-                    current = self.get(job["id"])
-                    if current and current["state"] == RUNNING:
-                        self._save(current, state=FAILED, reason="internal_error")
+                    self._broken.add(job["id"])
+                    self._look_later(job["id"])

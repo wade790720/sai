@@ -50,6 +50,7 @@ from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge import auto_growth, retrieval_grant
+from sai.knowledge.job_answers import _Answers
 from sai.knowledge.job_loop import _JobLoop
 from sai.knowledge.job_offer import _Offers
 from sai.knowledge.job_requests import (
@@ -83,6 +84,7 @@ from sai.knowledge.job_rows import (
     _patch,
     _stat,
     holds,
+    owes_an_answer,
     sources_of,
 )
 from sai.knowledge.library_reorg import (
@@ -115,7 +117,6 @@ TIMED_OUT, NO_FREE_QUOTA = "timed_out", "no_free_quota"
 READ_FAILED = "read_failed"
 
 MAX_TTL_HOURS = 24
-LOCAL_RETRIES = 3
 PROMPT_SLACK = 2_000
 
 
@@ -127,7 +128,7 @@ def _iso(when: datetime | None = None) -> str:
     return (when or _now()).isoformat()
 
 
-class LibraryJobs(_JobLoop, _Offers):
+class LibraryJobs(_JobLoop, _Offers, _Answers):
     def __init__(self, reorg: Any) -> None:
         self.reorg = reorg
         self.library = reorg.library
@@ -139,6 +140,8 @@ class LibraryJobs(_JobLoop, _Offers):
         self._wake = threading.Event()
         self._unattended: set[str] = set()
         self._looks: dict[str, tuple[int, float]] = {}
+        self._broken: set[str] = set()
+        self._unsaved: dict[str, dict[str, Any]] = {}
         self.retrieval: Any = None
         self.auto_growth: Any = None
         self.on_finish: Any = None
@@ -381,6 +384,7 @@ class LibraryJobs(_JobLoop, _Offers):
 
         The planned region names came from the titles the older consent named, so they are asked for again when this
         one names other sources: a name can tell what a title said, and the new sources may need others."""
+        job = self._with_saved_answers(job)
         ids, plan = [s["id"] for s in more or []], grant.get("plan") or {}
         size = int(plan.get("batch_size") or 1)
         left = {sid for batch in self._unfinished(job) for sid in batch["source_ids"]}
@@ -453,6 +457,14 @@ class LibraryJobs(_JobLoop, _Offers):
             self.on_finish(row)
         return copy.deepcopy(row)
 
+    def _save_answer(self, job: dict[str, Any]) -> dict[str, Any]:
+        """Saves a row with an answer that was just paid for. When that fails, `_end_broken_runs` tries again."""
+        try:
+            return self._save(job)
+        except Exception:
+            self._unsaved[job["id"]] = job
+            raise
+
     def cancel(self, job_id: str) -> dict[str, Any]:
         with self._lock:
             job = self.get(job_id)
@@ -521,10 +533,10 @@ class LibraryJobs(_JobLoop, _Offers):
                     self._unattended.add(job["id"])
                 if job["state"] != RUNNING:
                     continue
-                sent = [i for i, b in enumerate(job.get("batches") or []) if b["status"] == SENT]
+                job = self._with_saved_answers(job)
+                sent = [i for i, b in enumerate(job["batches"]) if b["status"] == SENT]
                 if sent:
-                    self._save(job, state=PARTIAL, batches=self._ambiguous(job, sent[0]),
-                               reason="request_sent_no_answer: it may have been charged; not resent")
+                    self._lost(job, sent[0])
                 else:
                     self._save(job, state=PENDING, reason="resumed_after_restart")
                     self._unattended.add(job["id"])
@@ -544,13 +556,18 @@ class LibraryJobs(_JobLoop, _Offers):
             self._look_later(job["id"])
             return self._stop_if_cancelled(job) or self._save(job, state=PENDING, reason=reason)
 
-    def _wait(self, job: dict[str, Any], reason: str) -> dict[str, Any]:
-        return self._save(job, state=WAITING_APPROVAL, reason=reason)
+    def _wait(self, job: dict[str, Any], reason: str, state: str = WAITING_APPROVAL) -> dict[str, Any]:
+        """Stopped for a person, unless a person cancelled while the run was busy."""
+        with self._lock:
+            return self._stop_if_cancelled(job) or self._save(job, state=state, reason=reason)
 
-    @staticmethod
-    def _ambiguous(job: dict[str, Any], i: int) -> builtins.list[dict[str, Any]]:
-        return [{**b, "status": AMBIGUOUS, "reason": "ambiguous"} if n == i else b
-                for n, b in enumerate(job["batches"])]
+    def _lost(
+        self, job: dict[str, Any], i: int, reason: str = "request_sent_no_answer: it may have been charged"
+    ) -> dict[str, Any]:
+        """The request of batch i left and its answer never came."""
+        batches = [*job["batches"]]
+        batches[i] = {**batches[i], "status": AMBIGUOUS, "reason": "ambiguous"}
+        return self._wait({**job, "batches": batches}, f"{reason}; not resent", PARTIAL)
 
     def _batch(self, job: dict[str, Any], i: int, **values: Any) -> dict[str, Any]:
         if values.get("status") == BATCH_DONE:  # the screen names the reason of each skipped source
@@ -560,7 +577,10 @@ class LibraryJobs(_JobLoop, _Offers):
         return self._save(job, batches=batches)
 
     def process(self, job_id: str) -> dict[str, Any]:
-        """Run one job from its last checkpoint. Never sends a request twice on its own."""
+        """Run one job from its last checkpoint. Never sends a request twice on its own. A job that waits for a person
+        only has its saved answers written."""
+        if owes_an_answer(self.get(job_id) or {"state": None}):
+            return self._write_owed(job_id)
         with self._lock:  # a press can give a waiting job another grant, so nothing comes between the read and the save
             job = self.get(job_id)
             if job is None:
@@ -572,23 +592,27 @@ class LibraryJobs(_JobLoop, _Offers):
             job = self._save(job, state=RUNNING, reason=None)
         if job.get("v") != REORG_JOB_VERSION:
             return self._save(job, state=FAILED, reason="outdated_job")
+        job = self._write_answers(job)
+        if (stopped := self._stop_if_cancelled(job)) is not None:
+            return stopped
         if (job.get("naming") or {}).get("status") in (BATCH_PENDING, SENT):
             job = self._name_regions(job)
         for i in range(len(job["batches"])):
             status = job["batches"][i]["status"]
-            if status in (BATCH_DONE, BATCH_FAILED):
+            if status in (BATCH_DONE, BATCH_FAILED, ANSWERED):
                 continue
             if status in (SENT, AMBIGUOUS):
-                return self._save(job, state=PARTIAL, batches=self._ambiguous(job, i),
-                                  reason="request_sent_no_answer: it may have been charged; not resent")
+                return self._lost(job, i)
             if (stopped := self._stop_if_cancelled(job)) is not None:
                 return stopped
             job, stop = self._run_batch(job, i)
             if stop is not None:
                 return stop
-        if any(b["status"] == BATCH_PENDING for b in job["batches"]):
+        left = {b["status"] for b in job["batches"]}
+        if left & {BATCH_PENDING, ANSWERED}:
             self._place()
-            if problem := self.grant_problem(self.get_grant(job["grant_id"])):
+            # A saved answer needs no grant, so its job stays in line until the file can be read.
+            if ANSWERED not in left and (problem := self.grant_problem(self.get_grant(job["grant_id"]))):
                 return self._wait(job, problem)
             self._unattended.add(job["id"])
             return self._wait_unattended(job, FILE_UNREADABLE)
@@ -731,13 +755,15 @@ class LibraryJobs(_JobLoop, _Offers):
         names, problem = self.reorg.read_names(getattr(response, "text", "") or "")
         if problem:
             return end(reason=problem, **seen)
-        return end(status=BATCH_DONE, names=names, source_ids=[row["id"] for row in asking.rows], **seen)
+        named = {"status": BATCH_DONE, "names": names, "source_ids": [row["id"] for row in asking.rows]}
+        return self._save_answer({**job, "naming": {**job["naming"], **named, **seen}})
 
     def _set_aside(
         self, job: dict[str, Any], i: int, batch: dict[str, Any], out: builtins.list[str]
     ) -> tuple[dict[str, Any], builtins.list[str]]:
         """Moves the sources of batch i that only an unreadable file keeps out to a last batch, which waits for the
-        file. `batch`: the row before this request. Returns the job and the rest of `out`, the sources left out."""
+        file. `batch`: the row before this request. Returns the job, not saved yet because an answer may be in hand,
+        and the rest of `out`, the sources left out."""
         hidden = self._hidden(out)
         if not hidden:
             return job, out
@@ -758,13 +784,11 @@ class LibraryJobs(_JobLoop, _Offers):
             if len(ids) <= int(job["inputs"].get("batch_size") or 0):
                 later = {**last, "source_ids": ids}
                 batches.pop()
-        return self._save(job, batches=[*batches, later]), [sid for sid in out if sid not in hidden]
+        return {**job, "batches": [*batches, later]}, [sid for sid in out if sid not in hidden]
 
     def _run_batch(self, job: dict[str, Any], i: int) -> tuple[dict[str, Any], dict[str, Any] | None]:
         batch = job["batches"][i]
-        rows, skipped = self._covered_rows(job, batch["source_ids"], answered=batch["status"] == ANSWERED)
-        if batch["status"] == ANSWERED:
-            return self._write_batch(job, i, rows, skipped)
+        rows, skipped = self._covered_rows(job, batch["source_ids"])
         if self._held_back(rows, skipped):
             return job, None  # still pending: `process` waits for the file
         job, skipped = self._set_aside(job, i, batch, skipped)
@@ -907,10 +931,7 @@ class LibraryJobs(_JobLoop, _Offers):
         except Exception as exc:
             if not counted.out:
                 return self._not_built(job, i, counted.calls or batch.get("calls") or 0), None
-            job = self._save(job, batches=self._ambiguous(job, i))
-            return job, self._save(
-                job, state=PARTIAL, reason=f"request_outcome_unknown: {type(exc).__name__}; not resent"
-            )
+            return job, self._lost(job, i, f"request_outcome_unknown: {type(exc).__name__}")
         job, late = self._set_aside(job, i, batch, [r["id"] for r in rows if r["id"] not in left])
         skipped = [*skipped, *late, *(r["id"] for r in rows if r["id"] in left and r not in asking.rows)]
         rows = asking.rows
@@ -942,38 +963,19 @@ class LibraryJobs(_JobLoop, _Offers):
         if getattr(response, "provider", provider) != provider:
             return self._batch(job, i, status=BATCH_FAILED, reason="provider_mismatch", **seen), None
         answers = {**(job.get("checkpoint") or {}).get("answers", {}), str(i): getattr(response, "text", "") or ""}
-        job = self._save(job, checkpoint={**job.get("checkpoint", {}), "answers": answers})
-        job = self._batch(job, i, status=ANSWERED, **seen)
+        batches = [*job["batches"]]
+        batches[i] = {**batches[i], "status": ANSWERED, "asked_with": self._asked_with(job), **seen}
+        # One row holds the answer, what it was asked with and its state, so no stop comes in between.
+        checkpoint = {**job.get("checkpoint", {}), "answers": answers}
+        job = self._save_answer({**job, "batches": batches, "checkpoint": checkpoint})
         if (stopped := self._stop_if_cancelled(job)) is not None:
             return job, stopped
-        return self._write_batch(job, i, rows, skipped)
+        return self._write_batch(job, i, rows, skipped, self._hidden([r["id"] for r in rows])), None
 
     def _not_built(self, job: dict[str, Any], i: int, calls: int) -> dict[str, Any]:
         """Called while the read error is handled. The request did not leave."""
         _log.exception("organise: a request of job %s was not built", job["id"])
         return self._batch(job, i, status=BATCH_FAILED, reason=READ_FAILED, calls=calls)
-
-    def _write_batch(
-        self, job: dict[str, Any], i: int, rows: builtins.list[dict[str, Any]], skipped: builtins.list[str]
-    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        parsed = parse((job.get("checkpoint") or {}).get("answers", {}).get(str(i), ""))
-        if parsed is None:
-            return self._batch(job, i, status=BATCH_FAILED, reason=NOT_JSON), None
-        batch = job["batches"][i]
-        for attempt in range(1, LOCAL_RETRIES + 1):
-            try:
-                result = self.reorg._write(parsed, rows, model=batch.get("model") or "", provider=job["provider"],
-                                           scope=job["inputs"]["scope"], job_id=job["id"],
-                                           planned=(job.get("naming") or {}).get("names"))
-                break
-            except OSError:
-                if attempt == LOCAL_RETRIES:
-                    job = self._batch(job, i, status=BATCH_FAILED, reason="write_failed")
-                    return job, None
-        got = {p["source_id"] for p in result["proposals"]}
-        missing = [r["id"] for r in rows if r["id"] not in got]
-        return self._batch(job, i, status=BATCH_DONE, proposals=len(result["proposals"]),
-                           counts=result["counts"], missing=missing, skipped=skipped), None
 
     def _charge(self, job: dict[str, Any], tokens: int, *, calls: int = 1) -> None:
         grant = self._latest(self.grants_file)[job["grant_id"]]

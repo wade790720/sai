@@ -231,6 +231,13 @@ export function batchProgress(job: Pick<LibraryJob, 'batches'>): { done: number;
   return { done: batches.filter((b) => b.status === 'done' || b.status === 'failed').length, total: batches.length }
 }
 
+/** How many sources of a job wait for a file: those not sent yet, and those whose answer is not written yet. */
+export function waitingForFile(job: Pick<LibraryJob, 'batches' | 'reason'>): { unsent: number; answered: number } {
+  const count = (status: ReorgBatch['status']) => (job.batches ?? []).filter((b) => b.status === status)
+    .reduce((sum, b) => sum + b.source_ids.filter((id) => !b.skipped?.includes(id)).length, 0)
+  return { unsent: job.reason === 'file_unreadable' ? count('pending') : 0, answered: count('answered') }
+}
+
 /** Reasons of a job that goes on by itself once it can. */
 export const JOB_WAITS = ['file_unreadable', 'waits_for_model']
 
@@ -254,8 +261,9 @@ export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reas
     } else {
       const why = b.status === 'failed' || b.status === 'ambiguous' ? b.reason : job.reason
       const key = why ? jobReasonKey(why) : 'not_run'
-      // The lost request of the job was the one of another batch: this one never went out.
-      const reason = b.status === 'pending' && key === 'ambiguous' ? 'not_run' : key
+      // What the job stopped for was another batch: this one never went out.
+      const reason = b.status === 'answered' && key !== 'cancelled' ? 'answer_waits'
+        : b.status === 'pending' && ['ambiguous', 'batches_failed'].includes(key) ? 'not_run' : key
       for (const id of b.source_ids) out.push(b.error_code ? { id, reason, code: b.error_code } : { id, reason })
     }
   }

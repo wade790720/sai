@@ -350,6 +350,8 @@ export interface ReorgPreview {
   unread?: number
   /** Sources asked before that wait until every other source was asked once. */
   later?: number
+  /** The stopped job whose saved answers only have to be written: a press or its retry sends nothing. */
+  saved_job?: string | null
   /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */
   held?: { source_id: string; job_id: string; job_state: LibraryJob['state']; retryable?: boolean; resend_batches?: number; asked_before?: number }[]
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */

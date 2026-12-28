@@ -138,6 +138,56 @@ it.each([['file_unreadable', '讀得到之後，Sai 會自動接著整理'], ['w
   expect(el.querySelector('[data-testid="v85-reorg-job-reason"]')?.textContent).toContain(text)
 })
 
+it('says how many sources wait for their file, and that an answer already paid for is not sent again', async () => {
+  const answered = { source_ids: ['b', 'c', 'gone'], skipped: ['gone'], status: 'answered', reason: null }
+  const line = (el: HTMLElement, id: string) => el.querySelector(`[data-testid="v85-reorg-${id}"]`)?.textContent
+  const waits = { ...running, state: 'PENDING', reason: 'file_unreadable' }
+  let el = await draw(0, {}, [{ ...waits, batches: [...running.batches, answered] }])
+  expect(line(el, 'job-reason')).toContain('有 1 份來源的檔案暫時讀不到，還沒有送出')
+  expect(line(el, 'answer-waits')).toContain('有 2 份來源的建議還沒有寫入。模型已經回答，但電腦上的檔案暫時讀不到或寫不進去')
+  expect(el.querySelector('[data-testid="v85-reorg-job"] em')?.textContent).not.toBe('完成')
+  act(() => root?.unmount())
+  root = null
+  el = await draw(0, {}, [{ ...waits, batches: [answered] }])
+  expect([line(el, 'job-reason'), line(el, 'answer-waits')]).toEqual([undefined, expect.stringContaining('不會再送出')])
+})
+
+it('does not say that a source was not sent when the answer about it is saved', async () => {
+  const answered = { source_ids: ['b'], skipped: [], status: 'answered', reason: null }
+  const el = await draw(0, {}, [{ ...stopped, batches: [...stopped.batches, answered] }])
+  expect(el.querySelector('[data-source-id="b"]')?.getAttribute('data-reason')).toBe('answer_waits')
+  expect(el.querySelector('[data-testid="v85-reorg-answer-waits"]')?.textContent).toContain('有 1 份來源的建議還沒有寫入')
+})
+
+const older = { ...stopped, state: 'FAILED', reason: 'batches_failed', retryable: true, resend_batches: 0,
+  batches: [{ source_ids: ['b'], skipped: [], status: 'answered', reason: null, calls: 1 }] }
+
+it('says that a retry only writes the answers an older version left, and asks for no consent', async () => {
+  const el = await draw(0, { saved_job: 'ljob_old' }, [older])
+  expect(el.querySelector('[data-testid="v85-reorg-without"] p')?.textContent).toBe('模型的答案已經存好，還沒有寫入。按重試就會寫入，不會再送出，也不會再計費。')
+  expect(el.textContent).not.toMatch(/可能已經計費|自動寫入|計費的模型呼叫/)
+  for (const id of ['consent', 'answer-waits', 'saved', 'retry-resend']) expect(el.querySelector(`[data-testid="v85-reorg-${id}"]`), id).toBeNull()
+  expect(el.querySelector('[role="alert"]')).toBeNull()
+  expect(retryButton(el)).toBeTruthy()
+})
+
+it('offers that retry also when the job on the screen is another one', async () => {
+  const el = await draw(0, { saved_job: 'ljob_old', provider: null })
+  expect(el.querySelector('[role="alert"]')).toBeNull()
+  expect(el.querySelector('[data-testid="v85-reorg-consent"]')).toBeNull()
+  expect(el.querySelector('[data-testid="v85-reorg-saved"] p')?.textContent).toContain('不會再送出')
+  const sent = answerPosts({ '/v1/library/jobs/ljob_old/retry': [200, { job: { ...older, state: 'PENDING', reason: null } }] })
+  await click(el.querySelector('[data-testid="v85-reorg-saved-retry"]'))
+  expect(sent.map((s) => s.path)).toEqual(['/v1/library/jobs/ljob_old/retry'])
+})
+
+it('keeps the consent, and does not call the rest sent, when an older job also has a request to send', async () => {
+  const el = await draw(0, { saved_job: null }, [{ ...older, batches: [...older.batches, ...stopped.batches] }])
+  expect(el.querySelector('[data-testid="v85-reorg-consent"]')).toBeTruthy()
+  expect([...el.querySelectorAll('[data-testid="v85-reorg-without"] li')].map((li) => li.getAttribute('data-reason'))).toEqual(['answer_waits', 'not_run', 'not_run'])
+  expect(el.querySelector('[data-testid="v85-reorg-answer-waits"]')).toBeNull()
+})
+
 it.each([[1, ['a']], [1, ['a', 'b']]])('says before the consent how many sources (%i of %j) were asked before and are paid for again', async (asked, ids) => {
   const line = (await draw(0, { count: ids.length, source_ids: ids, asked_before: asked })).querySelector('[data-testid="v85-reorg-asked"]')
   expect(line?.textContent).toBe('有 1 份來源之前問過，模型沒有給建議。再送一次會再計費。')
