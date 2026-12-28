@@ -45,7 +45,7 @@ class Services:
         self.silent = set(silent)
         self.sent: list[tuple[str, dict[str, Any]]] = []
 
-    def client(self, **_kw: Any) -> Any:
+    def client(self, _url: object = None, **_kw: Any) -> Any:
         return self
 
     def __enter__(self) -> Any:
