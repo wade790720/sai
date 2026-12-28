@@ -31,6 +31,7 @@ from sai.runtime.personal_context import (
     PersonalContextOrigin,
     PersonalContextProvenance,
     PersonalContextStore,
+    overlap_scorer,
 )
 from sai.runtime.self_admission import ADMITTED_STATUS, may_admit, statement_was_rejected, was_called_sensitive
 from sai.vocabulary import CANDIDATE_STATUS
@@ -413,11 +414,17 @@ class PersonalWorldRouter:
         if self.router is None:
             return WorldRouterOutcome(ran=False, no_change_reason="no model router available")
         try:
-            existing_self_titles = [
-                item.title for item in self.personal_context.list_active(workspace_id=routed_input.workspace_id)
-            ]
+            # The prompt has room for a few, so the ones that share words with the turn go first, then the newest.
+            shared = overlap_scorer(routed_input.user_text)
+            known = self.personal_context.list_active(workspace_id=routed_input.workspace_id)
+            known.sort(key=lambda i: shared(f"{i.title} {i.content}"), reverse=True)
+            existing_self_titles = [item.title for item in known]
             existing_domain_labels = (
-                [c.label for c in self.domain_candidates.list_active(workspace_id=routed_input.workspace_id)]
+                sorted(
+                    (c.label for c in self.domain_candidates.list_active(workspace_id=routed_input.workspace_id)),
+                    key=shared,
+                    reverse=True,
+                )
                 if self.domain_candidates is not None
                 else []
             )

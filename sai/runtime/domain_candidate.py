@@ -258,7 +258,7 @@ class DomainCandidateStore:
             candidate = self._current.get(candidate_id)
         return candidate if candidate is not None and candidate.workspace_id == workspace_id else None
 
-    def list_active(self, *, workspace_id: str, limit: int = 200) -> list[DomainCandidate]:
+    def list_active(self, *, workspace_id: str, limit: int | None = None) -> list[DomainCandidate]:
         with self._lock:
             items = [
                 c for c in self._current.values() if c.workspace_id == workspace_id and c.lifecycle != REJECTED_STATUS
@@ -272,7 +272,7 @@ class DomainCandidateStore:
             items = [self._current[cid] for cid in self._order if self._current[cid].workspace_id == workspace_id]
         return sorted(items, key=lambda c: c.created_at)
 
-    def list_all(self, *, workspace_id: str, limit: int = 500) -> list[DomainCandidate]:
+    def list_all(self, *, workspace_id: str, limit: int | None = None) -> list[DomainCandidate]:
         with self._lock:
             items = [c for c in self._current.values() if c.workspace_id == workspace_id]
         items.sort(key=lambda c: c.updated_at, reverse=True)

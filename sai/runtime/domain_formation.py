@@ -74,8 +74,6 @@ from sai.vocabulary import REJECTED_STATUS
 STRONG_SELF_CATEGORIES = frozenset({"PROJECT", "GOAL", "INTEREST"})
 
 MAX_KNOWLEDGE_SCAN = 200
-#: LIB-GROWTH-DOMAIN-CAP-001: how many domains and signals a new label is compared with.
-MAX_DOMAIN_SCAN = 500
 #: ADR-126 point 11: at most this many active regions in a Workspace. Formation and the accepted
 #: placement suggestion (library_reorg) both stop here.
 MAX_DOMAINS = 8
@@ -87,7 +85,7 @@ CANDIDATE_STATUS_OPEN = _SIGNAL_OPEN
 def regions_full(store: DomainCandidateStore, workspace_id: str, label: str) -> bool:
     """True when this label is no active region yet and every region slot (MAX_DOMAINS) is taken."""
     norm = normalize_label(label)
-    active = store.list_active(workspace_id=workspace_id, limit=MAX_DOMAIN_SCAN)
+    active = store.list_active(workspace_id=workspace_id)
     if any(d.normalized_label == norm or norm in {normalize_label(a) for a in d.aliases} for d in active):
         return False
     return len(active) >= MAX_DOMAINS
@@ -407,9 +405,8 @@ class DomainFormationService:
         confirms a domain; a CONFIRMED domain only gains support, as an exact label did.
         """
         norm = normalize_label(label)
-        domains = self.domain_candidates.list_all(workspace_id=self.workspace_id, limit=MAX_DOMAIN_SCAN)
-        signals = [s for s in self.domain_signals.list_recent(workspace_id=self.workspace_id, limit=MAX_DOMAIN_SCAN)
-                   if not is_archived(s)]
+        domains = self.domain_candidates.list_all(workspace_id=self.workspace_id)
+        signals = [s for s in self.domain_signals.list_recent(workspace_id=self.workspace_id) if not is_archived(s)]
         known = {d.normalized_label for d in domains} | {normalize_label(a) for d in domains for a in d.aliases}
         if not norm or norm in known or any(normalize_label(s.label) == norm for s in signals):
             return label

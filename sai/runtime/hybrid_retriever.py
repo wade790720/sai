@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextvars
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -23,7 +24,7 @@ from sai.connectors.web.script_data import page_heading
 from sai.knowledge.vector_index import BATCH, IndexItem, VectorIndex
 from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
-from sai.models.embedding import EmbeddingError
+from sai.models.embedding import Embedded, EmbeddingError
 from sai.runtime import retrieval_service
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
@@ -39,6 +40,7 @@ from sai.runtime.knowledge_retriever import (
 )
 from sai.runtime.personal_context import (
     BODY_LIMIT_SCORE,
+    CONFIRMED_STATUS,
     DEFAULT_WORKSPACE_ID,
     PersonalContextCategory,
     PersonalContextItem,
@@ -61,8 +63,15 @@ PROBE = "probe"
 PROVIDER_REST_SECONDS = 60
 #: A chat turn waits at most this long to learn which Personal Context items bear on the question.
 BEARING_SECONDS = 1.5
-#: Texts of Personal Context in one embedding call.
-BEARING_BATCH = 32
+#: Texts of Personal Context in one embedding call. A question waits behind the call that is under way, and the server
+#: embeds 4 at a time, so a larger one gains little.
+BEARING_BATCH = 8
+#: The newest limits, and then the newest of the other entries, are embedded in blocks of this many, so that no number of
+#: old limits holds up a new entry.
+BEARING_BLOCK = 200
+#: How often the model files may change while one thread embeds the entries. A service whose every answer names other
+#: files would keep it at work for ever.
+FACTS_CHANGES = 3
 #: The cosine an item needs, and how far below the best item it may be. Chosen on
 #: tests/fixtures/personal_context_tuning.yaml (2026-12-26, Qwen3-Embedding-0.6B). Of 35 wanted items 0.40 misses 4 with
 #: 30 extra, 0.42 misses 5 with 26, and 0.44 misses 7 with 25. The second is the tightest that misses no more. Measure
@@ -141,8 +150,35 @@ def passage(candidate: Any) -> str:
     return f"{title}\n{candidate.text}".strip()[:PASSAGE_CHARS]
 
 
-def _dot(left: list[float], right: list[float]) -> float:
+def _plain_dot(left: list[float], right: list[float]) -> float:
     return sum(a * b for a, b in zip(left, right, strict=True))
+
+
+#: Python 3.12 has a faster one, and a question compares itself with every entry.
+_dot: Callable[[list[float], list[float]], float] = getattr(math, "sumprod", _plain_dot)
+
+
+def _fact(item: PersonalContextItem) -> str:
+    """The text of an entry that the service gets."""
+    return f"{item.title}\n{item.content}"[:PASSAGE_CHARS]
+
+
+def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalContextItem], list[PersonalContextItem]]:
+    """All items in the order to embed them, and those of them that can be a limit on the body. The newest block of
+    limits goes first, then the newest block of the rest (a model picks the category, so a limit can be filed anywhere),
+    the older limits, and the older rest. Words miss some limits, so in a block those that no word names go first,
+    then confirmed before unconfirmed, then newest first."""
+    limits: list[tuple[int, bool, bool, int, PersonalContextItem]] = []
+    rest: list[PersonalContextItem] = []
+    for item in items:
+        named = limits_the_body(item)
+        if named or item.category == PersonalContextCategory.CONSTRAINT.value:
+            limits.append((len(limits) // BEARING_BLOCK, named, item.lifecycle != CONFIRMED_STATUS, len(limits), item))
+        else:
+            rest.append(item)
+    first = [item for *_, item in sorted(limits, key=lambda limit: limit[:4])]
+    n = BEARING_BLOCK
+    return [*first[:n], *rest[:n], *first[n:], *rest[n:]], first
 
 
 class HybridRetriever:
@@ -167,10 +203,16 @@ class HybridRetriever:
         self._build_lock = threading.Lock()
         self._resting_until = 0.0
         self._fallback_reason: str | None = None
-        #: The vector of each Personal Context text and part of life, in memory only, and the model files that made them.
-        self._facts: dict[str, list[float]] = {}
+        #: The vector of each Personal Context text and how the text leans (_leaning), in memory only. With the vectors of
+        #: the parts of life and the name of the model files that made them all, they change under _facts_ready only.
+        self._facts: dict[str, tuple[list[float], tuple[float, float]]] = {}
+        self._parts: list[list[float]] = []
         self._facts_by = ""
-        self._facts_lock = threading.Lock()
+        self._facts_changes = 0
+        #: The texts to embed, in order, and whether a thread is at it. One thread at a time, so no text is sent twice.
+        self._wanted: list[str] = []
+        self._embedding = False
+        self._facts_ready = threading.Condition()
         self._facts_resting_until = 0.0
 
     def index(self, workspace_id: str) -> VectorIndex:
@@ -378,9 +420,12 @@ class HybridRetriever:
         return sorted(out, key=lambda r: -r.score), pending
 
     def bearing(self, question: str, items: list[PersonalContextItem]) -> dict[str, float] | None:
-        """The Personal Context items that bear on the question, by id, with their cosine, and BODY_LIMIT_SCORE more for a
-        limit on the body. None means that words decide this turn, and it comes within BEARING_SECONDS. The items go to
-        a service on this computer only, under the person's retrieval grant (ADR-139)."""
+        """The Personal Context items judged by meaning, by id: the cosine of one that bears on the question, 0 for one
+        that does not, and BODY_LIMIT_SCORE more for a limit on the body. Words decide about an item that is not in it
+        (its vector is not made yet), and about every item when it is None. `items` come newest first. It comes within
+        BEARING_SECONDS. The items go to a service on this computer only, under the person's retrieval grant (ADR-139).
+        """
+        until = time.monotonic() + BEARING_SECONDS
         question = question.strip()
         if (
             len(question) > PASSAGE_CHARS
@@ -393,17 +438,16 @@ class HybridRetriever:
             or self.embedder.host not in LOOPBACK
             or time.monotonic() < self._facts_resting_until
             or self.permit(0)
-            or not self._facts_lock.acquire(blocking=False)
         ):
             return None
-        found: list[dict[str, float]] = []
-        until = time.monotonic() + BEARING_SECONDS
+        ordered, limits = _order_to_embed(items)
+        mine = self._want(ordered)
+        asked: list[Embedded] = []
+        ended = threading.Event()
 
         def ask() -> None:
             try:
-                bears = self._bearing(question, items, until)
-                if bears is not None:
-                    found.append(bears)
+                self._embed_facts(mine, question, asked)
             except PermissionError:
                 pass
             except (EmbeddingError, OSError) as exc:
@@ -411,51 +455,126 @@ class HybridRetriever:
                 log.warning("personal context is chosen by words: %s", getattr(exc, "code", type(exc).__name__))
                 self._facts_resting_until = time.monotonic() + PROVIDER_REST_SECONDS
             finally:
-                self._facts_lock.release()
+                with self._facts_ready:
+                    ended.set()
+                    self._facts_ready.notify_all()
 
-        asking = threading.Thread(target=contextvars.copy_context().run, args=(ask,), daemon=True)
-        asking.start()
-        asking.join(BEARING_SECONDS)
-        return found[0] if found else None
+        threading.Thread(target=contextvars.copy_context().run, args=(ask,), daemon=True).start()
+        # Another thread that embeds the entries can have a long way to go, so then only the limits are worth the wait.
+        return self._judge(items, asked, dict.fromkeys(map(_fact, limits)), mine, ended, until)
 
-    def _bearing(self, question: str, items: list[PersonalContextItem], until: float) -> dict[str, float] | None:
-        texts = {i.id: f"{i.title}\n{i.content}"[:PASSAGE_CHARS] for i in items}
-        known = dict.fromkeys((*_PARTS_OF_LIFE, *texts.values()))
-        self._facts = {t: v for t, v in self._facts.items() if t in known}
-        missing = [t for t in known if t not in self._facts]
-        with call_scope(stage="personal_context"):
-            # A first turn that is too slow still leaves the vectors for the next one.
-            for at in range(0, len(missing), BEARING_BATCH):
-                batch = missing[at : at + BEARING_BATCH]
-                self._facts.update(zip(batch, self._facts_from(batch), strict=True))
-            if time.monotonic() > until:
-                return None
-            asked, plain = self._facts_from([_FACT_FOR.format(question), question])
-        if not known.keys() <= self._facts.keys():
+    def _want(self, items: list[PersonalContextItem]) -> bool:
+        """Say which items need a vector, the first ones first. True hands the embedding to the caller, and False means
+        that another thread is at it and goes on with these."""
+        with self._facts_ready:
+            self._wanted = list(dict.fromkeys(map(_fact, items)))
+            known = set(self._wanted)
+            self._facts = {t: fact for t, fact in self._facts.items() if t in known}
+            mine = not self._embedding
+            self._embedding = True
+            return mine
+
+    def _embed_facts(self, mine: bool, question: str = "", asked: list[Embedded] | None = None) -> None:
+        """Embed the question, and all that is wanted when that is `mine`. A first turn that is too slow still leaves
+        the vectors for the next one."""
+        more, changes = mine, self._facts_changes
+        try:
+            with call_scope(stage="personal_context"):
+                more = more and self._embed_next()
+                if asked is not None:
+                    made = self._embed([_FACT_FOR.format(question), question])
+                    with self._facts_ready:
+                        self._adopt(made.fingerprint)
+                        asked.append(made)
+                        self._facts_ready.notify_all()
+                while more and self._facts_changes - changes <= FACTS_CHANGES:
+                    more = self._embed_next()
+        finally:
+            if more:
+                with self._facts_ready:
+                    self._embedding = False
+                    self._facts_ready.notify_all()
+
+    def _embed_next(self) -> bool:
+        """Embed the next wanted texts. False: there are none, and the embedding is free for another thread."""
+        with self._facts_ready:
+            texts = [t for t in self._wanted if t not in self._facts][:BEARING_BATCH]
+            parts = () if self._parts else _PARTS_OF_LIFE
+            if not texts:
+                self._embedding = False
+                return False
+        made = self._embed([*parts, *texts])
+        with self._facts_ready:
+            self._adopt(made.fingerprint)
+            if parts:
+                self._parts = made.vectors[: len(parts)]
+            if self._parts:  # there are none when these vectors come from other model files than the parts did
+                vectors = made.vectors[len(parts) :]
+                self._facts.update((t, (v, self._leaning(v))) for t, v in zip(texts, vectors, strict=True))
+            self._facts_ready.notify_all()
+        return True
+
+    def _judge(
+        self,
+        items: list[PersonalContextItem],
+        asked: list[Embedded],
+        limits: dict[str, None],
+        mine: bool,
+        ended: threading.Event,
+        until: float,
+    ) -> dict[str, float] | None:
+        """What bearing gives, from the vectors that are there in time, those of the limits first."""
+        near: dict[str, float] = {}
+        leanings: dict[str, tuple[float, float]] = {}
+        about = (0.0, 0.0)
+        waiting = list(dict.fromkeys((*limits, *map(_fact, items))))
+        while waiting and time.monotonic() < until:
+            with self._facts_ready:
+                same_files = bool(asked) and asked[0].fingerprint == self._facts_by
+                found = {t: self._facts[t] for t in waiting if t in self._facts} if same_files else {}
+                if not found:
+                    nobody = not self._embedding if asked else ended.is_set()
+                    if nobody or (asked and not mine and not any(t in limits for t in waiting)):
+                        break
+                    self._facts_ready.wait(until - time.monotonic())
+                    continue
+                about = self._leaning(asked[0].vectors[1])
+            for text, (vector, leaning) in found.items():
+                if time.monotonic() > until:
+                    break
+                near[text], leanings[text] = _dot(asked[0].vectors[0], vector), leaning
+            waiting = [t for t in waiting if t not in near]
+        judged = [i for i in items if _fact(i) in near]
+        if not judged:
             return None
-        near = {key: _dot(asked, self._facts[text]) for key, text in texts.items()}
-        best = max((near[i.id] for i in items if i.category != PersonalContextCategory.LANGUAGE.value), default=0.0)
-        bears = {key: c for key, c in near.items() if c >= max(BEARS_MIN, best - BEARS_BELOW_BEST)}
-        about = self._leaning(plain)
-        for item in items:
-            takes_in, uses_body = self._leaning(self._facts[texts[item.id]])
+        best = max(
+            (near[_fact(i)] for i in judged if i.category != PersonalContextCategory.LANGUAGE.value), default=0.0
+        )
+        bears: dict[str, float] = {}
+        for item in judged:
+            cosine = near[_fact(item)]
+            takes_in, uses_body = leanings[_fact(item)]
+            own = cosine >= max(BEARS_MIN, best - BEARS_BELOW_BEST)
             limit = limits_the_body(item) or (
                 item.category == PersonalContextCategory.CONSTRAINT.value and max(takes_in, uses_body) >= BODY_LIMIT_MIN
             )
-            if limit and (item.id in bears or about[uses_body > takes_in] >= PART_MIN):
-                bears[item.id] = BODY_LIMIT_SCORE + near[item.id]
+            bears[item.id] = cosine if own else 0.0
+            if limit and (own or about[uses_body > takes_in] >= PART_MIN):
+                bears[item.id] = BODY_LIMIT_SCORE + max(cosine, 0.0)
         return bears
 
     def _leaning(self, vector: list[float]) -> tuple[float, float]:
         """How much closer a text is to taking something in, and to using the body, than to the average part of life."""
-        parts = [_dot(vector, self._facts[part]) for part in _PARTS_OF_LIFE]
+        parts = [_dot(vector, part) for part in self._parts]
         average = sum(parts) / len(parts)
         return parts[0] - average, parts[1] - average
 
-    def _facts_from(self, texts: list[str]) -> list[list[float]]:
+    def _embed(self, texts: list[str]) -> Embedded:
         self._pay(sum(len(t) for t in texts))
-        made = self.embedder.embed(texts)
-        if made.fingerprint != self._facts_by:  # vectors of other model files do not compare
-            self._facts.clear()
-            self._facts_by = made.fingerprint
-        return made.vectors
+        return self.embedder.embed(texts)
+
+    def _adopt(self, fingerprint: str) -> None:
+        """Vectors of other model files do not compare."""
+        if fingerprint != self._facts_by:
+            self._facts, self._parts, self._facts_by = {}, [], fingerprint
+            self._facts_changes += 1

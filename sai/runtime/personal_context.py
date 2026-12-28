@@ -322,10 +322,13 @@ class PersonalContextStore:
         with self._lock:
             return self._current.get(item_id)
 
-    def list_active(self, *, workspace_id: str, limit: int = 200, strict: bool = False) -> list[PersonalContextItem]:
-        """strict=True raises the error of a reload in progress or the last
-        failed one instead of returning the empty index; a caller that must not
-        act on missing items uses it."""
+    def list_active(
+        self, *, workspace_id: str, limit: int | None = None, strict: bool = False
+    ) -> list[PersonalContextItem]:
+        """Every active item, newest first; a caller that shows part of them says so itself.
+        strict=True raises the error of a reload in progress or the last failed
+        one instead of returning the empty index; a caller that must not act on
+        missing items uses it."""
         with self._lock:
             if strict and self._load_error is not None:
                 raise self._load_error.with_traceback(None)
@@ -349,7 +352,7 @@ class PersonalContextStore:
         *,
         workspace_id: str | None = None,
         active_only: bool = True,
-        limit: int = 200,
+        limit: int | None = None,
     ) -> list[PersonalContextItem]:
         cat = str(category).upper()
         with self._lock:
@@ -726,9 +729,9 @@ def select_relevant_context(
     include_inferred: bool = False,
     bearing: dict[str, float] | None = None,
 ) -> list[PersonalContextItem]:
-    """Chooses by meaning when `bearing` is given (HybridRetriever.bearing:
-    the items that bear on the question, with their scores), else by shared
-    words. This function calls no model.
+    """Chooses by meaning the items that `bearing` holds (HybridRetriever.bearing:
+    their scores for the question), and the others by shared words. This
+    function calls no model.
 
     Invariants (FOUNDATION-CORR-001):
       - origin: by default CONFIRMED items that still hold, and ADMITTED
@@ -741,10 +744,16 @@ def select_relevant_context(
         Any other constraint that has nothing to do with the question is
         dropped.
       - limits on the body (an allergy, an injury), of any category, rank
-        before the rest. With no `bearing` each one comes with every question,
-        after the one item that fits the question best: those that share a word
-        with it, then allergies, then the others, newest first. More limits
-        than places: the last of that order are left out.
+        before the rest. One that `bearing` does not hold comes with every
+        question, after the one item that fits the question best by words:
+        those that share a word with it, then allergies, then the others,
+        newest first. Once `bearing` brings a limit, all limits go before that
+        item. First come those that the words name: the ones that `bearing`
+        brings, nearest to the question first, then the ones that it does not
+        hold. After them come those that only their closeness to a part of life
+        makes limits (a food habit). One that `bearing` holds and does not
+        bring stays out. More limits than places: the last of that order are
+        left out.
       - category hints: when the request names a category in Chinese or
         English (目標/goal, 限制/constraint, 專案/project, see
         sai.runtime.lexical_bridge), items of that category get a bonus even
@@ -767,38 +776,47 @@ def select_relevant_context(
     overlap = overlap_scorer(request_text)
     category_hints = detect_category_hints(request_text)
 
+    score = bearing or {}
+    by_words = {i.id for i in eligible if bearing is None or (i.id not in bearing and not _always_included(i))}
+
     def _fit(item: PersonalContextItem) -> float:
         s = _CATEGORY_HINT_BONUS if item.category in category_hints else 0.0
-        if bearing is not None:
-            return s + bearing.get(item.id, 0.0)
+        if item.id not in by_words:
+            return s + score.get(item.id, 0.0)
         return s + overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
 
     fit = {item.id: _fit(item) for item in eligible}
     size = {i.id: len(i.title) + len(i.content) for i in eligible}
-    on_body = {i.id for i in eligible if limits_the_body(i) or (bearing or {}).get(i.id, 0.0) >= BODY_LIMIT_SCORE}
+    on_body = {i.id for i in eligible if limits_the_body(i) or score.get(i.id, 0.0) >= BODY_LIMIT_SCORE}
     limits = {item_id for item_id in on_body if size[item_id] <= char_budget}
     # A limit is ordered by what it says. A model picks its category, so an injury can be filed as PROFILE.
     order = {
         i.id: fit[i.id] - (_CATEGORY_HINT_BONUS if i.id in limits and i.category in category_hints else 0.0)
         for i in eligible
     }
-    best = None
-    if bearing is None:
-        best = max(
-            (
-                i
-                for i in eligible
-                if order[i.id] and i.category != PersonalContextCategory.LANGUAGE.value and not _always_included(i)
-            ),
-            key=lambda i: (order[i.id], i.updated_at),
-            default=None,
-        )
+    best = max(
+        (
+            i
+            for i in eligible
+            if i.id in by_words
+            and order[i.id]
+            and i.category != PersonalContextCategory.LANGUAGE.value
+            and not _always_included(i)
+        ),
+        key=lambda i: (order[i.id], i.updated_at),
+        default=None,
+    )
 
-    def _rank(item: PersonalContextItem) -> tuple[bool, bool, bool, float, bool, str]:
-        allergy = item.id in limits and bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
-        return (_always_included(item), item is best, item.id in limits, order[item.id], allergy, item.updated_at)
+    some_judged = any(score.get(item_id, 0.0) >= BODY_LIMIT_SCORE for item_id in limits)
 
-    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or (bearing is None and i.id in on_body)]
+    def _rank(item: PersonalContextItem) -> tuple[bool, bool, bool, bool, bool, float, bool, str]:
+        limit = item.id in limits
+        judged = limit and score.get(item.id, 0.0) >= BODY_LIMIT_SCORE
+        allergy = limit and bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
+        named = some_judged and limit and (judged or item.id in by_words) and limits_the_body(item)
+        return (_always_included(item), named, judged, item is best, limit, order[item.id], allergy, item.updated_at)
+
+    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or i.id in by_words & on_body]
     scored.sort(key=_rank, reverse=True)
 
     fits = overlap_scorer(_without_language_names(request_text))

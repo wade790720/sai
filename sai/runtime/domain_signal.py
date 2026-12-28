@@ -273,7 +273,7 @@ class DomainSignalStore:
                 )
             )
 
-    def list_recent(self, *, workspace_id: str | None = None, limit: int = 50) -> list[DomainSignal]:
+    def list_recent(self, *, workspace_id: str | None = None, limit: int | None = None) -> list[DomainSignal]:
         with self._lock:
             signals = list(self._current.values())
         if workspace_id:
