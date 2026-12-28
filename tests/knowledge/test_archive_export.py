@@ -19,7 +19,7 @@ from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
-from tests.knowledge.test_archive_export_ledger_read import shelf_only
+from tests.knowledge.test_archive_export_ledger_read import revise, shelf_only, stored_original
 from tests.knowledge.test_source_revisions import _noting, _present
 
 WS = "workspace.local-default"
@@ -262,7 +262,7 @@ def test_zip_matches_the_folder_and_omits_withdrawn_and_other_workspaces(tmp_pat
     library.withdraw("s-b", reason="off")
     other = Library(OTHER, root=tmp_path / "other-knowledge", staging_root=tmp_path / "other-staging")
     other.add(_source("s-z", "別處"))
-    with zipfile.ZipFile(io.BytesIO(export.zip_bytes())) as archive:
+    with zipfile.ZipFile(io.BytesIO(export.zip_bytes()[0])) as archive:
         assert archive.namelist() == ["Sai/a.txt"]
         assert archive.read("Sai/a.txt") == b"aaa"
     assert _files(root) == {"Sai/a.txt": b"aaa"}
@@ -426,7 +426,7 @@ def test_layout_is_region_then_source_folder_and_zip_reads_the_same_plan(tmp_pat
     export.update(enabled=True, path=str(root))
     files = _files(root)
     assert files == {"Sai/inbox/2026/a.txt": b"aaa", "Sai/b.txt": b"bbb", "未歸屬/loose/c.txt": b"ccc"}
-    with zipfile.ZipFile(io.BytesIO(export.zip_bytes())) as archive:
+    with zipfile.ZipFile(io.BytesIO(export.zip_bytes()[0])) as archive:
         assert {name: archive.read(name) for name in archive.namelist()} == files
 
 
@@ -507,7 +507,7 @@ def test_the_numbered_layout_of_an_older_ledger_converts_without_duplicates(tmp_
     (root / "01_Sai").mkdir(parents=True)
     (root / "01_Sai" / "a.txt").write_bytes(b"aaa")
     (root / "01_Sai" / "b.txt").write_bytes(b"person changed b")
-    sha = archive_module._sha
+    sha = archive_module.sha
     export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
     export.ledger_path.write_text(json.dumps({
         "v": 1, "enabled": True, "path": str(root), "last_error": "", "held": [],
@@ -544,9 +544,11 @@ class _PlanExport(ArchiveExport):
         self.plan: dict[str, str] = {}
         self.data: dict[str, bytes] = {}
 
-    def _planned(self, *_args: object, **_named: object) -> list[tuple[str, str, archive_module._Original]]:
-        return [(sid, rel, archive_module._Original.of(self.data.get(sid, f"sai {sid}".encode())))
-                for sid, rel in sorted(self.plan.items())]
+    def _planned(self, *_args: object, **_named: object) -> tuple[list, set[str]]:
+        return [
+            (sid, rel, archive_module.Original.of(self.data.get(sid, f"sai {sid}".encode())))
+            for sid, rel in sorted(self.plan.items())
+        ], set()
 
 
 def _start(base: Path, plan: dict[str, str]) -> tuple[_PlanExport, Path]:
@@ -956,10 +958,10 @@ def _open_on_disk(tmp_path: Path, count: int = 3):
     library, export, _blobs = _open(tmp_path)
     originals = tmp_path / "originals"
     originals.mkdir()
+    stored = {f"s{n}": stored_original(originals, f"original {n}".encode()) for n in range(count)}
     for n in range(count):
-        (originals / f"s{n}").write_bytes(f"original {n}".encode())
         _put(library, _source(f"s{n}", f"題{n}"), "區")
-    export.read_upload = lambda source: (f"{source.id}.txt", originals / source.id)
+    export.read_upload = lambda source: (f"{source.id}.txt", stored[source.id])
     root = tmp_path / "out"
     export.update(enabled=True, path=str(root))
     return library, export, root, originals
@@ -969,7 +971,7 @@ def _forbid_reads(monkeypatch, originals: Path) -> None:
     real = Path.read_bytes
     monkeypatch.setattr(Path, "read_bytes", lambda self: pytest.fail(f"read {self}") if self.parent == originals
                         else real(self))
-    monkeypatch.setattr(archive_module, "_sha", lambda data: pytest.fail("hash"))
+    monkeypatch.setattr(archive_module, "sha", lambda data: pytest.fail("hash"))
     monkeypatch.setattr(archive_module, "_sha_file", lambda path: pytest.fail(f"hash {path}"))
 
 
@@ -987,8 +989,7 @@ def test_an_edited_copy_is_still_found_and_kept(tmp_path: Path):
     (root / "區" / "s1.txt").write_bytes(b"mine")
     export.sync()
     assert export.status()["modified"] == ["區/s1.txt"]
-    (originals / "s1-new").write_bytes(b"original 1, revised")
-    export.read_upload = lambda source: (f"{source.id}.txt", originals / ("s1-new" if source.id == "s1" else source.id))
+    revise(export, "s1", stored_original(originals, b"original 1, revised"))
     export.sync()
     assert (root / "區" / "s1.txt").read_bytes() == b"mine"
     assert export.status()["modified"] == ["區/s1.txt"]
@@ -996,8 +997,7 @@ def test_an_edited_copy_is_still_found_and_kept(tmp_path: Path):
 
 def test_a_new_original_replaces_the_unchanged_copy(tmp_path: Path):
     _library, export, root, originals = _open_on_disk(tmp_path)
-    (originals / "s0-new").write_bytes(b"revised")
-    export.read_upload = lambda source: (f"{source.id}.txt", originals / ("s0-new" if source.id == "s0" else source.id))
+    revise(export, "s0", stored_original(originals, b"revised"))
     export.sync()
     assert (root / "區" / "s0.txt").read_bytes() == b"revised"
 

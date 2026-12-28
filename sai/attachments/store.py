@@ -12,6 +12,7 @@ inside the root. Finalize is os.replace (atomic on one volume).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import secrets
@@ -39,6 +40,13 @@ def replace_when_free(tmp: Path, path: Path) -> None:
                 tmp.unlink(missing_ok=True)
                 raise
             time.sleep(wait)
+
+
+def _damaged(blob: Path) -> bool:
+    try:
+        return hashlib.sha256(blob.read_bytes()).hexdigest() != blob.name
+    except OSError:
+        return False  # held by another program: nobody can tell
 
 
 class AttachmentStore:
@@ -83,14 +91,15 @@ class AttachmentStore:
 
     def finalize(self, temp: Path, sha256: str) -> bool:
         """Move a verified temp file to its content address. Returns True if
-        new bytes were stored, False if identical bytes already existed."""
+        new bytes were stored, False if identical bytes already existed. A stored
+        file that a power cut or a disk fault damaged is replaced."""
         target = self.blob_path(sha256)
         with self._lock:
-            if target.exists():
+            if target.exists() and not _damaged(target):
                 temp.unlink(missing_ok=True)
                 return False
             target.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(temp, target)
+            replace_when_free(temp, target)
             return True
 
     def discard_temp(self, temp: Path | None) -> None:

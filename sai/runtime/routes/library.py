@@ -6,7 +6,7 @@ import json
 import os
 import re
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from sai.connectors.web.extract import import_text_as_markdown, whole_page
 from sai.errors import PersistenceError
@@ -28,6 +28,8 @@ _ORIGINAL_INLINE = {
     ".markdown": "text/plain; charset=utf-8",
 }
 PASSAGE_NEIGHBOURS = 2
+#: How many missing files a header names, which has a size limit. The list in the ZIP has them all.
+MISSING_NAMED = 10
 #: The longest Markdown and the most table cells the source page draws (SAI-727, measured in Chromium).
 MAX_DRAWN_CHARS = 300_000
 MAX_DRAWN_CELLS = 15_000
@@ -173,7 +175,21 @@ def _library_archive_zip(h: Handler, export: Any) -> None:
     if not h._ui_request_allowed():
         h._json(403, {"ok": False, "error": "forbidden_origin"})
         return
-    h._bytes(200, "application/zip", export.zip_bytes(), filename="Sai-archive.zip", csp="default-src 'none'; sandbox")
+    data, missing = export.zip_bytes()
+    told = {
+        "count": len(missing),
+        "files": [name for name, _record in missing[:MISSING_NAMED]],
+        "records": sorted({record for _name, record in missing if record})[:MISSING_NAMED],
+        "originals": sum(not record for _name, record in missing),
+    }
+    h._bytes(
+        200,
+        "application/zip",
+        data,
+        filename="Sai-archive-incomplete.zip" if missing else "Sai-archive.zip",
+        csp="default-src 'none'; sandbox",
+        headers={"X-Sai-Missing": quote(json.dumps(told, ensure_ascii=False))} if missing else None,
+    )
 
 
 def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any] | None = None) -> None:

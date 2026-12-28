@@ -51,6 +51,7 @@ class Handler(Protocol):
         csp: str = "default-src 'none'",
         cache: str = "private, no-store",
         cors: bool = True,
+        headers: dict[str, str] | None = None,
     ) -> None: ...
 
     def _read_json(self, path: str) -> dict[str, Any] | None: ...

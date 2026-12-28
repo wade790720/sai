@@ -265,7 +265,15 @@
     "unread": "The archive settings could not be read.",
     "needsPath": "Choose the export folder again. The archive record was damaged and its folder could not be read; save a folder before turning export on.",
     "kept": "You changed these files. Their source moved or was withdrawn, so Sai left them where they are and did not delete them:",
-    "keptEmpty": "No changed files were left at an old location."
+    "keptEmpty": "No changed files were left at an old location.",
+    "downloadFailed": "The zip was not downloaded. Try again.",
+    "missing": "The zip you just downloaded is incomplete. Original files missing: {{count}}.",
+    "missingRecords": "Sai cannot read these import records: {{records}}.",
+    "missingOriginals": "Stored originals that Sai cannot read: {{count}}.",
+    "missingAdvice": "If another program is using these files, close it and download again. If they are still missing, the files may be damaged or gone: import the originals below into Sai again. Missing:",
+    "missingUnknown": "The zip you just downloaded is incomplete. The file 缺少的檔案.txt in the zip lists what is missing.",
+    "missingMore": "{{count}} more. The file 缺少的檔案.txt in the zip lists them all.",
+    "listMark": ", "
   },
   "drive": {
     "title": "Google Drive",

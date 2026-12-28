@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
-import { runtimeArchive, runtimeArchiveZip, runtimeSetArchive, type ArchiveStatus } from '../../../lib/runtimeApi'
+import { runtimeArchive, runtimeArchiveZip, runtimeSetArchive, type ArchiveMissing, type ArchiveStatus } from '../../../lib/runtimeApi'
 
 export function ArchiveFolder() {
   const { t } = useTranslation('saiSetup')
@@ -11,6 +11,8 @@ export function ArchiveFolder() {
   const [path, setPath] = useState('')
   const [busy, setBusy] = useState(false)
   const [unread, setUnread] = useState(false)
+  const [missing, setMissing] = useState<ArchiveMissing | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -40,16 +42,19 @@ export function ArchiveFolder() {
 
   const download = async () => {
     setBusy(true)
+    setMissing(null)
+    setFailed(false)
     try {
-      const blob = await runtimeArchiveZip()
+      const { blob, missing } = await runtimeArchiveZip()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = 'Sai-archive.zip'
+      link.download = missing ? 'Sai-archive-incomplete.zip' : 'Sai-archive.zip'
       link.click()
       URL.revokeObjectURL(url)
+      setMissing(missing)
     } catch {
-      setUnread(true)
+      setFailed(true)
     } finally {
       setBusy(false)
     }
@@ -121,6 +126,22 @@ export function ArchiveFolder() {
         </div>
       )}
       <Button className="sn-set-archive__download" onClick={() => void download()} disabled={busy}>{t('archive.download')}</Button>
+      <div role="status" className="sn-set-archive__missing">
+        {failed && <p>{t('archive.downloadFailed')}</p>}
+        {missing?.count === 0 && <p>{t('archive.missingUnknown')}</p>}
+        {missing !== null && missing.count > 0 && (
+          <>
+            <p>{t('archive.missing', { count: missing.count })}</p>
+            {missing.records.length > 0 && <p>{t('archive.missingRecords', { records: missing.records.join(t('archive.listMark')) })}</p>}
+            {missing.originals > 0 && <p>{t('archive.missingOriginals', { count: missing.originals })}</p>}
+            <p>{t('archive.missingAdvice')}</p>
+            <ul>
+              {missing.files.map((name, index) => <li key={index}>{name}</li>)}
+            </ul>
+            {missing.count > missing.files.length && <p>{t('archive.missingMore', { count: missing.count - missing.files.length })}</p>}
+          </>
+        )}
+      </div>
     </section>
   )
 }

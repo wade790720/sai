@@ -55,6 +55,58 @@ describe('ArchiveFolder: changed files left at an old path', () => {
   })
 })
 
+describe('ArchiveFolder: a downloaded zip that lacks a file', () => {
+  it('names the missing files and the record until the next download has them all', async () => {
+    let missing: object | null = { count: 12, files: ['定價.txt', '目標.pdf'], records: ['col_1.json', 'col_2.json'], originals: 3 }
+    const saved: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download) })
+    await mount(status({}))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('PK', {
+      headers: missing ? { 'X-Sai-Missing': encodeURIComponent(JSON.stringify(missing)) } : {},
+    })))
+    const button = await vi.waitFor(() => document.querySelector<HTMLButtonElement>('.sn-set-archive__download')!)
+    const told = () => document.querySelector('[role="status"]')!
+    expect(told().textContent).toBe('')
+    await act(async () => { button.click() })
+    await vi.waitFor(() => expect(told().textContent).toContain('少了 12 份原始檔'))
+    expect(told().textContent).toContain('col_1.json、col_2.json')
+    expect(told().textContent).toContain('自己存的原始檔，共 3 份')
+    expect(told().textContent).toContain('重新匯入')
+    expect([...told().querySelectorAll('li')].map((node) => node.textContent)).toEqual(['定價.txt', '目標.pdf'])
+    expect(told().textContent).toContain('還有 10 份')
+    missing = null
+    await act(async () => { button.click() })
+    await vi.waitFor(() => expect(told().textContent).toBe(''))
+    expect(saved).toEqual(['Sai-archive-incomplete.zip', 'Sai-archive.zip'])
+  })
+})
+
+describe('ArchiveFolder: a zip download that goes wrong', () => {
+  const download = async (answer: () => Response) => {
+    const saved: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download) })
+    await mount(status({}))
+    vi.stubGlobal('fetch', vi.fn(async () => answer()))
+    const button = await vi.waitFor(() => document.querySelector<HTMLButtonElement>('.sn-set-archive__download')!)
+    await act(async () => { button.click() })
+    return saved
+  }
+
+  it('saves a zip whose header does not parse, and says that it is incomplete', async () => {
+    const saved = await download(() => new Response('PK', { headers: { 'X-Sai-Missing': '%E7%' } }))
+    await vi.waitFor(() => expect(document.querySelector('[role="status"]')!.textContent).toContain('缺少的檔案.txt'))
+    expect(document.querySelector('[role="status"]')!.textContent).not.toContain('0 份')
+    expect(saved).toEqual(['Sai-archive-incomplete.zip'])
+  })
+
+  it('says that the download failed, not that the settings could not be read', async () => {
+    const saved = await download(() => new Response('{}', { status: 500 }))
+    await vi.waitFor(() => expect(document.querySelector('[role="status"]')!.textContent).toContain('沒有下載成功'))
+    expect(document.body.textContent).not.toContain('讀不到檔案庫設定')
+    expect(saved).toEqual([])
+  })
+})
+
 describe('ArchiveFolder: a damaged record asks for the folder again', () => {
   it('shows no default path, keeps export off and saving disabled until a folder is typed', async () => {
     await i18n.changeLanguage('zh-TW')

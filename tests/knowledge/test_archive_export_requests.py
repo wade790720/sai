@@ -10,7 +10,6 @@ import pytest
 
 from sai.knowledge import archive_export as archive_module
 from sai.knowledge.archive_export import ArchiveExport
-from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_placement import DomainPlacementStore
 from tests.knowledge.test_archive_export import WS, _core_with_source, _files, _region, _settle, _source
@@ -77,8 +76,7 @@ def test_a_held_import_record_keeps_its_own_copy_and_stops_no_other_source(tmp_p
         assert during.pop(kept) == NOTE and list(during.values()) == [GOAL]
         assert row in export._load()["entries"].values()
         assert record.name in export.status()["last_error"]
-        with pytest.raises(CollectionBusy):
-            export.zip_bytes()
+        assert export.zip_bytes()[1] == [("定價.txt", record.name)]
     export.sync()
     assert sorted(_files(tmp_path / "out").values()) == sorted([NOTE, GOAL])
     assert export.status()["last_error"] == ""

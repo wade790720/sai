@@ -120,7 +120,7 @@ class Library:
         self.leaving: Callable[[str], frozenset[str]] = lambda _workspace_id: frozenset()
         #: The collection files that cannot be read. Their documents are in `leaving` too.
         self.unread: Callable[[str], Unread] = lambda _workspace_id: Unread([], set())
-        #: The SHA-256 of the original of each run a collection staged, one whose file cannot be read included.
+        #: The SHA-256 of the original of each run a collection staged, one whose file cannot be read or is gone too.
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
         #: The route the person chose for each SHA-256, knowledge or personal, and when.
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
@@ -253,19 +253,25 @@ class Library:
         return with_drive_copies(self, self._linked_ids(source_id), self._linked_ids)
 
     def _linked_ids(self, source_id: str) -> list[str]:
-        """`document_ids` as it is with every collection file readable: also the versions and same-bytes copies in
-        `hidden_rows`, and a visible copy that only a hidden version links. What the person takes away asks this, so
-        nothing of it comes back when the file can be read."""
+        """`document_ids` as it is with every collection file there and readable: also the versions and same-bytes
+        copies in `hidden_rows`, a visible copy that only a hidden version links, and a visible copy that a later import
+        of the same bytes could not know, because its collection file was gone. Of such a copy only itself: its other
+        versions have other bytes. What the person takes away asks this, so nothing of it stays or comes back."""
         hidden = self.hidden_rows()  # first: a lock that ends after this only adds to document_ids
-        ids = self.document_ids(source_id)
+        document = self.document_ids(source_id)
+        held = self.held(self.workspace_id)
+        shas = {held.get(sid.removeprefix("source.ingest.")) for sid in document} - {None}
+        ids = document + [
+            sid
+            for sid, row in self._current_map().items()
+            if sid not in document and not row.get("withdrawn") and held.get(sid.removeprefix("source.ingest.")) in shas
+        ]
         if not hidden:
             return ids
         rows = self._current_map() | hidden
         rows |= {source.id: {} for source in self._unshelved(rows)}
         roots = build_lineage_index(rows, self._find_source)["roots"]
-        held = self.held(self.workspace_id)
-        mine = {roots.get(sid) for sid in ids} - {None}
-        shas = {held.get(sid.removeprefix("source.ingest.")) for sid in ids} - {None}
+        mine = {roots.get(sid) for sid in document} - {None}
         return ids + [
             sid
             for sid, root in roots.items()

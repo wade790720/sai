@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import secrets
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
@@ -36,6 +37,18 @@ class CollectionBusy(CollectionError):
 
     def payload(self) -> dict[str, Any]:
         return {**super().payload(), "file": self.files[0], "files": list(self.files)}
+
+
+class CollectionBroken(CollectionError):
+    """The content of a collection file cannot be read. A request about it is answered like one for a missing file."""
+
+    def __init__(self, file: str) -> None:
+        super().__init__(404, "collection_not_found", "no such collection")
+        self.files = (file,)
+
+
+class CollectionGone(CollectionBroken):
+    """The collection file is not there, so waiting does not bring it back."""
 
 
 def record_of(source_id: str) -> str:
@@ -80,15 +93,32 @@ def instant(stamp: Any) -> datetime:
         return datetime.min.replace(tzinfo=timezone.utc)
 
 
+def read_state(path: Path) -> dict[str, Any]:
+    """One collection file. Content that parses but is not a collection is a ValueError too."""
+    match json.loads(path.read_text(encoding="utf-8")):
+        case {"workspace_id": str(), "files": dict() as files, "items": list()} as state:
+            if all(isinstance(entry, dict) for entry in files.values()):
+                return dict(state)
+    raise ValueError("not a collection")
+
+
 def stored_collections(root: Path, workspace_id: str) -> Iterator[dict[str, Any]]:
     """Every collection of this Workspace that can be read."""
     for path in sorted((root / "state").glob("*.json")):
         try:
-            state = json.loads(path.read_text(encoding="utf-8"))
+            state = read_state(path)
         except (OSError, ValueError):
             continue
-        if isinstance(state, dict) and state.get("workspace_id") == workspace_id:
+        if state["workspace_id"] == workspace_id:
             yield state
+
+
+def staged_sha(manifest: Path) -> str | None:
+    """The SHA-256 of the original that a staged run was read from, without its collection file."""
+    try:
+        return Path(json.loads(manifest.read_text(encoding="utf-8"))["source"]["original_path"]).name
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def sha_of(item: dict[str, Any], files: dict[str, Any]) -> str | None:
@@ -200,14 +230,15 @@ class KeptFiles:
         self._saves = 0
         self._leaving: dict[str, tuple[int, frozenset[str]]] = {}
         self._warned: set[str] = set()
+        self._staged: tuple[tuple[Path, int] | None, dict[str, str]] = (None, {})
 
     def saved(self, state: dict[str, Any]) -> None:
         self._kept[state["id"]] = kept_of(state)
         self._sign(state["id"], state["workspace_id"])
         self._saves += 1
 
-    def _learn(self, collection_id: str, state: Any) -> Kept:
-        one = kept_of(state if isinstance(state, dict) else {})
+    def _learn(self, collection_id: str, state: dict[str, Any]) -> Kept:
+        one = kept_of(state)
         self._sign(collection_id, one.workspace_id)
         if self._kept.setdefault(collection_id, one) is one and collection_id in self._warned:
             self._on_readable()
@@ -236,7 +267,7 @@ class KeptFiles:
         unread = set()
         for cid in self._ids.difference(self._kept):
             try:
-                state = json.loads((self._folder / f"{cid}.json").read_text(encoding="utf-8"))
+                state = read_state(self._folder / f"{cid}.json")
             except FileNotFoundError:
                 state = {}
             except (OSError, ValueError) as exc:
@@ -258,17 +289,34 @@ class KeptFiles:
         )
 
     def held(self, workspace_id: str) -> dict[str, str]:
-        """The SHA-256 of each stored run. For a file that cannot be read, the staged copy names the original."""
-        unread = self.unread(workspace_id).ids  # first: a file that becomes readable after this is in `of`
+        """The SHA-256 of each stored run. For one that no collection file tells, because the file cannot be read, is
+        gone or lacks it, the staged copy names the original."""
         found = choices_in(self.of(workspace_id)[0]).held
-        for cid in unread:
-            for path in self._staging_root().glob(f"{cid}-*/manifest.json"):
-                try:
-                    source = json.loads(path.read_text(encoding="utf-8"))["source"]
-                    found[path.parent.name] = Path(source["original_path"]).name
-                except (OSError, ValueError, KeyError, TypeError):
-                    continue
+        staged = self._staging_root()
+        untold: dict[str, list[str]] = {}
+        shas = self._staged_runs(staged)
+        for run in shas:
+            if run not in found:
+                untold.setdefault(run.partition("-")[0], []).append(run)
+        for cid, runs in untold.items():
+            if not self.elsewhere(cid, workspace_id):
+                for run in runs:
+                    shas[run] = shas[run] or staged_sha(staged / run / "manifest.json") or ""
+                found |= {run: shas[run] for run in runs if shas[run]}
         return found
+
+    def _staged_runs(self, staged: Path) -> dict[str, str]:
+        """The staged runs, each with its SHA-256 once `held` has read it, else "". Each reader asks, so the folder is
+        listed again only when its time says that a run came or went."""
+        try:
+            now = (staged, staged.stat().st_mtime_ns)
+        except FileNotFoundError:
+            return {}
+        seen, runs = self._staged
+        if seen != now:
+            runs = {name: "" for name in os.listdir(staged) if name.startswith("col_")}
+            self._staged = (now, runs)
+        return runs
 
     def known(self, workspace_id: str) -> Choices:
         """The person's choices from memory. A copy that was told its bytes are Personal still says so while the file
@@ -286,7 +334,7 @@ class KeptFiles:
         busy: dict[str, OSError] = {}
         for path in sorted(self._folder.glob("*.json")):
             try:
-                state = json.loads(path.read_text(encoding="utf-8"))
+                state = read_state(path)
             except FileNotFoundError:
                 continue
             except (OSError, ValueError) as exc:

@@ -300,7 +300,7 @@ def wire(
     from sai.knowledge.archive_export import ArchiveExport
 
     def _archive_upload(source: Any) -> tuple[str, Any] | None:
-        found = core.collections.original(core.workspace_id, str(getattr(source, "uri", "") or ""))
+        found = core.collections.original_to_export(core.workspace_id, str(getattr(source, "uri", "") or ""))
         if found is None:
             return None
         blob, name = found

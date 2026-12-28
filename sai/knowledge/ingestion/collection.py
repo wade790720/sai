@@ -76,8 +76,10 @@ from sai.knowledge.ingestion.stored import (
     STAGED,
     UNREADABLE,
     UNSUPPORTED,
+    CollectionBroken,
     CollectionBusy,
     CollectionError,
+    CollectionGone,
     KeptFiles,
     choices_in,
     instant,
@@ -85,6 +87,7 @@ from sai.knowledge.ingestion.stored import (
     new_collection,
     personal_among,
     read_leaving,
+    read_state,
     sha_of,
     stored_collections,
     summarize,
@@ -185,15 +188,15 @@ class CollectionService:
     def _load(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         path = self._state_path(collection_id)
         try:
-            state = json.loads(path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
+            state = read_state(path)
+        except FileNotFoundError:
             state = None
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             if not self._kept.elsewhere(collection_id, workspace_id):
-                raise CollectionBusy(path.name) from exc
+                raise (CollectionBroken if isinstance(exc, ValueError) else CollectionBusy)(path.name) from exc
             state = None
         # OQ-030: another workspace's collection answers like a missing one.
-        if not isinstance(state, dict) or state.get("workspace_id") != workspace_id:
+        if state is None or state["workspace_id"] != workspace_id:
             raise CollectionError(404, "collection_not_found", "no such collection")
         return state
 
@@ -229,6 +232,24 @@ class CollectionService:
         the collection belongs to another workspace, or the blob is gone. A state file another
         program holds is CollectionBusy: nobody can tell yet whether the blob is there.
         """
+        found = self._recorded(workspace_id, uri)
+        return found if found is not None and found[0].is_file() else None
+
+    def original_to_export(self, workspace_id: str, uri: str) -> tuple[Path, str] | None:
+        """None only for a source that never had a stored original. One that cannot be found, for whatever reason,
+        is CollectionBusy or CollectionBroken when its record does not name the bytes, and OSError when the bytes
+        are gone, so an export never takes it for a source without one."""
+        if not uri.startswith("collection:"):
+            return None
+        found = self._recorded(workspace_id, uri)
+        if found is None:
+            record = self.root / "state" / f"{uri.removeprefix('collection:').partition('/')[0]}.json"
+            raise (CollectionBroken if record.exists() else CollectionGone)(record.name)
+        found[0].stat()
+        return found
+
+    def _recorded(self, workspace_id: str, uri: str) -> tuple[Path, str] | None:
+        """Where the record says the bytes are, and the file name."""
         if not isinstance(uri, str) or not uri.startswith("collection:"):
             return None
         collection_id, _, path = uri[len("collection:"):].partition("/")
@@ -240,19 +261,15 @@ class CollectionService:
             raise
         except CollectionError:
             return None
-        files = state.get("files") or {}
+        files = state["files"]
         entry = files.get(path)
         if entry is None:
-            item = next((i for i in state.get("items") or [] if isinstance(i, dict) and i.get("path") == path), None)
+            item = next((i for i in state["items"] if isinstance(i, dict) and i.get("path") == path), None)
             entry = files.get(str(item.get("original_path") or "")) if item else None
-        sha = entry.get("sha") if isinstance(entry, dict) else None
-        if not sha:
-            return None
         try:
-            blob = self.blobs.blob_path(sha)
+            return self.blobs.blob_path(str((entry or {}).get("sha"))), posixpath.basename(path)
         except ValueError:
             return None
-        return (blob, posixpath.basename(path)) if blob.is_file() else None
 
     def _save(self, state: dict[str, Any]) -> None:
         path = self._state_path(state["id"])

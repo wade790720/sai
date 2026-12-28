@@ -265,7 +265,15 @@
     "unread": "讀不到檔案庫設定。",
     "needsPath": "請重新選擇匯出資料夾。檔案庫紀錄損壞，看不出原本的資料夾；選好並儲存後才能開啟匯出。",
     "kept": "你改過這些檔案。它們的來源換了位置或已撤下，所以 Sai 把檔案留在原處，沒有刪除：",
-    "keptEmpty": "沒有留在舊位置的已修改檔案。"
+    "keptEmpty": "沒有留在舊位置的已修改檔案。",
+    "downloadFailed": "zip 沒有下載成功，請再試一次。",
+    "missing": "剛下載的 zip 不完整，少了 {{count}} 份原始檔。",
+    "missingRecords": "Sai 讀不到匯入紀錄檔 {{records}}。",
+    "missingOriginals": "Sai 讀不到自己存的原始檔，共 {{count}} 份。",
+    "missingAdvice": "如果有其他程式正在使用這些檔案，請關掉那個程式，再下載一次。如果還是少，檔案可能已經損壞或不見，請把下面這幾份重新匯入 Sai。少了：",
+    "missingUnknown": "剛下載的 zip 不完整。少了哪幾份，寫在 zip 裡的「缺少的檔案.txt」。",
+    "missingMore": "還有 {{count}} 份，全部寫在 zip 裡的「缺少的檔案.txt」。",
+    "listMark": "、"
   },
   "drive": {
     "title": "Google Drive",

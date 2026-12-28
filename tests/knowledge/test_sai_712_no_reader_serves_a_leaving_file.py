@@ -15,7 +15,6 @@ from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
 from sai.cognition.universe import UniverseRef
 from sai.knowledge.claims import derive_source_check
 from sai.knowledge.ingestion.collection import CollectionError
-from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.knowledge.library import Library
 from sai.runtime import essence, hints, refine
 from sai.runtime.routes import collections as routes
@@ -99,10 +98,7 @@ def _served(core: Any, base: str, sid: str, other: str) -> dict[str, bool]:
         essence.respond(core, {"source_ids": [sid, other]})
         essence.respond(core, {"region_id": region})
     assert other in sent
-    try:
-        names = zipfile.ZipFile(io.BytesIO(library.archive_export.zip_bytes())).namelist()
-    except CollectionBusy:  # GET /v1/library/archive.zip answers 503
-        names = []
+    names = zipfile.ZipFile(io.BytesIO(library.archive_export.zip_bytes()[0])).namelist()
     prompt_items = core.assembler.hybrid_retriever.retrieve(request_text=QUESTION, workspace_id=ws)
     return {
         "chat answer": shows("POST", "/v1/chat", {"message": QUESTION}),

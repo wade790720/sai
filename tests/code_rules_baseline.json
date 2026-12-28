@@ -109,7 +109,6 @@
   "ruff:TRY004 sai/jsonl_store.py": 1,
   "ruff:TRY004 sai/models/provider_settings.py": 4,
   "ruff:TRY401 sai/core/event_bus/__init__.py": 1,
-  "ruff:UP012 sai/knowledge/archive_export.py": 1,
   "ruff:UP012 sai/knowledge/contradictions.py": 1,
   "ruff:UP012 sai/knowledge/library_reorg.py": 1,
   "ruff:UP031 sai/connectors/web/script_data.py": 1,

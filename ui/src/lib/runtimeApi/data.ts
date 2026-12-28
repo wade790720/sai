@@ -38,8 +38,21 @@ export async function runtimeSetArchive(change: { enabled?: boolean; path?: stri
   return fetchJson<ArchiveStatus>('/v1/library/archive', { method: 'POST', body: JSON.stringify(change) })
 }
 
-export async function runtimeArchiveZip(): Promise<Blob> {
+/** The originals a ZIP lacks: `records` are the import records Sai cannot read, `originals` counts the stored files it
+ * cannot read. `files` names the first few of `count`. A `count` of 0: the ZIP lacks some, and only its list says which. */
+export interface ArchiveMissing { count: number; files: string[]; records: string[]; originals: number }
+
+function parseMissing(header: string | null): ArchiveMissing | null {
+  if (!header) return null
+  try {
+    return JSON.parse(decodeURIComponent(header)) as ArchiveMissing
+  } catch {
+    return { count: 0, files: [], records: [], originals: 0 }
+  }
+}
+
+export async function runtimeArchiveZip(): Promise<{ blob: Blob; missing: ArchiveMissing | null }> {
   const res = await fetch(`${getRuntimeApiBase()}/v1/library/archive.zip`)
   if (!res.ok) throw await httpError(res)
-  return res.blob()
+  return { blob: await res.blob(), missing: parseMissing(res.headers.get('X-Sai-Missing')) }
 }

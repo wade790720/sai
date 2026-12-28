@@ -466,6 +466,7 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         csp: str = "default-src 'none'",
         cache: str = "private, no-store",
         cors: bool = True,
+        headers: dict[str, str] | None = None,
     ) -> None:
         """A body that is not JSON: a file, an image, a page. It may run nothing and load nothing unless
         `csp` says so. `filename` names it for the browser, shown `inline` or saved as a download.
@@ -478,10 +479,12 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", cache)
         self.send_header("Content-Security-Policy", csp)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         if cors:
             self._cors()
             if filename is not None:
-                self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
+                self.send_header("Access-Control-Expose-Headers", ", ".join(["Content-Disposition", *(headers or {})]))
         self.send_header("Content-Length", str(len(body)))
         self._send_connection_header()
         self.end_headers()
