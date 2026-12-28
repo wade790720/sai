@@ -283,7 +283,7 @@ def test_accept_writes_one_region_and_one_placement_and_nothing_else(tmp_path):
     page = core.library.page(a)
     assert page["primary_region"] == {"id": region.id, "name": "醫學"} and page["title"] == "note", "no title"
     assert core.world_graph.build()["source_regions"][a] == {"primary_region_id": region.id, "other_region_ids": []}
-    shelf_rows = [json.loads(line) for line in after[2].splitlines() if json.loads(line)["source_id"] == a]
+    shelf_rows = [json.loads(line) for line in after[2].splitlines() if json.loads(line).get("source_id") == a]
     assert all("domain" not in r and "topic" not in r for r in shelf_rows)
     assert core.library_reorg.accept(pb["id"])["region_id"] == region.id
     assert _groups(core) == {"醫學": {a, b}, "未歸屬": set()}

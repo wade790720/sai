@@ -163,7 +163,7 @@ def _left_on_disk(core: Any, *runs: str) -> list[str]:
     """What a withdrawal still has to do: the shelf rows in use and the live bundles of these runs. Read from the
     stored files, because every reader already leaves out a file with the mark."""
     rows = map(json.loads, Path(core.library.file).read_text(encoding="utf-8").splitlines())
-    latest = {row["source_id"]: row for row in rows}
+    latest = {row["source_id"]: row for row in rows if "source_id" in row}
     shelf = [sid for sid, row in latest.items() if not row.get("withdrawn")]
     live = [path.name for path in Path(core.knowledge.root).rglob("*.yaml")]
     return [name for name in shelf + live if any(run in name for run in runs)]

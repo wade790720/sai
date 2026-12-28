@@ -277,6 +277,25 @@ def period_start(grant: dict[str, Any]) -> str:
     return str(grant.get("period_started_at") or (grant.get("authorization") or {}).get("at") or grant.get("at") or "")
 
 
+def used_in_period(rows: list[dict[str, Any]], grant: dict[str, Any]) -> int:
+    """The tokens these rows of auto_growth.jsonl spent in the current period of this grant. A send names its period.
+    One from before that field counts from the first row of the period on, whatever its own time says."""
+    start = period_start(grant)
+    begun = start == (grant.get("authorization") or {}).get("at")  # never renewed: every send of the grant counts
+    sends: dict[str, int] = {}
+    used = 0
+    for row in rows:
+        kind, key = row.get("type"), str(row.get("id") or "")
+        begun = begun or str(row.get("at") or "") >= start
+        if kind == "send" and row.get("grant_id") == grant["id"]:
+            if row["period"] == start if "period" in row else begun:
+                sends[key] = int(row["tokens"])
+                used += sends[key]
+        elif kind == "settle" and key in sends:
+            used += int(row["tokens"]) - sends.pop(key)
+    return used
+
+
 def should_renew(grant: dict[str, Any], *, now: datetime | None = None) -> bool:
     if grant.get("revoked_at"):
         return False

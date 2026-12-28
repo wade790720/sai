@@ -48,7 +48,16 @@ from sai.knowledge.auto_organize import organise
 from sai.knowledge.independence import source_independence_key
 from sai.knowledge.job_rows import _stat
 from sai.knowledge.library_reorg import ReorgError
-from sai.knowledge.standing_grant import consent_of, held, newest, pay_per_use, period_start, shown_grant, stored_list
+from sai.knowledge.standing_grant import (
+    consent_of,
+    held,
+    newest,
+    pay_per_use,
+    period_start,
+    shown_grant,
+    stored_list,
+    used_in_period,
+)
 from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import CHAIN_SWITCH
 
@@ -199,21 +208,7 @@ class AutoGrowth:
         grant = grant or self.grant()
         if grant is None:
             return 0
-        start = period_start(grant)
-        rows, _stats = read_jsonl_safe(self.file)
-        sends: dict[str, dict[str, Any]] = {}
-        used = 0
-        for row in rows:
-            if row.get("v") != VERSION:
-                continue
-            kind, key = row.get("type"), str(row.get("id") or "")
-            if kind == "send" and row.get("grant_id") == grant["id"] and str(row.get("at") or "") >= start:
-                sends[key] = row
-                used += int(row["tokens"])
-            elif kind == "settle" and key in sends:
-                sent = sends.pop(key)
-                used += int(row["tokens"]) - int(sent["tokens"])
-        return used
+        return used_in_period([row for row in read_jsonl_safe(self.file)[0] if row.get("v") == VERSION], grant)
 
     def problem(self, step: str | None = None, *, queued: bool = False) -> dict[str, Any] | None:
         """{reason, until} when nothing may be sent now, else None. `queued`: by the queue, not by a person."""
@@ -663,6 +658,7 @@ class AutoGrowth:
                 return None, 0, reason
             send_id = f"send_{uuid4().hex[:12]}"
             row = {"id": send_id, "item": item["id"], "grant_id": grant["id"], "tokens": tokens}
+            row["period"] = period_start(grant)
             self._write("send", {**row, "source_ids": list(batch)} if batch else row)
             return send_id, tokens, None
 

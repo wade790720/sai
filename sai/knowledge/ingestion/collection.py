@@ -42,7 +42,6 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from sai.attachments.store import AttachmentStore, replace_when_free
-from sai.knowledge.independence import is_folder_key
 from sai.knowledge.ingestion import instagram
 from sai.knowledge.ingestion.collection_paths import (
     _ext,
@@ -82,6 +81,8 @@ from sai.knowledge.ingestion.stored import (
     CollectionGone,
     KeptFiles,
     choices_in,
+    independence,
+    inherited_key,
     instant,
     leaving_runs,
     new_collection,
@@ -89,6 +90,7 @@ from sai.knowledge.ingestion.stored import (
     read_leaving,
     read_state,
     sha_of,
+    staged_metadata,
     stored_collections,
     summarize,
 )
@@ -99,6 +101,7 @@ from sai.knowledge.taken_away import left_out, personal_shas
 
 if TYPE_CHECKING:
     from sai.knowledge.library import Library
+    from sai.knowledge.shelf_marks import ShelfMarks
 
 _log = logging.getLogger(__name__)
 
@@ -127,32 +130,6 @@ def _now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _staged_metadata(art: Path) -> dict[str, Any] | None:
-    import yaml
-
-    try:
-        data = yaml.safe_load((art / "staged_bundle.yaml").read_text(encoding="utf-8"))
-        meta = data["sources"][0].get("metadata")
-    except (OSError, ValueError, yaml.YAMLError, AttributeError, KeyError, IndexError, TypeError):
-        return None
-    return meta if isinstance(meta, dict) else None
-
-
-def _independence(meta: dict[str, Any] | None) -> tuple | None:
-    """AUDIT-004: the fields a reused staged folder must still agree on with this inventory."""
-    if meta is None:
-        return None
-    figures = got if isinstance(got := meta.get("figures"), list) else []
-    return (tuple(meta.get(k) for k in ("independence_key", "same_bytes_as", "revision_of", "lineage", "restored_from"))
-            + (tuple(f.get("present") if isinstance(f, dict) else None for f in figures),))
-
-
-def _inherited_key(entry: dict[str, Any]) -> str:
-    """A folder key from before LIB-IDEAL-004 becomes that document's root."""
-    key = str(entry.get("independence_key") or "")
-    return str(entry.get("lineage") or key) if is_folder_key(key) else key
-
-
 class CollectionService:
     def __init__(self, *, persist: bool = False, root: Path | None = None, staging_root: Path | None = None) -> None:
         if root is None:
@@ -170,6 +147,8 @@ class CollectionService:
         self.library: Library | None = None
         self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
         self.unread, self.held, self.known = self._kept.unread, self._kept.held, self._kept.known
+        self.unplaced = self._kept.unplaced
+        self._kept.places = lambda ws: marks.places() if (marks := self._shelf_marks(ws)) else {}
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     def _readable(self) -> None:
@@ -283,9 +262,18 @@ class CollectionService:
         self, workspace_id: str, name: str = "", *, loose_is_new: bool = False, consent: str | None = None
     ) -> dict[str, Any]:
         state = new_collection(workspace_id, name, created_at=_now(), loose_is_new=loose_is_new, consent=consent)
+        if marks := self._shelf_marks(workspace_id):
+            state["added_mark"] = marks.new()
         with self._lock:
             self._save(state)
         return self.view(state)
+
+    def _shelf_marks(self, workspace_id: str) -> ShelfMarks | None:
+        return self.library.marks if self.library is not None and self.library.workspace_id == workspace_id else None
+
+    def added_mark(self, collection_id: str, workspace_id: str) -> str:
+        """`added` of `left_out`, empty for a collection from before it was kept."""
+        return str(self._load(collection_id, workspace_id).get("added_mark") or "")
 
     def get(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         return self.view(self._load(collection_id, workspace_id))
@@ -473,8 +461,9 @@ class CollectionService:
         a source's identity across re-imports. "personal:<sha>" marks bytes the person last routed to Personal.
         A copy or revision that is withdrawn is not in the map.
         """
-        found: list[tuple[datetime, str, dict[str, str]]] = []
-        revisions: list[tuple[int, datetime, str, dict[str, Any]]] = []
+        found: list[tuple[tuple[int, datetime], str, dict[str, str]]] = []
+        revisions: list[tuple[int, tuple[int, datetime], str, dict[str, Any]]] = []
+        places = self._kept.places_now(workspace_id)
         gone: set[str] = set()
         if self.library is not None:
             try:
@@ -494,7 +483,7 @@ class CollectionService:
                     continue
                 uploaded = str(item.get("original_path") or item.get("path") or "")
                 sha = (files.get(uploaded) or {}).get("sha")
-                at = instant(state.get("inventoried_at"))
+                at = (places.get(str(state.get("added_mark")), 0), instant(state.get("inventoried_at")))
                 if sha and not item.get("restored_from"):
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
@@ -621,10 +610,10 @@ class CollectionService:
         restored = (earlier.get("shas") or {}).get(sha) if earlier is not None and sha != earlier.get("sha") else None
         same: dict[str, Any] = {}
         if copy is not None and copy.get("independence_key") and not restored:
-            key = _inherited_key(copy)
+            key = inherited_key(copy)
             same = {"same_bytes_as": f"source.ingest.{copy['run_id']}"}
         elif earlier is not None:
-            key = _inherited_key(earlier)
+            key = inherited_key(earlier)
             same = {"revision_of": f"source.ingest.{earlier['run_id']}", "revision": int(earlier["revision"]) + 1,
                     "lineage": earlier["lineage"],
                     **({"restored_from": f"source.ingest.{restored}"} if restored else {})}
@@ -657,7 +646,7 @@ class CollectionService:
         if (isinstance(source, dict) and done.get("status") == IngestionRunStatus.STAGED.value
                 and source.get("original_path") == str(Path(request.source_path).resolve())
                 and source.get("uri") == request.uri and (art / "normalized.txt").is_file()
-                and _independence(_staged_metadata(art)) == _independence(request.metadata)):
+                and independence(staged_metadata(art)) == independence(request.metadata)):
             run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
             run.artifact_dir = str(art)
         else:
@@ -877,12 +866,14 @@ class CollectionService:
             ]
             paths = [i["path"] for i, want in named if want == PERSONAL]
             leaving = {"leaving": self._marks(state, paths)} if paths else {}
+            marks = self._shelf_marks(workspace_id)
             if state["status"] == CONFIRMED:
                 if named and all(
                     i.get("route_by") == "owner" and (i.get("route") == PERSONAL) == (want == PERSONAL)
                     for i, want in named
                 ):
-                    if leaving:
+                    again = marks is not None and self._kept.note_again(state, marks, personal=bool(paths))
+                    if leaving or again:
                         self._save(state | leaving)
                     return self.view(state)
                 raise CollectionError(409, "triage_confirmed", "the split was already confirmed")
@@ -924,6 +915,8 @@ class CollectionService:
                 )
                 item["personal_context_id"] = created.id
                 item.setdefault("route_by", "sai")
+            if named and marks:
+                self._kept.note_choice(state, marks, personal=bool(paths))
             state.update(status=CONFIRMED, summary=summarize(state["items"]), confirmed_at=_now(), **leaving)
             self._save(state)
             return self.view(state)

@@ -27,15 +27,13 @@ from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, i
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source, SourceKind
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
+from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
 from sai.knowledge.taken_away import left_out, with_drive_copies
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime.source_passage import Headed, headed
 from sai.text_fold import fold_script
 from sai.vocabulary import REJECTED_STATUS
 
-#: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
-#: `domain` and `topic` are no longer read by the library.
-SHELF_VERSION = 2
 CITED_BY_LIMIT = 20
 
 
@@ -106,6 +104,7 @@ class Library:
         self.workspace_id = workspace_id
         self.root = Path(root)
         self.file = safe_scope_dir(self.root, workspace_id) / "library" / "shelves.jsonl"
+        self.marks = ShelfMarks(self.file, workspace_id)
         self.knowledge = knowledge
         self.placements = placements
         self.domains = domains
@@ -122,7 +121,7 @@ class Library:
         self.unread: Callable[[str], Unread] = lambda _workspace_id: Unread([], set())
         #: The SHA-256 of the original of each run a collection staged, one whose file cannot be read or is gone too.
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
-        #: The route the person chose for each SHA-256, knowledge or personal, and when.
+        #: The route the person chose for each SHA-256, knowledge or personal, and its place here (`marks`).
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
         #: Those of these SHA-256 whose file a Drive import without one can be made from, or None (HeldOriginals).
         self.drive_original: Callable[[Any, Iterable[str]], set[str] | None] = lambda _source, _shas: None
@@ -208,7 +207,8 @@ class Library:
     def set_off(self, source_ids: list[str], off: bool) -> None:
         with self._lock:
             for sid in source_ids:
-                self._append(sid, by="owner", reason="turned_off" if off else "turned_on", off=off)
+                copies = source_ids if off else ()
+                self._append(sid, by="owner", reason="turned_off" if off else "turned_on", off=off, copies=copies)
 
     def _unshelved(self, rows: dict[str, dict[str, Any]]) -> list[Source]:
         """The sources in use that have no row here: writing it failed when they were imported."""
@@ -322,7 +322,7 @@ class Library:
             if impact is None or impact["already_deleted"]:
                 return impact
             for sid in impact["ids"]:
-                self._append(sid, by="owner", reason="deleted", withdrawn=True)
+                self._append(sid, by="owner", reason="deleted", withdrawn=True, copies=impact["ids"])
         self._unpublish_archive()
         return {**impact, "deleted": impact["ids"]}
 
@@ -883,13 +883,21 @@ class Library:
         return self._stored_rows() + left
 
     def _stored_rows(self) -> list[dict[str, Any]]:
+        """`place` is where a row stands in the log now, from 1. Never store it: it changes when the log loses a row.
+        A delete or a turn-off has a row for each copy, and each row counts for all of its `copies`: with one row lost,
+        that copy would bring the document back."""
         rows, _stats = read_jsonl_safe(self.file)
-        return [row for row in rows if isinstance(row, dict) and row.get("source_id")]
+        return [
+            {**row, "source_id": sid, "place": n}
+            for n, row in enumerate(rows, 1)
+            if row.get("source_id")
+            for sid in row.get("copies") or (row["source_id"],)
+        ]
 
     def skipped_lines(self) -> int:
-        """shelves.jsonl rows `_stored_rows()` leaves out: not JSON, or without a source_id."""
+        """shelves.jsonl rows nothing reads: not JSON, or with neither a source_id nor a mark."""
         rows, stats = read_jsonl_safe(self.file)
-        return stats["skipped_lines"] + sum(not row.get("source_id") for row in rows)
+        return stats["skipped_lines"] + sum(not (row.get("source_id") or row.get("mark")) for row in rows)
 
     def _current(self, source_id: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
         rows = [row for row in (self._rows() if rows is None else rows) if row.get("source_id") == source_id]
@@ -919,6 +927,7 @@ class Library:
         withdrawn: bool = False,
         off: bool | None = None,
         original_sha256: str | None = None,
+        copies: Iterable[str] = (),
     ) -> dict[str, Any]:
         row = {
             "v": SHELF_VERSION,
@@ -930,6 +939,7 @@ class Library:
             **({"withdrawn": True} if withdrawn else {}),
             **({"off": off} if off is not None else {}),
             **({"original_sha256": original_sha256} if original_sha256 else {}),
+            **({"copies": ids} if len(ids := list(copies)) > 1 else {}),
         }
         line = json.dumps(row, ensure_ascii=False)
         with self._lock:

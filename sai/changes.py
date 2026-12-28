@@ -96,14 +96,25 @@ class ChangeLogStore:
         append_jsonl_line(self.path, json.dumps(row, ensure_ascii=False))
         return row
 
-    def query(self, *, tenant_id: str, since: str = "", until: str = "", kind: str = "",
-              offset_minutes: int = 0) -> dict[str, Any]:
+    def query(
+        self,
+        *,
+        tenant_id: str,
+        since: str = "",
+        until: str = "",
+        kind: str = "",
+        offset_minutes: int = 0,
+        after: str | None = None,
+    ) -> dict[str, Any]:
         """One Workspace's rows by time, oldest first, with a count per kind. `kind` may list several, comma separated.
 
         `tenant_id` is the Workspace id. It has no default and an empty one raises ValueError,
         because an unscoped read would return every Workspace's rows. Raises ValueError for a
         time that is not ISO and OverflowError for one past year 9999. A row without `at` or
         `kind`, or with a time that is not ISO or past year 9999, is skipped and counted.
+
+        With `after`, the rows come in the order they were written, from the one after the row with that id. `since`
+        then counts only when the log has no such row.
         """
         if not isinstance(tenant_id, str) or not tenant_id.strip():
             raise ValueError("tenant_id is required")
@@ -111,6 +122,8 @@ class ChangeLogStore:
         hi = _moment(until, end_of_day=True, offset_minutes=offset_minutes) if until else None
         kinds = {k.strip() for k in kind.split(",") if k.strip()}
         rows, stats = read_jsonl_safe(self.path)
+        if after and (told := next((n for n, row in enumerate(rows, 1) if row.get("id") == after), 0)):
+            rows, lo = rows[told:], None
         found: list[tuple[datetime, dict[str, Any]]] = []
         skipped = stats["skipped_lines"]
         for row in rows:
@@ -126,7 +139,8 @@ class ChangeLogStore:
             if (lo and at < lo) or (hi and at >= hi) or (kinds and row["kind"] not in kinds):
                 continue
             found.append((at, row))
-        found.sort(key=lambda pair: pair[0])  # stable: same second keeps file order
+        if after is None:
+            found.sort(key=lambda pair: pair[0])  # stable: same second keeps file order
         changes = [row for _, row in found]
         counts: dict[str, int] = {}
         for row in changes:

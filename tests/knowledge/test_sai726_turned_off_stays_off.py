@@ -7,12 +7,12 @@ import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from sai.knowledge import library
 from sai.runtime.routes.collections import finish_withdrawals
 from sai.runtime.staged_activation import activate_staged
 from tests.knowledge.test_auto_growth import drain, turn_on
@@ -124,19 +124,20 @@ def test_an_older_withdrawal_whose_bytes_are_personal_stays_out(server: Any, dri
     assert pick(base)["state"] == "personal"
 
 
+@pytest.mark.parametrize("second", ["12:00:05", "12:00:00", "11:59:00"], ids=["later", "same second", "clock back"])
 @pytest.mark.parametrize("deleted_after", [True, False])
 def test_an_older_withdrawal_stays_out_when_the_person_deleted_the_document_later(
-    server: Any, drive: FakeDrive, deleted_after: bool
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, deleted_after: bool, second: str
 ) -> None:
     core, base = server
     older = f"source.ingest.{pick(base)['run_id']}"
     mine = sid_of(add(base, {NAME: TEXT})[1][NAME])
-    for step in (True, False):
+    for step, at in ((True, "12:00:00"), (False, second)):
+        monkeypatch.setattr(library, "_now", lambda at=at: f"2026-12-27T{at}+00:00")
         if step is deleted_after:
             older_settings_button(core, older)
         else:
             core.library.withdraw(mine, reason="deleted")
-        time.sleep(1.1)  # the stamps hold whole seconds
     start(core)
     assert listed(core) == ({} if deleted_after else {older: (True, False)})
     assert pick(base)["state"] == ("deleted" if deleted_after else "off")

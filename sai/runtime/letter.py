@@ -165,7 +165,7 @@ def confirmed_context(store: Any, workspace_id: str) -> list[Any]:
 
 
 def public(row: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in row.items() if k not in ("tenant_id", "version")}
+    return {k: v for k, v in row.items() if k not in ("tenant_id", "version", "last_change_id")}
 
 
 def _within(at: Any, since: str, until: str) -> bool:
@@ -260,10 +260,12 @@ def today_letter(
         today = mine[-1] if mine else None
         if today and (today["status"] == WRITTEN or not retry):
             return public(today)
-        written = [r for r in store.rows(tenant_id) if r.get("status") == WRITTEN]
-        since = today["since"] if today else (written[-1]["through"] if written else "")
+        # An answer adds the row of its letter again, so a letter counts from where its first row stands.
+        written = {r.get("date"): r for r in store.rows(tenant_id) if r.get("status") == WRITTEN}
+        last = [*written.values()][-1] if written else {}
+        since = last.get("through", "")
         through = _iso(now)
-        found = ChangeLogStore().query(since=since, until=through, tenant_id=tenant_id)
+        found = ChangeLogStore().query(since=since, after=last.get("last_change_id", ""), tenant_id=tenant_id)
         changes = found["changes"]
         base = {"date": day, "since": since, "through": through, "counts": found["counts"], "total": len(changes),
                 **tally(since, through)}
@@ -276,9 +278,20 @@ def today_letter(
         window = readable(window)[-MAX_CHANGES:]
         if not window:
             return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
-        row = {"version": SCHEMA_VERSION, "tenant_id": tenant_id, **base, "created_at": through,
-               "status": FAILED, "error": "", "paragraphs": [], "insight": None, "questions": [], "evidence": {},
-               "model": {}}
+        row = {
+            "version": SCHEMA_VERSION,
+            "tenant_id": tenant_id,
+            **base,
+            "created_at": through,
+            "last_change_id": changes[-1].get("id"),
+            "status": FAILED,
+            "error": "",
+            "paragraphs": [],
+            "insight": None,
+            "questions": [],
+            "evidence": {},
+            "model": {},
+        }
         try:
             text, error, meta = writer(SYSTEM, _prompt(window, context))
             row["model"] = meta

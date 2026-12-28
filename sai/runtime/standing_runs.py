@@ -31,6 +31,7 @@ from sai.knowledge.auto_growth import (
     route,
 )
 from sai.knowledge.library_reorg import ReorgError
+from sai.knowledge.standing_grant import period_start
 from sai.models.egress import egress_host
 from sai.models.provider_chain import NOT_JSON
 
@@ -288,7 +289,7 @@ def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[s
         reason = _over(grant, auto.used_tokens(grant) + int(row["max_tokens"]))
         if reason is None:
             send = {"id": f"send_{uuid4().hex[:12]}", "item": f"organize-job:{row['id']}", "grant_id": grant["id"]}
-            auto._write("send", {**send, "tokens": int(row["max_tokens"])})
+            auto._write("send", {**send, "tokens": int(row["max_tokens"]), "period": period_start(grant)})
     if reason:
         jobs.revoke(row["id"])
         raise ReorgError(reason, 409)

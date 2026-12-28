@@ -411,7 +411,6 @@ def test_a_file_added_after_the_delete_is_a_new_one_also_when_a_start_finishes_i
     core, base = server
     first, items = add(base, {NAME: TEXT})
     take(server, "deleted", first, sid_of(items[NAME]))
-    time.sleep(1.1)  # the two stamps hold whole seconds
     cid = _upload(base, {"1.txt": PLAIN, "2.txt": TEXT})
     _stop_after_the_first_file(core, monkeypatch, cid)
     start_again(core)
@@ -426,7 +425,6 @@ def test_a_delete_holds_for_bytes_the_person_had_called_knowledge_before(
     second, _copy = add(base, {NAME: TEXT})
     for one, route in ((second, "personal"), (first, "knowledge")):
         assert post(base, f"/v1/collections/{one}/confirm", {"routes": {NAME: route}})[0] == 200
-        time.sleep(1.1)  # the stamps of a choice hold whole seconds
     start_again(core)
     sid = sid_of(items[NAME])
     assert sid in reachable(core)

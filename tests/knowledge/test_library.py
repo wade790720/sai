@@ -17,6 +17,7 @@ from sai.jsonl_store import append_jsonl_line
 from sai.knowledge.ingestion.collection import CollectionService
 from sai.knowledge.library import Library
 from sai.knowledge.models import Source, SourceKind
+from sai.knowledge.shelf_marks import ShelfMarks
 from sai.runtime.conversation import ConversationStore
 from sai.runtime.core import SaiCore
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
@@ -41,9 +42,11 @@ def _feed(data: bytes):
 
 
 def _rows(library: Library) -> list[dict]:
+    """The rows about a source, as they are in the file. The marks between them name none."""
     if not library.file.exists():
         return []
-    return [json.loads(line) for line in library.file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    lines = library.file.read_text(encoding="utf-8").splitlines()
+    return [row for line in lines if line.strip() and "mark" not in (row := json.loads(line))]
 
 
 def _stage(tmp_path: Path) -> tuple[Library, CollectionService, str, dict]:
@@ -381,6 +384,9 @@ def test_foreign_domains_stay_inside(tmp_path: Path):
 
 def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path, monkeypatch):
     class Boom:
+        workspace_id = WS
+        marks = ShelfMarks(tmp_path, WS)  # a folder: no row can be written
+
         def on_staged(self, *_args, **_kwargs):
             raise RuntimeError("shelf disk")
 

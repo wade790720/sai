@@ -723,12 +723,12 @@ def test_picking_again_a_drive_file_that_was_never_in_use_lists_nothing(
     with monkeypatch.context() as stopped:
         stopped.setattr(gdrive, "_activate", lambda *_a: False)
         old = _older_pick(base, drive)
-    rows = core.library.file.read_bytes()
+    rows = core.library._stored_rows()
 
     got = pick(base)
 
     assert (got["state"], got["active"]) == ("personal", False)
-    assert core.library.file.read_bytes() == rows and core.library.list_sources() == []
+    assert core.library._stored_rows() == rows and core.library.list_sources() == []
     core.library.picked.clear()  # as after a restart
     start_again(core)
     assert old not in in_use(core) and core.library.list_sources() == []

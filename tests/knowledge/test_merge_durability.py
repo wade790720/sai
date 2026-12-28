@@ -1,6 +1,7 @@
 import json
 import threading
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 import yaml
@@ -100,7 +101,15 @@ def _stage(root: Path, run: str, source: str, *concepts: Concept) -> None:
         "title": run,
         "created_at": "2026-12-17T00:00:00+00:00",
         "scope": {"kind": "staging", "id": f"staging.{run}"},
-        "sources": [{"id": source, "type": "SOURCE", "source_kind": "ARTICLE", "title": source}],
+        "sources": [
+            {
+                "id": source,
+                "type": "SOURCE",
+                "source_kind": "ARTICLE",
+                "title": source,
+                "metadata": {"reading_id": uuid4().hex},
+            }
+        ],
         "concepts": [concept.model_dump(mode="json") for concept in concepts],
     }
     (stage / "staged_bundle.yaml").write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")

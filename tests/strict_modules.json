@@ -69,6 +69,7 @@
   "sai/knowledge/primary_region.py",
   "sai/knowledge/research_claims.py",
   "sai/knowledge/retrieval_grant.py",
+  "sai/knowledge/shelf_marks.py",
   "sai/knowledge/source_alias.py",
   "sai/knowledge/standing_grant.py",
   "sai/knowledge/taken_away.py",

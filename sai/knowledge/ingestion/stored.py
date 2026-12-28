@@ -5,17 +5,25 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 import secrets
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+from sai.knowledge.independence import is_folder_key
+
+if TYPE_CHECKING:
+    from sai.knowledge.shelf_marks import ShelfMarks
 
 _log = logging.getLogger(__name__)
 
 OPEN, INVENTORIED, CONFIRMED = "OPEN", "INVENTORIED", "CONFIRMED"
 STAGED, UNREADABLE, FIGURE, IMAGE, UNSUPPORTED = "STAGED", "UNREADABLE", "FIGURE", "IMAGE", "UNSUPPORTED"
+#: Ends the mark of a Personal choice that was written again, so the Knowledge choices beside it stay lost.
+AGAIN = ":personal"
 KNOWLEDGE, PERSONAL = "knowledge", "personal"
 
 
@@ -113,6 +121,32 @@ def stored_collections(root: Path, workspace_id: str) -> Iterator[dict[str, Any]
             yield state
 
 
+def staged_metadata(art: Path) -> dict[str, Any] | None:
+    import yaml
+
+    try:
+        data = yaml.safe_load((art / "staged_bundle.yaml").read_text(encoding="utf-8"))
+        meta = data["sources"][0].get("metadata")
+    except (OSError, ValueError, yaml.YAMLError, AttributeError, KeyError, IndexError, TypeError):
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def independence(meta: dict[str, Any] | None) -> tuple[Any, ...] | None:
+    """AUDIT-004: the fields a reused staged folder must still agree on with this inventory."""
+    if meta is None:
+        return None
+    figures = got if isinstance(got := meta.get("figures"), list) else []
+    keys = ("independence_key", "same_bytes_as", "revision_of", "lineage", "restored_from")
+    return *(meta.get(k) for k in keys), tuple(f.get("present") if isinstance(f, dict) else None for f in figures)
+
+
+def inherited_key(entry: dict[str, Any]) -> str:
+    """A folder key from before LIB-IDEAL-004 becomes that document's root."""
+    key = str(entry.get("independence_key") or "")
+    return str(entry.get("lineage") or key) if is_folder_key(key) else key
+
+
 def staged_sha(manifest: Path) -> str | None:
     """The SHA-256 of the original that a staged run was read from, without its collection file."""
     try:
@@ -127,11 +161,12 @@ def sha_of(item: dict[str, Any], files: dict[str, Any]) -> str | None:
 
 class Choices(NamedTuple):
     """A choice belongs to the bytes: `routes` is the latest route the person chose for a SHA-256, in any collection
-    of the Workspace, `held` is the SHA-256 of each stored run, and `at` is when each route was chosen."""
+    of the Workspace, `held` is the SHA-256 of each stored run, and `place` is where each choice stands in the shelf log
+    (`Kept.place`)."""
 
     routes: dict[str, str]
     held: dict[str, str]
-    at: dict[str, datetime]
+    place: dict[str, float]
 
     def route(self, run_id: str) -> str | None:
         return self.routes.get(self.held.get(run_id, ""))
@@ -145,6 +180,18 @@ class Kept(NamedTuple):
     held: dict[str, str]
     leaving: list[tuple[str, list[str]]]
     told: set[str]
+    mark: str
+    places: dict[str, int]
+
+    def place(self, personal: bool) -> float:
+        """Where these choices stand in the shelf log. One from before it had a mark comes first. When the log has no
+        row for the mark, nobody knows what came later: Personal then counts as the last, and Knowledge as the
+        first."""
+        if not self.mark:
+            return 0
+        if personal:
+            return self.places.get(self.mark, self.places.get(self.mark + AGAIN, math.inf))
+        return self.places.get(self.mark, -1)
 
 
 def kept_of(state: dict[str, Any]) -> Kept:
@@ -165,19 +212,21 @@ def kept_of(state: dict[str, Any]) -> Kept:
             chosen.append((instant(state.get("confirmed_at")), item.get("route") == PERSONAL, sha))
         if item.get("path") in marks:
             leaving.append((sha, marks[item["path"]]))
-    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving, told)
+    mark = str(state.get("confirmed_mark") or "")
+    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving, told, mark, {})
 
 
 def choices_in(kept: Iterable[Kept]) -> Choices:
-    """Stamps hold whole seconds, and Personal wins a tie."""
-    chosen: list[tuple[datetime, bool, str]] = []
+    """The latest choice by its place in the shelf log. Only the times order those from before they had a mark.
+    Personal wins a tie."""
+    chosen: list[tuple[float, datetime, bool, str]] = []
     held: dict[str, str] = {}
     for one in kept:
-        chosen.extend(one.chosen)
+        chosen.extend((one.place(personal), at, personal, sha) for at, personal, sha in one.chosen)
         held.update(one.held)
     chosen.sort()
-    routes = {sha: PERSONAL if personal else KNOWLEDGE for _at, personal, sha in chosen}
-    return Choices(routes, held, {sha: at for at, _personal, sha in chosen})
+    routes = {sha: PERSONAL if personal else KNOWLEDGE for _place, _at, personal, sha in chosen}
+    return Choices(routes, held, {sha: place for place, _at, _personal, sha in chosen})
 
 
 def read_leaving(root: Path, workspace_id: str) -> dict[str, dict[str, list[str]]]:
@@ -225,6 +274,8 @@ class KeptFiles:
     ) -> None:
         """`on_readable` is called when a file that could not be read is read. Readers call it, so it must not wait."""
         self._folder, self._staging_root, self._on_readable = root / "state", staging_root, on_readable
+        #: Where each mark stands in the shelf log of a Workspace (`ShelfMarks.places`).
+        self.places: Callable[[str], dict[str, int]] = lambda _workspace_id: {}
         self._ids: set[str] | None = None
         self._kept: dict[str, Kept] = {}
         self._saves = 0
@@ -257,6 +308,54 @@ class KeptFiles:
         except OSError as exc:
             _log.warning("the Workspace of %s.json was not noted; the next read tries again (%s)", collection_id, exc)
 
+    def places_now(self, workspace_id: str) -> dict[str, int]:
+        """`places`, where a log that cannot be read is one without rows."""
+        try:
+            return self.places(workspace_id)
+        except OSError as exc:
+            _log.warning("the order of the choices is not known: the shelf log cannot be read (%s)", exc)
+            return {}
+
+    def _placed(self, workspace_id: str, kept: Iterable[Kept]) -> list[Kept]:
+        """Those of this Workspace, with the shelf log as it is now."""
+        mine = [one for one in kept if one.workspace_id == workspace_id]
+        places = self.places_now(workspace_id) if any(one.mark for one in mine) else {}
+        return [one._replace(places=places) for one in mine]
+
+    def note_choice(self, state: dict[str, Any], marks: ShelfMarks, *, personal: bool) -> None:
+        """Gives the choices in this collection their place, before it is saved. The marks of Personal choices that the
+        shelf log does not have are written again first, so that a Knowledge choice made now comes after them.
+
+        A Personal choice is saved without its place too, and counts as the last. A Knowledge choice would then end
+        nothing, so the person hears that Sai's file is in use and sends it again (`unplaced`, `note_again`)."""
+        state["confirmed_mark"] = mark = secrets.token_hex(16)
+        try:
+            places = marks.places()
+            kept = [one._replace(places=places) for one in self.of(state["workspace_id"])[0]]
+            lost = [k.mark + AGAIN for k in kept if k.place(True) == math.inf and any(chose[1] for chose in k.chosen)]
+            marks.write(*lost, mark)
+        except OSError as exc:
+            if not personal:
+                raise CollectionBusy(marks.file.name) from exc
+            _log.exception("the place of a Personal choice was not written; it counts as the last one")
+
+    def note_again(self, state: dict[str, Any], marks: ShelfMarks, *, personal: bool) -> bool:
+        """`note_choice` for the same split sent again, when its place was not written. True: save the collection."""
+        if state.get("confirmed_mark") in (None, *self.places_now(state["workspace_id"])):
+            return False
+        self.note_choice(state, marks, personal=personal)
+        return True
+
+    def unplaced(self, collection_id: str, workspace_id: str) -> bool:
+        """Whether this collection holds a Knowledge choice that ends nothing, because its place was not written."""
+        one = self._kept.get(collection_id)
+        return bool(
+            one
+            and one.mark
+            and any(not personal for _at, personal, _sha in one.chosen)
+            and one.mark not in self.places_now(workspace_id)
+        )
+
     def of(self, workspace_id: str) -> tuple[list[Kept], set[str]]:
         """What the collections of this Workspace say, and the ids of the files that no read has got through yet."""
         if self._ids is None:
@@ -279,7 +378,7 @@ class KeptFiles:
                     )
                 continue
             self._learn(cid, state)
-        return [one for one in list(self._kept.values()) if one.workspace_id == workspace_id], unread
+        return self._placed(workspace_id, list(self._kept.values())), unread
 
     def unread(self, workspace_id: str) -> Unread:
         kept, unread = self.of(workspace_id)
@@ -346,7 +445,7 @@ class KeptFiles:
             else:
                 one = self._learn(path.stem, state)
             found.append(one)
-        return [one for one in found if one.workspace_id == workspace_id], busy
+        return self._placed(workspace_id, found), busy
 
     def choices(self, workspace_id: str) -> Choices:
         """The choices on disk now, or CollectionBusy with the name of every file that stops an import."""
@@ -382,7 +481,7 @@ class KeptFiles:
             kept, unread = self.of(workspace_id)
             runs = leaving_runs(kept).union(art.name for cid in unread for art in self._staging_root().glob(f"{cid}-*"))
             known = (saves, frozenset(f"source.ingest.{run}" for run in runs))
-            if not unread:
+            if not unread and all(one.place(True) < math.inf for one in kept):
                 self._leaving[workspace_id] = known
         return known[1]
 

@@ -38,7 +38,7 @@ def _activate(core: Any, collection_id: str) -> bool:
     collection = imports.get(collection_id, workspace)
     if collection["status"] == OPEN:
         imports.inventory(collection_id, workspace)
-    added = str(collection.get("created_at") or "")
+    added = imports.added_mark(collection_id, workspace)
     with imports.release_lock(collection_id):
         targets = imports.knowledge_targets(collection_id, workspace, added=added)
         older = [i["run_id"] for i in targets if _before_switch(core, i["run_id"])]
@@ -49,7 +49,7 @@ def _activate(core: Any, collection_id: str) -> bool:
 
 
 def _activate_drive(core: Any, record: dict[str, Any]) -> None:
-    run_id, added = str(record.get("run_id") or ""), str(record.get("staged_at") or "")
+    run_id, added = str(record.get("run_id") or ""), str(record.get("added_mark") or "")
     sid, shas = f"source.ingest.{run_id}", record.get("picked_sha256") or []
     keep_original(core.library, sid, *shas)
     state = gdrive._state(core, run_id, added) if run_id else ""

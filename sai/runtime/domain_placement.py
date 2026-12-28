@@ -124,6 +124,7 @@ class DomainPlacementStore:
         self._persist = persist
         self._persist_dir = persist_dir
         self._current: dict[str, DomainPlacement] = {}
+        self._by_owner: dict[str, None] = {}
         self._order: list[str] = []
         self._load_stats = {"total_lines": 0, "valid_lines": 0, "skipped_lines": 0}
         #: Called after each appended row, set by SaiCore. Must not block and must not raise into the write.
@@ -158,6 +159,7 @@ class DomainPlacementStore:
         with self._write:  # Track A R7: one write lock with reset/restore
             with self._lock:
                 self._current.clear()
+                self._by_owner.clear()
                 self._order.clear()
             self._load_existing()
         self._changed()
@@ -173,6 +175,7 @@ class DomainPlacementStore:
                     continue
                 if placement.id not in self._current:
                     self._order.append(placement.id)
+                self._note_owner(placement)
                 self._current[placement.id] = placement
             self._load_stats = {
                 "total_lines": stats["total_lines"],
@@ -195,9 +198,32 @@ class DomainPlacementStore:
         with self._lock:
             if placement.id not in self._current:
                 self._order.append(placement.id)
+            self._note_owner(placement)
             self._current[placement.id] = placement
         self._changed()
         return placement
+
+    def _note_owner(self, new: DomainPlacement) -> None:
+        """Moves the placement to the end of the person's order when this row is an `attach`, before it replaces the
+        row in `_current`. A detach is REJECTED, and an automatic row brings a new reference that is not `manual:`."""
+        old = self._current.get(new.id)
+        known = set(old.observation_refs) if old is not None else set()
+        added = [ref for ref in new.observation_refs if ref not in known]
+        by_sai = old is not None and (
+            new.independence_groups != old.independence_groups or any(not ref.startswith("manual:") for ref in added)
+        )
+        if (
+            new.lifecycle != REJECTED_STATUS
+            and not by_sai
+            and any(r.startswith("manual:") for r in new.observation_refs)
+        ):
+            self._by_owner.pop(new.id, None)
+            self._by_owner[new.id] = None
+
+    def owner_order(self) -> dict[str, int]:
+        """placement id -> its place among the person's attaches, by the order of the log and never by a time."""
+        with self._lock:
+            return {pid: n for n, pid in enumerate(self._by_owner, 1)}
 
     def _changed(self) -> None:
         if self.on_change is not None:

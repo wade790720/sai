@@ -117,7 +117,7 @@ def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = 
 def _activate_collection(
     core: Any, collection_id: str, targets: list[dict[str, Any]], added: str | None = None
 ) -> dict[str, Any]:
-    """`added` is when the person added the files, for a start that finishes their import."""
+    """`added` as in `left_out`, for a start that finishes their import."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     for item in targets:
@@ -337,6 +337,8 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                     if isinstance(exc, PermissionError):
                         raise CollectionBusy(Path(exc.filename or f"{parts[0]}.json").name) from exc
                     raise
+                if core.collections.unplaced(parts[0], core.workspace_id):
+                    raise CollectionBusy(core.library.marks.file.name)
                 view = core.collections.get(parts[0], core.workspace_id)
             h._json(200, {"ok": True, "collection": view})
         elif len(parts) == 2 and parts[1] == "reread":

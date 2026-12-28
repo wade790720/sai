@@ -121,6 +121,7 @@ def test_organise_under_the_grant_needs_no_consent_and_counts_the_job_against_th
     assert job_grant["provider"] == standing["provider"] and job_grant["purpose"] == "library_reorg"
     (send,) = [r for r in read_jsonl_safe(core.auto_growth.file)[0] if r.get("type") == "send"]
     assert (send["item"], send["grant_id"]) == (f"organize-job:{job_grant['id']}", standing["id"])
+    assert send["period"] == standing["period_started_at"]
     assert ag.shown(base)["grant"]["used_tokens"] == send["tokens"] == job_grant["max_tokens"]
     stale = {"consent": {"standing": True, "scope": "old"}}
     assert post(base, "/v1/library/grants", stale) == (409, {"ok": False, "error": "consent_mismatch"})

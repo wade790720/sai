@@ -6,11 +6,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from datetime import datetime
 from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
-from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices, instant
+from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices
 from sai.knowledge.job_requests import _Counted
 
 DELETED, OFF = "deleted", "off"
@@ -129,17 +128,19 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
 
 
 def left_out(
-    library: Any, source_ids: Iterable[str], choices: Choices | None = None, added: Any = None
+    library: Any, source_ids: Iterable[str], choices: Choices | None = None, added: str | None = None
 ) -> dict[str, str]:
     """Each of these sources that the person took away, and the choice: `personal`, `deleted` or `off`.
 
     `choices` is `library.choices` when None. Bytes the person called Knowledge after a delete are not deleted.
-    `added` is when the person added these files, for a start that finishes their import: a copy turned off, or deleted
-    since then, keeps them out as well. A person who adds a deleted file now means it."""
+    `added` is the mark made when the person added these files (`ShelfMarks.new`), for a start that finishes their
+    import: a copy turned off, or deleted since then, keeps them out as well. With no such mark in the shelf log any
+    delete keeps them out. A person who adds a deleted file now means it."""
     if choices is None:
         choices = library.choices(library.workspace_id)
     shelves, off = library._current_map(), library.off_ids(library._stored_rows())
     gone = {sid: row for sid, row in shelves.items() if row.get("withdrawn")}
+    added_place = library.marks.places().get(added, 0) if added else 0
     originals = _Originals(library)
     out: dict[str, str] = {}
     for sid in source_ids:
@@ -155,21 +156,22 @@ def left_out(
             if any(
                 shas & originals.shas(one) or (name and drive_file(library._find_source(one)) == name)
                 for one, row in gone.items()
-                if _second(row) >= instant(added) and not _called_knowledge_since(choices, shas, row)
+                if _place(row) > added_place and not _called_knowledge_since(choices, shas, row)
             ):
                 out[sid] = DELETED
     return out
 
 
-def _second(row: dict[str, Any]) -> datetime:
-    """Stamps of an import and of a choice hold whole seconds, so a row is compared by its second."""
-    return instant(row.get("at")).replace(microsecond=0)
+def _place(row: dict[str, Any]) -> float:
+    """Where the row stands in the shelf log. A withdrawal that has still to write its row comes after all of them."""
+    return float(row.get("place", "inf"))
 
 
 def _called_knowledge_since(choices: Choices, shas: set[str], row: dict[str, Any]) -> bool:
-    """A Personal choice ends with any later choice of Knowledge. A delete ends only with one made in a later second."""
+    """A Personal choice ends with any later choice of Knowledge. A delete ends only with one made after it, and
+    a choice with no place in the shelf log ends none."""
     return any(
-        row.get("reason") == RECLASSIFIED or choices.at[sha] > _second(row)
+        row.get("reason") == RECLASSIFIED or choices.place[sha] > _place(row)
         for sha in shas
         if choices.routes.get(sha) == KNOWLEDGE
     )
@@ -199,15 +201,16 @@ def list_drive_withdrawals(library: Any) -> None:
     hidden = [sid for sid, row in rows.items() if row.get("withdrawn") and row.get("reason") == _OFF_IN_SETTINGS]
     left = left_out(library, hidden) if hidden else {}
     originals = _Originals(library)
-    deleted = [(originals.shas(sid), _second(row)) for sid, row in rows.items() if row.get("reason") == "deleted"]
+    deleted = [(originals.shas(sid), _place(row)) for sid, row in rows.items() if row.get("reason") == "deleted"]
     back = [
         sid
         for sid in hidden
         if left.get(sid) != PERSONAL
-        and not any(shas & originals.shas(sid) and at >= _second(rows[sid]) for shas, at in deleted)
+        and not any(shas & originals.shas(sid) and place > _place(rows[sid]) for shas, place in deleted)
     ]
     if back:
-        library.set_off(back, True)
+        for sid in back:  # one by one: a row names its copies, and these are different files
+            library.set_off([sid], True)
         library._publish_archive()
 
 

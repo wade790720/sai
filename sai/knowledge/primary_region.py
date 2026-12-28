@@ -4,7 +4,8 @@ The one classification is regions (`DomainCandidate`) and placements (`DomainPla
 has no stored region. Its primary region is derived from the placements of the source and of the
 concepts grown from it:
 
-1. The latest active Owner placement of the document (any revision; `attach`, observation `manual:`).
+1. The active Owner placement of the document (any revision; `attach`, observation `manual:`) that was made last, by
+   the order of the placement log.
 2. Else the region with the most support, summing `observation_count` over those placements.
 3. A tie goes to the region created first, so a new observation does not move an exported file.
 
@@ -105,6 +106,7 @@ def build_region_index(
     names = {d.id: " ".join(str(d.display_name or d.label or "").split()) or d.id for d in active}
     rank = {dom_id: i for i, dom_id in enumerate(names)}
     by_ref: dict[str, list[Any]] = {}
+    placed = placements.owner_order() if placements is not None else {}
     if placements is not None:
         for p in placements.list_all(workspace_id=workspace_id, limit=10**7):
             if p.lifecycle != REJECTED_STATUS and p.domain_ref in names:
@@ -133,7 +135,7 @@ def build_region_index(
         support: dict[str, int] = {}
         for p in found.values():
             support[p.domain_ref] = support.get(p.domain_ref, 0) + max(int(p.observation_count or 0), 1)
-        manual = sorted((p for p in own if is_owner_placement(p)), key=lambda p: (p.last_observed_at, p.id))
+        manual = sorted((p for p in own if is_owner_placement(p)), key=lambda p: placed.get(p.id, 0))
         if manual:
             best = manual[-1].domain_ref
             owner_placement[source_id] = manual[-1].id

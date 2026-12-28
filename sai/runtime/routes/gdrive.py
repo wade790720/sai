@@ -67,8 +67,8 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
             adapter = h.srv._gdrive_adapter(core)
             imports = [
                 {
-                    **{key: value for key, value in r.items() if key != "picked_sha256"},
-                    "state": (state := _state(core, r["run_id"], str(r.get("staged_at") or ""))),
+                    **{key: value for key, value in r.items() if key not in ("picked_sha256", "added_mark")},
+                    "state": (state := _state(core, r["run_id"], str(r.get("added_mark") or ""))),
                     "active": state == "active",
                 }
                 for r in adapter.imports()
@@ -90,7 +90,9 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
             h._json(200, {"ok": True, **oauth.picker_session(), "consent": consent}, scrub=False)
         elif method == "POST" and sub == "import":
             consent = data["consent"] if "consent" in data else consent_id(core.auto_growth)
-            summary = h.srv._gdrive_adapter(core).import_file(str(data.get("file_id") or ""), consent=consent)
+            summary = h.srv._gdrive_adapter(core).import_file(
+                str(data.get("file_id") or ""), consent=consent, added_mark=core.library.marks.new()
+            )
             run_id = str(summary.get("run_id") or "")
             sha = str(summary.pop("original_sha256", ""))
             keep_original(core.library, f"source.ingest.{run_id}", sha)

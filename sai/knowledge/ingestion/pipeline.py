@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import yaml
 
@@ -253,6 +254,8 @@ def run_ingestion(
             # INGEST-CLEAN-001: a garbled source is flagged for the Library, not activated in bulk.
             "text_quality": {"low_quality": run.text_quality["low_quality"], "flags": run.text_quality["flags"]},
             **{k: v for k, v in metadata.items() if k != "fixture"},
+            # Names this reading, so activating it again is told from activating a new reading without any clock.
+            "reading_id": uuid4().hex,
         },
     )
 

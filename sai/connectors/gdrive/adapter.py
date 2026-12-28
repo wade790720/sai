@@ -207,9 +207,10 @@ class DriveAdapter:
             },
         )
 
-    def import_file(self, file_id: str, *, consent: str | None = None) -> dict[str, Any]:
-        """One file, end to end. Unchanged content stages nothing; its answer then has the `original_sha256`, for a run
-        from before that was kept. `consent`: the standing consent in force when the person picked the file."""
+    def import_file(self, file_id: str, *, consent: str | None = None, added_mark: str = "") -> dict[str, Any]:
+        """One file, end to end. `consent`: the standing consent in force when the person picked the file. `added_mark`
+        is the mark made then (`ShelfMarks.new`). Unchanged content stages nothing; its answer then has the
+        `original_sha256`, for a run from before that was kept."""
         fetched = self.fetch(file_id)
         envelope = self.to_envelope(fetched)
         envelope.metadata[IMPORT_CONSENT] = consent
@@ -245,6 +246,7 @@ class DriveAdapter:
                 "content_hash": run.content_hash,
                 "staging_scope": run.staging_scope.id,
                 "staged_at": run.created_at,
+                "added_mark": added_mark,
                 "title": fetched.title,
                 "mime_type": fetched.mime_type,
             },
@@ -255,6 +257,6 @@ class DriveAdapter:
 
     def imports(self) -> list[dict[str, Any]]:
         """The latest import of each file, this Workspace's only (ADR-062), newest first."""
-        keys = ("external_id", "title", "mime_type", "run_id", "staged_at", "picked_sha256")
+        keys = ("external_id", "title", "mime_type", "run_id", "staged_at", "added_mark", "picked_sha256")
         out = [{k: record.get(k) for k in keys} for record in self._cache.latest()]
         return sorted(out, key=lambda r: str(r.get("staged_at") or ""), reverse=True)
