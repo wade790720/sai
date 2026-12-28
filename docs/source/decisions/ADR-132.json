@@ -39,6 +39,11 @@
       "on": "2026-12-22",
       "by": "SAI-635",
       "change": "Point (2): an EMPTY_ANSWER (status ok, no answer text) also moves an unbound Library call on in the same call: to the next model of the provider, then to the next provider. The provider answered, so nothing is unknown, and there is no answer to stay with. An empty answer the output limit cut stays with the provider and is asked again with more room (point 4). Calls bound to a consent or grant are unchanged. Read against ADR-085 (the standing grant still reaches one provider), ADR-087 point (2) (a bound walk ends on it), ADR-102 (points 12 and 13 do not name this case) and ADR-130 (it is not a lasting refusal): no contradiction."
+    },
+    {
+      "on": "2026-12-29",
+      "by": "SAI-739",
+      "change": "Point (5), last sentence: after a claim check of a region that brought not one label (EMPTY_ANSWER or not_json), the next preview of that check names the next usable provider in the Settings order (ADR-153). Every other bound call is unchanged."
     }
   ]
 }

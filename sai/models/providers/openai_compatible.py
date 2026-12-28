@@ -17,6 +17,7 @@ from sai.models.secrets import redact
 #: response_format is only the JSON-object mode. Any other value is dropped.
 EXTRA_BODY_ALLOWED = frozenset({"enable_thinking", "response_format"})
 _JSON_OBJECT = {"type": "json_object"}
+_THINKING_OFF = {"enable_thinking": False}
 #: PROVIDERS-FREE-TIER-001: the provider refused this KEY before answering (used up, rate
 #: limited, revoked or unpaid), so the next key of the same provider may answer.
 #: TIMEOUT / NETWORK / PROVIDER_ERROR never rotate: the request may already have been
@@ -29,6 +30,19 @@ KEY_ROTATE = frozenset(
         ProviderErrorCode.BILLING_REQUIRED.value,
     }
 )
+
+
+def _drop_refused_thinking(payload: dict[str, Any], refusal: str) -> bool:
+    """Takes the field that switches thinking off out of `payload` when `refusal` names it. True when it did."""
+    if payload.get("enable_thinking") is False and "enable_thinking" in refusal:
+        del payload["enable_thinking"]
+        return True
+    if payload.get("chat_template_kwargs") == _THINKING_OFF and (
+        "chat_template_kwargs" in refusal or "enable_thinking" in refusal
+    ):
+        del payload["chat_template_kwargs"]
+        return True
+    return False
 
 
 class OpenAICompatibleProvider(ModelProvider):
@@ -94,12 +108,17 @@ class OpenAICompatibleProvider(ModelProvider):
         except (httpx.HTTPError, httpx.InvalidURL, ValueError):  # ValueError: a key httpx cannot put in a header
             return False
 
+    def _template_switch(self, model: str | None) -> bool:
+        """NVIDIA documents that Nemotron thinks unless its chat template is told not to."""
+        return self.name == "nvidia" and "nemotron" in (model or self.model)
+
     def generate_request(self, request: ModelRequest, **kwargs: Any) -> ModelResponse:
-        """FAST calls on Qwen run with thinking off: their output limits are small, and thinking
-        used the whole limit before the answer started (SAI-512). A caller's own value wins."""
-        if self.name == "qwen" and request.capability == Capability.FAST.value:
+        """FAST calls on Qwen and Nemotron run with thinking off: their output limits are small, and thinking
+        used the whole limit before the answer started (SAI-512, SAI-739). A caller's own value wins."""
+        thinks = self.name == "qwen" or self._template_switch(kwargs.get("model"))
+        if thinks and request.capability == Capability.FAST.value:
             extra = kwargs.get("extra_body") or (request.metadata or {}).get("extra_body") or {}
-            kwargs["extra_body"] = {"enable_thinking": False, **extra}
+            kwargs["extra_body"] = {**_THINKING_OFF, **extra}
         return super().generate_request(request, **kwargs)
 
     def generate(self, prompt: str, **kwargs: Any) -> ModelResponse:
@@ -161,6 +180,9 @@ class OpenAICompatibleProvider(ModelProvider):
                 continue
             if key == "response_format" and value != _JSON_OBJECT:
                 continue
+            if key == "enable_thinking" and self._template_switch(model):
+                payload["chat_template_kwargs"] = {key: value}
+                continue
             payload[key] = value
 
         client_factory = kwargs.get("http_client_factory") or partial(http_client, self.base_url)
@@ -201,8 +223,7 @@ class OpenAICompatibleProvider(ModelProvider):
 
                 r = send()
                 # Some models (glm-5.4) only run with thinking on and refuse the field before answering.
-                if r.status_code == 400 and payload.get("enable_thinking") is False and "enable_thinking" in r.text:
-                    del payload["enable_thinking"]
+                if r.status_code in (400, 422) and _drop_refused_thinking(payload, r.text):
                     r = send()
                 latency = (time.perf_counter() - started) * 1000
                 if r.status_code >= 400:
@@ -295,12 +316,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 with client.stream("POST", url, headers=headers, json=payload) as response:
                     if response.status_code >= 400:
                         response.read()
-                        if (
-                            response.status_code == 400
-                            and payload.get("enable_thinking") is False
-                            and "enable_thinking" in response.text
-                        ):
-                            payload.pop("enable_thinking", None)
+                        if response.status_code in (400, 422) and _drop_refused_thinking(payload, response.text):
                             retry_thinking = True
                         elif response.status_code == 400:
                             # The server refused the streaming call. One ordinary completion still answers.

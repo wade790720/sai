@@ -386,12 +386,12 @@ class LibraryReorg:
             return [], "no_names"
         return list(out.values()), None
 
-    def route(self) -> tuple[str | None, str | None]:
-        """(provider, model) of the engine that is actually answering now (provider_chain.answer_route)."""
+    def route(self, exclude: frozenset[str] = frozenset()) -> tuple[str | None, str | None]:
+        """(provider, model) of the engine that is actually answering now, none of `exclude` (provider_chain.answer_route)."""
         from sai.models.provider_chain import answer_route
         from sai.models.schema import Capability
 
-        return answer_route(self.router, task_type=PURPOSE, capability=Capability.FAST.value)
+        return answer_route(self.router, task_type=PURPOSE, capability=Capability.FAST.value, exclude=exclude)
 
     def chain(self, provider: str | None) -> list[str]:
         """ADR-087: the models of this provider a library request may use, in order."""

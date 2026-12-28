@@ -97,6 +97,11 @@
       "on": "2026-12-24",
       "by": "SAI-733 (ADR-136)",
       "change": "Point (18): the line stands inside 詳細 under the answer, not always visible. What is recorded is unchanged."
+    },
+    {
+      "on": "2026-12-29",
+      "by": "SAI-739",
+      "change": "Point (3): the claim checks of one region pass over a provider whose last check there brought not one label, until a check works (ADR-153). Every other call is unchanged."
     }
   ]
 }

@@ -1,0 +1,36 @@
+{
+  "id": "ADR-153",
+  "title": "After a claim check that brought no label, the next preview names the next service in the Settings order",
+  "status": "accepted",
+  "date": "2026-12-29",
+  "spec_version": "0.78",
+  "area": "models",
+  "context": "SAI-739. With the ChatGPT subscription out of service, the claim check went to nvidia/nemotron-3.5-lightning-30b-a3b and 10 of 10 calls came back empty with their whole output limit used. NVIDIA documents that this model thinks unless its chat template is told not to, and that reasoning and answer share one output limit. The check itself ended as failed, as ADR-087 point 2 wants. But an empty answer refuses nothing, so the next preview named the same service again and the person could press for ever without a label.",
+  "decision": "(1) A FAST call to a Nemotron model at NVIDIA is sent with thinking off (chat_template_kwargs enable_thinking false), as Qwen already is. A server that refuses the field is asked once more without it. (2) A support or contradiction check stays with the one service its consent names. An empty answer never moves it to another service in the same run; the check ends as failed and says how many items are not checked. (3) When a finished check of a region brought not one label and its error is EMPTY_ANSWER or not_json, the next preview of the same region and kind passes that service over and names the next one the Settings order allows. The person sees and agrees to that service before anything is sent; the old consent is refused with provider_changed. (4) Services passed over are kept in the check's stored row (passed_over), one after another. One label, or a check that ends without an error, empties the list, and the first service in the order leads again. When every service was passed over, the order starts again from the first. (5) No service is fixed or preferred, and the saved order is never changed.",
+  "consequences": [
+    "A person whose first service returns nothing readable gets labels from a later one after one more press, and each press shows where the text goes",
+    "The first service is tried again after the next check that worked, so every service in front that stays silent costs one failed check each time new items wait: two silent services, two failed checks",
+    "Only the claim checks follow this rule. Organising, refining and the other Library jobs keep their route",
+    "A check row written before this change has no passed_over and still loads; its own provider and error are enough"
+  ],
+  "checked_against": [
+    "ADR-073",
+    "ADR-085",
+    "ADR-087",
+    "ADR-088",
+    "ADR-101",
+    "ADR-102",
+    "ADR-112",
+    "ADR-130",
+    "ADR-132",
+    "ADR-134",
+    "ADR-137",
+    "ADR-140",
+    "ADR-142"
+  ],
+  "replaces": [
+    "ADR-132 point 5, its last sentence, for the claim checks only: after a check without one label the preview names the next usable provider in the Settings order, not the first",
+    "ADR-102 point 3, for the same case only: the provider that leads is passed over until a check of that region works"
+  ],
+  "acceptance_note": "Written by the executor of SAI-739 from the ticket's done conditions, for Owner review. The executor chose to scope the rule to one region and one kind of check, so SAI-635 still holds: an empty answer does not put a provider behind the next one for chat or for the other Library work."
+}

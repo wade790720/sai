@@ -10,7 +10,8 @@ away meanwhile (taken_away.py) is left out.
 A call that brought no label failed. Its rows stay unchecked and are not sent again in this run. After an empty or
 unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest.
 The same goes for an answer that names too many pairs. Any other failure stops the run. Either way the
-check ends as failed and says how many items are `not_checked`.
+check ends as failed and says how many items are `not_checked`. After a check without one label the next preview names
+the next service in the Settings order (`route`, ADR-153).
 
 The support check also asks which claims of the region say the same (claim_wordings.py, ADR-137) under the same consent.
 Its first calls show the claims together and get back which ones may; the pairs named there join the rows to ask, at most
@@ -328,6 +329,7 @@ def _execute(
         "error": error or unread,
         "not_checked": _items(_still_asked(store, region_id, kind, asked, named), unnamed),
         "cancelled": cancelled,
+        "passed_over": _no_label_from(last(store, region_id, kind)),
     }
     if not (cancelled and calls == 0):
         append_jsonl_line(_path(store), json.dumps(row, ensure_ascii=False))
@@ -433,6 +435,24 @@ def last(store: ClaimStore, region_id: str, kind: str = "support") -> dict[str, 
                 _key(row.get("tenant_id"), row.get("kind"), row.get("region_id")) == key:
             return row
     return None
+
+
+def _no_label_from(row: dict[str, Any] | None) -> list[str]:
+    """The services whose checks brought not one label, up to and with the finished check `row`. A label, or a check
+    that ended without an error, empties the list; so does a check that had to start the order again."""
+    if not row or row.get("labelled") or not (row.get("error") or row.get("cancelled")):
+        return []
+    provider, before = row.get("provider"), row.get("passed_over") or []
+    own = [provider] if provider and row.get("error") in NO_LABEL else []
+    return [*([] if provider in before else before), *own]
+
+
+def route(store: ClaimStore, reorg: Any, region_id: str, kind: str = "support") -> tuple[str | None, str | None]:
+    """(provider, model) the next check of this region would ask: the first service of the Settings order that did not
+    just return a check without one label. When every service did, the order starts again."""
+    passed = frozenset(_no_label_from(last(store, region_id, kind))) if region_id else frozenset()
+    found = reorg.route(passed) if passed else (None, None)
+    return found if found[0] else reorg.route()
 
 
 _jobs: dict[str, dict[str, Any]] = {}

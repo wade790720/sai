@@ -131,7 +131,8 @@ def _claims_support_check(
     reorg = getattr(core, "library_reorg", None)
     if reorg is not None:
         reorg.router = getattr(core, "router", None)
-    route = reorg.route() if reorg is not None else (None, None)
+    region = region_id or str(body.get("region_id") or "").strip()
+    route = claim_check.route(store, reorg, region, kind) if reorg is not None else (None, None)
     router = getattr(reorg, "router", None)
     if list(rest) == ["jobs"] and method == "POST":
         h._json(202, {"ok": True, "job": claim_check.start(store, router, route, body, kind)})
