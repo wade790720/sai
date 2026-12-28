@@ -360,8 +360,11 @@ def wire(
     core.auto_growth = core.library_jobs.auto_growth = AutoGrowth(core)
     from sai.runtime.staged_activation import StagedActivation
 
-    # Growth writes the stores a world reset replaces, so the workers pause around one.
-    core.workers = core.world_reset.worker = Workers(core.cognition_worker, core.auto_growth, StagedActivation(core))
+    # Growth and organising write the stores a world reset replaces, so the workers pause around one.
+    core.workers = core.world_reset.worker = Workers(
+        core.cognition_worker, core.auto_growth, StagedActivation(core), core.library_jobs
+    )
+    core.world_reset.before_replace = core.library_jobs.leave_to_the_person
     try:
         core.library_jobs.recover()
     except Exception:

@@ -277,5 +277,7 @@ class Workers:
 
     def stop(self, *, timeout: float | None = 5.0) -> bool:
         deadline = time.monotonic() + (timeout or 0)
+        for w in self._workers:  # every worker hears of the stop before the wait for the first, so none sends more
+            w.stop(timeout=0)
         return all([w.stop(timeout=None if timeout is None else max(deadline - time.monotonic(), 0.1))
                     for w in self._workers])

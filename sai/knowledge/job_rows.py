@@ -24,6 +24,8 @@ REORG_JOB_VERSION = 2
 FILE_UNREADABLE = "file_unreadable"
 #: A PENDING job that goes on by itself once its provider, or one model of its grant, can answer.
 NO_MODEL_YET = "waits_for_model"
+#: Reason of a stopped job: a reset or a restore of the personal files began, so only a person goes on with it.
+WORLD_RESET = "world_reset"
 
 
 def _stat(path: Any) -> tuple[int, int] | None:
@@ -85,8 +87,8 @@ def waits_for_model(job: dict[str, Any]) -> bool:
 
 def owes_an_answer(job: dict[str, Any]) -> bool:
     """Whether a job that stopped for a person has a saved answer. Writing it needs no person, so Sai still does, but
-    not after a cancel."""
-    if job.get("cancel_requested_at"):
+    not after a cancel, and not after a reset or a restore began: a job from before it writes nothing by itself."""
+    if job.get("cancel_requested_at") or job.get("reason") == WORLD_RESET:
         return False
     stopped = job["state"] in (WAITING_APPROVAL, PARTIAL, FAILED)
     return stopped and any(b["status"] == ANSWERED for b in job.get("batches") or [])

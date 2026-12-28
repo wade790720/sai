@@ -65,6 +65,7 @@ class State:
     batch: Req = Req()
     rest: Req = Req(status=ABSENT)
     waits: bool = False  # PENDING because no model can answer: a press goes on with this job
+    reset: bool = False  # stopped by a reset or a restore: nothing of this job is written before a person acts
     cancel: bool = False  # cancel_requested_at: a person cancelled, and the run has not ended as CANCELLED
     used: int = 0  # used_calls of the grant attached now
     charged: int = 0  # charges across every grant
@@ -103,6 +104,8 @@ def send_once_broken(prev: State, nxt: State) -> str | None:
         return None
     if prev.cancel and prev.job != RUNNING and nxt.owner_left == prev.owner_left:
         return "WRITTEN_AFTER_CANCEL: a stopped job that a person cancelled goes on without a person"
+    if prev.reset and nxt.owner_left == prev.owner_left:
+        return "WRITTEN_AFTER_RESET: a job from before a reset goes on without a person"
     for name in ("naming", "batch", "rest"):
         a, b = getattr(prev, name), getattr(nxt, name)
         if b.http > a.http and a.unknown:
@@ -116,7 +119,7 @@ def send_once_broken(prev: State, nxt: State) -> str | None:
 
 def stuck(s: State, nexts: list[tuple[str, State]]) -> str | None:
     """A stopped job that has a saved answer needs a step of Sai itself that writes it."""
-    if s.job not in (PARTIAL, FAILED, WAITING) or s.cancel:
+    if s.job not in (PARTIAL, FAILED, WAITING) or s.reset or s.cancel:
         return None
     for name in ("batch", "rest"):
         r = getattr(s, name)
@@ -218,11 +221,15 @@ def _steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
     def put(b: Req) -> dict[str, Req]:
         return {name: b}
 
+    reset = "Reset or restore of the personal files [leave_to_the_person]"
     if s.job == PENDING:
         yield ("Process:start [process]", replace(s, job=RUNNING, waits=False))
+        yield (reset, replace(s, job=WAITING, waits=False, reset=True))
 
     stopped = s.job in (PARTIAL, FAILED, WAITING)
-    alone = not s.cancel or broken == "write-after-cancel"
+    if stopped and not s.reset and not s.cancel and (owes(s.batch) or owes(s.rest)):
+        yield (reset, replace(s, reset=True))
+    alone = (not s.reset or broken == "write-after-reset") and (not s.cancel or broken == "write-after-cancel")
     if stopped and broken != "only-a-person-writes" and alone:
         for step, nxt in _writes(s, broken=broken):
             yield (f"{step}, the job waits for a person [_write_owed]", nxt)
@@ -255,6 +262,8 @@ def _steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
                     "naming:Charge [_charge]",
                     replace(s, naming=replace(n, status=CHARGED), used=s.used + 1, charged=s.charged + 1),
                 )
+        if n.status in (REQ_PENDING, DONE, REQ_FAILED) and b.status == REQ_PENDING:
+            yield ("Stop before the next request [stop, process]", replace(s, job=PENDING))
         if n.status in (*NOT_OUT, MARKED):
             yield ("naming:NotSent [READ_FAILED]", replace(s, naming=replace(n, status=REQ_FAILED)))
         yield from _send_steps(s, "naming", n, broken=broken)
@@ -373,6 +382,7 @@ def _steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
             s,
             job=PENDING,
             waits=False,
+            reset=False,
             cancel=False,
             batch=resumed(s.batch),
             rest=resumed(s.rest),
@@ -440,6 +450,7 @@ def main(argv: list[str] | None = None) -> int:
             "older-answer-resent",
             "failed-write-drops-answer",
             "refused-row-drops-answer",
+            "write-after-reset",
         ],
         help="Add an illegal resend; the check must catch it",
     )

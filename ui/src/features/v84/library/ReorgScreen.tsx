@@ -136,8 +136,8 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const active = jobActive(job)
   const locked = active && !waitsForModel
   const progress = job ? batchProgress(job) : null
-  // Only a row of an earlier version shows both, and Sai does not write its answer by itself.
-  const files = job && job.reason !== 'batches_failed' && ['PENDING', 'WAITING_APPROVAL', 'PARTIAL', 'FAILED'].includes(job.state) ? waitingForFile(job) : { unsent: 0, answered: 0 }
+  // Sai does not write the answer of these by itself: `batches_failed` with one is a row of an earlier version.
+  const files = job && !['world_reset', 'batches_failed'].includes(job.reason ?? '') && ['PENDING', 'WAITING_APPROVAL', 'PARTIAL', 'FAILED'].includes(job.state) ? waitingForFile(job) : { unsent: 0, answered: 0 }
   const without = job && !active ? sourcesWithoutSuggestion(job) : []
   const excluded = preview?.excluded_ids ?? []
   const held = preview?.held ?? []

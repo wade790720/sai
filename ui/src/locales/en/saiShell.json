@@ -196,6 +196,7 @@
         "batches_failed": "Some batches got no suggestions. The sources and reasons are listed below.",
         "outdated_job": "This organize job is from an older version and cannot run again. Organize again.",
         "read_failed": "A file on this computer could not be read or written, so nothing was sent.",
+        "world_reset": "This run stopped here when a reset or restore of the personal data began. To go on, retry or organize again.",
         "file_unreadable": "Sources whose file cannot be read now, and that were not sent yet: {{count}}. Sai continues by itself once it can read the file.",
         "waits_for_model": "No model can answer now, so the remaining sources were not sent yet. Sai continues by itself once one can. To use another model service, choose it in Settings, then come back and press the button below."
       },
@@ -227,6 +228,7 @@
         "grant_expired": "the authorization expired",
         "cancelled": "you cancelled the run",
         "read_failed": "a file on this computer could not be read or written, so it was not sent",
+        "world_reset": "stopped when a reset or restore of the personal data began; not organized yet",
         "file_unreadable": "its file cannot be read now; it is sent once it can",
         "answer_waits": "the model answered; it is not written yet, and it is not sent again",
         "other": "another reason"

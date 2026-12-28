@@ -17,6 +17,7 @@ from sai.knowledge.job_rows import (
     NO_MODEL_YET,
     PENDING,
     RUNNING,
+    WORLD_RESET,
     owes_an_answer,
 )
 
@@ -34,6 +35,8 @@ class _JobLoop:
     _lock: threading.RLock
     _wake: threading.Event
     _thread: threading.Thread | None
+    #: Set from stop() until the next start(): no request leaves and no thread begins.
+    _stopping: threading.Event
     #: Jobs that go on without a person: a stop interrupted them, or they waited for a file.
     _unattended: set[str]
     #: For each job that waits for a file or a model: how many looks were in vain since the first, and when the last
@@ -53,6 +56,7 @@ class _JobLoop:
     _jobs: Any
     _save: Any
     _stop_if_cancelled: Any
+    _wait: Any
     get: Any
     process: Any
 
@@ -102,15 +106,48 @@ class _JobLoop:
 
     def start(self) -> None:
         """Run PENDING jobs, and write the saved answers of stopped ones, on one background thread, which ends after a
-        few idle seconds. After a press, or while the organise page is open, a waiting job is looked at after the
-        shortest wait again."""
+        few idle seconds. Ends a stop()."""
         with self._lock:
+            self._stopping.clear()
             self._looks = {job_id: (0, last) for job_id, (_looks, last) in self._looks.items()}
             self._wake.set()
             if self._thread is not None and self._thread.is_alive():
                 return
             self._thread = threading.Thread(target=self._loop, name="library-jobs", daemon=True)
             self._thread.start()
+
+    def wake(self) -> None:
+        """After a press, or while the organise page is open: a waiting job is looked at after the shortest wait again.
+        Does nothing while the runtime holds its workers back."""
+        with self._lock:
+            if not self._stopping.is_set():
+                self.start()
+
+    @property
+    def is_running(self) -> bool:
+        thread = self._thread
+        return thread is not None and thread.is_alive()
+
+    def stop(self, *, timeout: float | None = 5.0) -> bool:
+        """True when the thread has ended. A request that already left is waited for up to `timeout`, and its answer is
+        written. The next request does not leave: its job goes on after start()."""
+        with self._lock:
+            self._stopping.set()
+            self._wake.set()
+            thread = self._thread
+        if thread is not None:
+            thread.join(timeout=timeout)
+        return thread is None or not thread.is_alive()
+
+    def leave_to_the_person(self) -> None:
+        """No job from before goes on by itself. A press or a retry goes on with it."""
+        with self._lock:
+            self._end_broken_runs()
+            for job in self._jobs():
+                if job["state"] == PENDING:
+                    self._wait(job, WORLD_RESET)
+                elif owes_an_answer(job):
+                    self._save(job, reason=WORLD_RESET)
 
     def _end_broken_runs(self) -> None:
         with self._lock:
@@ -130,6 +167,10 @@ class _JobLoop:
                 self._end_broken_runs()
             except Exception:
                 _log.exception("the end of a library job could not be saved")
+            with self._lock:
+                if self._stopping.is_set():
+                    self._thread = None
+                    return
             # Cleared before the read, so a start() after the read is still seen.
             self._wake.clear()
             waiting = [j for j in self._jobs() if j["state"] == PENDING or owes_an_answer(j)]
@@ -143,6 +184,8 @@ class _JobLoop:
                     self._thread = None
                     return
             for job in reversed(pending):
+                if self._stopping.is_set():
+                    break
                 try:
                     self.process(job["id"])
                 except Exception:

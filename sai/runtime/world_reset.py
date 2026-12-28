@@ -34,6 +34,7 @@ import logging
 import os
 import shutil
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -61,8 +62,8 @@ _PLACEMENT_FILE_KEY = "domain_placements"
 _ABOUT_YOU_FILE_KEY = "about_you"
 
 
-#: TRACK-A A10: how long reset()/restore() wait for a running CognitionWorker's
-#: current job to finish before aborting (live growth is ~40 s).
+#: TRACK-A A10: how long reset()/restore() wait for the current job of the
+#: background workers to finish before aborting (live growth is ~40 s).
 WORKER_STOP_TIMEOUT_S = 60.0
 
 
@@ -178,9 +179,11 @@ class PersonalWorldResetService:
     ) -> None:
         self.workspace_id = workspace_id
         self.universe_id = universe_id_for_workspace(workspace_id)
-        # TRACK-A A10: the CognitionWorker (if any) is stopped around the file
-        # replace and started again after, so no phase writes a store mid-swap.
+        # TRACK-A A10: the workers (if any) are stopped around the file replace
+        # and started again after, so nothing writes a store mid-swap.
         self.worker = worker
+        #: Called once the workers have stopped and before the first file is replaced.
+        self.before_replace: Callable[[], None] | None = None
         self.personal_context = personal_context
         self.domain_signals = domain_signals
         self.domain_candidates = domain_candidates
@@ -438,6 +441,7 @@ class PersonalWorldResetService:
             # then no confirm/reject/reinforce may land between reading rows and reload.
             paused = self._pause_worker()
             try:
+                self._let_go_of_old_work()
                 with self._hold_store_writes():
                     manifest = self.snapshot(actor=actor, action="pre_reset")
 
@@ -528,10 +532,20 @@ class PersonalWorldResetService:
         if not worker.stop(timeout=WORKER_STOP_TIMEOUT_S):
             worker.start()
             raise WorldResetError(
-                f"cognition worker did not stop within {WORKER_STOP_TIMEOUT_S:.0f}s "
-                f"(a job is still running); reset aborted, nothing was replaced"
+                f"background work did not stop within {WORKER_STOP_TIMEOUT_S:.0f}s "
+                f"(a job is still running); nothing was replaced"
             )
         return True
+
+    def _let_go_of_old_work(self) -> None:
+        if self.before_replace is None:
+            return
+        try:
+            self.before_replace()
+        except OSError as exc:
+            raise WorldResetError(
+                f"the waiting organise jobs could not be stopped ({type(exc).__name__}); nothing was replaced"
+            ) from exc
 
     def restore(self, *, snapshot_id: str, actor: str) -> RestoreResult:
         """Replaces whole files from the snapshot, so running it twice gives
@@ -566,6 +580,7 @@ class PersonalWorldResetService:
         with self._lock:
             paused = self._pause_worker()
             try:
+                self._let_go_of_old_work()
                 with self._hold_store_writes():
                     try:
                         for key, live_path in paths.items():

@@ -138,6 +138,7 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
         self._wake = threading.Event()
+        self._stopping = threading.Event()
         self._unattended: set[str] = set()
         self._looks: dict[str, tuple[int, float]] = {}
         self._broken: set[str] = set()
@@ -595,7 +596,7 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
         job = self._write_answers(job)
         if (stopped := self._stop_if_cancelled(job)) is not None:
             return stopped
-        if (job.get("naming") or {}).get("status") in (BATCH_PENDING, SENT):
+        if (job.get("naming") or {}).get("status") in (BATCH_PENDING, SENT) and not self._stopping.is_set():
             job = self._name_regions(job)
         for i in range(len(job["batches"])):
             status = job["batches"][i]["status"]
@@ -605,6 +606,9 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
                 return self._lost(job, i)
             if (stopped := self._stop_if_cancelled(job)) is not None:
                 return stopped
+            if self._stopping.is_set():
+                self._unattended.add(job["id"])
+                return self._save(job, state=PENDING, reason="stopped_before_the_next_request")
             job, stop = self._run_batch(job, i)
             if stop is not None:
                 return stop

@@ -92,12 +92,12 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
         return
     if method == "POST" and not ident:
         job = jobs.create(str(data.get("grant_id") or ""))
-        jobs.start()
+        jobs.wake()
         h._json(201, {"ok": True, "job": public(job)})
     elif method == "GET" and not ident and not h._ui_request_allowed():
         h._json(403, {"ok": False, "error": "forbidden_origin"})
     elif method == "GET" and not ident:
-        jobs.start()
+        jobs.wake()
         h._json(200, {"ok": True, "jobs": [public(j) for j in jobs.list()]})
     elif method == "GET" and ident and not action:
         job = jobs.get(ident)
@@ -110,7 +110,7 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
     elif method == "POST" and ident and action == "retry":
         grant_id = data.get("grant_id")
         job = jobs.retry(ident, grant_id=str(grant_id) if grant_id else None)
-        jobs.start()
+        jobs.wake()
         h._json(200, {"ok": True, "job": public(job)})
     else:
         h._json(404, {"ok": False, "error": "not_found"})
