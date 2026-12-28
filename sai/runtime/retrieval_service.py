@@ -334,11 +334,13 @@ def local(engine: Any) -> RetrievalService | None:
 
 
 def prepare(retriever: Any, workspace_id: str = DEFAULT_WORKSPACE_ID) -> None:
-    """In the background: make the server answer (install, download, start), then embed what the index lacks."""
+    """In the background: make the server answer (install, download, start), then embed the entries of 關於你
+    and what the index lacks."""
     service = getattr(retriever, "service", None)
 
     def run() -> None:
         if service is None or service.ready(wanted=retriever.consented, may_install=retriever.may_install):
+            retriever.warm()
             retriever.build(workspace_id)
 
     threading.Thread(target=run, name="retrieval-server", daemon=True).start()

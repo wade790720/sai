@@ -1,0 +1,44 @@
+{
+  "id": "ADR-145",
+  "title": "Whether an entry of 關於你 is a limit on the body is stored with it: the model that proposes the entry marks it, the person confirms or sets the mark, and the words decide only where no mark does",
+  "status": "accepted",
+  "date": "2026-12-29",
+  "spec_version": "0.78",
+  "area": "self",
+  "context": "SAI-754. ADR-139 point 4 recognised a limit on the body by a short list of health words, or by how close the text of a CONSTRAINT is to eating or to using the body. Of 38 ways to write an allergy, an illness or an injury, 4 did not reach the prompt with the retrieval service (I can't have gluten; Peanuts make my throat close up; I have an EpiPen for nuts; I carry an epipen, anaphylaxis to bee stings) and 24 did not by words. A longer list misses the next wording. The first question after a start was always decided by words, because embedding every entry takes longer than a turn waits. The Owner decided on 2026-12-28: the model marks first, and the person confirms the mark together with the entry and can change it in 關於你.",
+  "decision": "(1) An item may carry body_limit {v: 1, limit: bool, by: 'sai' or 'person'}. An item without one, or with one of another version or shape, has no mark. (2) Sai's mark comes out of the call after a turn that already reads the conversation and proposes the item (ADR-107 point 9). No other request is made, so no text of an entry goes to a provider that did not already have it in that conversation. Only a JSON boolean counts. (3) The person sets the mark by confirming the entry, with 新增限制, or from the menu of an entry. Confirming covers the mark only when the screen showed it: 身體的限制, or 不是身體的限制 on an entry whose words sound like a limit. The page sends the mark it showed, and the mark becomes the person's only while it is still that one. Otherwise, or when nothing is sent, the entry is confirmed and the mark stays Sai's. (4) A 'yes' of either, and a 'no' of the person, settle whether the item is a limit. A 'no' of Sai settles nothing: until the person confirms, the list of words and the closeness of ADR-139 point 4 decide. A limit that is known by the person's mark, by the words or by that closeness goes before one that only a 'yes' of Sai makes a limit, in places and in characters, so an unconfirmed mark never takes a known limit out of a prompt. Among the known limits, one that the person marked or the words name goes before one that only the closeness makes a limit, judged by the service or not yet judged (ADR-139 point 5, as amended by SAI-777). A known limit longer than the 1,200 characters keeps a place and half of the room. An item with no mark follows the same rules. (5) Sai never changes a mark of the person's and never takes back its own 'yes'. An edit of the text keeps a 'yes' and drops a 'no'. (6) A mark does not say which part of life the limit is about. With the service, a marked limit whose own text is clearly close to eating or to using the body (at least 0.075, the number of ADR-139) comes with questions about that part. One whose text is not comes with both. By words it comes with every question, like every limit on the body. (7) At a start, before the Library's index is brought up to date, Sai embeds the entries that may shape an answer, under the grant and the host rule of ADR-139 points 1 and 2. A question that comes before the end is decided by the vectors made so far, and by words for the rest (ADR-139 point 5). (8) Unchanged: 8 items, 1,200 characters, a limit whole or not at all, and which items may shape an answer. A mark never brings in a guess. (9) A limit of another person (a child with an allergy, a parent with high blood pressure) gets no mark from Sai, neither yes nor no: the model answers null. The words and the closeness decide, as before this decision, so an answer about cooking for a child does not lose the child's allergy. The person can mark such an entry like any other, and that mark decides.",
+  "consequences": [
+    "Measured on 2026-12-29 with Qwen3-Embedding-0.6B. The 38 wordings of ADR-139, each asked about dinner or a home workout: before, 4 missed with the service and 24 by words; once marked, 0 and 0. No number was chosen on them",
+    "60 other wordings (36 limits, 24 not; half Chinese, half English), written and frozen before the prompt was run on them (tests/fixtures/body_limit_wordings.yaml). Two runs of the final prompt through the ChatGPT subscription: 0 of 36 limits missed and 0 of 24 others marked as a limit, in each run. 16 more wordings, frozen before that prompt ran on them, 12 of them a limit of another person: 12 of 12 without a mark, in each of two runs. The executor wrote the wordings and the prompt, so ordinary use can do worse",
+    "In 4,000 random stores that Sai alone marked, in both modes, each of the 18,357 limits that come without the marks still comes, and none is shorter. Against the code before SAI-777, 75 of 18,359 give way, all through the order that SAI-777 gives the limits",
+    "A limit of another person still comes by words with every question when the list names it, also a question it has nothing to do with",
+    "An entry that only the closeness of ADR-139 takes for a limit shows no badge, because the page does not ask the retrieval service. The person marks it from the menu, and takes the mark away with a second step",
+    "The four sets of SAI-254 and SAI-735 with their limits marked: the same misses and the same extra items as before, in both modes. A first version that sent every marked limit with both parts added 3 to 15 items a set with the service and was dropped",
+    "A wrong 'no' of Sai on wording that the list does not know is not shown and changes nothing: the entry stays where it was before this decision. The person can mark it from its menu",
+    "An entry that Sai marks 'yes' by mistake is sent more often than needed until the person takes the mark away",
+    "Answers to the letters and imported entries carry no mark, because no call that proposes an entry reads them; the words decide there",
+    "By words a marked limit comes with every question, also one that has nothing to do with it, as ADR-139 point 5 has it for limits that the list names",
+    "The first question after the entries were embedded took 171 ms with 1,000 entries, 500 ms with 3,000 and 824 ms with 5,000, decided by meaning each time (Qwen3-Embedding-0.6B on a graphics card, 2026-12-29)",
+    "At a start each entry is sent to the service on this computer once, also when no question is asked. The sends count in the use of the grant. An entry that the person deletes meanwhile is not sent after the batch under way",
+    "SPEC about_you, answer_then_relate and hybrid_retrieval updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-029",
+    "ADR-040",
+    "ADR-085",
+    "ADR-107",
+    "ADR-108",
+    "ADR-110",
+    "ADR-118",
+    "ADR-119",
+    "ADR-120",
+    "ADR-134",
+    "ADR-136",
+    "ADR-139"
+  ],
+  "replaces": [
+    "ADR-139 point 4, the list of words and the closeness to a part of life as the only way to know a limit on the body: they decide only where no mark does",
+    "ADR-139 consequence 'The first turn after a start embeds every item and can be over the 1.5 seconds, so words decide it'"
+  ],
+  "acceptance_note": "Owner decision 2026-12-28 on who sets the mark: 模型先標；你確認條目時一起確認標記. The executor chose, for Owner review: a 'no' of Sai settles nothing, a confirmation covers only a mark that was shown, a 'yes' survives an edit, and point 6. The coordinator chose point 9 as the safest default. The Owner can change it: a limit of another person could be marked as no limit, or get a mark of its own kind."
+}

@@ -93,15 +93,19 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
             return
         if method == "POST" and len(parts) == 4:
             body = data or {}
-            extra = sorted(set(body) - {"version", "text"})
+            confirms_entry = parts[2].startswith("ctx_") and parts[3] == "confirm"
+            extra = sorted(set(body) - {"version", "text", *(["body_limit_shown"] if confirms_entry else [])})
             if extra:
                 raise claim_mod.ClaimError("field_not_allowed", 400, fields=extra)
             version = body.get("version")
             if not isinstance(version, int) or isinstance(version, bool):
                 raise claim_mod.ClaimError("version_required", 400)
+            shown = body.get("body_limit_shown")
+            if shown is not None and not isinstance(shown, bool):
+                raise claim_mod.ClaimError("bad_body_limit_shown", 400)
             if parts[2].startswith("ctx_"):
                 claim = claim_mod.personal_context_act(
-                    core.personal_context, core.workspace_id, parts[2], parts[3], version, body.get("text")
+                    core.personal_context, core.workspace_id, parts[2], parts[3], version, body.get("text"), shown
                 )
             elif parts[3] == "split":
                 claim = claim_mod.ClaimStore.for_library(core.library).split(parts[2], version)

@@ -2,10 +2,18 @@ import { fetchJson, getRuntimeApiBase, httpError } from './http'
 import type { TopicClaim } from './claims'
 import type { ContextItem } from './daily'
 
-/** One declared Personal Context item the person typed. */
-export async function runtimeAddContext(category: 'PROFILE' | 'PROJECT' | 'GOAL' | 'PREFERENCE', title: string, content: string): Promise<ContextItem> {
+/** One declared Personal Context item the person typed. `bodyLimit` marks it as a limit on the body. */
+export async function runtimeAddContext(category: 'PROFILE' | 'PROJECT' | 'GOAL' | 'PREFERENCE' | 'CONSTRAINT', title: string, content: string, bodyLimit?: boolean): Promise<ContextItem> {
   const data = await fetchJson<{ ok: boolean; item: ContextItem }>('/v1/context', {
-    method: 'POST', body: JSON.stringify({ category, title, content }),
+    method: 'POST', body: JSON.stringify({ category, title, content, body_limit: bodyLimit }),
+  })
+  return data.item
+}
+
+/** The person says whether an item is a limit on the body. The item keeps its id. */
+export async function runtimeMarkBodyLimit(id: string, limit: boolean): Promise<ContextItem> {
+  const data = await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify({ body_limit: limit }),
   })
   return data.item
 }

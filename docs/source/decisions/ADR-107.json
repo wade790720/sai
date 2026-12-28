@@ -65,6 +65,11 @@
       "on": "2026-12-26",
       "by": "SAI-735 (ADR-139)",
       "change": "Point (6): the items for a turn are picked by meaning when Sai's own retrieval service runs on this computer and the person's retrieval grant allows it, else by words in common as before. A limit on the body comes with every question when words decide. The caps, the LANGUAGE place, the category names and who may shape an answer (point 5) are unchanged."
+    },
+    {
+      "on": "2026-12-29",
+      "by": "SAI-754 (ADR-145)",
+      "change": "Points (4) and (9): the call after a turn also says for each statement whether it is a limit on the person's own body, and the person's confirmation covers that mark when the screen showed it. Point (6): a constraint that is marked so counts as a limit on the body without a health word. No further model call is made."
     }
   ]
 }

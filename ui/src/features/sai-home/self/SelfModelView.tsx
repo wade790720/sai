@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { runtimeClaimAct, runtimeContextImage, type ClaimAction, type PortraitSection } from '../../../lib/runtimeApi'
+import { runtimeClaimAct, runtimeContextImage, runtimeMarkBodyLimit, type ClaimAction, type PortraitSection } from '../../../lib/runtimeApi'
 import { MoreHorizontal } from 'lucide-react'
 import { Badge } from '../../../components/Badge'
 import { Button } from '../../../components/Button'
@@ -18,6 +18,7 @@ import { focusAfter, importOrigin, moveFocus, reviewKey } from './review'
 import { ItemOrigin } from './ItemOrigin'
 import { PortraitArticle } from './PortraitArticle'
 import { usePortrait } from './usePortrait'
+import { AddLimit } from './AddLimit'
 import { ChangeList, type Act } from './changes'
 import '../growth/growth.css'
 import './selfDocument.css'
@@ -74,7 +75,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
     setBusy(true)
     let failed = 0
     for (const s of chosen) {
-      try { await runtimeClaimAct(s.claim.id, 'confirm', s.claim.version) } catch { failed += 1 }
+      try { await runtimeClaimAct(s.claim.id, 'confirm', s.claim.version, undefined, s.item?.body_limit_shown) } catch { failed += 1 }
     }
     setPicked(new Set())
     toast(failed ? t('review.batchPartial', { count: chosen.length - failed, failed }) : t('review.batchDone', { count: chosen.length }), failed ? 'error' : undefined)
@@ -106,6 +107,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
                 {t('model.pendingOnly')}
               </label>
             )}
+            <AddLimit act={act} />
             <Button aria-expanded={showChanges} onClick={() => setShowChanges((s) => !s)}>{t('model.changes')}</Button>
           </div>
         )}
@@ -212,10 +214,11 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
   const { t } = useTranslation('saiSelf')
   const [editing, setEditing] = useState<string | null>(null)
   const run = (action: ClaimAction, done: string, text?: string) =>
-    act(() => runtimeClaimAct(claim.id, action, claim.version, text), done)
+    act(() => runtimeClaimAct(claim.id, action, claim.version, text, action === 'confirm' ? item?.body_limit_shown : undefined), done)
   const style = item ? styleReference(item) : null
   const folder = item && (style || !importOrigin(item)) ? importFolder(item) : null
   const heading = style?.generated ? styleHeading(t, style.folder) : claim.text
+  const limit = item?.body_limit_shown
   const badge = item ? itemBadge(item) : claim.status === 'candidate' ? 'inferred' : 'confirmed'
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
     // Keys from the portalled ⋯ menu or its trigger belong to the menu.
@@ -250,6 +253,7 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
         {pick && <Checkbox checked={pick.picked} aria-disabled={pick.busy || undefined} label={t('review.pick', { title: heading })} onChange={() => pick.toggle(claim.id)} />}
         <b>{heading}</b>
         <Badge {...ITEM_BADGE[badge]}>{t(`item.badge.${badge}`)}</Badge>
+        {typeof limit === 'boolean' && <Badge dashed={!limit}>{t(limit ? 'limit.is' : 'limit.isNot')}</Badge>}
       </div>
       {item && style && <StyleThumb id={item.id} title={heading} />}
       {item && (folder !== null ? <p className="sn-g-meta">{styleSourceLine(t, folder)}{item.created_at && ` · ${t('review.createdAt', { date: localDate(item.created_at) })}`}</p>
@@ -265,6 +269,7 @@ function StatementRow({ statement: { claim, item }, act, pick }: {
         <Menu icon disabled={pick?.busy} label={t('item.actions', { title: heading })} items={[
           { key: 'reject', label: t('review.notMe'), onSelect: () => void run('reject', 'claim.rejected') },
           { key: 'archive', label: t('review.putAway'), onSelect: () => void run('archive', 'item.archived') },
+          ...(item ? [{ key: 'limit', label: t(limit ? 'limit.isNot' : 'limit.mark'), onSelect: () => void act(() => runtimeMarkBodyLimit(item.id, !limit), 'limit.marked') }] : []),
         ]}>
           <MoreHorizontal size={16} aria-hidden="true" />
         </Menu>

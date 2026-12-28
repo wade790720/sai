@@ -137,8 +137,65 @@ describe('SelfModelView', () => {
     expect(text()).not.toContain('87%')
     expect(buttonIn('ctx_v', '確認')).toBeUndefined()
     expect(['確認', '更正'].every((l) => buttonIn('ctx_g', l))).toBe(true)
-    expect(await menuItems('ctx_g')).toEqual(['不對', '收起來'])
+    expect(await menuItems('ctx_g')).toEqual(['不對', '收起來', '標為身體的限制'])
     expect(buttonIn('ctx_g', '不對')).toBeTruthy()
+  })
+
+  it('shows the mark of a limit on the body and changes it from the menu', async () => {
+    const { fetch } = runtime([
+      row('ctx_yes', 'CONSTRAINT', 'I have an EpiPen for nuts', { body_limit_shown: true }),
+      row('ctx_no', 'CONSTRAINT', '我對加班過敏', { body_limit_shown: false }),
+      row('ctx_none', 'CONSTRAINT', '預算三千元', { body_limit_shown: null }),
+    ])
+    await draw()
+    const badges = (id: string) => [...document.querySelectorAll(`[data-claim-id="${id}"] .d-badge`)].map((x) => x.textContent)
+    expect([badges('ctx_yes'), badges('ctx_no'), badges('ctx_none')]).toEqual([['你說的', '身體的限制'], ['你說的', '不是身體的限制'], ['你說的']])
+    const sent = () => fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH').map(([url, init]) => [new URL(url).pathname, JSON.parse(String(init!.body))])
+    await openMenu('ctx_yes')
+    await act(async () => { menuItem('不是身體的限制')!.click() })
+    await settle()
+    await openMenu('ctx_no')
+    await act(async () => { menuItem('標為身體的限制')!.click() })
+    await settle()
+    expect(sent()).toEqual([['/v1/context/ctx_yes', { body_limit: false }], ['/v1/context/ctx_no', { body_limit: true }]])
+  })
+
+  it('sends the mark that is on the screen with a confirmation, and nothing when the page shows no mark', async () => {
+    const { posts } = runtime([
+      row('ctx_yes', 'CONSTRAINT', '我對花生過敏', { body_limit_shown: true }, 'candidate'),
+      row('ctx_no', 'CONSTRAINT', '我對加班過敏', { body_limit_shown: false }, 'candidate'),
+      row('ctx_none', 'CONSTRAINT', '預算三千元', { body_limit_shown: null }, 'candidate'),
+    ])
+    await draw()
+    for (const id of ['ctx_yes', 'ctx_no', 'ctx_none']) {
+      await act(async () => { buttonIn(id, '確認')!.click() })
+      await settle()
+    }
+    expect(posts.map((p) => p.body)).toEqual([{ version: 1, body_limit_shown: true }, { version: 1, body_limit_shown: false }, { version: 1 }])
+  })
+
+  it('adds a marked limit from 新增限制, and keeps the text when it is not saved', async () => {
+    const limit = `I have an EpiPen for nuts. ${'Hazelnuts are the worst. '.repeat(12)}`.trim()
+    const find = (label: string) => [...document.querySelectorAll('button')].find((x) => x.textContent === label) as HTMLButtonElement
+    const write = async () => {
+      await act(async () => { find('新增限制').click() })
+      const field = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, ` ${limit} `)
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { find('存下').click() })
+      await settle()
+    }
+    const { posts } = runtime([row('ctx_v', 'VALUE', '慢慢來')])
+    await draw()
+    await write()
+    expect(posts).toEqual([{ path: '/v1/context', body: { category: 'CONSTRAINT', title: limit.slice(0, 40), content: limit, body_limit: true } }])
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    runtime([row('ctx_v', 'VALUE', '慢慢來')], { status: 500, error: 'disk' })
+    await write()
+    expect(document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')?.value).toContain(limit)
+    expect(text()).toContain('沒有存成功')
   })
 
   it('lists an admitted project under 目標, with 已採用 and 不對', async () => {
@@ -186,7 +243,7 @@ describe('只看待確認', () => {
     const { posts } = runtime([
       row('ctx_v', 'VALUE', '你重視邊界'),
       row('ctx_a', 'PREFERENCE', '你喜歡茶', {}, 'candidate', 2),
-      row('ctx_b', 'GOAL', '你想跑半馬', instagram, 'candidate'),
+      row('ctx_b', 'GOAL', '你想跑半馬', { ...instagram, body_limit_shown: false }, 'candidate'),
     ])
     await draw()
     expect(document.querySelector('[data-pending-only]')!.closest('label')!.textContent).toBe('只看待確認')
@@ -199,7 +256,7 @@ describe('只看待確認', () => {
     await settle()
     expect(posts).toEqual([
       { path: '/v1/claims/ctx_a/confirm', body: { version: 2 } },
-      { path: '/v1/claims/ctx_b/confirm', body: { version: 1 } },
+      { path: '/v1/claims/ctx_b/confirm', body: { version: 1, body_limit_shown: false } },
     ])
     expect(text()).toContain('已確認 2 條')
   })

@@ -113,5 +113,5 @@
   "ruff:UP012 sai/knowledge/library_reorg.py": 1,
   "ruff:UP031 sai/connectors/web/script_data.py": 1,
   "ruff:UP034 sai/runtime/research.py": 1,
-  "ruff:UP045 sai/knowledge/claims.py": 8
+  "ruff:UP045 sai/knowledge/claims.py": 7
 }

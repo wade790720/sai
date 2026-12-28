@@ -350,6 +350,7 @@ def wire(
             permit=core.library_jobs.retrieval_permit,
             service=retrieval_service.local(engine),
             may_install=core.library_jobs.retrieval_may_install,
+            entries=lambda: core.personal_context.list_active(workspace_id=core.workspace_id),
         )
     core.assembler.retrieval_budget = core._retrieval_budget
     core.research_service = ResearchService(core)

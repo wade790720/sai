@@ -945,9 +945,10 @@ def personal_context_claim_ids(store: Any, workspace_id: str) -> dict[str, tuple
     return {chain[-1].id: (root, len(chain)) for root, chain in _pc_chains(store, workspace_id).items()}
 
 
-def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: str, version: int,
-                         text: Optional[str] = None) -> Claim:
-    """The Owner's action, checked against the chain length, then handed to the existing store path."""
+def personal_context_act(
+    store: Any, workspace_id: str, claim_id: str, action: str, version: int, text: Any = None, seen: bool | None = None
+) -> Claim:
+    """The Owner's action, checked against the chain length. seen: the body_limit mark shown beside a confirmed item."""
     if action not in ACTIONS:
         raise ClaimError("bad_action", 400)
     if action in ("retire", "restore"):
@@ -965,12 +966,11 @@ def personal_context_act(store: Any, workspace_id: str, claim_id: str, action: s
             raise ClaimError("not_supported_for_personal_context", 400)
         if status not in _PC_FROM[action]:
             raise ClaimError("bad_transition", 409, current=status)
-        if action == "confirm":
-            if status == CANDIDATE:
-                store.confirm(head.id)
+        if action == "confirm" and status == CANDIDATE:
+            store.confirm(head.id, limit_shown=seen)
         elif action == "correct":
             try:
-                store.correct(head.id, content=new_text, title=new_text)
+                store.correct(head.id, content=new_text, title=(new_text or "")[:40])
             except KeyError:
                 raise ClaimError("bad_transition", 409, current=status) from None
         elif action == "reject":

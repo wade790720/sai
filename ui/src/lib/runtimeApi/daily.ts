@@ -2,7 +2,11 @@ import { fetchJson } from './http'
 import type { SelfItemView } from './knowledge'
 
 /** A Personal Context item as /v1/context returns it, with the metadata an inference carries. */
-export type ContextItem = SelfItemView & { metadata?: Record<string, unknown> }
+export type ContextItem = SelfItemView & {
+  metadata?: Record<string, unknown>
+  /** true: a limit on the body. false: not one, though its words sound like it. null: nothing to show. */
+  body_limit_shown?: boolean | null
+}
 
 export type LetterSentence = { text: string; refs: string[] }
 export type LetterEvidence = {

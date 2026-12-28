@@ -44,6 +44,8 @@
   {
    "body": {
     "item": {
+     "body_limit": "null",
+     "body_limit_shown": "null",
      "category": "str",
      "content": "str",
      "created_at": "str",
@@ -2034,6 +2036,8 @@
   {
    "body": {
     "item": {
+     "body_limit": "null",
+     "body_limit_shown": "null",
      "category": "str",
      "content": "str",
      "created_at": "str",
@@ -2153,6 +2157,8 @@
        "category": "str",
        "confirmed": [
         {
+         "body_limit": "null",
+         "body_limit_shown": "null",
          "category": "str",
          "claim": {
           "id": "str",
@@ -3740,6 +3746,8 @@
      "placements": [],
      "self_items": [
       {
+       "body_limit": "null",
+       "body_limit_shown": "null",
        "category": "str",
        "content": "str",
        "created_at": "str",
@@ -4127,6 +4135,8 @@
   {
    "body": {
     "item": {
+     "body_limit": "null",
+     "body_limit_shown": "null",
      "category": "str",
      "content": "str",
      "created_at": "str",

@@ -53,6 +53,11 @@
       "on": "2026-12-29",
       "by": "SAI-777",
       "change": "Point (5): every entry counts now, not the newest 200, so a question does not wait for the last vector. The service judges the entries whose vectors are made within the 1.5 seconds, and words decide about each of the others. The newest 200 of the entries that can be a limit on the body are embedded first, then the newest 200 of the others, then the older limits, then the rest. So an entry among the 200 newest is judged within the first 200 texts when it is a CONSTRAINT or the list names it, and within the first 400 when it is filed as something else. Once the service brings a limit, the limits go before every other entry, in this order: those that the list names and the service brings, nearest first; those that the list names and the service has not judged yet, in the order that words give; those that only their closeness to a part of life makes a limit. So food habits, however many, take no place of a named allergy. The price: a habit, or an allergy in words that the list does not know, gives way when named limits fill the places or the room. In random stores against the code before: of 1,094 limits in stores of 210 to 500 entries 377 give way (327 with nearest first alone), and of 6,603 in stores of 1 to 30 entries, most of them limits, 721 (92). Nearly all of the 721 are limits by closeness only. The numbers, the caps and what may be sent are unchanged."
+    },
+    {
+      "on": "2026-12-29",
+      "by": "SAI-754 (ADR-145)",
+      "change": "Point (4): an item can carry a stored mark that says whether it is a limit on the body. The list of words and the closeness to a part of life decide only where no mark does. Consequence on the first turn after a start: the entries are embedded at the start, so meaning can decide that turn. The numbers, the caps and what may be sent are unchanged."
     }
   ]
 }

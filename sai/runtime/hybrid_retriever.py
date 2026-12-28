@@ -42,9 +42,11 @@ from sai.runtime.personal_context import (
     BODY_LIMIT_SCORE,
     CONFIRMED_STATUS,
     DEFAULT_WORKSPACE_ID,
+    SAI_LIMIT_SCORE,
     PersonalContextCategory,
     PersonalContextItem,
-    limits_the_body,
+    items_to_rank,
+    known_limit,
 )
 
 LEXICAL_TOP_N = 20
@@ -166,13 +168,14 @@ def _fact(item: PersonalContextItem) -> str:
 def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalContextItem], list[PersonalContextItem]]:
     """All items in the order to embed them, and those of them that can be a limit on the body. The newest block of
     limits goes first, then the newest block of the rest (a model picks the category, so a limit can be filed anywhere),
-    the older limits, and the older rest. Words miss some limits, so in a block those that no word names go first,
-    then confirmed before unconfirmed, then newest first."""
+    the older limits, and the older rest. Words miss some limits, so in a block those that neither a word nor the
+    person names go first, then confirmed before unconfirmed, then newest first."""
     limits: list[tuple[int, bool, bool, int, PersonalContextItem]] = []
     rest: list[PersonalContextItem] = []
     for item in items:
-        named = limits_the_body(item)
-        if named or item.category == PersonalContextCategory.CONSTRAINT.value:
+        named = known_limit(item)
+        can_be = item.persons_mark is None and item.category == PersonalContextCategory.CONSTRAINT.value
+        if named or item.marked_a_limit or can_be:
             limits.append((len(limits) // BEARING_BLOCK, named, item.lifecycle != CONFIRMED_STATUS, len(limits), item))
         else:
             rest.append(item)
@@ -191,6 +194,7 @@ class HybridRetriever:
         permit: Callable[[int], str | None],
         service: Any = None,
         may_install: Callable[[], bool] = lambda: False,
+        entries: Callable[[], list[PersonalContextItem]] | None = None,
     ) -> None:
         self.lexical = lexical
         self.embedder = embedder
@@ -198,6 +202,7 @@ class HybridRetriever:
         self.permit = permit
         self.service = service
         self.may_install = may_install
+        self.entries = entries
         self._indexes: dict[str, VectorIndex] = {}
         self._index_lock = threading.Lock()
         self._build_lock = threading.Lock()
@@ -421,9 +426,10 @@ class HybridRetriever:
 
     def bearing(self, question: str, items: list[PersonalContextItem]) -> dict[str, float] | None:
         """The Personal Context items judged by meaning, by id: the cosine of one that bears on the question, 0 for one
-        that does not, and BODY_LIMIT_SCORE more for a limit on the body. Words decide about an item that is not in it
-        (its vector is not made yet), and about every item when it is None. `items` come newest first. It comes within
-        BEARING_SECONDS. The items go to a service on this computer only, under the person's retrieval grant (ADR-139).
+        that does not, and BODY_LIMIT_SCORE more for a limit on the body (SAI_LIMIT_SCORE when only Sai's mark brings it
+        as one). Words decide about an item that is not in it (its vector is not made yet), and about every item when it
+        is None. `items` come newest first. It comes within BEARING_SECONDS. The items go to a service on this computer
+        only, under the person's retrieval grant (ADR-139).
         """
         until = time.monotonic() + BEARING_SECONDS
         question = question.strip()
@@ -431,14 +437,7 @@ class HybridRetriever:
             len(question) > PASSAGE_CHARS
         ):  # a long paste would take longer than the turn waits; the request is at an end
             question = f"{question[: PASSAGE_CHARS // 2]}\n{question[-PASSAGE_CHARS // 2 :]}"
-        if (
-            not question
-            or not items
-            or self.embedder is None
-            or self.embedder.host not in LOOPBACK
-            or time.monotonic() < self._facts_resting_until
-            or self.permit(0)
-        ):
+        if not question or not self._may_read(items):
             return None
         ordered, limits = _order_to_embed(items)
         mine = self._want(ordered)
@@ -462,6 +461,28 @@ class HybridRetriever:
         threading.Thread(target=contextvars.copy_context().run, args=(ask,), daemon=True).start()
         # Another thread that embeds the entries can have a long way to go, so then only the limits are worth the wait.
         return self._judge(items, asked, dict.fromkeys(map(_fact, limits)), mine, ended, until)
+
+    def _may_read(self, items: list[PersonalContextItem]) -> bool:
+        return bool(
+            items
+            and self.embedder is not None
+            and self.embedder.host in LOOPBACK
+            and time.monotonic() >= self._facts_resting_until
+            and not self.permit(0)
+        )
+
+    def warm(self) -> None:
+        """Embed the Personal Context items ahead, so the first question after a start is decided by meaning too. A
+        question that comes meanwhile is decided by the vectors made so far, and by words for the rest."""
+        items = items_to_rank(self.entries()) if self.entries else []
+        if not self._may_read(items):
+            return
+        try:
+            self._embed_facts(self._want(_order_to_embed(items)[0]))
+        except PermissionError:
+            pass
+        except (EmbeddingError, OSError) as exc:
+            log.warning("personal context was not embedded ahead: %s", getattr(exc, "code", type(exc).__name__))
 
     def _want(self, items: list[PersonalContextItem]) -> bool:
         """Say which items need a vector, the first ones first. True hands the embedding to the caller, and False means
@@ -498,7 +519,11 @@ class HybridRetriever:
     def _embed_next(self) -> bool:
         """Embed the next wanted texts. False: there are none, and the embedding is free for another thread."""
         with self._facts_ready:
-            texts = [t for t in self._wanted if t not in self._facts][:BEARING_BATCH]
+            texts = [t for t in self._wanted if t not in self._facts]
+            if texts and self.entries:  # the person can delete an entry while the others are embedded
+                kept = set(map(_fact, items_to_rank(self.entries())))
+                texts = [t for t in texts if t in kept]
+            texts = texts[:BEARING_BATCH]
             parts = () if self._parts else _PARTS_OF_LIFE
             if not texts:
                 self._embedding = False
@@ -555,12 +580,18 @@ class HybridRetriever:
             cosine = near[_fact(item)]
             takes_in, uses_body = leanings[_fact(item)]
             own = cosine >= max(BEARS_MIN, best - BEARS_BELOW_BEST)
-            limit = limits_the_body(item) or (
-                item.category == PersonalContextCategory.CONSTRAINT.value and max(takes_in, uses_body) >= BODY_LIMIT_MIN
-            )
             bears[item.id] = cosine if own else 0.0
-            if limit and (own or about[uses_body > takes_in] >= PART_MIN):
+            clear = max(takes_in, uses_body) >= BODY_LIMIT_MIN
+            sure = known_limit(item) or (
+                item.persons_mark is None and item.category == PersonalContextCategory.CONSTRAINT.value and clear
+            )
+            own = own or about[uses_body > takes_in] >= PART_MIN
+            # A marked limit whose text does not say which of the two it is about comes with both.
+            marked = item.marked_a_limit and (own or (not clear and max(about) >= PART_MIN))
+            if sure and (own or (marked and item.persons_mark)):
                 bears[item.id] = BODY_LIMIT_SCORE + max(cosine, 0.0)
+            elif marked:
+                bears[item.id] = SAI_LIMIT_SCORE + max(cosine, 0.0)
         return bears
 
     def _leaning(self, vector: list[float]) -> tuple[float, float]:

@@ -13,7 +13,12 @@ from sai.knowledge.ingestion.collection_paths import clean_path
 from sai.runtime import about_you, self_document, self_portrait
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
-from sai.runtime.personal_context import _CONFIRMATION_KEYS, PersonalContextProvenance
+from sai.runtime.personal_context import (
+    _CONFIRMATION_KEYS,
+    MARKED_BY_PERSON,
+    PersonalContextProvenance,
+    body_limit_mark,
+)
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
 
 
@@ -219,6 +224,10 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         if str(data.get("provenance") or "manual") in _MODEL_ONLY_PROVENANCE:
             h._json(400, {"ok": False, "error": "provenance is reserved for model-extracted items"})
             return
+        limit = data.get("body_limit")
+        if limit is not None and not isinstance(limit, bool):
+            h._json(400, {"ok": False, "error": "body_limit must be true or false"})
+            return
         try:
             item = core.personal_context.create(
                 category=str(data.get("category") or "PREFERENCE"),
@@ -229,6 +238,7 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                 workspace_id=core.workspace_id,
                 # F-B1: confirmation fields are written only by confirm(), never taken from a client
                 metadata={k: v for k, v in (data.get("metadata") or {}).items() if k not in _CONFIRMATION_KEYS},
+                body_limit=None if limit is None else body_limit_mark(limit, MARKED_BY_PERSON),
             )
         except PersistenceError as exc:
             # FOUNDATION-CORR-001 §11: a failed durable write never reports success.
@@ -259,7 +269,21 @@ def _patch(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                 h._json(200, {"ok": True, "item": item.to_safe_dict()})
                 return
             if data.get("confirm") is True:
-                item = core.personal_context.confirm(item_id)
+                shown = data.get("body_limit_shown")
+                if shown is not None and not isinstance(shown, bool):
+                    h._json(400, {"ok": False, "error": "body_limit_shown must be true, false or null"})
+                    return
+                item = core.personal_context.confirm(item_id, limit_shown=shown)
+                if item is None:
+                    h._json(404, {"ok": False, "error": "not_found"})
+                    return
+                h._json(200, {"ok": True, "item": item.to_safe_dict()})
+                return
+            if data.get("body_limit") is not None:
+                if len(data) > 1 or not isinstance(data["body_limit"], bool):
+                    h._json(400, {"ok": False, "error": "body_limit is true or false and is changed alone"})
+                    return
+                item = core.personal_context.mark_body_limit(item_id, data["body_limit"], by=MARKED_BY_PERSON)
                 if item is None:
                     h._json(404, {"ok": False, "error": "not_found"})
                     return

@@ -78,6 +78,24 @@ def _default_lifecycle(origin: str) -> str:
     return CONFIRMED_STATUS if origin == PersonalContextOrigin.DECLARED.value else CANDIDATE_STATUS
 
 
+#: Who set the mark "a limit on the body". The person's settles it. Sai's comes from the model that proposed the entry.
+MARKED_BY_SAI, MARKED_BY_PERSON = "sai", "person"
+
+
+def body_limit_mark(limit: bool, by: str) -> dict[str, Any]:
+    return {"v": 1, "limit": limit, "by": by}
+
+
+def _stored_mark(raw: Any) -> dict[str, Any] | None:
+    """A mark of another version or shape is no mark, so the words of the entry decide."""
+    known = isinstance(raw, dict) and raw.get("v") == 1 and isinstance(raw.get("limit"), bool)
+    return (
+        body_limit_mark(raw["limit"], raw["by"])
+        if known and raw.get("by") in (MARKED_BY_SAI, MARKED_BY_PERSON)
+        else None
+    )
+
+
 @dataclass
 class PersonalContextItem:
     id: str = field(default_factory=new_context_id)
@@ -98,6 +116,17 @@ class PersonalContextItem:
     #: REJECTED, and it also archives the item, so status == "active" filters
     #: already exclude it.
     lifecycle: str = CANDIDATE_STATUS
+    #: Whether this is a limit on the body, as body_limit_mark() writes it. None: never marked.
+    body_limit: dict[str, Any] | None = None
+
+    @property
+    def persons_mark(self) -> bool | None:
+        mark = self.body_limit
+        return mark["limit"] if mark and mark["by"] == MARKED_BY_PERSON else None
+
+    @property
+    def marked_a_limit(self) -> bool:
+        return bool(self.body_limit and self.body_limit["limit"])
 
     @property
     def legacy_auto_admitted(self) -> bool:
@@ -118,8 +147,14 @@ class PersonalContextItem:
                 and not _confirmation_holds(self))
 
     def to_safe_dict(self) -> dict[str, Any]:
-        return scrub_secrets({**asdict(self), "legacy_auto_admitted": self.legacy_auto_admitted,
-                              "needs_reconfirmation": self.needs_reconfirmation})
+        return scrub_secrets(
+            {
+                **asdict(self),
+                "legacy_auto_admitted": self.legacy_auto_admitted,
+                "needs_reconfirmation": self.needs_reconfirmation,
+                "body_limit_shown": shown_limit(self),
+            }
+        )
 
 
 _CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at", "confirmed_claim")
@@ -169,6 +204,7 @@ def _row_to_item(row: dict[str, Any]) -> PersonalContextItem | None:
             # WORLD-001A: a row written before the lifecycle key gets what create()
             # would give it, never CONFIRMED for an INFERRED row.
             lifecycle=str(row.get("lifecycle") or _default_lifecycle(origin)),
+            body_limit=_stored_mark(row.get("body_limit")),
         )
     except (TypeError, ValueError):
         return None
@@ -291,6 +327,7 @@ class PersonalContextStore:
         source_run_ids: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
         lifecycle: str | None = None,
+        body_limit: dict[str, Any] | None = None,
     ) -> PersonalContextItem:
         now = _utcnow()
         origin_norm = str(origin).upper()
@@ -308,6 +345,7 @@ class PersonalContextStore:
             source_run_ids=list(source_run_ids or []),
             metadata=dict(metadata or {}),
             lifecycle=lifecycle or _default_lifecycle(origin_norm),
+            body_limit=body_limit,
         )
         stored = self._append_and_index(item)
         if self._persist:
@@ -405,9 +443,16 @@ class PersonalContextStore:
                 supersedes=item_id,
                 source_run_ids=old.source_run_ids,
                 # decision 2: an edit is not a confirmation; only confirm() writes the confirmation keys
-                metadata={**{k: v for k, v in (metadata if metadata is not None else old.metadata).items()
-                             if k not in _CONFIRMATION_KEYS}, **kept},
+                metadata={
+                    **{
+                        k: v
+                        for k, v in (metadata if metadata is not None else old.metadata).items()
+                        if k not in _CONFIRMATION_KEYS
+                    },
+                    **kept,
+                },
                 lifecycle=lifecycle,
+                body_limit=old.body_limit if _claim_key(new) == _claim_key(old) else _mark_after_edit(old),
             )
             self._append_and_index(archived)
             return created
@@ -442,6 +487,7 @@ class PersonalContextStore:
                 workspace_id=old.workspace_id,
                 supersedes=old.id,
                 lifecycle=CONFIRMED_STATUS,
+                body_limit=_mark_after_edit(old),
             )
             if retired is not None:
                 self._append_and_index(retired)
@@ -462,7 +508,7 @@ class PersonalContextStore:
                 )
             return stored
 
-    def confirm(self, item_id: str, *, by: str = "user") -> PersonalContextItem | None:
+    def confirm(self, item_id: str, *, by: str = "user", limit_shown: bool | None = None) -> PersonalContextItem | None:
         """WORLD-001D: a person said 「對，這是我」 to a CANDIDATE Self item.
         Apart from the DECLARED default in create(), this is the only way an
         item becomes CONFIRMED. Appends a new row for the same id. Confirming
@@ -486,9 +532,26 @@ class PersonalContextStore:
             meta["confirmed_by"] = by
             meta["confirmed_at"] = _utcnow()
             meta["confirmed_claim"] = _claim_key(old)  # F-B1: the confirmation is of this claim
+            # The confirmation covers the mark that was on the person's screen. Another turn can have changed it since.
+            mark = old.body_limit
+            if mark and limit_shown is not None and limit_shown == shown_limit(old):
+                mark = body_limit_mark(limit_shown, MARKED_BY_PERSON)
             return self._append_and_index(
-                replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta)
+                replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta, body_limit=mark)
             )
+
+    def mark_body_limit(self, item_id: str, limit: bool, *, by: str) -> PersonalContextItem | None:
+        """Mark an active item as a limit on the body or not. Sai changes no mark of the person's and takes back no
+        "yes" of its own."""
+        with self._write:
+            old = self.get(item_id)
+            if old is None or old.status != "active":
+                return None
+            mark = old.body_limit
+            settled = by == MARKED_BY_SAI and mark and (mark["limit"] or mark["by"] == MARKED_BY_PERSON)
+            if settled or mark == body_limit_mark(limit, by):
+                return old
+            return self._append_and_index(replace(old, body_limit=body_limit_mark(limit, by)))
 
     def reject(self, item_id: str, *, reason: str = "") -> PersonalContextItem | None:
         """WORLD-001A: a person said this Self item is wrong, which differs
@@ -639,8 +702,10 @@ _CATEGORY_PRIORITY_WEIGHT = {
 _CATEGORY_HINT_BONUS = 4.0
 _GLOBAL_PRIORITY_FLAG = "global_priority"
 
-#: HybridRetriever.bearing adds it to the cosine of a limit on the body.
+#: HybridRetriever.bearing adds it to the cosine of a limit on the body, and the second one where only a "yes" of Sai
+#: makes the item a limit or brings it.
 BODY_LIMIT_SCORE = 100.0
+SAI_LIMIT_SCORE = 50.0
 
 #: The words that name a limit on the body. An answer that forgets one can hurt, so with no service it comes with every
 #: question. shortcut: a limit in other words ("a bad back") is not known by words, only by HybridRetriever.bearing.
@@ -705,9 +770,33 @@ def _always_included(item: PersonalContextItem) -> bool:
     return item.category == PersonalContextCategory.CONSTRAINT.value and bool(item.metadata.get(_GLOBAL_PRIORITY_FLAG))
 
 
-def limits_the_body(item: PersonalContextItem) -> bool:
-    """An allergy, an injury, an illness: a limit whose neglect can hurt. A model picks the category, so any one counts."""
+def _words_name_a_limit(item: PersonalContextItem) -> bool:
     return bool(_BODY_LIMIT.search(fold_script(f"{item.title} {item.content}")))
+
+
+def known_limit(item: PersonalContextItem) -> bool:
+    """A limit on the body without asking Sai: the person's mark says so, and the words where there is none."""
+    marked = item.persons_mark
+    return _words_name_a_limit(item) if marked is None else marked
+
+
+def limits_the_body(item: PersonalContextItem) -> bool:
+    """An allergy, an injury, an illness: a limit whose neglect can hurt. A "yes" of Sai counts too, and a "no" of Sai
+    settles nothing. A model picks the category, so any one counts."""
+    return known_limit(item) or item.marked_a_limit
+
+
+def shown_limit(item: PersonalContextItem) -> bool | None:
+    """What 關於你 shows: a limit, not a limit though its words sound like one, or None for nothing to show. An entry in
+    use shows what counts now, and one that waits for the person shows the mark they would confirm."""
+    mark = None if shapes_answers(item) else item.body_limit
+    limit = mark["limit"] if mark else limits_the_body(item)
+    return limit if limit or _words_name_a_limit(item) else None
+
+
+def _mark_after_edit(old: PersonalContextItem) -> dict[str, Any] | None:
+    """A changed text keeps a "yes", because losing one can hurt. A "no" was about the old text."""
+    return old.body_limit if old.marked_a_limit else None
 
 
 def _without_language_names(text: str) -> str:
@@ -748,12 +837,16 @@ def select_relevant_context(
         question, after the one item that fits the question best by words:
         those that share a word with it, then allergies, then the others,
         newest first. Once `bearing` brings a limit, all limits go before that
-        item. First come those that the words name: the ones that `bearing`
-        brings, nearest to the question first, then the ones that it does not
-        hold. After them come those that only their closeness to a part of life
-        makes limits (a food habit). One that `bearing` holds and does not
-        bring stays out. More limits than places: the last of that order are
-        left out.
+        item. First come those that the words or the person's mark name: the
+        ones that `bearing` brings, nearest to the question first, then the
+        ones that it does not hold. After them come those that only their
+        closeness to a part of life makes limits (a food habit). One that
+        `bearing` holds and does not bring stays out. More limits than places:
+        the last of that order are left out.
+      - a limit that only a "yes" of Sai makes one comes after those that are
+        known without it (known_limit, or the closeness of HybridRetriever),
+        so Sai's mark never pushes one of them out. A known limit longer than
+        char_budget then goes before it, and keeps a place and half the room.
       - category hints: when the request names a category in Chinese or
         English (目標/goal, 限制/constraint, 專案/project, see
         sai.runtime.lexical_bridge), items of that category get a bonus even
@@ -776,19 +869,44 @@ def select_relevant_context(
     overlap = overlap_scorer(request_text)
     category_hints = detect_category_hints(request_text)
 
-    score = bearing or {}
+    fits = overlap_scorer(_without_language_names(request_text))
+    language_reserved = max(
+        (i for i in eligible if i.category == PersonalContextCategory.LANGUAGE.value),
+        key=lambda i: (fits(_without_language_names(f"{i.title} {i.content}")), i.updated_at),
+        default=None,
+    )
+
+    def _score(item: PersonalContextItem) -> float:
+        s = (bearing or {}).get(item.id, 0.0)
+        # A known limit that comes without Sai's mark too keeps the place it has without the mark.
+        comes_anyway = item is language_reserved or item.category in category_hints
+        only_by_mark = SAI_LIMIT_SCORE <= s < BODY_LIMIT_SCORE
+        return 0.0 if only_by_mark and comes_anyway and known_limit(item) else s
+
+    score = {i.id: _score(i) for i in eligible}
     by_words = {i.id for i in eligible if bearing is None or (i.id not in bearing and not _always_included(i))}
 
     def _fit(item: PersonalContextItem) -> float:
         s = _CATEGORY_HINT_BONUS if item.category in category_hints else 0.0
         if item.id not in by_words:
-            return s + score.get(item.id, 0.0)
+            return s + score[item.id]
         return s + overlap(f"{item.title} {item.content}") * _CATEGORY_PRIORITY_WEIGHT.get(item.category, 1.0)
 
     fit = {item.id: _fit(item) for item in eligible}
     size = {i.id: len(i.title) + len(i.content) for i in eligible}
-    on_body = {i.id for i in eligible if limits_the_body(i) or score.get(i.id, 0.0) >= BODY_LIMIT_SCORE}
-    limits = {item_id for item_id in on_body if size[item_id] <= char_budget}
+    known = {
+        i.id for i in eligible if score[i.id] >= BODY_LIMIT_SCORE or (known_limit(i) and score[i.id] < SAI_LIMIT_SCORE)
+    }
+    limits = {item_id for item_id in known if size[item_id] <= char_budget}
+    sais = {
+        i.id
+        for i in eligible
+        if i.id not in known
+        and size[i.id] <= char_budget
+        and (i.marked_a_limit if i.id in by_words else score[i.id] >= SAI_LIMIT_SCORE)
+    }
+    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or i.id in by_words & (known | sais)]
+    too_long = {i.id for i in scored if i.id in known - limits}
     # A limit is ordered by what it says. A model picks its category, so an injury can be filed as PROFILE.
     order = {
         i.id: fit[i.id] - (_CATEGORY_HINT_BONUS if i.id in limits and i.category in category_hints else 0.0)
@@ -807,37 +925,33 @@ def select_relevant_context(
         default=None,
     )
 
-    some_judged = any(score.get(item_id, 0.0) >= BODY_LIMIT_SCORE for item_id in limits)
+    some_judged = any(score[item_id] >= BODY_LIMIT_SCORE for item_id in limits)
 
-    def _rank(item: PersonalContextItem) -> tuple[bool, bool, bool, bool, bool, float, bool, str]:
-        limit = item.id in limits
-        judged = limit and score.get(item.id, 0.0) >= BODY_LIMIT_SCORE
-        allergy = limit and bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
-        named = some_judged and limit and (judged or item.id in by_words) and limits_the_body(item)
-        return (_always_included(item), named, judged, item is best, limit, order[item.id], allergy, item.updated_at)
+    def _rank(item: PersonalContextItem) -> tuple[bool, bool, bool, bool, int, float, bool, str]:
+        judged = item.id in limits and score[item.id] >= BODY_LIMIT_SCORE
+        group = 3 if item.id in limits else 2 if sais and item.id in too_long else 1 if item.id in sais else 0
+        allergy = group in (1, 3) and bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
+        named = some_judged and item.id in limits and (judged or item.id in by_words) and known_limit(item)
+        return (_always_included(item), named, judged, item is best, group, order[item.id], allergy, item.updated_at)
 
-    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or i.id in by_words & on_body]
     scored.sort(key=_rank, reverse=True)
 
-    fits = overlap_scorer(_without_language_names(request_text))
-    language_reserved = max(
-        (i for i in eligible if i.category == PersonalContextCategory.LANGUAGE.value),
-        key=lambda i: (fits(_without_language_names(f"{i.title} {i.content}")), i.updated_at),
-        default=None,
-    )
     ordered = ([language_reserved] if language_reserved else []) + [
         item for item in scored if item is not language_reserved
     ]
 
     whole: set[str] = set()
-    left, ahead, others = char_budget, 0, 0
-    for item in ordered:
-        if item.id not in limits:
-            ahead += size[item.id]
-            others += 1
-        elif len(whole) + others < limit and size[item.id] <= left - min(ahead, char_budget // 2):
-            whole.add(item.id)
-            left -= size[item.id]
+    left, half = char_budget, char_budget // 2
+    for group, placed in ((limits, limits), (sais, limits | sais)):
+        ahead, others = 0, 0
+        gives_way = char_budget if group is sais and too_long else half
+        for item in ordered:
+            if item.id not in placed:
+                ahead += min(size[item.id], half)
+                others += 1
+            elif item.id in group and len(whole) + others < limit and size[item.id] <= left - min(ahead, gives_way):
+                whole.add(item.id)
+                left -= size[item.id]
 
     selected: list[PersonalContextItem] = []
     places = limit - len(whole)

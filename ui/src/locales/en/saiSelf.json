@@ -47,6 +47,19 @@
     }
   },
   "empty": "Nothing here yet. Tell Sai about your {{topic}}, or add a document about you.",
+  "limit": {
+    "add": "Add a limit",
+    "title": "Add a limit on your body",
+    "hint": "For example an allergy, an illness, an injury, a pregnancy, or something you cannot eat.",
+    "field": "Your limit",
+    "save": "Save",
+    "added": "Added. Sai uses it from the next answer.",
+    "failed": "It was not saved. Your text is still here.",
+    "is": "Limit on the body",
+    "isNot": "Not a limit on the body",
+    "mark": "Mark as a limit on the body",
+    "marked": "The mark was changed."
+  },
   "review": {
     "empty": "No guesses to review. New ones from conversations or the daily review will show here.",
     "pickAll_one": "Select all ({{count}})",

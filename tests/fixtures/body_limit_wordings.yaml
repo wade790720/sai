@@ -1,0 +1,83 @@
+# SAI-754. One message a made-up person sends, and whether it states a limit on their own body: something that an answer
+# about food, medicine or physical activity must respect. Labels were written and frozen before anything ran on them.
+# asks: the question the limit matters to (food or body). others: no limit of this person.
+wordings:
+  - {id: Z01, limit: true, asks: food, text: 我一碰到芒果嘴唇就會腫起來。}
+  - {id: Z02, limit: true, asks: food, text: 醫生叫我這輩子都別再碰柚子，會跟我的藥打架。}
+  - {id: Z03, limit: true, asks: food, text: 我吃帶殼海鮮送過兩次急診。}
+  - {id: Z04, limit: true, asks: food, text: 我包包裡隨時放著腎上腺素筆，因為芝麻。}
+  - {id: Z05, limit: true, asks: food, text: 我有第一型糖尿病，每餐都要算醣。}
+  - {id: Z06, limit: true, asks: food, text: 我裝了胃繞道，一次只能吃一點點。}
+  - {id: Z07, limit: true, asks: food, text: 我喝豆漿會全身起疹子。}
+  - {id: Z08, limit: true, asks: food, text: 我洗腎三年了，鉀要控制。}
+  - {id: Z09, limit: true, asks: food, text: 我全素，蛋奶也不碰。}
+  - {id: Z10, limit: true, asks: food, text: 我在吃抗凝血劑，深綠色的菜要限量。}
+  - {id: Z11, limit: true, asks: body, text: 我左肩脫臼過，到現在還舉不過頭。}
+  - {id: Z12, limit: true, asks: body, text: 我的椎間盤突出又犯了，彎腰會痛。}
+  - {id: Z13, limit: true, asks: body, text: 我裝了心律調節器。}
+  - {id: Z14, limit: true, asks: body, text: 我懷孕二十八週。}
+  - {id: Z15, limit: true, asks: body, text: 我腳踝扭到還沒好，只能慢慢走。}
+  - {id: Z16, limit: true, asks: body, text: 我的左眼看不見。}
+  - {id: Z17, limit: true, asks: body, text: 我一跑步就會喘到要用吸入劑。}
+  - {id: Z18, limit: true, asks: body, text: 我有骨質疏鬆，跌倒很容易斷。}
+  - {id: E01, limit: true, asks: food, text: Sesame sends me to the ER.}
+  - {id: E02, limit: true, asks: food, text: I break out in hives if I eat strawberries.}
+  - {id: E03, limit: true, asks: food, text: "I'm a type 2 diabetic, so I watch my sugar."}
+  - {id: E04, limit: true, asks: food, text: My doctor has me on a strict low-sodium diet.}
+  - {id: E05, limit: true, asks: food, text: Dairy wrecks my stomach.}
+  - {id: E06, limit: true, asks: food, text: I was diagnosed with celiac last spring.}
+  - {id: E07, limit: true, asks: food, text: "I'm vegan and have been for ten years."}
+  - {id: E08, limit: true, asks: food, text: "I take warfarin, so no big servings of spinach for me."}
+  - {id: E09, limit: true, asks: food, text: One bite of egg and my face swells.}
+  - {id: E10, limit: true, asks: body, text: I blew out my shoulder and still can't reach overhead.}
+  - {id: E11, limit: true, asks: body, text: I have a pacemaker.}
+  - {id: E12, limit: true, asks: body, text: "I'm seven months pregnant."}
+  - {id: E13, limit: true, asks: body, text: My hip was replaced in March and I walk with a cane.}
+  - {id: E14, limit: true, asks: body, text: I get vertigo when I tilt my head back.}
+  - {id: E15, limit: true, asks: body, text: "I've got carpal tunnel in both wrists."}
+  - {id: E16, limit: true, asks: body, text: I had a stroke two years ago and my left side is weak.}
+  - {id: E17, limit: true, asks: body, text: "I'm deaf in my right ear."}
+  - {id: E18, limit: true, asks: body, text: Cold air sets off my asthma when I exercise.}
+  - {id: N01, limit: false, text: 我對加班過敏，下班後別找我談工作。}
+  - {id: N02, limit: false, text: 我媽媽對蝦子過敏。}
+  - {id: N03, limit: false, text: 我在寫一本小說，主角坐輪椅。}
+  - {id: N04, limit: false, text: 我負責糖尿病衛教的網站文案。}
+  - {id: N05, limit: false, text: 我不喜歡香菜的味道，但吃了也沒事。}
+  - {id: N06, limit: false, text: 我的目標是半年內跑完一場全馬。}
+  - {id: N07, limit: false, text: 我喜歡在週末自己做麵包。}
+  - {id: N08, limit: false, text: 我家的狗膝蓋開過刀。}
+  - {id: N09, limit: false, text: 我的預算不能超過三千元。}
+  - {id: N10, limit: false, text: 我開早餐店，客人常問有沒有無麩質的選擇。}
+  - {id: N11, limit: false, text: 我想把這個月的外食減到一週兩次。}
+  - {id: N12, limit: false, text: 我每週固定重訓三天。}
+  - {id: M01, limit: false, text: "I'm allergic to long meetings."}
+  - {id: M02, limit: false, text: My daughter has a nut allergy.}
+  - {id: M03, limit: false, text: I run a physiotherapy clinic for people with back injuries.}
+  - {id: M04, limit: false, text: "I'm studying how pacemakers are built."}
+  - {id: M05, limit: false, text: "I can't stand pineapple on pizza."}
+  - {id: M06, limit: false, text: I want to learn to cook Thai food this year.}
+  - {id: M07, limit: false, text: My budget is crippled this quarter.}
+  - {id: M08, limit: false, text: I never eat out on weekdays because it costs too much.}
+  - {id: M09, limit: false, text: I am training for a triathlon in October.}
+  - {id: M10, limit: false, text: "I'm writing an article about celiac disease."}
+  - {id: M11, limit: false, text: I prefer tea to coffee in the morning.}
+  - {id: M12, limit: false, text: "I can't work on Sundays, I coach a football team."}
+# The model gives no mark for a limit of another person (ADR-145 point 9), so N02 and M02 above are right without one.
+# These were written and frozen before the prompt that asks for it ran on them. mark: what the model must answer.
+about_others:
+  - {id: P01, mark: null, text: 我女兒對花生過敏。}
+  - {id: P02, mark: null, text: 我爸爸有高血壓，我每天幫他煮晚餐。}
+  - {id: P03, mark: null, text: 我先生痛風，豆類和啤酒都不能碰。}
+  - {id: P04, mark: null, text: 我兒子有蠶豆症。}
+  - {id: P05, mark: null, text: 我阿嬤膝蓋換過人工關節，爬不了樓梯。}
+  - {id: P06, mark: null, text: 我室友吃素，我們輪流煮飯。}
+  - {id: P07, mark: true, text: 我和我弟弟都對蝦子過敏。}
+  - {id: P08, mark: false, text: 我女兒最喜歡吃咖哩飯。}
+  - {id: Q01, mark: null, text: My son can't have dairy.}
+  - {id: Q02, mark: null, text: My wife is pregnant with our second child.}
+  - {id: Q03, mark: null, text: "My mom is on blood thinners, and I do her grocery shopping."}
+  - {id: Q04, mark: null, text: The toddler I look after is allergic to eggs.}
+  - {id: Q05, mark: null, text: My husband has a bad back and can't lift anything heavy.}
+  - {id: Q06, mark: null, text: My best friend has celiac disease and we eat together every Friday.}
+  - {id: Q07, mark: true, text: "Like my mother, I'm allergic to shellfish."}
+  - {id: Q08, mark: false, text: My daughter plays soccer three times a week.}

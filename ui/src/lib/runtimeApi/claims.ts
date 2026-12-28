@@ -143,9 +143,10 @@ export async function runtimeClaimVersions(id: string): Promise<ClaimVersionRow[
   return (await fetchJson<{ versions: ClaimVersionRow[] }>(`/v1/claims/${encodeURIComponent(id)}`)).versions ?? []
 }
 
-/** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context. */
-export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string): Promise<TopicClaim> {
-  const body = action === 'correct' ? { version, text } : { version }
+/** One Owner decision on the version the Owner saw, for library and Personal Context claims alike. 409 stale_version, bad_transition or duplicate_of when it no longer fits; 400 text_empty, text_too_long or not_supported_for_personal_context.
+ *  `limitShown`: the mark beside a Personal Context item when it was confirmed. Without it the mark stays Sai's. */
+export async function runtimeClaimAct(id: string, action: ClaimAction, version: number, text?: string, limitShown?: boolean | null): Promise<TopicClaim> {
+  const body = action === 'correct' ? { version, text } : { version, body_limit_shown: limitShown ?? undefined }
   const claim = (await fetchJson<{ claim: TopicClaim }>(`/v1/claims/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify(body) })).claim
   claimsChanged()
   return claim
