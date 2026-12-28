@@ -29,6 +29,8 @@ FAILURE_FRESH_S = 30 * 60
 #: At most this many checks at once. One provider never has two at once:
 #: a burst on one key is what trips a rate limit.
 WORKERS = 3
+#: After a round starts, how long a request may wait for the first check of a local model that never answered.
+LOCAL_WAIT_S = 15.0
 
 
 class ModelSweep:
@@ -47,6 +49,17 @@ class ModelSweep:
         self._pending: dict[str, list[str]] = {}
         self._started_at: float | None = None
         self._finished_at: float | None = None
+        self._local_known = threading.Event()
+        self._local_known.set()
+        self._wait_until = 0.0
+
+    def wait_for_local(self, limit_s: float | None = None, should_stop: Callable[[], bool] | None = None) -> None:
+        """Returns when no first check of the local model is out any more, at the latest LOCAL_WAIT_S after the round
+        started or `limit_s` from now. One end for every request, so the calls of one turn do not add up."""
+        end = self._wait_until if limit_s is None else min(self._wait_until, time.monotonic() + limit_s)
+        while (left := end - time.monotonic()) > 0 and not (should_stop is not None and should_stop()):
+            if self._local_known.wait(min(left, 0.1)):
+                return
 
     def _due(self, name: str, model: str) -> bool:
         s = self.router.health.get(name, model)
@@ -64,37 +77,33 @@ class ModelSweep:
             return now - bad_at >= FAILURE_FRESH_S
         return True
 
-    def plan(self) -> dict[str, list[str]]:
-        """provider -> models to check, current model first. Disabled or
-        unconfigured providers are left out: the round never spends a call
-        the Owner has not switched on."""
-        log = logging.getLogger(__name__)
-        out: dict[str, list[str]] = {}
-        r = self.router
-        for name in r._owner_sorted(list(r.providers)):
-            p = r.providers[name]
-            if name == "mock" or r.route_disabled(name):
-                continue
-            if not configured_now(p):
-                continue
-            if name == LOCAL and not r.health.ever_succeeded(name):
-                try:
-                    if not p.available():
-                        continue
-                except Exception as exc:
-                    log.warning("provider check failed, %s left out of the sweep (%s)", name, type(exc).__name__)
-                    continue
+    def _models_due(self, name: str) -> list[str]:
+        """The models of this provider to check, its current model first. None when it is disabled or unconfigured:
+        the round never spends a call the Owner has not switched on."""
+        log, r = logging.getLogger(__name__), self.router
+        p = r.providers.get(name)
+        if p is None or name == "mock" or r.route_disabled(name) or not configured_now(p):
+            return []
+        if name == LOCAL and not r.health.ever_succeeded(name):
             try:
-                listed = list(self.list_models(name, p))
-            except Exception:
-                log.exception("model list failed: %s", name)
-                listed = []
-            current = str(getattr(p, "model", "") or "")
-            models = ([current] if current else []) + [m for m in listed if m and m != current]
-            due = [m for m in models if self._due(name, m)]
-            if due:
-                out[name] = due
-        return out
+                if not p.available():
+                    return []
+            except Exception as exc:
+                log.warning("provider check failed, %s left out of the sweep (%s)", name, type(exc).__name__)
+                return []
+        try:
+            listed = list(self.list_models(name, p))
+        except Exception:
+            log.exception("model list failed: %s", name)
+            listed = []
+        current = str(getattr(p, "model", "") or "")
+        models = ([current] if current else []) + [m for m in listed if m and m != current]
+        return [m for m in models if self._due(name, m)]
+
+    def plan(self, *, without: str | None = None) -> dict[str, list[str]]:
+        """provider -> models to check, in the Settings order."""
+        names = self.router._owner_sorted([n for n in self.router.providers if n != without])
+        return {name: due for name in names if (due := self._models_due(name))}
 
     def start(self) -> bool:
         """Start a round in the background. False when one is already running."""
@@ -104,6 +113,8 @@ class ModelSweep:
             self._running = True
             self._pending = {}
             self._started_at = self.clock()
+            self._local_known.clear()
+            self._wait_until = time.monotonic() + LOCAL_WAIT_S
         threading.Thread(target=self._run, name="model-sweep", daemon=True).start()
         return True
 
@@ -117,6 +128,8 @@ class ModelSweep:
         except Exception:
             logging.getLogger(__name__).exception("model check crashed: %s/%s", name, model)
         finally:
+            if name == LOCAL:
+                self._local_known.set()
             with self._lock:
                 left = self._pending.get(name) or []
                 if model in left:
@@ -134,15 +147,27 @@ class ModelSweep:
 
     def _run(self) -> None:
         try:
-            plan = self.plan()
-            with self._lock:
-                self._pending = {n: list(ms) for n, ms in plan.items()}
             with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                # The local model first, before any other list is read: a request may be waiting for it.
+                local = self._models_due(LOCAL)
+                if local:
+                    with self._lock:
+                        self._pending = {LOCAL: list(local)}
+                    first = pool.submit(self._check, LOCAL, local[0])
+                else:
+                    self._local_known.set()
+                plan = self.plan(without=LOCAL)
+                with self._lock:
+                    self._pending.update({n: list(ms) for n, ms in plan.items()})
                 list(pool.map(lambda n: self._check(n, plan[n][0]), list(plan)))
+                if local:
+                    first.result()
+                    plan[LOCAL] = local
                 list(pool.map(lambda n: self._run_provider(n, plan[n][1:]), list(plan)))
         except Exception:
             logging.getLogger(__name__).exception("model sweep crashed")
         finally:
+            self._local_known.set()
             with self._lock:
                 self._running = False
                 self._pending = {}

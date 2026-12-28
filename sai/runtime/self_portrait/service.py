@@ -297,6 +297,8 @@ class PortraitService:
             raise PortraitError(400, "trigger_invalid")
         if self.running:
             raise PortraitError(409, "portrait_running")
+        if self.enabled() and self.route() is None:
+            self.core.router.local_came_up()  # right after a start the model check may still be asking it
         decision, parts = self._decide(trigger)
         if decision != "write":
             return {"started": False, "reason": decision}

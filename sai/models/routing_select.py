@@ -7,6 +7,7 @@ import time
 from typing import Any, cast
 
 from sai.models.base import configured_now
+from sai.models.model_sweep import LOCAL
 from sai.models.provider_keys import _ORDER, billing
 from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
@@ -63,7 +64,17 @@ class RouterSelect(RouterState):
     def hidden(self, name: str) -> bool:
         """A local model that has never answered counts as not installed: Settings
         does not list it and the automatic chain skips it until its first answer."""
-        return name == "local_openai_compatible" and not self.health.ever_succeeded(name)
+        return name == LOCAL and not self.health.ever_succeeded(name)
+
+    def local_came_up(self, limit_s: float | None = None, should_stop: Any | None = None) -> bool:
+        """For a caller that found no model while the local one was hidden: waits for the model check that is asking
+        it now (ModelSweep.wait_for_local) and says whether the local model may be used. After a wait only the
+        local model may be added, so waiting never sends text off this computer."""
+        if LOCAL not in self.providers or self.route_disabled(LOCAL):
+            return False
+        if self.model_sweep is not None:
+            self.model_sweep.wait_for_local(limit_s, should_stop)
+        return not self.hidden(LOCAL)
 
     def subscription_on(self, name: str) -> bool:
         return name == "codex_subscription" and name in self.providers and not self.route_disabled(name)
@@ -182,20 +193,29 @@ class RouterSelect(RouterState):
             chain = [name for name in chain if name in allow]
         return self._drop_no_fallback(chain) if fallback_rule else chain
 
-    def eligible_providers(self, *, privacy_requirement: str = "balanced") -> list[str]:
+    def eligible_providers(self, *, privacy_requirement: str = "balanced", wait: bool = False) -> list[str]:
         """The Settings order of the providers that could serve now (present, on, eligible). Sends no request
         to a model.
 
         Not the fallback rule: callers ask whether a provider the person named
-        (a Library consent, a report's model pick) can still serve."""
+        (a Library consent, a report's model pick) can still serve.
+
+        `wait`: a consent preview waits for the model check of a start (local_came_up). It can take LOCAL_WAIT_S, so
+        never under a lock."""
+        local_hidden = self.hidden(LOCAL)
         chain = self._fallback_chain(provider=None, privacy_requirement=privacy_requirement, fallback_rule=False)
-        return [
+        found = [
             name
             for name in chain
             if name in self.providers
             and not self.route_disabled(name)
             and self.provider_eligible(name, privacy_requirement=privacy_requirement)
         ]
+        nothing = all(name == "mock" for name in found)
+        if wait and nothing and local_hidden and self.local_came_up():
+            local = self.provider_eligible(LOCAL, privacy_requirement=privacy_requirement)
+            return [LOCAL, *found] if local else found
+        return found
 
     def route_refusal(self, name: str, model: str | None) -> str | None:
         """Error code when this (provider, model) must not be called now, else None (RouteHealth.refusal).

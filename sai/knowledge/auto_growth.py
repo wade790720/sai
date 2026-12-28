@@ -87,13 +87,13 @@ def on_plan_default(router: Any, provider: str | None) -> bool:
     return provider == "codex_subscription" and getattr(engine, "model", None) == PLAN_DEFAULT
 
 
-def route(router: Any, *, prefer_mock: bool = False) -> tuple[str | None, dict[str, list[str]]]:
+def route(router: Any, *, prefer_mock: bool = False, wait: bool = False) -> tuple[str | None, dict[str, list[str]]]:
     """(provider, the models of each step) of the first standing provider. Cooling still counts."""
     from sai.knowledge.standing_grant import first_standing_provider
     from sai.models.provider_chain import provider_chain
     from sai.models.schema import Capability
 
-    provider = first_standing_provider(router, prefer_mock=prefer_mock)
+    provider = first_standing_provider(router, prefer_mock=prefer_mock, wait=wait)
     plan = [PLAN_DEFAULT] if on_plan_default(router, provider) else []
     return provider, {
         GROWTH: provider_chain(router, provider, Capability.KNOWLEDGE_EXTRACTION.value) or plan,
@@ -344,12 +344,12 @@ class AutoGrowth:
                 ]
         return out
 
-    def preview(self) -> dict[str, Any]:
+    def preview(self, *, wait: bool = True) -> dict[str, Any]:
         """What turning it on would allow and what the backfill would send. Sends nothing."""
         from sai.knowledge.standing_grant import pay_per_use
         from sai.runtime import refine
 
-        provider, chains = route(self.core.router, prefer_mock=self.core.prefer_mock)
+        provider, chains = route(self.core.router, prefer_mock=self.core.prefer_mock, wait=wait)
         if provider == "mock" and not self.core.prefer_mock or not all(chains.values()):
             provider = None
         window_chars = refine._window_chars(self.core.router, provider, chains[REFINE]) if provider else None
@@ -425,7 +425,7 @@ class AutoGrowth:
         if max_cost_usd is not None and not price_per_mtok_usd:
             raise ReorgError("price_required")
         with self._locked():
-            shown = self.preview()
+            shown = self.preview(wait=False)
             if not shown["provider"]:
                 raise ReorgError("no_model")
             include = consent.get("include")

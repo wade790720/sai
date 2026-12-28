@@ -5,11 +5,13 @@ from __future__ import annotations
 import inspect
 import logging
 import time
+from collections.abc import Iterator
 from typing import Any, cast
 
 from sai.model_json import AnswerStart, has_answer
 from sai.models.base import configured_now
 from sai.models.egress import egress_host, stays_here
+from sai.models.model_sweep import LOCAL
 from sai.models.route_health import PASSING_FAILURES
 from sai.models.routing_state import RouterState
 from sai.models.schema import (
@@ -140,6 +142,7 @@ class RouterDispatch(RouterState):
         should_stop: Any | None = None,
     ) -> ModelResponse:
         started_at = self.clock()
+        local_hidden = self.hidden(LOCAL)  # read before the chain: the check can end in between
         chain = self._fallback_chain(provider=provider, privacy_requirement=privacy_requirement)
         # #25: a pin with fallback off narrows the chain it intersects, so privacy
         # exclusions and unknown providers stay out.
@@ -156,7 +159,14 @@ class RouterDispatch(RouterState):
             chain = [name for name in chain if name != "mock"]
         # AUDIT-CORR-001 F09: no eligible provider is an explicit failure, never mock.
         allow = self.privacy_allowed(privacy_requirement)
-        if not chain:
+        # A model check may still be asking a local model that never answered (local_came_up).
+        may_wait = (
+            local_hidden
+            and (provider is None or allow_fallback)
+            and (only_providers is None or LOCAL in only_providers)
+            and (allow is None or LOCAL in allow)
+        )
+        if not chain and not may_wait:
             return self._no_eligible_provider(privacy_requirement, allow)
 
         # RUNTIME-SETTINGS-002.5: the preferred route is the first one this turn can
@@ -171,7 +181,7 @@ class RouterDispatch(RouterState):
         def refusal(n: str, m: str) -> str | None:
             return self.route_refusal(n, m) if allow_fallback else self.health.refusal(n, m, lasting=False)
 
-        preferred = chain[0]
+        preferred = chain[0] if chain else LOCAL
         if not provider:
             preferred = next(
                 (
@@ -183,7 +193,7 @@ class RouterDispatch(RouterState):
                     and self.provider_eligible(n, privacy_requirement=privacy_requirement)
                     and any(refusal(n, m) is None for m in models_of(n))
                 ),
-                chain[0],
+                preferred,
             )
         last: ModelResponse | None = None
         attempted: list[str] = []
@@ -223,7 +233,21 @@ class RouterDispatch(RouterState):
             result.metadata = meta
             return result
 
-        for name in chain:
+        def to_try() -> Iterator[str]:
+            """The chain. When none of it could be called, a local model that came up meanwhile, and nothing else: a
+            wait never sends text off this computer."""
+            nonlocal preferred
+            yield from chain
+            if attempted or not may_wait:
+                return
+            left = None if deadline_s is None else deadline_s - (self.clock() - started_at)
+            if not self.local_came_up(left, should_stop) or (should_stop is not None and should_stop()):
+                return
+            if LOCAL in self._fallback_chain(provider=provider, privacy_requirement=privacy_requirement):
+                preferred = provider or LOCAL
+                yield LOCAL
+
+        for name in to_try():
             p = self.providers.get(name)
             if p is None:
                 continue
@@ -466,6 +490,8 @@ class RouterDispatch(RouterState):
                 if code in _SKIP_PROVIDER or self.health.key_mark(name) is not None:
                     break
 
+        if may_wait and not attempted and should_stop is not None and should_stop():
+            return ModelResponse(text="", provider="", model="", status="ok", metadata={"stopped": True})
         if last is not None:
             return finish(last, ok=False)
         return self._no_eligible_provider(privacy_requirement, allow)

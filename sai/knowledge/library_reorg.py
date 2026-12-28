@@ -405,14 +405,21 @@ class LibraryReorg:
         """Names the exact set of sources a consent covers."""
         return hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:16]
 
-    def preview(self, groups: list[list[str]] | None = None, *, split: int = 0) -> dict[str, Any]:
+    def preview(
+        self,
+        groups: list[list[str]] | None = None,
+        *,
+        split: int = 0,
+        route: tuple[str | None, str | None] | None = None,
+    ) -> dict[str, Any]:
         """What one organize call would send, and to which provider. Sends nothing (ADR-081).
         `groups`: the sources of each batch, else one run over the whole catalogue. `split`: how many batches leave in
-        two requests, as the file of some of their sources cannot be read now."""
+        two requests, as the file of some of their sources cannot be read now. `route`: the answer of route(), from a
+        caller that holds a lock now: route() can wait."""
         if groups is None:
             groups = self.batches([row["id"] for row in self.catalogue()])
         ids = [sid for group in groups for sid in group]
-        provider, model = self.route()
+        provider, model = route or self.route()
         batches = len(groups) + split
         naming_calls = 1 if len(groups) > 1 and self.free_slots() else 0
         excluded = self.excluded()

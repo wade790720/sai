@@ -21,6 +21,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
+from sai.models.model_sweep import LOCAL
 from sai.models.schema import ProviderErrorCode
 
 #: The provider refused this model before answering: the next model may answer.
@@ -82,6 +83,7 @@ def answer_route(
     task_type: str,
     capability: str,
     exclude: frozenset[str] = frozenset(),
+    wait: bool = True,
 ) -> tuple[str | None, str | None]:
     """(provider, model) of the engine that is actually answering now.
 
@@ -93,18 +95,24 @@ def answer_route(
     mock used, and only by a call that has tried nothing yet. A router without these
     methods (tests) uses the first eligible one.
     `exclude` names providers this call already tried; they are never returned.
+    `wait`: right after a start, wait for the model check (ModelRouter.eligible_providers), so never under a lock.
     """
     if router is None:
         return None, None
     route_key = routing_task_type(task_type)
-    names = router.eligible_providers() if hasattr(router, "eligible_providers") else []
+    unknown = wait and hasattr(router, "hidden") and router.hidden(LOCAL)
+    names = router.eligible_providers(wait=wait) if hasattr(router, "eligible_providers") else []
+    if unknown and LOCAL in names:  # it waited, and a wait never sends text off this computer
+        exclude |= frozenset(router.providers) - {LOCAL}
     for method in ("active_answer_route", "predicted_answer_route"):
         if not hasattr(router, method):
             continue
         # ADR-087: a provider whose first model is used up still answers from its chain.
         # The task type tells a library route to pass over library_leaves_out.
         if method == "active_answer_route":
-            found = router.active_answer_route(chain=True, task_type=route_key, capability=capability, exclude=exclude)
+            found = router.active_answer_route(
+                chain=True, task_type=route_key, capability=capability, exclude=exclude, wait=wait
+            )
         else:
             found = getattr(router, method)()
         if found and found.get("provider"):

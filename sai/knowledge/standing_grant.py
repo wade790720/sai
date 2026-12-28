@@ -135,13 +135,14 @@ def _lasting_refusal(router: Any, provider: str) -> str | None:
     return None
 
 
-def first_standing_provider(router: Any, *, prefer_mock: bool = False) -> str | None:
-    """First Settings-order provider that can take the grant. Cooling still counts as first."""
+def first_standing_provider(router: Any, *, prefer_mock: bool = False, wait: bool = False) -> str | None:
+    """First Settings-order provider that can take the grant. Cooling still counts as first. `wait` as in
+    ModelRouter.eligible_providers."""
     if router is None:
         return None
     names: list[str] = []
     if hasattr(router, "eligible_providers"):
-        found = router.eligible_providers() or []
+        found = router.eligible_providers(wait=wait) or []
         names = [str(name) for name in found]
     elif hasattr(router, "providers"):
         names = [str(name) for name in router.providers]

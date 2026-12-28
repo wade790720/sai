@@ -507,7 +507,8 @@ def synthesize(
     try:
         lead, lead_models = bound_provider, bound_models
         if lead is None and hasattr(router, "active_answer_route"):
-            lead = answer_route(router, task_type="essence", capability=Capability.FAST.value)[0]
+            # The call waits, not this look at its size: a wait here would let the call pick another service after it.
+            lead = answer_route(router, task_type="essence", capability=Capability.FAST.value, wait=False)[0]
             lead_models = provider_chain(router, lead, Capability.FAST.value)
         packs = pack_attempts(sources, context_window(router, lead, lead_models))
     except Exception:

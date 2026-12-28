@@ -53,6 +53,7 @@ class _Offers:
 
     def _offer(self) -> tuple[dict[str, Any], list[list[str]]]:
         """The preview, and the sources of each request it plans."""
+        route = self.reorg.route()  # it can wait for the model check, so not under the lock
         with self._lock:
             out = self._standing_out()
             rows = [row["id"] for row in self.reorg.catalogue()]
@@ -69,7 +70,7 @@ class _Offers:
             waiting = [sid for sid in ids if sid in held and sid not in taken and by_id[held[sid]] not in jobs]
             offers = {job_id: self.retry_offer(by_id[job_id]) for job_id in {held[sid] for sid in waiting}}
             view = {
-                **self.reorg.preview(groups, split=len(parts) - len(groups)),
+                **self.reorg.preview(groups, split=len(parts) - len(groups), route=route),
                 "held": [
                     {"source_id": sid, "job_id": held[sid], "job_state": by_id[held[sid]]["state"], **offers[held[sid]]}
                     for sid in waiting

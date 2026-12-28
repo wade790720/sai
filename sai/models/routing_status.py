@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from sai.models.base import configured_now
 from sai.models.egress import egress_host, stays_here
+from sai.models.model_sweep import LOCAL
 from sai.models.provider_chain import ANSWERED_LAST, LIBRARY_LEAVES_OUT, LIBRARY_ROUTE
 from sai.models.route_health import check_reason
 from sai.models.routing_state import RouterState
@@ -123,14 +124,16 @@ class RouterStatus(RouterState):
             "local": bool(names) and all(stays_here(self, name) for name in names),
         }
 
+    def _left_out(self, task_type: str | None) -> list[str]:
+        if task_type != LIBRARY_ROUTE:
+            return []
+        left_out = self.config.get("library_leaves_out", LIBRARY_LEAVES_OUT) or []
+        return [left_out] if isinstance(left_out, str) else list(left_out)
+
     def _answering_providers(self, task_type: str | None) -> Iterator[str]:
         """The providers a call of this task type may reach, in order: never mock, and none that is off, has no key or
         is hidden."""
-        left_out = (
-            (self.config.get("library_leaves_out", LIBRARY_LEAVES_OUT) or []) if task_type == LIBRARY_ROUTE else []
-        )
-        if isinstance(left_out, str):
-            left_out = [left_out]
+        left_out = self._left_out(task_type)
         for name in self._drop_no_fallback([n for n in self._settings_order() if n not in left_out]):
             p = self.providers.get(name)
             if name == "mock" or p is None or self.hidden(name) or not configured_now(p):
@@ -167,6 +170,7 @@ class RouterStatus(RouterState):
         task_type: str | None = None,
         capability: str | None = None,
         exclude: frozenset[str] = frozenset(),
+        wait: bool = False,
     ) -> dict[str, Any] | None:
         """The engine that is actually answering now (Owner 2026-10-28: 哪個模型有啟動送哪個).
 
@@ -183,6 +187,7 @@ class RouterStatus(RouterState):
         order (SAI-583, ADR-132). A depleted one answers only when no other can.
         Providers in `exclude` are skipped: a walk across providers never returns to one it
         already tried, whatever that provider's health says by then.
+        `wait` as in eligible_providers.
         """
         def usable(name: str, model: str | None) -> bool:
             return self.route_refusal(name, model) is None
@@ -196,6 +201,7 @@ class RouterStatus(RouterState):
                 **({"chain": list(models)} if chain else {}),
             }
 
+        may_wait = wait and self.hidden(LOCAL) and LOCAL not in (*exclude, *self._left_out(task_type))
         depleted_fallback: dict[str, Any] | None = None
         for name in self._answering_providers(task_type):
             if name in exclude:
@@ -212,4 +218,7 @@ class RouterStatus(RouterState):
                 return entry
             if depleted_fallback is None:
                 depleted_fallback = entry
+        if depleted_fallback is None and may_wait and self.local_came_up():
+            only_local = frozenset(self.providers) - {LOCAL}
+            return self.active_answer_route(chain=chain, task_type=task_type, capability=capability, exclude=only_local)
         return depleted_fallback
