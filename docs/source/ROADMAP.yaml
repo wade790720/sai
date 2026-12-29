@@ -204,6 +204,8 @@ nodes:
       - {text: "引導連結社群", state: done, ticket: SAI-312}
       - {text: "社群封存檔", state: done, ticket: SAI-313}
       - {text: "從 Google Drive 挑選檔案移到檔案庫，設定只管連線；以前在設定停用的檔案會列在檔案庫", state: done, ticket: SAI-726, version: "v2.5"}
+      - {text: "Google Drive 檔案改過之後再挑一次，新版本取代舊版本；停用、刪除或改為個人的檔案，新版本也照你的選擇", state: done, ticket: SAI-744, version: "v2.5"}
+      - {text: "Sai 無法確定 Google Drive 的 PDF 是不是同一份時，刪除與停用會列出它讓人選；沒改過的 Drive PDF 再挑一次不會多存", state: done, ticket: SAI-779, version: "v2.5"}
   - id: capture
     title: 擷取與瀏覽器擴充
     layer: intake
@@ -254,6 +256,7 @@ nodes:
       - {text: "每次呼叫記下所屬回合與階段，一個回合的改寫、檢索、生成串得起來", state: done, ticket: SAI-627}
       - {text: "設定頁的順序是決定供應者順序的唯一規則，拿掉沒有作用的路由規則", state: done, ticket: SAI-715, version: "v2.5"}
       - {text: "Windows 上用 Python 3.13 時，啟動後不再等好幾秒才有本機模型可用；原因是每個模型請求都重新載入憑證，現在只載入一次。剛啟動約 1 秒內送出的問題仍可能說沒有模型", state: done, ticket: SAI-772, version: "v2.5"}
+      - {text: "剛啟動時，Sai 先等本機模型的檢查做完，最多 15 秒，不再馬上說沒有可用的模型。自訂服務在另一台電腦上，而且當時有別的服務可用時，不等它", state: done, ticket: SAI-757, version: "v2.5"}
   - id: providers
     title: 模型供應商
     layer: reasoning
@@ -298,6 +301,7 @@ nodes:
     horizon: v1
     items:
       - {text: "供應商回 5xx 就停在那裡，不換下一個模型；被跳過的模型記下原因；自動整理遇到結果不明的批次，不自動重送，其餘批次稍後接著送", state: done, ticket: SAI-229, version: "v2.5"}
+      - {text: "ChatGPT 額度用完後，主張檢查一個標記都沒拿到時，下一次預覽改寫設定順序裡的下一個服務，你同意後才送出。還沒用真的備援模型驗證", state: half, ticket: SAI-739, version: "v2.5"}
   - id: core-loop
     title: 對話核心迴圈
     layer: reasoning
@@ -590,6 +594,8 @@ nodes:
       - {text: "知識候選與確認", state: done}
       - {text: "候選不再排隊等你：今天頁拿掉待確認的知識與計數；候選出現的地方有「不對」「對」，區域只有「不對」；週回顧有「Sai 這週學到的」", state: done, ticket: SAI-676, version: "v2.5"}
       - {text: "沒用到的候選要不要淡出：調查完成，真資料上 0 次召回，建議先不做，錯的候選先靠「不對」", state: done, ticket: SAI-682, version: "v2.5"}
+      - {text: "概念和歸屬的先後看寫入的順序，不看時鐘；時鐘往回調、資料夾複製過之後，後來的選擇仍然算數", state: done, ticket: SAI-776, version: "v2.5"}
+      - {text: "複製或還原過的資料夾裡，概念不會因為檔案時間相同而消失", state: done, ticket: SAI-755, version: "v2.5"}
   - id: citations
     title: 引用範圍
     layer: knowledge
@@ -693,6 +699,8 @@ nodes:
     items:
       - {text: "量過個人脈絡挑選條目的準度：全部標註漏抓 16.7%，不含每題必帶的條目漏抓 34.4%，換一種說法或換語言時幾乎都漏", state: done, ticket: SAI-254, version: "v2.5"}
       - {text: "個人脈絡改用意思挑選，過敏和受傷這類限制優先；只送到這台電腦上的檢索服務，沒有服務時比對字詞。限制仍可能漏掉：有服務時 20 題漏抓 6.2%，38 種寫法漏 4 種（都是英文，有些會致命）；只比對字詞時漏抓 28.1%，38 種漏 24 種", state: done, ticket: SAI-735, version: "v2.5"}
+      - {text: "從全部個人條目裡挑選，不再只看最新 200 筆", state: done, ticket: SAI-777, version: "v2.5"}
+      - {text: "每筆條目存著是不是身體的限制：模型先標，你確認條目時一起確認，之後也能改；確認過的限制優先帶進回答。別人的限制，模型不標", state: done, ticket: SAI-754, version: "v2.5"}
   - id: memory
     title: 記憶紀錄
     layer: self
@@ -953,6 +961,9 @@ nodes:
       - {text: "覆蓋還原看每個 Sai 的鎖，不只 8787，還原途中 Sai 不會啟動", state: done, ticket: SAI-579, version: "v2"}
       - {text: "網頁、字幕、PDF、附件裡埋的指令：替現有圍欄補回歸測試，漏洞一併修", state: done, ticket: SAI-629, version: "v2.5"}
       - {text: "清除紀錄的腳本先檢查全部檔案，有問題就停下，什麼都不改，並列出是哪些紀錄。開始改寫後磁碟出錯，仍可能只改完一部分，每個改過的檔案都有備份", state: done, ticket: SAI-773, version: "v2.5"}
+      - {text: "匯出的 ZIP 會寫明少了哪些檔案和原因，不再默默漏掉", state: done, ticket: SAI-756, version: "v2.5"}
+      - {text: "重置或還原之前先停下整理，舊工作不會寫進新的資料", state: done, ticket: SAI-759, version: "v2.5"}
+      - {text: "請求等太久或中途出錯時一定會收到回應；同時最多 128 個連線排隊，以前是 5 個", state: done, ticket: SAI-765, version: "v2.5"}
   - id: permissions
     title: 權限與 Guardian
     layer: platform
@@ -1016,6 +1027,7 @@ nodes:
       - {text: "CI 用到的外部動作都固定在確定的版本，兩個有高風險漏洞的套件（pypdf、es-toolkit）已換新。Pillow 的一筆漏洞（CVE-2026-137940）還沒有修好的版本，Owner 決定每週的安全檢查先忽略這一筆，其他漏洞照樣變紅", state: done, ticket: SAI-769, version: "v2.5"}
       - {text: "列出介面裡沒人用的程式：91 筆逐一判斷，真正能整個刪掉的只有 3 個型別。只出報告，沒有刪東西", state: done, ticket: SAI-770, version: "v2.5"}
       - {text: "兩份資料的來源編號相同時，測試會抓到文字混在一起；以前把這道過濾拿掉，測試照樣通過", state: done, ticket: SAI-774, version: "v2.5"}
+      - {text: "找出偶發失敗的測試的原因：連接埠重複、時間限制太短、驗證工具優先順序太低；安全測試會分辨請求在到達 Sai 之前是否被改過", state: done, ticket: SAI-765, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1227,7 +1239,8 @@ nodes:
       - {text: "設定頁改用共用元件（#279）", state: done, ticket: SAI-462, version: "v2"}
       - {text: "畫面只用服務名稱，不出現內部名稱", state: done, ticket: SAI-658, version: "v2.5"}
       - {text: "Google Drive 卡片不出現設定名稱或檔名", state: done, ticket: SAI-663, version: "v2.5"}
-      - {text: "自訂本機引擎顯示「模型名稱（本機）」；ChatGPT 訂閱抽屜不出現環境變數名稱", state: done, ticket: SAI-673, version: "v2.5"}
+      - {text: "自訂引擎的位址在這台電腦上時，顯示「模型名稱（本機）」；ChatGPT 訂閱抽屜不出現環境變數名稱", state: done, ticket: SAI-673, version: "v2.5"}
+      - {text: "每個同意畫面依服務的主機寫明文字會不會離開這台電腦；主機換了就要重新同意", state: done, ticket: SAI-761, version: "v2.5"}
   - id: i18n
     title: 介面多語
     layer: surface
@@ -1349,6 +1362,8 @@ nodes:
       - {text: "整理之前會寫明哪些來源之前問過、再送會再計費；暫時讀不到的來源，由同一個工作在讀得到之後補送；等模型時可以換服務，請求裡只有你同意給那個服務的來源和標題", state: done, ticket: SAI-758, version: "v2.5"}
       - {text: "開著自動整理時，同意之後加入的檔案一定會排進整理，同意之前已在使用的不會；改看同意當時記下的清單，不看檔案時間。例外：按下同意時正在匯入的檔案仍會送出；更新前剛好中斷的匯入當成舊的，不自動整理", state: done, ticket: SAI-771, version: "v2.5"}
       - {text: "透過執行中的 Sai 移除 21 份 Sai 專案文件，重做商業策略的跨書整理；備份放在 repo 之外，沒有改程式", state: done, ticket: SAI-724, version: "v2.5"}
+      - {text: "選「只處理之後加入的來源」時，同意之前已開始的匯入不會送給模型，不論做到哪一步", state: done, ticket: SAI-780, version: "v2.5"}
+      - {text: "模型已經回答的整理工作，檔案暫時讀不到或磁碟寫不進去時會留著答案，之後寫入，不再送出也不再計費。答案存好之前 Sai 就關閉，仍會遺失", state: done, ticket: SAI-785, version: "v2.5"}
   - id: essence-synthesis
     title: 跨書整理
     layer: reasoning
