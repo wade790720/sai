@@ -125,6 +125,22 @@ def test_every_knowledge_bundle_loads(tmp_path, monkeypatch, caplog):
     assert sum(len(b.concepts) for b in store.list_bundles(scope_id=fx.WS)) == fx.SCENARIOS["1m"]["concepts"]
 
 
+def test_a_start_changes_no_data_and_search_finds_the_concepts(tmp_path, monkeypatch):
+    from sai.runtime.server import _knowledge_retriever
+    from sai.runtime.staged_activation import activate_staged
+
+    root = tmp_path / "1m"
+    monkeypatch.setenv("SAI_ROOT", str(root))
+    fx.generate("1m", root)
+    core = SaiCore(prefer_mock=True, development_mode=True, persist_knowledge=True)
+    before = _tree(root)
+    assert activate_staged(core) is True
+    assert {k: v for k, v in _tree(root).items() if k in before or not k.endswith(".lock")} == before
+    ranked = _knowledge_retriever(core).rank(request_text="設計", workspace_id=core.workspace_id)
+    found = {r.candidate.title for r in ranked if r.candidate.type == "CONCEPT" and r.score > 0}
+    assert found == {"設計taste 3", "設計habit 13"}
+
+
 SPREAD_STORES = [
     "conversations/threads.jsonl", "context/items.jsonl", "changes/changes.jsonl", "letter/letters.jsonl",
     "knowledge/staging/*/source.json", "knowledge/workspace/*/library/claim_ops.jsonl",

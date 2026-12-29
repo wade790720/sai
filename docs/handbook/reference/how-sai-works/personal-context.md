@@ -114,8 +114,7 @@ flowchart LR
   CF -->|你更正：新條目 supersedes，舊條目退休| DC
   DC --> SEL[select_relevant_context]
   CF --> SEL
-  SEL -->|PERSONAL：相關條目| PR[提示]
-  SEL -->|WORLD：只有 LANGUAGE| PR
+  SEL -->|每個問題：相關條目| PR[提示]
 ```
 
 ## 哪些條目進提示
@@ -130,7 +129,7 @@ flowchart LR
 
 限制仍可能漏掉。換別的說法時，只比對字詞常會漏；有檢索服務時，有些英文寫的嚴重過敏也會漏。
 
-你改了已確認推測的內容，它會回到 CANDIDATE。WORLD 問題只帶 LANGUAGE 分類（ADR-076）。
+你改了已確認推測的內容，它會回到 CANDIDATE。每個問題都用同一套規則選條目，不先分 PERSONAL 或 WORLD（ADR-110）。LANGUAGE 條目每題帶一條。
 
 ## 自我文件「Sai 怎麼看我」（ADR-120）
 

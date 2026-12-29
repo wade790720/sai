@@ -2,7 +2,6 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
 import { ARTIFACTS, OWNER_PORTS, REPO, SKILL, evidenceDir, isReady, pidAlive, runDir, saveRun } from './_run.mjs'
 import { processOf } from '../../../../ui/e2e/isolated.mjs'
@@ -50,8 +49,6 @@ if (process.env.VERIFY_GROW === '1') env.E2E_SAI_CONFIG = path.join(REPO, '.clau
 else env.E2E_SAI_CONFIG = path.join(REPO, '.claude/skills/verify/scripts/world-sai.yaml')
 const codex = process.env.VERIFY_CODEX === '1'
 if (codex) env.E2E_FAKE_CODEX = path.join(REPO, '.claude/skills/verify/scripts', process.platform === 'win32' ? 'fake-codex.cmd' : 'fake-codex.mjs')
-// Below normal before the spawn: serve.mjs, vite, the runtime and the fixture writer inherit it.
-os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
 // Ctrl+C must not end this process between a spawn and the run.json that names it.
 process.once('SIGINT', () => process.exit(130))
 const child = spawn(process.execPath, ['e2e/serve.mjs', `--run=${id}`], {

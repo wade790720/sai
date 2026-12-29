@@ -38,9 +38,11 @@ if (env.E2E_SAI_CONFIG) {
 }
 if (env.E2E_RESET_PORT) {
   await once(startResetServer({ port: env.E2E_RESET_PORT, python, repo, env }), 'listening')
-  // The first runtime starts here too, so the reset server holds every runtime of the run. vite finds the port answering and starts none.
+  // The first runtime starts here too, so the reset server holds every runtime of the run.
   const first = await (await fetch(`http://127.0.0.1:${env.E2E_RESET_PORT}/`, { method: 'POST' })).json()
   if (!first.ok) { console.error(first.error); process.exit(1) }
+  // On a full machine vite's look at the port can time out. A second runtime would then take the data in the middle of a reset.
+  env.SAI_AUTOSTART = ''
 }
 
 const vite = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), '--config', 'e2e/vite.e2e.config.mts', '--host', '127.0.0.1', '--port', env.E2E_UI_PORT, '--strictPort', ...(env.E2E_VITE_MODE ? ['--mode', env.E2E_VITE_MODE] : [])], {

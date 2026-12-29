@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from sai.runtime.conversation import ConversationStore
+from tests.ports import free_port
 
 WS = "workspace.local-default"
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "purge_records.py"
@@ -72,9 +72,6 @@ def test_a_second_purge_keeps_the_backup_of_the_first(tmp_path: Path) -> None:
 def _run(root: Path, plan: dict) -> subprocess.CompletedProcess[str]:
     plan_file = root / "plan.json"
     plan_file.write_text(json.dumps(plan), encoding="utf-8")
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
     args = [
         sys.executable,
         "-X",
@@ -86,7 +83,7 @@ def _run(root: Path, plan: dict) -> subprocess.CompletedProcess[str]:
         str(root),
         "--confirm",
         "--port",
-        str(port),
+        str(free_port()),
     ]
     return subprocess.run(args, check=False, capture_output=True, text=True, encoding="utf-8", timeout=60)
 

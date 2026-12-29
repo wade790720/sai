@@ -16,6 +16,7 @@ import pytest
 from sai import backup as bk
 from sai import erase
 from sai.runtime import server as srv
+from tests.ports import free_port
 
 pytestmark = pytest.mark.quick
 
@@ -66,17 +67,12 @@ def start(monkeypatch):
         srv._DATA_HOLD.close()
 
 
-def _free_port() -> int:
-    with socket.create_server(("127.0.0.1", 0)) as s:
-        return s.getsockname()[1]
-
-
 def _leftovers(data: Path) -> list[str]:
     return sorted(p.name for p in data.parent.glob(f"{data.name}.*") if p.name != f"{data.name}.runtimes")
 
 
 def test_restore_refuses_while_a_sai_on_another_port_has_the_data_open(data, archive, start):
-    port = _free_port()
+    port = free_port()
     start(port)
     out = subprocess.run(
         [sys.executable, "scripts/backup_data.py", "restore", str(archive), "--replace-live"],
@@ -125,7 +121,7 @@ def test_a_start_during_the_unpack_waits_until_data_is_replaced(data, archive, s
     )
     restore.start()
     assert unpacking.wait(10)
-    runtime = threading.Thread(target=start, args=(_free_port(),), daemon=True)
+    runtime = threading.Thread(target=start, args=(free_port(),), daemon=True)
     runtime.start()
     try:
         assert not start.opened.wait(1), "a Sai opened its stores while the restore was about to move data/"
@@ -138,7 +134,7 @@ def test_a_start_during_the_unpack_waits_until_data_is_replaced(data, archive, s
 
 
 def test_a_waiting_start_says_why(data, start, capsys):
-    runtime = threading.Thread(target=start, args=(_free_port(),), daemon=True)
+    runtime = threading.Thread(target=start, args=(free_port(),), daemon=True)
     said = ""
     with erase.starting(data):
         runtime.start()
@@ -161,7 +157,7 @@ def test_a_restore_that_dies_mid_unpack_does_not_block_the_next_start(data, arch
     )
     proc = subprocess.run([sys.executable, "-c", dies, str(archive), str(data)], check=False, cwd=REPO, timeout=60)
     assert proc.returncode == 3
-    runtime = threading.Thread(target=start, args=(_free_port(),), daemon=True)
+    runtime = threading.Thread(target=start, args=(free_port(),), daemon=True)
     runtime.start()
     assert start.opened.wait(10), "the lock of a dead restore still blocks a start"
     assert (data / "context" / "items.jsonl").read_text(encoding="utf-8") == '{"k": "newer"}\n'

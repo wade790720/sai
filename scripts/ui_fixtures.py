@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 9
+VERSION = 10
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -318,19 +318,22 @@ def _stage_all(rng: random.Random, spec: dict[str, int], moments: list[datetime]
     return shelves
 
 
-def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datetime], every: int) -> list[str]:
+def _activate(stores: dict[str, Any], source_ids: list[str], moments: list[datetime]) -> None:
+    """Everything imported is in use and marked so, as the runtime leaves it. It takes up at its start whatever is not
+    marked, so an unmarked file would change the data while the first screens are read."""
     from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
     from sai.knowledge.workspace_store import promote_bundle
 
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
-    for sid, moment in zip(source_ids[::every], moments[::every]):
+    runs = [sid.removeprefix("source.ingest.") for sid in source_ids]
+    for run_id, moment in zip(runs, moments):
         _Clock.at(moment + timedelta(hours=2))
-        bundle = promote_bundle(sid.removeprefix("source.ingest."), destination_scope=scope)
-        stores["library"].on_promoted(bundle)
-    return source_ids[::every]
+        stores["library"].on_promoted(promote_bundle(run_id, destination_scope=scope))
+    for collection_id in dict.fromkeys(run_id.rsplit("-", 1)[0] for run_id in runs):
+        stores["collections"].mark_activated(collection_id, WS, runs)
 
 
-def _write_concepts(rng: random.Random, count: int, active_ids: list[str]) -> None:
+def _write_concepts(rng: random.Random, count: int, source_ids: list[str]) -> None:
     import yaml
 
     from sai.knowledge.loader import load_knowledge_bundle
@@ -340,11 +343,14 @@ def _write_concepts(rng: random.Random, count: int, active_ids: list[str]) -> No
     folder = safe_scope_dir(default_workspace_root(), WS)
     by_source: dict[str, list[Concept]] = {}
     for n in range(count):
-        sid = active_ids[n % len(active_ids)]
+        sid = source_ids[n % len(source_ids)]
+        zh, en = rng.choice(_WORDS_ZH), rng.choice(_WORDS_EN)
+        if n % 10 == 3:
+            zh = "設計"  # the draws of the small volumes leave it out, and a person searches for it
         by_source.setdefault(sid, []).append(
             Concept(
                 id=f"concept.fixture.{n:04d}",
-                canonical_name=f"{rng.choice(_WORDS_ZH)}{rng.choice(_WORDS_EN)} {n}",
+                canonical_name=f"{zh}{en} {n}",
                 description=f"測試概念 {n}",
                 source_refs=[sid],
             )
@@ -644,6 +650,8 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
         _Clock.at(moments[made])
         evidence, _text = ref(same[n % len(same)], "essence")
         mark = "".join("甲乙丙丁戊己庚辛壬癸"[int(d)] for d in str(n))
+        if n >= 25:  # 甲乙 and 乙甲 are one wording to the store, so each place has characters of its own
+            mark = "甲乙丙丁戊己庚辛壬癸"[n % 10] + "子丑寅卯辰巳午未申酉"[n // 10 % 10] + "春夏秋冬東西"[n // 100]
         text = f"{evidence.quote}（{mark}）"
         if n % 6 == 5:
             text = (text + "，" + "這是一條很長的主張" * 60)[:MAX_TEXT]
@@ -723,11 +731,10 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     source_times = _spread(times, as_of, days, spec["sources"])
     shelves = _write_sources(rng, spec, source_times, stores) if spec["sources"] else {}
     source_ids = list(shelves)
-    active_ids = _activate(stores, source_ids, source_times, 2 if spec["sources"] <= 100 else 10) if source_ids else []
-    active = len(active_ids)
+    _activate(stores, source_ids, source_times)
     claim_moments = _spread(times, as_of, days, spec["claims"])
     if spec["concepts"]:
-        _write_concepts(rng, spec["concepts"], active_ids)
+        _write_concepts(rng, spec["concepts"], source_ids)
     _write_threads(rng, _spread(times, as_of, days, spec["threads"]), conversations, spec["unknowns"])
     _write_context(rng, _spread(times, as_of, days, spec["context"]), PersonalContextStore(persist=True))
     world = _write_world(spec, as_of, times)
@@ -742,12 +749,25 @@ def _generate(scenario: str, root: Path, spec: dict[str, int], stamp: dict[str, 
     digest = hashlib.sha256()
     for f in sorted((data / "knowledge" / "staging").rglob("normalized.txt")):
         digest.update(f.read_bytes())
-    return {"scenario": scenario, "root": str(root), "skipped": False, "sources": len(source_ids),
-            "active_sources": active, "domains": spec["domains"], "concepts": spec["concepts"],
-            "threads": spec["threads"], "context": spec["context"], "world": world["counts"], "unknowns": spec["unknowns"],
-            **topic_record, **refined, "snapshots": snapshots, "letters": letters,
-            "bytes": _size(data),
-            "seconds": round(time.perf_counter() - started, 1), "text_sha256": digest.hexdigest()[:16]}
+    return {
+        "scenario": scenario,
+        "root": str(root),
+        "skipped": False,
+        "sources": len(source_ids),
+        "domains": spec["domains"],
+        "concepts": spec["concepts"],
+        "threads": spec["threads"],
+        "context": spec["context"],
+        "world": world["counts"],
+        "unknowns": spec["unknowns"],
+        **topic_record,
+        **refined,
+        "snapshots": snapshots,
+        "letters": letters,
+        "bytes": _size(data),
+        "seconds": round(time.perf_counter() - started, 1),
+        "text_sha256": digest.hexdigest()[:16],
+    }
 
 
 def main() -> int:

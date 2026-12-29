@@ -18,6 +18,7 @@ import pytest
 from sai.interfaces.mcp.server import run_tool
 from sai.models.provider_settings import ProviderSettingsStore
 from sai.paths import get_data_dir
+from tests.ports import free_port
 
 pytestmark = pytest.mark.quick
 
@@ -171,10 +172,7 @@ def test_search_keeps_source_and_inference_apart_and_drops_secrets(stub: _StubSe
 
 
 def test_runtime_down_stays_down(monkeypatch: pytest.MonkeyPatch) -> None:
-    sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
-    port = sock.getsockname()[1]
-    sock.close()
+    port = free_port()
     monkeypatch.setenv("SAI_RUNTIME_URL", f"http://127.0.0.1:{port}")
     outcome = run_tool("list_claims", {"scope": "library"})
     assert outcome.status == "runtime_down"

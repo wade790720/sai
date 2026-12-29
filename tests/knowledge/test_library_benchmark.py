@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+
+from sai.attachments import extract
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
@@ -155,8 +158,12 @@ def test_pairwise_ignores_names():
     assert bench.pairwise({"a": "1", "b": "2", "c": "2"}, gold)["f1"] == 0.0
 
 
-def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
+def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path, monkeypatch):
     from tests.test_audit_corr_001 import _serve
+
+    # The reader gives a PDF 30 seconds. On a full machine its new Python process alone can need longer.
+    read, limits = extract.run_pdf_worker, replace(extract.LIMITS, pdf_timeout_s=24 * 3600.0)
+    monkeypatch.setattr(extract, "run_pdf_worker", lambda blob, _limits=None, **render: read(blob, limits, **render))
 
     corpus, questions = data
     keep = {"D001", "D002", "D003", "D009", "D013", "D089", "D091", "D099"}
@@ -171,9 +178,9 @@ def test_harness_runs_a_slice_on_the_mock_provider(data, tmp_path):
     finally:
         httpd.shutdown()
         core.auto_growth.stop()
-    assert all(s["error"] is None for s in result["stages"].values()), result["stages"]
+    assert {name: s["error"] for name, s in result["stages"].items() if s["error"]} == {}
+    assert [(u["doc"], u["reason"]) for u in result["triage"]["unreadable"]] == [("D089", "pdf_no_text_layer")]
     assert result["activate"]["sources"] == 7
-    assert [u["doc"] for u in result["triage"]["unreadable"]] == ["D089"]
     assert result["classify"]["shelved"] == 6
     assert result["duplicates"]["pairs"] == [{"docs": ["D003", "D091"], "kind": "exact", "detected": True,
                                               "same_independence_key": True}]

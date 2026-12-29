@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import math
 import sys
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
+
+import pytest
 
 if sys.platform == "win32":
     import ctypes
@@ -22,6 +25,21 @@ if sys.platform == "win32":
         return _cycles.value / 3e9
 else:
     clock = time.process_time
+
+
+def research_time_ends_in(monkeypatch: pytest.MonkeyPatch, stage: str, reached: threading.Event) -> None:
+    """Research time stands still until the first call of `stage` sets `reached`, and is over from then on.
+
+    With a real limit of a fraction of a second, a busy machine is past it before that call starts."""
+    from sai.runtime import research
+
+    def now() -> float:
+        calling = any(t.name == f"research-{stage}" for t in threading.enumerate())
+        over = reached.is_set() or (calling and reached.wait(10))
+        return 2.0 * research.BUDGET["max_seconds"] if over else 0.0
+
+    monkeypatch.setattr(research, "_monotonic", now)
+
 
 LINEAR_8X = 24.0
 

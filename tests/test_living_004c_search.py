@@ -27,6 +27,7 @@ from sai.runtime.research import ResearchStore
 from sai.runtime.search import SearchBudget
 from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
 from tests.test_living_004b import Scripted as _Scripted
+from tests.timing import research_time_ends_in
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -177,10 +178,11 @@ def test_5a_cancel_during_search_starts_no_new_search(tmp_path: Path) -> None:
 
 
 def test_5b_deadline_abandons_a_slow_search_and_bills_unknown(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
-    gate = threading.Event()
+    gate, searching = threading.Event(), threading.Event()
+    research_time_ends_in(monkeypatch, "search", searching)
 
     def hold(query: str) -> None:
+        searching.set()
         gate.wait(10)
 
     brave = FakeBrave({Q1["query"]: [LEAD_A]}, on_search=hold)

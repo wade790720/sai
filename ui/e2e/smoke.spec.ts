@@ -79,8 +79,8 @@ test('匯入一份檔案並在檔案庫看到它', async ({ page }) => {
 test('自動整理開著時，整理一份原件成筆記不問同意', async ({ page }) => {
   await open(page)
   const { api, headers } = await standingOn(page)
-  // The standing grant covers active sources only; the fixture activates every other one. Source n has paragraphs
-  // 0 to n % 4, so an active one with n % 4 == 2 ends on paragraph 2, which the fake model makes the heading.
+  // The standing grant covers active sources only. Source n has paragraphs
+  // 0 to n % 4, so one with n % 4 == 2 ends on paragraph 2, which the fake model makes the heading.
   const active = await (await page.request.get(`${api}/v1/library/sources?active=1`, { headers })).json()
   const { id, title }: { id: string, title: string } = active.sources.find((s: { title: string, refined: unknown }) =>
     /^\S+ \d{4}$/.test(s.title) && !s.refined && Number(s.title.slice(-4)) % 4 === 2 && Number(s.title.slice(-4)) % 25 > 1)

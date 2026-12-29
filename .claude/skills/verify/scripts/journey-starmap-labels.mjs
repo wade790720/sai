@@ -42,6 +42,20 @@ export const STARMAP_LABELS = {
         panel: { scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth, scrollLeft: panel.scrollLeft, wide: [...new Set(wide)] },
       }
     })
+    // The map moves its camera and its labels fade in one after the other, for longer on a busy machine: measured only once
+    // every fade has ended and the labels stand still.
+    const still = async (view = '#map') => {
+      await page.evaluate(() => { delete window.lastLabels })
+      await page.waitForFunction((view) => {
+        const labels = [...document.querySelectorAll(`${view} text`)]
+          .filter((t) => t.textContent.trim() && t.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        const now = labels.map((t) => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)] }).join(' ')
+        const fading = document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity)
+        const same = !fading && now !== '' && now === window.lastLabels
+        window.lastLabels = now
+        return same
+      }, view, { polling: 500, timeout: 30_000 })
+    }
     const found = {}
     const graph = (await api('/v1/world/graph')).body.graph
     const linked = (await api('/v1/world/links')).body
@@ -70,25 +84,26 @@ export const STARMAP_LABELS = {
         if (label === '-long') await rename(long)
         await page.setViewportSize({ width: w, height: h })
         await openMap()
-        await page.waitForTimeout(1_500)
+        await still()
         found[`${at}-graph`] = await measure()
         await proof(`${at}-graph`)
         await page.locator('#mapside').evaluate((p) => { p.scrollLeft = 200 })
         await page.locator('#mapside [data-vm="terrain"]').click()
-        await page.waitForTimeout(1_500)
+        await still('#terrain.on svg')
         found[`${at}-terrain`] = await measure()
         await proof(`${at}-terrain`)
         await page.locator('#mapside [data-vm="star"]').click()
-        await page.waitForTimeout(1_000)
+        await expect(page.locator('#terrain.on')).toHaveCount(0)
+        await still()
         found[`${at}-graph-again`] = await measure()
         if (label === '-long') await rename(null)
       }
       // A window narrowed under an open map refits the camera, and the captions must stay apart and inside after it.
       await page.setViewportSize({ width: 1440, height: 900 })
       await openMap()
-      await page.waitForTimeout(1_500)
+      await still()
       await page.setViewportSize({ width: 1024, height: 768 })
-      await page.waitForTimeout(1_500)
+      await still()
       found[`${lang}1440-to-1024-graph`] = await measure()
       await proof(`${lang}1440-to-1024-graph`)
     }
@@ -101,12 +116,12 @@ export const STARMAP_LABELS = {
     }
     await page.setViewportSize({ width: 1024, height: 768 })
     await en()
-    await page.waitForTimeout(1_500)
+    await still()
     const crowded = await measure()
     await proof('en-1024-graph-crowded')
     await page.setViewportSize({ width: 768, height: 1024 })
     await en()
-    await page.waitForTimeout(1_500)
+    await still()
     const crowded768 = await measure()
     await proof('en-768-graph-crowded')
     // At the fitted zoom no name comes near the composer, so the lowest name is dragged onto it.
@@ -120,7 +135,7 @@ export const STARMAP_LABELS = {
     await page.mouse.down()
     await page.mouse.move(drag.x + drag.dx, drag.y + drag.dy, { steps: 5 })
     await page.mouse.up()
-    await page.waitForTimeout(600)
+    await still()
     const dragged = (await measure()).underComposer.filter((x) => x.fault.includes(' (dl) '))
     await proof('en-768-graph-dragged')
     report.push(...dragged.map((x) => ({ ...x, fault: `en-768 after a drag ${x.fault}` })))

@@ -26,6 +26,7 @@ from sai.retrieval_server import fit_dim, load_models, repair
 from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime import server as srv
 from sai.runtime.retrieval_service import RetrievalService
+from tests.ports import free_port
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid, _retriever
 
 pytestmark = pytest.mark.quick
@@ -52,19 +53,13 @@ ThreadingHTTPServer((a.host, int(a.port)), H).serve_forever()
 """
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def _engine(base_url: str) -> OpenAICompatibleEmbedding:
     return OpenAICompatibleEmbedding(name="local_retrieval", base_url=base_url, api_key="local", embedding_model=EMBED,
                                      dim=1024, rerank_model=RERANK, rerank_url=base_url + "/reranks")
 
 
 def _local() -> OpenAICompatibleEmbedding:
-    return _engine(f"http://127.0.0.1:{_free_port()}/v1")
+    return _engine(f"http://127.0.0.1:{free_port()}/v1")
 
 
 @pytest.fixture()

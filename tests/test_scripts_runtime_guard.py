@@ -12,6 +12,7 @@ import pytest
 from click.testing import CliRunner
 
 from sai import backup as bk
+from tests import ports
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -35,11 +36,7 @@ def busy_port():
 
 @pytest.fixture
 def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+    return ports.free_port()
 
 
 def _tree(root: Path) -> dict[str, bytes]:

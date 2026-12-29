@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { REPO, getJson, loadRun } from './_run.mjs'
@@ -7,9 +6,6 @@ import { REPO, getJson, loadRun } from './_run.mjs'
 const load = (p) => import(pathToFileURL(path.join(REPO, 'ui/node_modules', p)).href)
 const { chromium } = await load('playwright/index.mjs')
 export const { expect } = await load('@playwright/test/index.mjs')
-
-// Below normal, so a verify run leaves the machine usable; Edge and its renderers inherit it.
-os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
 
 export const launchBrowser = () => chromium.launch({
   channel: process.platform === 'win32' ? 'msedge' : undefined,

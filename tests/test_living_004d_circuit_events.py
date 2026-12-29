@@ -12,8 +12,8 @@ import threading
 import time
 from pathlib import Path
 
-from sai.runtime import research as R
 from tests.test_living_004c_search import GRANT, LEAD_A, Q1, FakeBrave, _core, _go, _plan
+from tests.timing import research_time_ends_in
 
 TERMINAL = {"research.completed", "research.partial", "research.cancelled", "research.timed_out", "research.failed"}
 
@@ -56,10 +56,11 @@ def test_no_search_event_when_search_was_not_used_refused_or_blocked(tmp_path: P
 
 
 def test_abandoned_search_is_reported_as_sent_not_refused(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
-    gate = threading.Event()
+    gate, searching = threading.Event(), threading.Event()
+    research_time_ends_in(monkeypatch, "search", searching)
 
     def hold(query: str) -> None:
+        searching.set()
         gate.wait(10)
 
     core = _core(tmp_path, brave=FakeBrave({Q1["query"]: [LEAD_A]}, on_search=hold))

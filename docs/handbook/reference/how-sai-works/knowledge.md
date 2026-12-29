@@ -19,7 +19,7 @@ flowchart LR
 
 1. 匯入的資料先進 STAGING，STAGING 不會長出任何東西。
 2. 啟用後，資料才變成 Workspace Knowledge（ADR-028）。檔案庫匯入、Drive 匯入與分類為個人的檔案都在到達時啟用（ADR-134、ADR-138）。文字有亂碼的也啟用，來源頁會說明。
-3. 每輪對話用詞彙比對檢索，不用 embeddings（SPEC `workspace_knowledge_retrieval`）。
+3. 每輪對話都用詞彙比對檢索（SPEC `workspace_knowledge_retrieval`）。你同意「用語意找資料」後，再加上語意檢索，兩邊找到的段落一起重排（SPEC `hybrid_retrieval`）。檢索服務沒有回應時，那一輪只用詞彙比對。
 
 ## 成長治理（SPEC `knowledge_growth`）
 

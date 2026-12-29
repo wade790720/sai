@@ -22,7 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_test_isolation_002 import REPO, UI, _env, _free_port, _listening
+from tests.ports import free_port
+from tests.test_test_isolation_002 import REPO, UI, _env, _listening
 
 VITE = UI / "node_modules" / "vite" / "bin" / "vite.js"
 
@@ -140,7 +141,7 @@ class Vite:
     ],
 )
 def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> None:
-    subs = {"__scratch__": str(tmp_path / "iso"), "__repo__": str(REPO), "__port__": str(_free_port())}
+    subs = {"__scratch__": str(tmp_path / "iso"), "__repo__": str(REPO), "__port__": str(free_port())}
     env = {k: subs.get(v, v) for k, v in env.items()}
     if "SAI_ROOT" not in env:
         env["SAI_ROOT"] = ""
@@ -158,7 +159,7 @@ def test_vite_autostart_fails_closed(env: dict, reason: str, tmp_path: Path) -> 
 @pytest.mark.serial
 def test_sai_routes_answer_only_this_dev_server(tmp_path: Path) -> None:
     """SAI-619 M9: any web page can send a GET or a form POST to localhost."""
-    root, port = tmp_path / "iso", _free_port()
+    root, port = tmp_path / "iso", free_port()
     vite = Vite(
         tmp_path / "vite.log",
         SAI_AUTOSTART="isolated",
@@ -199,7 +200,7 @@ def test_sai_routes_answer_only_this_dev_server(tmp_path: Path) -> None:
 @needs_vite
 @pytest.mark.serial
 def test_isolated_opt_in_starts_only_the_scratch_runtime(tmp_path: Path) -> None:
-    root, port = tmp_path / "iso", _free_port()
+    root, port = tmp_path / "iso", free_port()
     vite = Vite(
         tmp_path / "vite.log",
         SAI_AUTOSTART="isolated",

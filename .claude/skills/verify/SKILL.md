@@ -82,7 +82,7 @@ Measured on 2026-12-23 with `verify-all.mjs`, all six launches (50 journey runs)
 
 The result proof of each journey is taken in both themes through the real `切換深色/淺色（T）` button, which then switches back.
 
-Load. Launch and drive set themselves to below-normal priority, and the runtime, vite and Edge inherit it, so other work on the machine comes first. Journeys run one at a time. Do not run two verify runs and the e2e suite at once on the Owner's machine.
+Load. A run has normal priority. Below normal, Windows gives vite and the runtime almost no time while other work fills every processor, and a page then needs over 30 seconds or stays empty. Journeys run one at a time. Do not run two verify runs and the e2e suite at once on the Owner's machine.
 
 To add a journey, add a function to `JOURNEYS` in `scripts/drive.mjs`. It receives `openPage()`'s result from `scripts/_page.mjs`:
 

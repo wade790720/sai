@@ -32,6 +32,7 @@ from sai.runtime.growth_service import GrowthService
 from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore
 from tests.test_living_004b import TEXTS, FakeFetcher, Scripted, _chat, _core, _runs
+from tests.timing import research_time_ends_in
 
 # ADR-064 (B2): these tests exercise conversation growth, now opt-in.
 pytestmark = pytest.mark.usefixtures("conversation_growth_on")
@@ -140,8 +141,8 @@ def test_no_repair_retry_after_expiry(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_slow_model_call_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
     router = Gated("plan")
+    research_time_ends_in(monkeypatch, "plan", router.entered)
     fetcher = FakeFetcher(TEXTS)
     core = _core(tmp_path, router=router, fetcher=fetcher)
     try:
@@ -165,9 +166,14 @@ def test_slow_model_call_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatc
 
 
 def test_slow_fetch_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.4)
-    gate = threading.Event()
-    fetcher = FakeFetcher(TEXTS, on_fetch=lambda url: gate.wait(10))
+    gate, fetching = threading.Event(), threading.Event()
+    research_time_ends_in(monkeypatch, "fetch", fetching)
+
+    def hold(url: str) -> None:
+        fetching.set()
+        gate.wait(10)
+
+    fetcher = FakeFetcher(TEXTS, on_fetch=hold)
     router = Scripted()
     core = _core(tmp_path, router=router, fetcher=fetcher)
     try:

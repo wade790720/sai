@@ -27,14 +27,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.ports import free_port
+
 REPO = Path(__file__).resolve().parents[1]
 UI = REPO / "ui"
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _env(**extra: str) -> dict[str, str]:
@@ -79,7 +75,7 @@ def test_runtime_server_refuses_the_real_root(variant: str, tmp_path: Path) -> N
             "dot-segment": str(REPO / "ui" / "..")}[variant]
     if variant == "upper" and not (os.path.exists(root) and os.path.samefile(root, REPO)):
         pytest.skip("case-sensitive filesystem: an upper-cased path is a different directory")
-    port = _free_port()
+    port = free_port()
     r = _guarded(["-m", "sai.runtime.server", "--port", str(port)], root, tmp_path)
     assert r.returncode != 0
     assert "ISOLATION GUARD" in r.stderr
@@ -87,7 +83,7 @@ def test_runtime_server_refuses_the_real_root(variant: str, tmp_path: Path) -> N
 
 
 def test_runtime_server_refuses_a_root_inside_real_data(tmp_path: Path) -> None:
-    r = _guarded(["-m", "sai.runtime.server", "--port", str(_free_port())], str(REPO / "data" / "scratch"), tmp_path)
+    r = _guarded(["-m", "sai.runtime.server", "--port", str(free_port())], str(REPO / "data" / "scratch"), tmp_path)
     assert r.returncode != 0 and "ISOLATION GUARD" in r.stderr
     assert not (REPO / "data" / "scratch").exists()
 
@@ -96,7 +92,7 @@ def test_runtime_server_refuses_a_missing_root(tmp_path: Path) -> None:
     env = _env(SAI_REQUIRE_ISOLATED_ROOT="1")
     env.pop("SAI_ROOT", None)
     r = subprocess.run(
-        [sys.executable, "-m", "sai.runtime.server", "--port", str(_free_port())],
+        [sys.executable, "-m", "sai.runtime.server", "--port", str(free_port())],
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -132,7 +128,7 @@ def test_windows_junction_into_real_data_is_refused(tmp_path: Path) -> None:
     if made.returncode != 0:
         pytest.skip("cannot create a junction here")
     try:
-        r = _guarded(["-m", "sai.runtime.server", "--port", str(_free_port())], str(link), tmp_path)
+        r = _guarded(["-m", "sai.runtime.server", "--port", str(free_port())], str(link), tmp_path)
         assert r.returncode != 0 and "ISOLATION GUARD" in r.stderr
     finally:
         os.rmdir(link)  # removes the junction only, never its target
