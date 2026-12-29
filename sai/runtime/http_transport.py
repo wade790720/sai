@@ -120,6 +120,8 @@ class RuntimeTransport(BaseHTTPRequestHandler):
     _LINGER_MAX_BYTES = 1024 * 1024
     _LINGER_DEADLINE_S = 2.0
     _LINGER_IDLE_S = 0.5
+    _routed = False
+    _response_started = False
 
     @property
     def srv(self) -> ModuleType:
@@ -174,7 +176,11 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         )
 
     def log_error(self, format: str, *args: Any) -> None:
-        return
+        # The stdlib catches a TimeoutError itself, one from a route included, and only tells this method.
+        if isinstance(sys.exc_info()[1], TimeoutError):
+            self._force_close = True
+            if self._routed and not self._response_started:
+                self._log_route_error()
 
     def handle_one_request(self) -> None:
         """RUNTIME-NET-001: on Windows loopback, HTTP/1.0 close-per-request races into WinError 10054,
@@ -189,24 +195,24 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         self._force_close = False
         self._body_fully_consumed = False
         self._response_started = False
+        self._routed = False
+        failed = False
         try:
             super().handle_one_request()
-        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
-            self.close_connection = True
-            return
-        except Exception:  # SAI-487: a route bug answers 500, never a dropped socket
-            logging.getLogger("sai.runtime.server").exception(
-                "unhandled error in %s %s", getattr(self, "command", "?"), urlparse(getattr(self, "path", "")).path
-            )
+        except Exception as exc:
             self._force_close = True
-            self.close_connection = True
-            # Headers still buffered never reached the socket (send_response before end_headers).
-            if getattr(self, "_headers_buffer", None) or not self._response_started:
-                try:
-                    self._send_internal_error()
-                except (OSError, ValueError, AttributeError):  # socket gone, file closed, or no headers parsed
-                    pass
-            return
+            # A connection error is the client leaving, unless a route raised it before it answered.
+            if not isinstance(exc, ConnectionError) or (self._routed and not self._response_started):
+                failed = True
+                self._log_route_error()
+
+        # SAI-487: a route that raises or ends without an answer gets a 500, never a dropped socket.
+        if (failed or self._routed) and not self._response_started:
+            self._force_close = True
+            try:
+                self._send_internal_error()
+            except (OSError, ValueError, AttributeError):  # socket gone, file closed, or no headers parsed
+                pass
 
         if not self.raw_requestline:
             self.close_connection = True
@@ -218,6 +224,11 @@ class RuntimeTransport(BaseHTTPRequestHandler):
 
         if self.protocol_version >= "HTTP/1.1":
             self.close_connection = False
+
+    def _log_route_error(self) -> None:
+        logging.getLogger("sai.runtime.server").exception(
+            "unhandled error in %s %s", getattr(self, "command", "?"), urlparse(getattr(self, "path", "")).path
+        )
 
     def _send_internal_error(self) -> None:
         """The SAI-487 500, built from request headers only: route state, _cors included, may be what raised."""
@@ -341,11 +352,13 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         if refusal is not None:
             self.send_error(*refusal)
             return False
+        self._routed = True
+        self._response_started = False  # a 100 Continue is not the answer
         return True
 
-    def send_response_only(self, code: int, message: str | None = None) -> None:
+    def end_headers(self) -> None:
         self._response_started = True
-        super().send_response_only(code, message)
+        super().end_headers()
 
     def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
         # A request line the stdlib cannot parse leaves request_version at HTTP/0.9, and send_error

@@ -330,6 +330,8 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
     SO_EXCLUSIVEADDRUSE refuses that. POSIX keeps the usual reuse (TIME_WAIT only)."""
 
     allow_reuse_address = sys.platform != "win32"
+    #: The stdlib lets 5 connections wait. Windows resets or refuses the next one, so its request gets no answer.
+    request_queue_size = 128
 
     def server_bind(self) -> None:
         if sys.platform == "win32":

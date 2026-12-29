@@ -17,7 +17,6 @@ import socket
 import sys
 import threading
 import time
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -26,7 +25,7 @@ from sai.runtime import http_input
 from sai.runtime import server as server_module
 from sai.runtime.core import SaiCore
 from tests import test_sec_http_connection_close_001 as close_fixtures
-from tests.http_raw import read_one_response
+from tests.http_raw import Flow, RecordingServer, changed_on_the_way, read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs
 from tests.test_sec_http_connection_close_001 import _dispatches, _inner_post, _marker_count
 from tests.test_sec_http_oversize_delivery_001 import _drained, _in_memory, _oversize_head
@@ -44,7 +43,7 @@ def linger_on(monkeypatch):
     monkeypatch.setattr(Handler, "LINGER_ON_REFUSAL", True)
 
 
-class _CoreServer(ThreadingHTTPServer):
+class _CoreServer(RecordingServer):
     core: SaiCore
     port: int
 
@@ -121,8 +120,9 @@ SHAPES = {
 }
 
 
-def _deliver(port: int, raw: bytes) -> tuple[str, bytes]:
+def _deliver(port: int, raw: bytes, clients: list) -> tuple[str, bytes]:
     with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        clients.append(s.getsockname())
         try:
             s.sendall(raw)
         except OSError as exc:
@@ -146,11 +146,11 @@ def _deliver(port: int, raw: bytes) -> tuple[str, bytes]:
     return f"status {int(head.split(b' ')[1])}", body
 
 
-def run_shape(port: int, name: str, runs: int = RUNS) -> tuple[int, list]:
+def run_shape(port: int, name: str, clients: list, runs: int = RUNS) -> tuple[int, list]:
     raw, status, token = SHAPES[name]
     fails = []
     for i in range(runs):
-        what, body = _deliver(port, raw)
+        what, body = _deliver(port, raw, clients)
         if what == f"status {status}" and token in body:
             continue
         fails.append((i, what, body[:120]))
@@ -159,18 +159,22 @@ def run_shape(port: int, name: str, runs: int = RUNS) -> tuple[int, list]:
 
 @pytest.mark.parametrize("name", list(SHAPES))
 def test_tcp_delivery_per_shape(httpd, linger_on, wire, name) -> None:
-    passed, fails = run_shape(httpd.port, name)
+    clients: list = []
+    passed, fails = run_shape(httpd.port, name, clients)
     print(f"\nACCEPT {name}: client read {passed}/{RUNS} {fails[:3]}")
     if sys.platform != "win32":
         assert passed == RUNS, fails[:5]
     else:  # the Owner's loopback filter (module docstring) may answer or re-frame, but never cut Sai's own reply
-        assert all(w == "host_filter_response" or w.startswith("truncated chunked") for _, w, _ in fails), fails[:5]
+        # A client whose own address never reached Sai talked to another program, which can lose the reply.
+        direct = [f for f in fails if clients[f[0]] in {flow.peer for flow in httpd.flows}]
+        assert all(w == "host_filter_response" or w.startswith("truncated chunked") for _, w, _ in direct), fails[:5]
     status = SHAPES[name][1]
     deadline = time.monotonic() + 3
     while not (len(wire) == RUNS and all(e and e[-1] == ("closed", None) for e in wire)) and time.monotonic() < deadline:
         time.sleep(0.02)
     assert len(wire) == RUNS and all(e[-1] == ("closed", None) for e in wire), wire[:3]
     assert [[v for k, v in e if k == "code"] for e in wire] == [[status]] * RUNS, wire[:3]
+    assert all(SHAPES[name][2] in flow.sent for flow in httpd.flows), [bytes(f.sent[:300]) for f in httpd.flows]
 
 
 def _smuggling_shapes() -> dict[str, bytes]:
@@ -278,8 +282,27 @@ def test_smuggling_tcp(httpd, monkeypatch, wire, flag, name) -> None:
         except OSError:
             pass
         read_one_response(s, timeout=5)
-    time.sleep(0.3)
+    deadline = time.monotonic() + 10
+    while not (httpd.flows and all(f.closed.is_set() for f in httpd.flows)) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    changed = changed_on_the_way(SMUGGLE[name] + _inner_post(), httpd.flows)
+    if changed and sys.platform == "win32":
+        pytest.skip(f"another program changed the request before Sai got it, so Sai was not tested: {changed}")
+    assert not changed
+    reached = any(f.received for f in httpd.flows)
+    if not reached and sys.platform == "win32":
+        pytest.skip("another program kept the request, so Sai was not tested")
+    assert reached and any(k == "code" for events in wire for k, _ in events), "Sai answered nothing"
     _no_inner_ran(wire, httpd.core, before)
+
+
+def test_a_changed_request_is_told_from_the_one_that_was_sent() -> None:
+    def got(received: bytes) -> list[bytes]:
+        return changed_on_the_way(b"GET / HTTP/1.1\r\n: y\r\n\r\n" + _inner_post(), [Flow(None, bytearray(received))])
+
+    assert got(b"") == got(b"GET / HTTP/1.1\r\n: y\r\n") == []
+    assert got(_inner_post()) == [_inner_post()]
+    assert got(b"GET / HTTP/1.1\r\n\r\n" + _inner_post())
 
 
 ROUND2_400 = ["cl_superscript", "cl_arabic_indic", "header_space_before_colon",

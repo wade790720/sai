@@ -132,7 +132,10 @@ def stream_body(
             sock.settimeout(remaining)
             # read1 returns what one raw read gives instead of blocking for the
             # rest, so the deadline is checked between chunks.
-            chunk = rfile.read1(min(length - received, 64 * KIB))
+            try:
+                chunk = rfile.read1(min(length - received, 64 * KIB))
+            except ConnectionError:  # the client left, for example by closing the page during an import
+                chunk = b""
             if not chunk:
                 raise BodyError(400, "incomplete_body", "the connection ended before the declared body arrived")
             received += len(chunk)

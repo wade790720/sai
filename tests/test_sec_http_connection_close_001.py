@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import socket
+import struct
 import threading
 import time
 from pathlib import Path
@@ -27,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from sai.runtime import server as server_module
+from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs, _serve
 
 if TYPE_CHECKING:
@@ -416,3 +419,95 @@ def test_route_exception_after_send_response_answers_one_500(monkeypatch, tmp_pa
     assert _codes(out) == [500], out
     assert b"Connection: close" in head and b"application/json" in head
     assert json.loads(body) == {"ok": False, "error": "internal_error"}
+
+
+def _held_lock() -> None:
+    raise TimeoutError(f"{_LEAK} is held by another process")
+
+
+def _provider_hung_up() -> None:
+    raise ConnectionResetError(f"no answer about {_LEAK}")
+
+
+@pytest.mark.parametrize("broken", [_held_lock, _provider_hung_up])
+def test_a_route_that_times_out_or_loses_its_own_connection_answers_500(
+    monkeypatch, tmp_path, wire, caplog, broken
+) -> None:
+    monkeypatch.setattr(server_module, "get_core", broken)
+    with caplog.at_level("ERROR", logger="sai.runtime.server"):
+        _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
+    assert _codes(out) == [500], out
+    assert b"Connection: close" in out and _LEAK.encode() not in out
+    assert any(r.exc_info and "GET /v1/events" in r.getMessage() for r in caplog.records), caplog.records
+
+
+def test_a_route_that_raises_after_100_continue_still_answers_500(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(server_module, "get_core", _held_lock)
+    raw = _GET.replace(b"\r\n\r\n", b"\r\nExpect: 100-continue\r\n\r\n")
+    _, out = _in_memory(monkeypatch, tmp_path, raw)
+    assert _codes(out) == [100, 500], out
+
+
+def test_a_client_that_leaves_while_it_sends_a_body_is_no_route_fault(server, wire, caplog) -> None:
+    _, port = server
+    head = b"POST /v1/context HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://localhost:5173\r\n"
+    client = socket.create_connection(("127.0.0.1", port), timeout=5)
+    client.sendall(head + b"Content-Type: application/json\r\nContent-Length: 5000\r\n\r\n{")
+    give_up = time.monotonic() + 10
+    while not _dispatches(wire) and time.monotonic() < give_up:
+        time.sleep(0.02)
+    client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if os.name == "nt" else "ii", 1, 0))
+    client.close()  # a reset, as when the page is closed
+    while not (wire and wire[0][-1] == ("closed", None)) and time.monotonic() < give_up:
+        time.sleep(0.02)
+    assert _dispatches(wire) and wire[0][-1] == ("closed", None), wire
+    assert not [r.getMessage() for r in caplog.records if "unhandled error" in r.getMessage()]
+
+
+def test_a_route_that_ends_without_an_answer_answers_500(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(server_module.SaiRuntimeHandler, "do_GET", lambda _self: None)
+    _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
+    assert _codes(out) == [500], out
+
+
+def test_a_timeout_after_the_answer_began_adds_no_second_answer(monkeypatch, tmp_path) -> None:
+    def half(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        raise TimeoutError
+
+    monkeypatch.setattr(server_module.SaiRuntimeHandler, "do_GET", half)
+    _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
+    assert _codes(out) == [200], out
+
+
+def test_an_http_09_request_gets_one_answer(monkeypatch, tmp_path) -> None:
+    _, out = _in_memory(monkeypatch, tmp_path, b"GET /v1/events?limit=1\r\n\r\n")
+    assert isinstance(json.loads(out), dict), out  # two answers would be no JSON
+
+
+def test_headers_that_stop_arriving_get_no_answer_after_an_answered_request(server, wire, monkeypatch) -> None:
+    monkeypatch.setattr(server_module.SaiRuntimeHandler, "timeout", 0.3)
+    _, port = server
+    conns = _tcp(port, _GET + b"GET /v1/events HTTP/1.1\r\nHost: 127.0.0.1\r\n", wire, hold=5)
+    assert [v for events in conns for k, v in events if k == "code"] == [200], conns
+
+
+def test_connections_that_arrive_together_all_get_an_answer(tmp_path, monkeypatch) -> None:
+    """An import, the open page and its images connect while the runtime is busy, before it accepts any of them."""
+    core, _ = _build_core(_dirs(tmp_path))
+    monkeypatch.setattr(server_module, "_CORE", core)
+    httpd = server_module._ExclusiveHTTPServer(("127.0.0.1", 0), server_module.SaiRuntimeHandler)
+    clients: list[socket.socket] = []
+    try:
+        for _ in range(64):
+            clients.append(socket.create_connection(("127.0.0.1", httpd.server_address[1]), timeout=5))
+            clients[-1].sendall(_GET)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        answers = [read_one_response(s, timeout=20) for s in clients]
+        httpd.shutdown()
+    finally:
+        for s in clients:
+            s.close()
+        httpd.server_close()
+    assert [_codes(a) for a in answers] == [[200]] * 64
