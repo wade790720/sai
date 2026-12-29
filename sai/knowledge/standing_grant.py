@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
-from sai.knowledge.workspace_store import default_workspace_root, safe_scope_dir
+from sai.knowledge.workspace_store import WorkspaceKnowledgeError, default_workspace_root, safe_scope_dir
 from sai.models.egress import egress_host, host_stays_here
 from sai.models.provider_keys import billing
 
@@ -121,8 +121,12 @@ def consent_id(auto: Any) -> str | None:
 
 
 def consent_on_file(workspace_id: str) -> str | None:
-    """`consent_id` for an import from the command line, where no Sai runs."""
-    folder = safe_scope_dir(default_workspace_root(), workspace_id) / "library"
+    """`consent_id` for an import from the command line, where no Sai runs. A scope id that names no
+    folder of ours has none: the activation refuses it."""
+    try:
+        folder = safe_scope_dir(default_workspace_root(), workspace_id) / "library"
+    except WorkspaceKnowledgeError:
+        return None
     return _in_force(newest(folder / "grants.jsonl", workspace_id))
 
 
