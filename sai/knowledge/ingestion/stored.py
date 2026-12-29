@@ -299,7 +299,7 @@ class KeptFiles:
         self._saves = 0
         self._leaving: dict[str, tuple[int, frozenset[str]]] = {}
         self._warned: set[str] = set()
-        self._staged: tuple[tuple[Path, int] | None, dict[str, str]] = (None, {})
+        self._staged: dict[str, str] = {}
 
     def saved(self, state: dict[str, Any]) -> None:
         self._kept[state["id"]] = kept_of(state)
@@ -423,17 +423,14 @@ class KeptFiles:
         return found
 
     def _staged_runs(self, staged: Path) -> dict[str, str]:
-        """The staged runs, each with its SHA-256 once `held` has read it, else "". Each reader asks, so the folder is
-        listed again only when its time says that a run came or went."""
+        """The staged runs, each with its SHA-256 once `held` has read it, else "". The folder is listed each time: two
+        runs can come within one tick of its modification time."""
         try:
-            now = (staged, staged.stat().st_mtime_ns)
+            names = os.listdir(staged)
         except FileNotFoundError:
             return {}
-        seen, runs = self._staged
-        if seen != now:
-            runs = {name: "" for name in os.listdir(staged) if name.startswith("col_")}
-            self._staged = (now, runs)
-        return runs
+        self._staged = {name: self._staged.get(name, "") for name in names if name.startswith("col_")}
+        return self._staged
 
     def known(self, workspace_id: str) -> Choices:
         """The person's choices from memory. A copy that was told its bytes are Personal still says so while the file

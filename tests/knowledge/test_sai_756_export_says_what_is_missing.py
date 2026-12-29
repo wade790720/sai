@@ -6,6 +6,7 @@ import ctypes
 import hashlib
 import io
 import json
+import os
 import sys
 import threading
 import urllib.request
@@ -449,6 +450,7 @@ def test_a_lost_run_is_read_once_and_one_staged_later_is_seen(tmp_path: Path, mo
         (staged / run).mkdir(parents=True)
         manifest = {"source": {"original_path": f"blobs/{sha}"}}
         (staged / run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        os.utime(staged, (1, 1))  # both came within one tick of the clock
         expected[run] = sha
         read.clear()
         assert kept.held("ws") == expected and run in read
