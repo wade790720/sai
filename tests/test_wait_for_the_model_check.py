@@ -40,6 +40,7 @@ class Engine:
         self.gate = threading.Event()
         self.gate.set()
         self.prompts: list[str] = []
+        self.base_url: str | None = None
 
     def configured(self) -> bool:
         return True
@@ -67,6 +68,7 @@ class Started:
     ) -> None:
         self.router = ModelRouter({"providers": {}}, settings=ProviderSettingsStore(tmp_path / "providers.json"))
         self.local = Engine(LOCAL, up=up)
+        self.local.base_url = "http://127.0.0.1:1"
         self.local.gate.clear()
         self.router.providers = {"mock": Engine("mock"), LOCAL: self.local, **{e.name: e for e in others}}
         self.sweep: Any = ModelSweep(self.router, list_models)
@@ -222,6 +224,26 @@ def test_updating_the_self_portrait_right_after_the_start_finds_the_local_model(
     portrait = _core(started.router).portrait
     started.answers_after(0.3)
     assert portrait.refresh("button", "zh-TW") == {"started": False, "reason": "too_little"}
+
+
+@pytest.mark.parametrize("host", ["http://127.0.0.1:1", "http://192.0.2.7:1"])
+def test_a_wait_never_sends_the_text_to_a_computer_the_screen_did_not_name(tmp_path: Path, host: str) -> None:
+    down = Engine("openai", up=False)
+    down.base_url = "http://127.0.0.1:9"
+    s = Started(tmp_path, down)
+    s.local.base_url = host
+    assert s.router.answer_reach(None)["egress_hosts"] == ["127.0.0.1"]
+    s.answers_after(0.3)
+    s.router.generate_request(ModelRequest("private"))
+    s.local.gate.set()
+    s.sweep.wait_for_local(5)
+    assert ("private" in s.local.prompts) == ("127.0.0.1" in host)
+
+
+def test_the_only_service_is_waited_for_also_on_another_computer(started: Started) -> None:
+    started.local.base_url = "http://192.0.2.7:1"
+    started.answers_after(0.3)
+    assert started.router.generate_request(ModelRequest("hello")).provider == LOCAL
 
 
 def test_work_that_leaves_the_local_model_out_does_not_wait_for_it(tmp_path: Path) -> None:

@@ -69,7 +69,7 @@ class RouterSelect(RouterState):
     def local_came_up(self, limit_s: float | None = None, should_stop: Any | None = None) -> bool:
         """For a caller that found no model while the local one was hidden: waits for the model check that is asking
         it now (ModelSweep.wait_for_local) and says whether the local model may be used. After a wait only the
-        local model may be added, so waiting never sends text off this computer."""
+        local model may be added. Its host can be another computer, so a consent shown before the wait is asked again."""
         if LOCAL not in self.providers or self.route_disabled(LOCAL):
             return False
         if self.model_sweep is not None:
