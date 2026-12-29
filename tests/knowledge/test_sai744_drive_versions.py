@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 
 from sai.knowledge import library as library_module
+from sai.knowledge import taken_away
+from sai.knowledge.ingestion import pipeline
 from sai.knowledge.ingestion.stored import Choices
 from sai.knowledge.taken_away import left_out
 from sai.runtime.routes import gdrive
@@ -308,6 +310,38 @@ def test_a_file_turned_off_whose_import_row_is_lost_stays_off_after_a_change(
     assert (got["state"], got["same_as_off"]) == ("off", False)
     start_again(core)
     assert in_use(core) == set()
+
+
+class Later(datetime):
+    @classmethod
+    def now(cls, tz: Any = None) -> datetime:
+        return datetime.now(tz) + timedelta(minutes=5)
+
+
+@pytest.mark.parametrize("start", [True, False], ids=["after a start", "at once"])
+@pytest.mark.parametrize("lost", ["the first", "both"])
+def test_a_version_without_an_import_row_stands_where_it_came_in(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, lost: str, start: bool
+) -> None:
+    """Its first row comes with 停用, after the rows of newer versions, and the old text then took the new one's place."""
+    core, base = server
+    old = picked(base)
+    lose_import_row(core, old)
+    change(drive, NEW)
+    monkeypatch.setattr(taken_away, "_versions_before", lambda _source, _find: [])  # as main imported them
+    with monkeypatch.context() as patch:
+        patch.setattr(gdrive, "archive_off", lambda _core: None)
+        patch.setattr(pipeline, "datetime", Later)
+        new = picked(base)
+    if lost == "both":
+        lose_import_row(core, new)
+    if start:
+        start_again(core)
+    switch(base, new, on=False)
+    switch(base, old, on=True)
+    assert in_use(core) == {new}
+    start_again(core)
+    assert in_use(core) == {new}
 
 
 @pytest.mark.parametrize("made_by", ["main", "now"])

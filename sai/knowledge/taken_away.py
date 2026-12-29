@@ -43,13 +43,29 @@ def _versions_before(source: Any, find: Callable[[str], Any]) -> list[str]:
     return found
 
 
-def drive_versions(sources: Iterable[Any], find: Callable[[str], Any]) -> list[list[str]]:
+def _by_arrival(library: Any, sources: Iterable[Any]) -> list[Any]:
+    """These sources in the order they came in, which is that of their import rows. One without such a row got its place
+    in the log, or none, when something was done with it later, so its time of import places it among the others."""
+    first: dict[str, Any] = {}
+    for row in library._stored_rows():
+        first.setdefault(str(row["source_id"]), row.get("reason"))
+    out: list[Any] = []
+    late: list[Any] = []
+    for source in filter(None, sources):
+        (out if first.get(source.id) in ("intake", "promote") else late).append(source)
+    for source in sorted(late, key=lambda one: instant(one.retrieved_at)):
+        at = instant(source.retrieved_at)
+        out.insert(next((n for n, one in enumerate(out) if instant(one.retrieved_at) > at), len(out)), source)
+    return out
+
+
+def drive_versions(library: Any, sources: Iterable[Any]) -> list[list[str]]:
     """The versions of each Google Drive file among these sources, oldest first. A version names the one before it. One
-    from before that was kept, or whose import record was lost, stands where these sources have it."""
+    from before that was kept, or whose import record was lost, stands where it came in (`_by_arrival`)."""
     files: dict[str, dict[str, Any]] = {}
-    for source in sources:
-        if name := drive_file(source):
-            files.setdefault(name, {})[source.id] = source
+    for source in _by_arrival(library, [one for one in sources if drive_file(one)]):
+        files.setdefault(drive_file(source), {})[source.id] = source
+    find = library._find_source
     out = []
     for versions in files.values():
         ordered: dict[str, None] = {}
@@ -273,16 +289,19 @@ def newest_only(library: Any, files: list[list[str]]) -> list[list[str]]:
 def _file_versions(library: Any, more: Iterable[str] = ()) -> list[list[str]]:
     """`drive_versions` of every version Sai knows, also those that are withdrawn or have no shelf row."""
     known = dict.fromkeys([*library._current_map(library._stored_rows()), *sorted(library._active_ids()), *more])
-    return drive_versions(map(library._find_source, known), library._find_source)
+    return drive_versions(library, map(library._find_source, known))
 
 
 def _listed_versions(library: Any) -> list[list[str]]:
     """`drive_versions` of the Library, oldest first, of each file the person once took away. An unreadable collection
     file hides none of them."""
     rows, find = library._current_map(library._stored_rows()), library._find_source
-    return newest_only(
-        library, drive_versions((find(sid) for sid, row in rows.items() if not row.get("withdrawn")), find)
-    )
+    return taken_versions(library, (find(sid) for sid, row in rows.items() if not row.get("withdrawn")))
+
+
+def taken_versions(library: Any, sources: Iterable[Any]) -> list[list[str]]:
+    """`drive_versions` of each file among these sources that the person once took away (`newest_only`)."""
+    return newest_only(library, drive_versions(library, sources))
 
 
 def newer_version(library: Any, source_id: str) -> str | None:

@@ -65,7 +65,7 @@ def turn_off(core: Any, source_id: str, same: Iterable[str] = ()) -> None:
     with the_same_file(core.library, source_id, same):
         ids = core.library.whole_document(source_id)
         for sid in ids:
-            core.library.add(sid, reason="promote")  # its import failed to: a mark as first row is one set on arrival
+            core.library.add(sid, reason="late")  # its import failed to: a mark as first row is one set on arrival
         core.library.set_off(ids, True)
     archive_off(core)
 

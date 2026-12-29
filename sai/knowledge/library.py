@@ -33,7 +33,7 @@ from sai.knowledge.taken_away import (
     TURNED_OFF,
     left_out,
     newer_version,
-    newest_only,
+    taken_versions,
     the_same_file,
     with_drive_copies,
 )
@@ -688,7 +688,7 @@ class Library:
         cached = getattr(self, "_lineage_cache", None)
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
-        index = build_lineage_index(self._current_map(), self._find_source, lambda files: newest_only(self, files))
+        index = build_lineage_index(self._current_map(), self._find_source, lambda some: taken_versions(self, some))
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 
