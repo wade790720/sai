@@ -312,10 +312,40 @@ def test_a_file_turned_off_whose_import_row_is_lost_stays_off_after_a_change(
     assert in_use(core) == set()
 
 
+@pytest.mark.parametrize("wrong", ["the new version", "another file"])
+def test_a_wrong_clock_changes_no_order_that_the_shelf_log_tells(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, wrong: str
+) -> None:
+    """The versions name none before them, as main imported them."""
+    core, base = server
+    monkeypatch.setattr(taken_away, "_versions_before", lambda _source, _find: [])
+    if wrong == "another file":
+        drive.add("1Zzother00001Abcdefghij", "text/plain", "別的檔案。\n".encode(), name="別的.txt")
+        with monkeypatch.context() as patch:
+            patch.setattr(Later, "minutes", 480)
+            patch.setattr(pipeline, "datetime", Later)
+            pick(base, "1Zzother00001Abcdefghij")
+    old = picked(base)
+    if wrong == "the new version":
+        switch(base, old, on=False)
+    change(drive, NEW)
+    with monkeypatch.context() as patch:
+        patch.setattr(Later, "minutes", -60 if wrong == "the new version" else 5)
+        patch.setattr(pipeline, "datetime", Later)
+        new = picked(base)
+    if wrong == "another file":
+        lose_import_row(core, new)
+        switch(base, new, on=False)
+    switch(base, new, on=True)
+    assert in_use(core) & {old, new} == {new}
+
+
 class Later(datetime):
+    minutes = 5
+
     @classmethod
     def now(cls, tz: Any = None) -> Later:
-        return super().now(tz) + timedelta(minutes=5)
+        return super().now(tz) + timedelta(minutes=cls.minutes)
 
 
 @pytest.mark.parametrize("start", [True, False], ids=["after a start", "at once"])

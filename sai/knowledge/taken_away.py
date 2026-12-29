@@ -43,16 +43,22 @@ def _versions_before(source: Any, find: Callable[[str], Any]) -> list[str]:
     return found
 
 
-def _by_arrival(library: Any, sources: Iterable[Any]) -> list[Any]:
-    """These sources in the order they came in, which is that of their import rows. One without such a row got its place
-    in the log, or none, when something was done with it later, so its time of import places it among the others."""
-    first: dict[str, Any] = {}
-    for row in library._stored_rows():
-        first.setdefault(str(row["source_id"]), row.get("reason"))
-    out: list[Any] = []
-    late: list[Any] = []
-    for source in filter(None, sources):
-        (out if first.get(source.id) in ("intake", "promote") else late).append(source)
+def _rowless(library: Any) -> set[str]:
+    """The sources in the Library whose import wrote no shelf row. Their first row, if any, came with a later action."""
+    rows = library._stored_rows()
+    marks = _arrivals(library, rows)
+    first: dict[str, bool] = {}
+    for n, row in enumerate(rows):
+        came_in = row.get("reason") in ("intake", "promote") or n in marks or bool(row.get("inherited"))
+        first.setdefault(str(row["source_id"]), came_in)
+    return {sid for sid, came_in in first.items() if not came_in} | (library._active_ids() - first.keys())
+
+
+def _by_arrival(versions: list[Any], rowless: set[str]) -> list[Any]:
+    """The versions of one file in the order they came in, which is that of their import rows. The time of import places
+    one of the `rowless` among the others."""
+    out = [source for source in versions if source.id not in rowless]
+    late = [source for source in versions if source.id in rowless]
     for source in sorted(late, key=lambda one: instant(one.retrieved_at)):
         at = instant(source.retrieved_at)
         out.insert(next((n for n, one in enumerate(out) if instant(one.retrieved_at) > at), len(out)), source)
@@ -63,13 +69,16 @@ def drive_versions(library: Any, sources: Iterable[Any]) -> list[list[str]]:
     """The versions of each Google Drive file among these sources, oldest first. A version names the one before it. One
     from before that was kept, or whose import record was lost, stands where it came in (`_by_arrival`)."""
     files: dict[str, dict[str, Any]] = {}
-    for source in _by_arrival(library, [one for one in sources if drive_file(one)]):
-        files.setdefault(drive_file(source), {})[source.id] = source
+    for source in sources:
+        if name := drive_file(source):
+            files.setdefault(name, {})[source.id] = source
+    rowless = _rowless(library) if any(len(versions) > 1 for versions in files.values()) else set()
     find = library._find_source
     out = []
     for versions in files.values():
         ordered: dict[str, None] = {}
-        for sid, source in versions.items():
+        for source in _by_arrival(list(versions.values()), rowless):
+            sid = source.id
             ordered.update(dict.fromkeys(one for one in reversed(_versions_before(source, find)) if one in versions))
             ordered[sid] = None
         out.append(list(ordered))
