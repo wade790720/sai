@@ -51,7 +51,8 @@ def _rowless(library: Any) -> set[str]:
     for n, row in enumerate(rows):
         came_in = row.get("reason") in ("intake", "promote") or n in marks or bool(row.get("inherited"))
         first.setdefault(str(row["source_id"]), came_in)
-    return {sid for sid, came_in in first.items() if not came_in} | (library._active_ids() - first.keys())
+    active: set[str] = library._active_ids()
+    return {sid for sid, came_in in first.items() if not came_in} | (active - first.keys())
 
 
 def _by_arrival(versions: list[Any], rowless: set[str]) -> list[Any]:
