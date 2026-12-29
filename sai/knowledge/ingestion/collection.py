@@ -80,6 +80,7 @@ from sai.knowledge.ingestion.stored import (
     CollectionError,
     CollectionGone,
     KeptFiles,
+    activates,
     choices_in,
     independence,
     inherited_key,
@@ -643,10 +644,14 @@ class CollectionService:
         except (OSError, ValueError):
             done = None
         source = done.get("source") if isinstance(done, dict) else None
-        if (isinstance(source, dict) and done.get("status") == IngestionRunStatus.STAGED.value
-                and source.get("original_path") == str(Path(request.source_path).resolve())
-                and source.get("uri") == request.uri and (art / "normalized.txt").is_file()
-                and independence(staged_metadata(art)) == independence(request.metadata)):
+        if (
+            isinstance(source, dict)
+            and done.get("status") == IngestionRunStatus.STAGED.value
+            and source.get("original_path") == str(Path(request.source_path).resolve())
+            and source.get("uri") == request.uri
+            and (art / "normalized.txt").is_file()
+            and independence(staged_metadata(art)) == independence(request.metadata)
+        ):
             run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
             run.artifact_dir = str(art)
         else:
@@ -924,7 +929,7 @@ class CollectionService:
     def unfinished(self, workspace_id: str) -> list[str]:
         """The collections with a staged document that is not active, one whose inventory a stop cut off included. With
         no file staged yet the person may still be uploading."""
-        return [s["id"] for s in stored_collections(self.root, workspace_id) if any(map(_activates, s["items"]))]
+        return [s["id"] for s in stored_collections(self.root, workspace_id) if any(map(activates, s["items"]))]
 
     def activation_targets(self, collection_id: str, workspace_id: str, folder: str | None) -> list[dict[str, Any]]:
         state = self._load(collection_id, workspace_id)
@@ -935,7 +940,7 @@ class CollectionService:
         return [i for i in self._targets(state) if folder is None or i["folder"] == folder]
 
     def _targets(self, state: dict[str, Any], added: str | None = None) -> list[dict[str, Any]]:
-        items = [i for i in state["items"] if _activates(i)]
+        items = [i for i in state["items"] if activates(i)]
         out = self.kept_out(state["workspace_id"], [i["run_id"] for i in items], added)
         return [i for i in items if i["run_id"] not in out]
 
@@ -959,24 +964,6 @@ class CollectionService:
             state["summary"] = summarize(state["items"])
             self._save(state)
             return self.view(state)
-
-
-def _activates(item: dict[str, Any]) -> bool:
-    """A staged document not yet active. A file Sai triaged as Personal is active too (ADR-134 point 10); one the
-    Owner routed to Personal stays out, and an Instagram export stays Personal Context only.
-
-    A confirmed item without `route_by` was confirmed on the card that ADR-134 removed. The card sent only the
-    routes the person changed, so a proposal left as Personal was their choice too: it stays out."""
-    if item["status"] != STAGED or item.get("activated"):
-        return False
-    if item.get("route") == KNOWLEDGE:
-        return True
-    return (
-        item.get("route") == PERSONAL
-        and item.get("route_proposed") == PERSONAL
-        and (not item.get("personal_context_id") or item.get("route_by") == "sai")
-        and "instagram_export" not in item.get("signals", [])
-    )
 
 
 def _needs_vision(item: dict[str, Any], entry: dict[str, Any]) -> bool:

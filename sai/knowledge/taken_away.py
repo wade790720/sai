@@ -189,8 +189,8 @@ def document_is_off(library: Any, source_id: str) -> bool:
     off = off_in_document(library, source_id)
     if not off or source_id in off:
         return bool(off)
-    in_use = library._active_ids().intersection(library._linked_ids(source_id)) - off - {source_id}
-    return not in_use
+    linked = library._linked_ids(source_id, same_bytes=False)
+    return not library._active_ids().intersection(linked) - off - {source_id}
 
 
 def list_drive_withdrawals(library: Any) -> None:

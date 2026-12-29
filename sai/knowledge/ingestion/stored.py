@@ -121,6 +121,24 @@ def stored_collections(root: Path, workspace_id: str) -> Iterator[dict[str, Any]
             yield state
 
 
+def activates(item: dict[str, Any]) -> bool:
+    """A staged document not yet active. A file Sai triaged as Personal is active too (ADR-134 point 10); one the
+    Owner routed to Personal stays out, and an Instagram export stays Personal Context only.
+
+    A confirmed item without `route_by` was confirmed on the card that ADR-134 removed. The card sent only the
+    routes the person changed, so a proposal left as Personal was their choice too: it stays out."""
+    if item["status"] != STAGED or item.get("activated"):
+        return False
+    if item.get("route") == KNOWLEDGE:
+        return True
+    return (
+        item.get("route") == PERSONAL
+        and item.get("route_proposed") == PERSONAL
+        and (not item.get("personal_context_id") or item.get("route_by") == "sai")
+        and "instagram_export" not in item.get("signals", [])
+    )
+
+
 def staged_metadata(art: Path) -> dict[str, Any] | None:
     import yaml
 

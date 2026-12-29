@@ -60,6 +60,7 @@
   "sai/knowledge/job_offer.py",
   "sai/knowledge/job_requests.py",
   "sai/knowledge/job_rows.py",
+  "sai/knowledge/library_fields.py",
   "sai/knowledge/library_lineage.py",
   "sai/knowledge/library_reorg.py",
   "sai/knowledge/library_search.py",

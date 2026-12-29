@@ -21,11 +21,11 @@ from sai.changes import LIBRARY_RESTRUCTURED, record_change
 from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
-from sai.knowledge.ingestion.quality import text_quality
 from sai.knowledge.ingestion.stored import Choices, CollectionBusy, Unread, record_of
+from sai.knowledge.library_fields import kind_of, quality_of, refs, regions_of
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
-from sai.knowledge.models import Source, SourceKind
+from sai.knowledge.models import Source
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
 from sai.knowledge.taken_away import left_out, with_drive_copies
@@ -43,12 +43,6 @@ def _now() -> str:
 
 def _one_label(value: Any) -> str:
     return " ".join(str(value or "").split())
-
-
-def _refs(source_id: str, source: Any) -> list[str]:
-    """A stored folder key is never a lookup key (LIB-IDEAL-004)."""
-    meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
-    return [k for k in dict.fromkeys([source_id, source_independence_key(meta, source_id)]) if k]
 
 
 def _declared_workspace(source: Any) -> str | None:
@@ -252,11 +246,12 @@ class Library:
         in of the same original or the same Drive file."""
         return with_drive_copies(self, self._linked_ids(source_id), self._linked_ids)
 
-    def _linked_ids(self, source_id: str) -> list[str]:
+    def _linked_ids(self, source_id: str, *, same_bytes: bool = True) -> list[str]:
         """`document_ids` as it is with every collection file there and readable: also the versions and same-bytes
         copies in `hidden_rows`, a visible copy that only a hidden version links, and a visible copy that a later import
         of the same bytes could not know, because its collection file was gone. Of such a copy only itself: its other
-        versions have other bytes. What the person takes away asks this, so nothing of it stays or comes back."""
+        versions have other bytes. What the person takes away asks this, so nothing of it stays or comes back. Without
+        `same_bytes` that last copy is left out: it can be another document, which says nothing about this one."""
         hidden = self.hidden_rows()  # first: a lock that ends after this only adds to document_ids
         document = self.document_ids(source_id)
         held = self.held(self.workspace_id)
@@ -264,7 +259,10 @@ class Library:
         ids = document + [
             sid
             for sid, row in self._current_map().items()
-            if sid not in document and not row.get("withdrawn") and held.get(sid.removeprefix("source.ingest.")) in shas
+            if same_bytes
+            and sid not in document
+            and not row.get("withdrawn")
+            and held.get(sid.removeprefix("source.ingest.")) in shas
         ]
         if not hidden:
             return ids
@@ -469,7 +467,7 @@ class Library:
 
     def region_index(self, shelves: dict[str, dict[str, Any]] | None = None) -> RegionIndex:
         shelves = self._current_map() if shelves is None else shelves
-        keyed = [(sid, _refs(sid, self._find_source(sid))) for sid, row in shelves.items() if not row.get("withdrawn")]
+        keyed = [(sid, refs(sid, self._find_source(sid))) for sid, row in shelves.items() if not row.get("withdrawn")]
         resolver = KeyResolver(find=self._find_source)
         versions = {row["id"]: [r["id"] for r in chain]
                     for chain in self._lineage_index()["chains"].values() if len(chain) > 1 for row in chain}
@@ -590,7 +588,7 @@ class Library:
             "id": source_id,
             "title": self.display_title(source_id, source),
             "original_title": source.title if source is not None else source_id,
-            "refs": _refs(source_id, source),
+            "refs": refs(source_id, source),
             "content_hash": meta.get("content_hash"),
             "same_bytes_as": meta.get("same_bytes_as")
             if meta.get("same_bytes_as") and self._visible(str(meta["same_bytes_as"]))
@@ -605,7 +603,7 @@ class Library:
                 }
                 for sid in self._lineage_index()["copies_of"].get(source_id, [])
             ],
-            "source_kind": _kind_value(source),
+            "source_kind": kind_of(source),
             "summary": text[:400],
             "original": {
                 "uri": url,
@@ -615,12 +613,12 @@ class Library:
             "candidates": candidates,
             "citation_count": len(citing),
             "cited_by": self._cited_rows(citing[:CITED_BY_LIMIT]),
-            **_regions(regions, source_id),
+            **regions_of(regions, source_id),
             "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),
             "off": source_id in self.off_ids(),
             "imported_at": imported_at(source, row),
-            "text_quality": _text_quality(source, text),
+            "text_quality": quality_of(source, text),
             "unread_chars": int(meta.get("unread_chars") or 0),
         }
 
@@ -759,7 +757,7 @@ class Library:
         return linked
 
     def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        keys = set(_refs(source_id, source))
+        keys = set(refs(source_id, source))
         concepts: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
         linked = self._linked_candidates(keys)
@@ -957,41 +955,16 @@ class Library:
             "id": source_id,
             "title": self.display_title(source_id, source, shared["titles"]),
             "original_title": source.title if source is not None else source_id,
-            "refs": _refs(source_id, source),
-            "source_kind": _kind_value(source),
+            "refs": refs(source_id, source),
+            "source_kind": kind_of(source),
             "imported_at": imported_at(source, row),
             "active": source_id in active,
             "off": source_id in shared["off"],
             "citation_count": shared["citations"][source_id],
-            **_regions(shared["regions"], source_id),
+            **regions_of(shared["regions"], source_id),
             "source_folder": source_folder(source),
-            "text_quality": _text_quality(source),
+            "text_quality": quality_of(source),
         }
-
-
-def _regions(index: RegionIndex, source_id: str) -> dict[str, Any]:
-    primary = index.primary.get(source_id)
-    return {"primary_region": {"id": primary, "name": index.names[primary]} if primary else None,
-            "also_in": [{"id": d, "name": index.names[d]} for d in index.others.get(source_id, ())]}
-
-
-def _text_quality(source: Any, text: str | None = None) -> dict[str, Any] | None:
-    """INGEST-CLEAN-001: {low_quality, flags} from intake; None for a source staged before the check. With `text`,
-    a flag is checked again, because an older check took lettered points for a broken text."""
-    value = ((getattr(source, "metadata", None) or {}) if source is not None else {}).get("text_quality")
-    if not isinstance(value, dict):
-        return None
-    if text and value.get("low_quality"):
-        now = text_quality(text)
-        return {"low_quality": now["low_quality"], "flags": now["flags"]}
-    return value
-
-
-def _kind_value(source: Any) -> str | None:
-    if source is None:
-        return None
-    kind = getattr(source, "source_kind", None)
-    return kind.value if isinstance(kind, SourceKind) else (str(kind) if kind else None)
 
 
 __all__ = ["SHELF_VERSION", "Library", "source_folder"]
