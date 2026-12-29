@@ -406,6 +406,21 @@ def runtime(monkeypatch, tmp_path: Path) -> Iterator[tuple[str, Callable[[], dic
     for name, provider in core.router.providers.items():
         core.router._probe(name, provider)
     monkeypatch.setattr(srv, "_CORE", core)
+    handler, answers = srv.SaiRuntimeHandler, []
+    one, only = handler.handle_one_request, handler.send_response_only
+
+    def handle_one_request(self: Any) -> None:
+        self.codes = []
+        one(self)
+        if self.raw_requestline:
+            answers.append((self.raw_requestline, self.codes))
+
+    def send_response_only(self: Any, code: int, message: str | None = None) -> None:
+        self.codes += [code] if code >= 200 else []
+        only(self, code, message)
+
+    monkeypatch.setattr(handler, "handle_one_request", handle_one_request)
+    monkeypatch.setattr(handler, "send_response_only", send_response_only)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.SaiRuntimeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
@@ -414,6 +429,8 @@ def runtime(monkeypatch, tmp_path: Path) -> Iterator[tuple[str, Callable[[], dic
         httpd.shutdown()
         httpd.server_close()
         stream.reset_default_publisher_for_tests()
+    # A second answer to one request is what the next request on that connection reads.
+    assert answers and not [a for a in answers if len(a[1]) != 1]
 
 
 def _dig(payload: Any, keys: tuple[Any, ...]) -> Any:

@@ -38,7 +38,8 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
             h._json(202, {"ok": True})
         else:
             h._json(404, {"ok": False, "error": "not_found"})
-    elif kind == "grants":
+        return
+    if kind == "grants":
         if method == "POST" and not ident:
 
             def number(key: str, cast: Any) -> Any:
