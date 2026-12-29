@@ -102,7 +102,7 @@ def answer_route(
     route_key = routing_task_type(task_type)
     unknown = wait and hasattr(router, "hidden") and router.hidden(LOCAL)
     names = router.eligible_providers(wait=wait) if hasattr(router, "eligible_providers") else []
-    if unknown and LOCAL in names:  # it waited, and a wait never sends text off this computer
+    if unknown and LOCAL in names:  # it waited, and after a wait only the local model may be added
         exclude |= frozenset(router.providers) - {LOCAL}
     for method in ("active_answer_route", "predicted_answer_route"):
         if not hasattr(router, method):

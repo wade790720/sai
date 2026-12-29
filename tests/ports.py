@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import random
 import socket
-import sys
 
 #: Below the ports a system hands out for bind(0) and for outgoing calls (Linux from 32768, Windows from 49152).
 PORTS = range(24000, 27000)
@@ -13,8 +12,6 @@ _held: list[socket.socket] = []
 
 def _bound(port: int) -> socket.socket | None:
     sock = socket.socket()
-    if sys.platform == "win32":  # else a port that another program holds on every address looks free
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
     try:
         sock.bind(("127.0.0.1", port))
     except OSError:

@@ -173,9 +173,8 @@ def test_a_call_that_never_ends_is_left_when_the_time_is_over(monkeypatch) -> No
         ResearchStore(), run, router=None, provider_hint=None, allow_fallback=False, emit=lambda **_: None
     )
     ended = threading.Event()
-    threading.Timer(20, ended.set).start()
     with pytest.raises(R.Stop, match="TIME_BUDGET"):
-        turn.bounded("planning", ended.wait)
+        turn.bounded("planning", lambda: ended.wait(20))
     assert not ended.is_set() and [a["stage"] for a in run["deadline"]["abandoned"]] == ["planning"]
     ended.set()
 

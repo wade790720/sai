@@ -71,16 +71,16 @@ class RouterSelect(RouterState):
         """For a caller that found no model while the local one was hidden: waits for the model check that is asking
         it now (ModelSweep.wait_for_local) and says whether the local model may be used. After a wait only the
         local model may be added."""
-        if LOCAL not in self.providers or self.route_disabled(LOCAL) or not self.wait_names_no_other_host():
+        if LOCAL not in self.providers or self.route_disabled(LOCAL) or not self._wait_names_no_other_host():
             return False
         if self.model_sweep is not None:
             self.model_sweep.wait_for_local(limit_s, should_stop)
         return not self.hidden(LOCAL)
 
-    def wait_names_no_other_host(self) -> bool:
+    def _wait_names_no_other_host(self) -> bool:
         """The custom service can run on another computer. A screen that already names another service does not name that
         host, so nothing waits for it then."""
-        return stays_here(self, LOCAL) or not any(True for _ in self._answering_providers(None))
+        return stays_here(self, LOCAL) or not any(name != LOCAL for name in self._answering_providers(None))
 
     def subscription_on(self, name: str) -> bool:
         return name == "codex_subscription" and name in self.providers and not self.route_disabled(name)

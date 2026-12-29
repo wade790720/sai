@@ -24,6 +24,7 @@ from sai.models.schema import ModelRequest, ModelResponse
 from sai.runtime.core import SaiCore
 from sai.runtime.schema import SaiRequest
 from tests.knowledge import test_auto_growth as ag
+from tests.knowledge.test_intake_collection import http, post
 from tests.knowledge.test_library_jobs import FakeRouter, _job, _setup
 
 pytestmark = pytest.mark.quick
@@ -226,6 +227,15 @@ def test_updating_the_self_portrait_right_after_the_start_finds_the_local_model(
     assert portrait.refresh("button", "zh-TW") == {"started": False, "reason": "too_little"}
 
 
+class Slow(Engine):
+    """Answers a check at once and any other prompt after a second."""
+
+    def generate_request(self, req: Any, model: str | None = None, **kw: Any) -> ModelResponse:
+        if "ok" not in req.prompt[:16]:
+            time.sleep(1)
+        return super().generate_request(req, model, **kw)
+
+
 def _beside_a_service_that_is_down(tmp_path: Path, host: str) -> Started:
     down = Engine("openai", up=False)
     down.base_url = "http://127.0.0.1:9"
@@ -271,6 +281,42 @@ def test_a_portrait_goes_only_to_the_services_whose_hosts_the_person_saw(
     assert portrait.refresh("button", "zh-TW", ["127.0.0.1"]) == {"started": True}
     portrait.wait()
     assert "private" not in s.local.prompts
+    portrait._start("schedule", "zh-TW", {}, lambda: False)  # nobody named a host for this one
+    portrait.wait()
+    assert "private" in s.local.prompts
+
+
+@pytest.mark.parametrize("first", ["refuses", "none"])
+def test_an_overview_goes_only_to_the_services_whose_hosts_the_person_saw(
+    server: Any, tmp_path: Path, first: str
+) -> None:
+    core, base, _ = server
+    [sid] = ag.import_files(base, {"a.html": "SECRETTITLE"})
+    other = Slow("openai")
+    other.base_url = "http://127.0.0.1:9"
+    s = Started(tmp_path, *[other] if first == "refuses" else [])
+    s.local.base_url = "http://192.0.2.7:1"
+    s.router.config["library_leaves_out"] = []
+    if first == "refuses":
+        while not s.router.health.ever_succeeded("openai"):
+            time.sleep(0.01)
+        other.fails = "RATE_LIMITED"
+    ag.use(core, s.router)
+    seen = http("GET", f"{base}/v1/essence")[1]["reach"]["egress_hosts"]
+    assert seen == (["127.0.0.1"] if first == "refuses" else [])
+    s.answers_after(0.3)
+    out = post(base, "/v1/essence", {"source_ids": [sid], "language": "zh-TW", "egress_hosts": seen})
+    _comes_up(s)
+    assert not any("SECRETTITLE" in prompt for prompt in s.local.prompts)
+    assert out[0] == (200 if first == "refuses" else 409)
+
+
+def test_a_subscription_that_is_signed_out_does_not_end_the_wait(tmp_path: Path) -> None:
+    """The local model is no other service, also when its own check has just ended."""
+    s = Started(tmp_path)
+    s.local.base_url = "http://192.0.2.7:1"
+    _comes_up(s)
+    assert s.router.local_came_up()
 
 
 @pytest.mark.parametrize("other", ["none", "no key", "off"])
