@@ -131,6 +131,8 @@ export interface LibraryPage extends SourcePlace {
   cited_by?: LibraryCitedBy[]
   active: boolean
   off?: boolean
+  /** The newest version, when this is an older version of a Google Drive file that is turned off. */
+  newer?: string | null
   text_quality?: { low_quality: boolean } | null
   imported_at: string | null
   aliases?: string[]

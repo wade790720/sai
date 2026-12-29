@@ -276,13 +276,13 @@ class AutoGrowth:
         library = self.library
         active, withdrawn = library._active_ids(), library.withdrawn_ids(library.workspace_id)
         out = library.taken_away(active)
-        chains = library._lineage_index()["chains"]
+        index = library._lineage_index()
 
         def check(source_id: str) -> str | None:
             if source_id in withdrawn:
                 return "source_deleted"
             meta = getattr(library._find_source(source_id), "metadata", None) or {}
-            chain = chains.get(str(meta.get("lineage") or source_id)) or [{"id": source_id}]
+            chain = index["chains"].get(index["lineage_of"].get(source_id)) or [{"id": source_id}]
             if chain[-1]["id"] != source_id and chain[-1]["id"] in active:
                 return "source_replaced"
             if source_id not in active or source_id in out:

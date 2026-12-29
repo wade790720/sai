@@ -28,7 +28,7 @@ from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
-from sai.knowledge.taken_away import left_out, with_drive_copies
+from sai.knowledge.taken_away import left_out, newer_version, newest_only, with_drive_copies
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime.source_passage import Headed, headed
 from sai.text_fold import fold_script
@@ -234,8 +234,10 @@ class Library:
 
     def taken_away(self, source_ids: Iterable[str]) -> set[str]:
         """Those of these sources that no model may read: the person turned them off, deleted them, withdrew them or
-        called their bytes Personal."""
-        return set(left_out(self, source_ids))
+        called their bytes Personal. A withdrawn one stays out until its row is followed by another, also when a later
+        choice of Knowledge lets its bytes in again: no list shows it."""
+        ids = set(source_ids)
+        return ids & (left_out(self, ids).keys() | self.withdrawn_ids(self.workspace_id))
 
     def all_taken_away(self) -> set[str]:
         """`taken_away` for every source of this Workspace."""
@@ -393,9 +395,7 @@ class Library:
                 "detached": detached.id if detached else None}
 
     def latest_version(self, source_id: str) -> str:
-        meta = getattr(self._find_source(source_id), "metadata", None) or {}
-        chain = self._lineage_index()["chains"].get(str(meta.get("lineage") or source_id), [])
-        for row in reversed(chain):
+        for row in reversed(self._chain(source_id)):
             if self._visible(row["id"]):
                 return row["id"]
         return source_id
@@ -617,6 +617,7 @@ class Library:
             "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),
             "off": source_id in self.off_ids(),
+            "newer": newer_version(self, source_id),
             "imported_at": imported_at(source, row),
             "text_quality": quality_of(source, text),
             "unread_chars": int(meta.get("unread_chars") or 0),
@@ -628,12 +629,16 @@ class Library:
         A chain is the first version's id (its lineage) plus every source that names it
         as lineage. Each version keeps its own id, text and segments. Nothing is replaced.
         """
-        if meta is None:
-            source = self._find_source(source_id)
-            meta = (getattr(source, "metadata", None) or {}) if source is not None else {}
-        lineage = str(meta.get("lineage") or source_id)
-        chain = [dict(row, current=row["id"] == source_id) for row in self._lineage_index()["chains"].get(lineage, [])]
+        chain = [dict(row, current=row["id"] == source_id) for row in self._chain(source_id, meta)]
         return chain if len(chain) > 1 else []
+
+    def _chain(self, source_id: str, meta: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        index = self._lineage_index()
+        if meta is None:
+            meta = getattr(self._find_source(source_id), "metadata", None) or {}
+        lineage = index["lineage_of"].get(source_id) or str(meta.get("lineage") or source_id)
+        found: list[dict[str, Any]] = index["chains"].get(lineage, [])
+        return found
 
     def one_per_document(self, source_ids: list[str]) -> list[str]:
         """Requested ids with one id per document root: the latest requested version (a copy
@@ -665,7 +670,7 @@ class Library:
         cached = getattr(self, "_lineage_cache", None)
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
-        index = build_lineage_index(self._current_map(), self._find_source)
+        index = build_lineage_index(self._current_map(), self._find_source, lambda files: newest_only(self, files))
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 
@@ -926,7 +931,9 @@ class Library:
         off: bool | None = None,
         original_sha256: str | None = None,
         copies: Iterable[str] = (),
+        inherited: bool = False,
     ) -> dict[str, Any]:
+        """`inherited`: the row passes a choice on to a new version of a Drive file; the person made it earlier."""
         row = {
             "v": SHELF_VERSION,
             "source_id": source_id,
@@ -938,6 +945,7 @@ class Library:
             **({"off": off} if off is not None else {}),
             **({"original_sha256": original_sha256} if original_sha256 else {}),
             **({"copies": ids} if len(ids := list(copies)) > 1 else {}),
+            **({"inherited": True} if inherited else {}),
         }
         line = json.dumps(row, ensure_ascii=False)
         with self._lock:

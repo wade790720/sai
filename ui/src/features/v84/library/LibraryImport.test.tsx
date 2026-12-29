@@ -4,7 +4,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '../../../i18n'
+import { setAppLocale } from '../../../i18n'
 import type { CollectionImport } from '../../sai-home/collection/useCollectionImport'
 import type { Collection } from '../../sai-home/collection/model'
 import { ImportReport, ImportZone } from './LibraryImport'
@@ -128,6 +128,18 @@ it('says that a new version of a turned-off file was saved and is still turned o
   const { el } = draw([], [{ ...page, path: 'note.md', run_id: 'col_1-0000', revision_of: undefined, off: undefined }, page])
   expect(el.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent).toBe('匯入完成：新增 1 份原件，更新 1 份原件，0 份已在檔案庫，0 份沒有匯入。')
   const row = el.querySelector('li[data-outcome="off_revised"]')
-  expect(row?.textContent).toBe('page.md 新內容已經存好，但這份檔案目前是停用的。要再使用，請打開它，按「重新啟用」。 打開')
+  expect(row?.textContent).toBe('page.md 已存新版本，仍然停用。要再使用，請打開它，按「重新啟用」。 打開')
   expect(row?.className).toBe('')
+})
+
+it.each([
+  ['zh-TW', 'old.md 已經在檔案庫，目前是停用的。這是較舊版本的內容，Sai 現在用的是最新版本。 打開'],
+  ['en', 'old.md Already in the archive, and turned off. This is the content of an older version. Sai uses the newest one. Open'],
+] as const)('opens the newest version for a file with the content of an older one (%s)', async (locale, says) => {
+  const { el } = draw([], [{ path: 'old.md', folder: '', kind: 'md', status: 'STAGED', run_id: 'col_1-0000', off: true, newest: 'source.ingest.v2' }])
+  await act(async () => { await setAppLocale(locale) })
+  const row = el.querySelector('li[data-outcome="off_older"]')
+  expect(row?.textContent).toBe(says)
+  expect(row?.querySelector('[data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.v2')
+  await act(async () => { await setAppLocale('zh-TW') })
 })

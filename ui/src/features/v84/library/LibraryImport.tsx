@@ -12,7 +12,7 @@ import { driveArrival } from '../../sai-home/settings/driveArrival'
 import { loadPicker, openPicker } from './drivePicker'
 import { driveOutcomes, importOutcomes, routeKey, type ImportOutcome } from './model'
 
-const OK: ReadonlySet<ImportOutcome> = new Set(['added', 'revised', 'duplicate', 'off', 'off_revised', 'figure', 'personal'])
+const OK: ReadonlySet<ImportOutcome> = new Set(['added', 'revised', 'duplicate', 'off', 'off_older', 'off_revised', 'off_same', 'figure', 'personal'])
 const UNREAD: ReadonlySet<ImportOutcome> = new Set(['image', 'scanned', 'read_failed'])
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files')
@@ -146,8 +146,8 @@ export function ImportReport() {
   const records = [...new Set(imp.busyFiles ?? refused.flatMap((f) => f.records ?? []))].join(t('library.listSep'))
   const count = (o: string) => rows.filter((r) => r.outcome === o).length
   const added = count('added')
-  const revised = count('revised') + count('off_revised')
-  const already = count('duplicate') + count('off')
+  const revised = count('revised') + count('off_revised') + count('off_same')
+  const already = count('duplicate') + count('off') + count('off_older')
   const failed = rows.length - added - revised - already - count('figure') - count('personal')
   const stopped = imp.busyFiles !== null || batchError !== null
   // One file gets one sentence: its own row, or the reason the whole import stopped.

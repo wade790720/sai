@@ -9,7 +9,7 @@ from sai.errors import PersistenceError
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.primary_region import region_one_tap_rejectable
-from sai.knowledge.taken_away import DELETED
+from sai.knowledge.taken_away import DELETED, newer_version
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.core import SaiCore
 from sai.runtime.knowledge_retriever import DEFAULT_MAX_OBJECTS, MAX_CHAR_BUDGET
@@ -278,6 +278,8 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             # OQ-030: another Workspace's staging run answers exactly like a missing one.
             h._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
             return
+        if scope.id == core.workspace_id and (newer := newer_version(core.library, f"source.ingest.{run_id}")):
+            run_id = newer.removeprefix("source.ingest.")
         try:
             left = core.collections.kept_out(core.workspace_id, [run_id]).get(run_id)
             if left in (DELETED, PERSONAL):

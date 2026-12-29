@@ -14,6 +14,7 @@ import pytest
 from sai import changes
 from sai.knowledge import library
 from sai.knowledge.ingestion import collection, pipeline
+from sai.knowledge.taken_away import left_out
 from sai.runtime import server as srv
 from sai.runtime.routes.collections import finish_withdrawals
 from sai.runtime.staged_activation import activate_staged
@@ -116,7 +117,7 @@ def test_a_knowledge_choice_that_cannot_be_ordered_is_asked_for_again(
     assert core.collections.get(cid, WS)["status"] == "INVENTORIED"
     assert core.library.taken_away([sid]) == {sid}
     assert confirm(base, cid, "knowledge") == 200
-    assert core.library.taken_away([sid]) == set()
+    assert left_out(core.library, [sid]) == {}
 
 
 @pytest.mark.parametrize("already_out", [False, True])

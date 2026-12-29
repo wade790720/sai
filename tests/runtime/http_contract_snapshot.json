@@ -2836,6 +2836,7 @@
      "content_hash": "null",
      "id": "str",
      "imported_at": "str",
+     "newer": "null",
      "ocr": "null",
      "off": "bool",
      "original": {

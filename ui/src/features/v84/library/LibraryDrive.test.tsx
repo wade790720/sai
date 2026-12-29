@@ -90,6 +90,34 @@ it('sends every picked file with the consent of the pick, so one that waits for 
   expect(sent).toEqual([{ file_id: 'first', consent: 'grant_1' }, { file_id: 'second', consent: 'grant_1' }])
 })
 
+it.each([
+  ['zh-TW', '匯入完成：新增 0 份原件，更新 1 份原件，1 份已在檔案庫，0 份沒有匯入。', '已存新版本，仍然停用。要再使用，請打開它，按「重新啟用」。 打開'],
+  ['en', 'Import finished: 0 new originals, 1 originals updated, 1 already in the archive, 0 not imported.', 'Saved as a new version, still turned off. To use it again, open it and press Turn on again. Open'],
+] as const)('says that a changed file that is off was saved as a new version (%s)', async (locale, summary, row) => {
+  const off = { ...DONE, state: 'off', active: false, revision_of: 'source.ingest.run_1' }
+  const host = await draw({}, {
+    changed: [200, { ok: true, import: { ...off, status: 'STAGED', run_id: 'run_2' } }],
+    same: [200, { ok: true, import: { ...off, run_id: 'run_2' } }],
+  })
+  await pick(host, ['changed', 'same'])
+  await act(async () => { await setAppLocale(locale) })
+  expect(host.querySelector('[data-testid="v85-lib-import-summary"]')?.textContent).toBe(summary)
+  expect([...host.querySelectorAll('li')].map((li) => li.getAttribute('data-outcome'))).toEqual(['off_revised', 'off'])
+  expect(host.querySelector('li')?.textContent).toBe(`changed.pdf ${row}`)
+})
+
+it.each([
+  ['zh-TW', '已存新版本，但沒有使用，因為內容和你停用的另一份檔案相同。要使用，請打開它，按「重新啟用」。 打開'],
+  ['en', 'Saved as a new version, but not used, because another file with the same content is turned off. To use it, open it and press Turn on again. Open'],
+] as const)('never says that a file nobody turned off is still off (%s)', async (locale, row) => {
+  const off = { ...DONE, state: 'off', active: false, status: 'STAGED', revision_of: 'source.ingest.run_1', same_as_off: true }
+  const host = await draw({}, { changed: [200, { ok: true, import: off }], new: [200, { ok: true, import: { ...off, revision_of: null } }] })
+  await pick(host, ['changed', 'new'])
+  await act(async () => { await setAppLocale(locale) })
+  expect([...host.querySelectorAll('li')].map((li) => li.getAttribute('data-outcome'))).toEqual(['off_same', 'off'])
+  expect(host.querySelector('li')?.textContent).toBe(`changed.pdf ${row}`)
+})
+
 it('says what to do about a file Google Drive did not hand over, never a code', async () => {
   const again = '沒有匯入。請確認網路，等一下再從 Google Drive 挑選一次。'
   const said: Record<string, [number, string]> = {

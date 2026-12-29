@@ -5,7 +5,7 @@ import { Link } from '../../../components/Link'
 import { runtimeActivateStaged, runtimeAutoGrowthRetry } from '../../../lib/runtimeApi'
 import { autoGrowthReason } from '../../sai-home/knowledge/library/autoGrowth'
 import type { LibraryPage } from '../../sai-home/knowledge/library/model'
-import { stagedRunId } from './model'
+import { sourceRoute, stagedRunId } from './model'
 
 /** Where Sai is with this source, in one line: in use or not, then 整理中, 整理好了 or why it was not organised. */
 export function SourceStatus({ page, onChanged }: { page: LibraryPage; onChanged: () => void }) {
@@ -34,6 +34,7 @@ function NotInUse({ page, onChanged }: { page: LibraryPage; onChanged: () => voi
   const run = stagedRunId(page.id)
   const activate = useSend(() => runtimeActivateStaged(run ?? ''), onChanged)
   if (!run && !page.off) return null
+  if (page.newer) return <p className="why" data-testid="v85-source-older">{t('library.src.olderNote')} <Link data-go={sourceRoute(page.newer)}>{t('library.src.openNewest')}</Link></p>
   return <>
     <p className="why">{t(page.off ? 'library.src.offNote' : 'library.src.stagedNote')}</p>
     {run && <div className="opts"><Button variant={page.off ? 'primary' : undefined} data-testid="v85-activate-open" disabled={activate.busy} onClick={() => void activate.run()}>

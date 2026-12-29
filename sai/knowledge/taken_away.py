@@ -30,6 +30,32 @@ def drive_file(source: Any) -> str:
     return str(envelope.get("external_id") or "") if envelope.get("provider") == "GOOGLE_DRIVE" else ""
 
 
+def _versions_before(source: Any, find: Callable[[str], Any]) -> list[str]:
+    """The versions that this version of a Drive file names as the ones before it, newest first."""
+    found: list[str] = []
+    while source is not None and (sid := source.metadata.get("gdrive_revision_of")) and sid not in found:
+        found.append(str(sid))
+        source = find(sid)
+    return found
+
+
+def drive_versions(sources: Iterable[Any], find: Callable[[str], Any]) -> list[list[str]]:
+    """The versions of each Google Drive file among these sources, oldest first. A version names the one before it. One
+    from before that was kept, or whose import record was lost, stands where these sources have it."""
+    files: dict[str, dict[str, Any]] = {}
+    for source in sources:
+        if name := drive_file(source):
+            files.setdefault(name, {})[source.id] = source
+    out = []
+    for versions in files.values():
+        ordered: dict[str, None] = {}
+        for sid, source in versions.items():
+            ordered.update(dict.fromkeys(one for one in reversed(_versions_before(source, find)) if one in versions))
+            ordered[sid] = None
+        out.append(list(ordered))
+    return out
+
+
 class _Originals:
     """The SHA-256 of each original. A Drive import from before it was kept has every one that a match gives: the ones
     stored when the person picked the file again, and those of the files from the computer with the same text, or that
@@ -40,6 +66,7 @@ class _Originals:
         self._held: dict[str, str] = library.held(library.workspace_id)
         self._picked: dict[str, set[str]] | None = None
         self._same_text: dict[str, set[str]] | None = None
+        self._files: dict[str, set[str]] | None = None
 
     def shas(self, source_id: str, exact: bool = False) -> set[str]:
         """`exact` leaves out the files that only match: equal text is not equal content, as with two scans."""
@@ -69,6 +96,16 @@ class _Originals:
             self._library.drive_original(source, self._held.values()) or (),
         )
 
+    def of_file(self, source_id: str) -> set[str]:
+        """The SHA-256 of every version of the Drive file that this source is a version of."""
+        name = drive_file(self._library._find_source(source_id))
+        if self._files is None:
+            self._files = {}
+            for ids in _file_versions(self._library):
+                shas = {sha for sid in ids for sha in self.shas(sid)}
+                self._files[drive_file(self._library._find_source(ids[0]))] = shas
+        return self.shas(source_id) | (self._files.get(name, set()) if name else set())
+
 
 def keep_original(library: Any, source_id: str, *shas: str) -> None:
     """The person picked an older Drive file again and it is unchanged: keep each SHA-256 its import did not. A shelf
@@ -82,6 +119,136 @@ def keep_original(library: Any, source_id: str, *shas: str) -> None:
         rows = [row for row in library._stored_rows() if row["source_id"] == source_id]
         for sha in sorted({*shas} - {row.get("original_sha256") for row in rows}) if rows else ():
             library._append(source_id, by="sai", reason="picked_again", original_sha256=sha)
+
+
+def version_before(library: Any, source_id: str) -> str | None:
+    """The newest other version of this Drive file that Sai used or that the person made a choice about. It is found by
+    the id of the file, so a lost import record or a pick that stopped before a choice was kept hides none."""
+    source = library._find_source(source_id)
+    if not drive_file(source):
+        return None
+    before = _versions_before(source, library._find_source)
+    known = {*library._current_map(library._stored_rows()), *library._active_ids()}
+    return _last_before(library, source_id, known | left_out(library, before).keys())
+
+
+def _last_before(library: Any, source_id: str, known: set[str]) -> str | None:
+    before = _versions_before(library._find_source(source_id), library._find_source)
+    ids = next((ids for ids in _file_versions(library, [*before, source_id]) if source_id in ids), [source_id])
+    return next((sid for sid in reversed(ids[: ids.index(source_id)]) if sid in known), None)
+
+
+def _spoken_for(library: Any, source_id: str) -> str | None:
+    """The version before this one that tells what the person said about their Drive file. One that is out only because
+    another file has its bytes tells nothing, so it is passed over: it got its mark on arrival, or it is Personal and
+    has no shelf row. A mark taken over from an earlier version is passed over too, and that version says the same."""
+    rows = library._stored_rows()
+    known = {*library._current_map(rows), *library._active_ids()}
+    return _last_before(library, source_id, known - _marked_on_arrival(rows))
+
+
+def _marked_on_arrival(rows: list[dict[str, Any]]) -> set[str]:
+    """The sources that Sai marked as off when they came in, and that no one said anything about since."""
+    marks: dict[str, list[bool]] = {}
+    for row in rows:
+        sid = str(row["source_id"])
+        if sid not in marks or "off" in row or row.get("withdrawn"):
+            marks.setdefault(sid, []).append(bool(row.get("off")))
+    return {sid for sid, said in marks.items() if said == [True]}
+
+
+def file_is_off(library: Any, source_id: str) -> bool:
+    """Whether the person turned off the Drive file that this source is a new version of."""
+    before = _spoken_for(library, source_id) if drive_file(library._find_source(source_id)) else None
+    said = [
+        row
+        for row in library._stored_rows()
+        if row["source_id"] == before and row.get("by") == "owner" and ("off" in row or row.get("withdrawn"))
+    ]
+    return bool(said and said[-1].get("off"))
+
+
+def keep_choice(library: Any, source_id: str) -> None:
+    """What the person said about a Drive file goes for the version that comes in (ADR-149). When they deleted it or
+    called it Personal, the version is withdrawn as well, until a later choice of Knowledge ends that. One that is
+    turned off gets its own mark (`stays_off`). Bytes that are Personal because of another file keep this version out
+    (`left_out`) and say nothing about the Drive file, so they write no row."""
+    if not drive_file(library._find_source(source_id)) or source_id in library._active_ids():
+        return
+    if library._current(source_id, library._stored_rows()) is not None:
+        if source_id not in left_out(library, [source_id]):
+            library.restore(source_id, withdrawn_for=RECLASSIFIED, reason="knowledge_chosen")
+        return
+    before = _spoken_for(library, source_id)
+    left = left_out(library, [source_id, before]) if before else {}
+    if left.get(before or "") not in (PERSONAL, DELETED):
+        return
+    why = left.get(source_id) or left[before or ""]
+    said = {"reason": RECLASSIFIED} if why == PERSONAL else library._current_map(library._stored_rows())[before]
+    shas = _Originals(library).shas(source_id)
+    if source_id in left or not _called_knowledge_since(library.choices(library.workspace_id), shas, said):
+        reason = RECLASSIFIED if why == PERSONAL else DELETED
+        library._append(source_id, by="owner", reason=reason, withdrawn=True, inherited=True)
+
+
+def replace_older(library: Any) -> None:
+    """Of a Drive file that the person once turned off, deleted or called Personal, only the newest version may be in
+    use (ADR-149): each older one gets the mark of 停用."""
+    with library._lock:
+        rows = library._stored_rows()
+        gone = {sid for sid, row in library._current_map(rows).items() if row.get("withdrawn")} | library.off_ids(rows)
+        for ids in newest_only(library, _file_versions(library)):
+            for sid in ids[:-1]:
+                if sid not in gone:
+                    library._append(sid, by="sai", reason="replaced", off=True)
+
+
+def once_taken_away(library: Any) -> frozenset[str]:
+    """The sources the person has turned off, deleted or called Personal at some time, also those in use again. A mark of
+    停用 that is the first row of its source is none: Sai set it when the source came in, because of an earlier version,
+    which is here itself, or because another file with the same bytes is off."""
+    known: set[str] = set()
+    out: set[str] = set()
+    for row in library._stored_rows():
+        sid = str(row["source_id"])
+        if row.get("withdrawn") or (row.get("off") and sid in known):
+            out.add(sid)
+        known.add(sid)
+    return frozenset(out)
+
+
+def newest_only(library: Any, files: list[list[str]]) -> list[list[str]]:
+    """Those of these Drive files that the person once took away: only the last version of each may be in use. The newest
+    ones that are off only because another file has their bytes are left out, so the version before them stays in use."""
+    taken = once_taken_away(library)
+    chosen = [list(ids) for ids in files if not taken.isdisjoint(ids)]
+    arrived = _marked_on_arrival(library._stored_rows()) if chosen else set()
+    for ids in chosen:
+        while len(ids) > 1 and ids[-1] in arrived and not file_is_off(library, ids[-1]):
+            ids.pop()
+    return chosen
+
+
+def _file_versions(library: Any, more: Iterable[str] = ()) -> list[list[str]]:
+    """`drive_versions` of every version Sai knows, also those that are withdrawn or have no shelf row."""
+    known = dict.fromkeys([*library._current_map(library._stored_rows()), *sorted(library._active_ids()), *more])
+    return drive_versions(map(library._find_source, known), library._find_source)
+
+
+def _listed_versions(library: Any) -> list[list[str]]:
+    """`drive_versions` of the Library, oldest first, of each file the person once took away. An unreadable collection
+    file hides none of them."""
+    rows, find = library._current_map(library._stored_rows()), library._find_source
+    return newest_only(
+        library, drive_versions((find(sid) for sid, row in rows.items() if not row.get("withdrawn")), find)
+    )
+
+
+def newer_version(library: Any, source_id: str) -> str | None:
+    """The newest version of a Drive file, when `source_id` is an older one that is turned off."""
+    if source_id not in library.off_ids(library._stored_rows()):
+        return None
+    return next((ids[-1] for ids in _listed_versions(library) if source_id in ids[:-1]), None)
 
 
 def personal_shas(library: Any, source_ids: Iterable[str], routes: dict[str, str]) -> dict[str, str]:
@@ -135,7 +302,8 @@ def left_out(
     `choices` is `library.choices` when None. Bytes the person called Knowledge after a delete are not deleted.
     `added` is the mark made when the person added these files (`ShelfMarks.new`), for a start that finishes their
     import: a copy turned off, or deleted since then, keeps them out as well. With no such mark in the shelf log any
-    delete keeps them out. A person who adds a deleted file now means it."""
+    delete keeps them out. A row that only passed a choice on to a new version of a Drive file (`keep_choice`) is no
+    such delete. A person who adds a deleted file now means it."""
     if choices is None:
         choices = library.choices(library.workspace_id)
     shelves, off = library._current_map(), library.off_ids(library._stored_rows())
@@ -147,8 +315,8 @@ def left_out(
         shas = originals.shas(sid) if choices.routes or added is not None else set()
         if any(choices.routes.get(sha) == PERSONAL for sha in shas):
             out[sid] = PERSONAL
-        elif sid in gone and not _called_knowledge_since(choices, shas, gone[sid]):
-            out[sid] = DELETED
+        elif sid in gone and not _choice_ended(choices, originals, sid, gone[sid]):
+            out[sid] = PERSONAL if gone[sid].get("reason") == RECLASSIFIED else DELETED
         elif sid in off or (added is not None and document_is_off(library, sid)):
             out[sid] = OFF
         elif added is not None:
@@ -156,7 +324,9 @@ def left_out(
             if any(
                 shas & originals.shas(one) or (name and drive_file(library._find_source(one)) == name)
                 for one, row in gone.items()
-                if _place(row) > added_place and not _called_knowledge_since(choices, shas, row)
+                if not row.get("inherited")
+                and _place(row) > added_place
+                and not _choice_ended(choices, originals, sid, row)
             ):
                 out[sid] = DELETED
     return out
@@ -177,20 +347,102 @@ def _called_knowledge_since(choices: Choices, shas: set[str], row: dict[str, Any
     )
 
 
+def _choice_ended(choices: Choices, originals: _Originals, source_id: str, row: dict[str, Any]) -> bool:
+    """Whether a later choice of Knowledge ended this delete or Personal. The versions of a Drive file share one choice,
+    so Knowledge for the bytes of another version ends it too, unless one of them is still Personal."""
+    if _called_knowledge_since(choices, originals.shas(source_id), row):
+        return True
+    if KNOWLEDGE not in choices.routes.values():
+        return False
+    shas = originals.of_file(source_id)
+    personal = any(choices.routes.get(sha) == PERSONAL for sha in shas)
+    return not personal and _called_knowledge_since(choices, shas, {**row, "reason": DELETED})
+
+
 def off_in_document(library: Any, source_id: str) -> set[str]:
-    """The turned-off versions and copies of the document this source belongs to."""
+    """The turned-off versions and copies of the document this source belongs to, without the older versions of a Drive
+    file and their copies: the newest version took their place. A copy the person asks about itself is in, and so is
+    another Drive file that 停用 took along."""
     off: set[str] = library.off_ids(library._stored_rows())
-    return off.intersection(library.whole_document(source_id)) if off else off
+    if not off:
+        return off
+    off &= set(library.whole_document(source_id))
+    if not off:
+        return off
+    originals, mine, whole = _Originals(library), set(library._linked_ids(source_id)), frozenset(off)
+    files = _listed_versions(library)
+    others = {ids[-1] for ids in files} & once_taken_away(library)
+    for *older, newest in files:
+        if whole.isdisjoint(older):
+            continue
+        off.difference_update(older)
+        old = {sha for sid in older for sha in originals.shas(sid)} - originals.shas(newest)
+        copies = {sid for sid in off - mine - {newest} if originals.shas(sid) & old}
+        off -= copies - (others & _taken_along(library, [*older, newest], whole))
+    return off
+
+
+def _taken_along(library: Any, versions: list[str], off: frozenset[str]) -> set[str]:
+    """Those of the sources in `off` that went off together with this Drive file: after it was last in use, and not as
+    the first one, which is where the person pressed 停用. The order of the rows tells it. One that came in with the mark
+    was off before."""
+    since: dict[str, int] = {}
+    used = -1
+    known: set[str] = set()
+    for n, row in enumerate(library._stored_rows()):
+        sid = str(row["source_id"])
+        if row.get("off"):
+            since.setdefault(sid, n if sid in known else -1)
+        elif "off" in row or row.get("withdrawn") or sid not in known:
+            since.pop(sid, None)
+            used = n if sid in versions and not row.get("withdrawn") else used
+        known.add(sid)
+    went = sorted((n, sid) for sid, n in since.items() if n > used and sid in off)
+    return {sid for _n, sid in went[1:]}
 
 
 def document_is_off(library: Any, source_id: str) -> bool:
-    """Whether a source added to this document stays off. Not when another version or copy from the same place is in
-    use: the older button in Settings took out a Drive file alone and left the copy from the computer in use."""
-    off = off_in_document(library, source_id)
-    if not off or source_id in off:
-        return bool(off)
-    linked = library._linked_ids(source_id, same_bytes=False)
-    return not library._active_ids().intersection(linked) - off - {source_id}
+    """Whether a source that comes in stays off (ADR-149): it is marked, the Drive file or the document from the computer
+    that it is a version of is off, or its bytes are off, whatever name they come under. Not when another version or copy
+    from the computer is in use: the older button in Settings took out a Drive file alone."""
+    off = library.off_ids(library._stored_rows())
+    if source_id in off or not off:
+        return source_id in off
+    if drive_file(library._find_source(source_id)):
+        return file_is_off(library, source_id) or _bytes_are_off(library, source_id, off)
+    linked = set(library._linked_ids(source_id, same_bytes=False)) - {source_id}
+    if library._active_ids() & linked - off:
+        return False
+    return not off.isdisjoint(linked) or _bytes_are_off(library, source_id, off)
+
+
+def _bytes_are_off(library: Any, source_id: str, off: set[str]) -> bool:
+    """Not when a source in use has the same bytes, and not for a Drive file the person once took away that has them
+    again after a change: what they said about that file decides."""
+    originals, name = _Originals(library), drive_file(library._find_source(source_id))
+    mine = originals.shas(source_id)
+    live = library._active_ids() - library.withdrawn_ids(library.workspace_id)
+    same = {sid for sid in off | live if originals.shas(sid) & mine} - {source_id}
+    own = {sid for sid in same if name and drive_file(library._find_source(sid)) == name}
+    if own and any(
+        name == drive_file(library._find_source(ids[0])) for ids in newest_only(library, _file_versions(library))
+    ):
+        return False
+    return bool(same - own) and same <= off
+
+
+def replaced_by(library: Any, source_id: str) -> str | None:
+    """The newest version of the Drive file whose older version has the bytes of this source, when it is not off."""
+    originals, off = _Originals(library), library.off_ids(library._stored_rows())
+    mine = originals.shas(source_id)
+    return next(
+        (
+            newest
+            for *older, newest in _listed_versions(library)
+            if newest not in off and any(originals.shas(sid) & mine for sid in older)
+        ),
+        None,
+    )
 
 
 def list_drive_withdrawals(library: Any) -> None:

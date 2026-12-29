@@ -21,6 +21,7 @@ from sai.knowledge.ingestion import collection
 from sai.knowledge.loader import load_knowledge_bundle
 from sai.knowledge.models import Concept
 from sai.knowledge.standing_grant import renewed_row
+from sai.knowledge.taken_away import left_out
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime import domain_placement, letter
 from sai.runtime.domain_placement import DomainPlacementStore, PlacementObservation
@@ -213,7 +214,7 @@ def test_a_delete_ends_only_with_a_later_choice_of_knowledge(server: Any, monkey
     core.library.withdraw(sid, reason="deleted")
     clock(monkeypatch, BACK)
     assert post(base, f"/v1/collections/{cid}/confirm", {"routes": {NAME: "knowledge"}})[0] == 200
-    assert core.library.taken_away([sid]) == set()
+    assert left_out(core.library, [sid]) == {}
 
     state = core.collections._load(cid, WS)
     assert state.pop("confirmed_mark") in core.library.marks.places()

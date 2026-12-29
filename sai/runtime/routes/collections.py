@@ -12,7 +12,14 @@ from urllib.parse import unquote
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.standing_grant import consent_id
-from sai.knowledge.taken_away import RECLASSIFIED, document_is_off, list_drive_withdrawals, off_in_document
+from sai.knowledge.taken_away import (
+    RECLASSIFIED,
+    document_is_off,
+    list_drive_withdrawals,
+    off_in_document,
+    replace_older,
+    replaced_by,
+)
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
 from sai.runtime import http_input
 from sai.runtime.core import SaiCore
@@ -53,12 +60,16 @@ def _shelve_activated(core: Any, *bundles: Any) -> None:
 def turn_off(core: Any, source_id: str) -> None:
     """停用 (ADR-138): every version and copy of the document leaves answers, growth and refining, and stays in the
     Library. The marks come first: a stop before the archive is finished at the next start."""
-    core.library.set_off(core.library.whole_document(source_id), True)
+    ids = core.library.whole_document(source_id)
+    for sid in ids:
+        core.library.add(sid, reason="promote")  # its import failed to: a mark as first row is one set on arrival
+    core.library.set_off(ids, True)
     archive_off(core)
 
 
 def archive_off(core: Any) -> None:
-    """Archives each turned-off source that is still in Knowledge."""
+    """Archives each turned-off source that is still in Knowledge, and the versions that a newer one replaced."""
+    replace_older(core.library)
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     with _PROMOTE_LOCK:
         live = core.library.off_ids(core.library._stored_rows()) & core.library._active_ids()
@@ -91,6 +102,7 @@ def turn_on(core: Any, source_id: str) -> None:
     core.library.set_off(ids, False)
     with _PROMOTE_LOCK:
         bundles = still_wanted(core, bundles)
+    archive_off(core)  # a version that was off for the bytes of another file now takes the place of the older one
     _shelve_activated(core, *(bundle for _run, bundle in bundles))
 
 
@@ -269,11 +281,17 @@ def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str
 
 
 def _shown(core: Any, view: dict[str, Any]) -> dict[str, Any]:
-    """The collection, with `off` on each file whose source is turned off, and every route its images could be sent to
-    for reading, shown before anything is sent."""
+    """The collection, with `off` on each file whose source is turned off (`newest`: the version in use of the file
+    whose older version it is), and every route its images could be sent to for reading, shown before anything is
+    sent."""
     vision = getattr(core.attachments, "vision", None)
     off = core.library.off_ids() if getattr(core, "library", None) is not None else set()
-    items = [{**i, "off": True} if f"source.ingest.{i.get('run_id')}" in off else i for i in view["items"]]
+    items = [
+        {**i, "off": True, "newest": replaced_by(core.library, sid)}
+        if (sid := f"source.ingest.{i.get('run_id')}") in off
+        else i
+        for i in view["items"]
+    ]
     return {**view, "items": items, "vision_routes": vision.eligible() if vision is not None else []}
 
 

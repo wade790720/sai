@@ -4,7 +4,8 @@ import { fetchJson } from './http'
 export type DriveState = 'active' | 'off' | 'personal' | 'deleted' | 'staged'
 export type DriveStatus = { configured: boolean; picker_configured: boolean; connected: boolean }
 export type DrivePickerSession = { oauth_token: string; developer_key: string; app_id: string; consent: string | null }
-export type DriveImportResult = { file_id: string; title: string; status: 'STAGED' | 'UNCHANGED' | string; run_id: string | null; state: DriveState; active: boolean; activated: boolean }
+/** `revision_of`: the version before this one. `same_as_off`: it is off only because another file with its bytes is. */
+export type DriveImportResult = { file_id: string; title: string; status: 'STAGED' | 'UNCHANGED' | string; run_id: string | null; revision_of?: string | null; same_as_off?: boolean; state: DriveState; active: boolean; activated: boolean }
 
 export async function runtimeDriveStatus(): Promise<DriveStatus> {
   return fetchJson<{ ok: boolean } & DriveStatus>('/v1/connectors/gdrive/status')

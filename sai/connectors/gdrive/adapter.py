@@ -210,13 +210,16 @@ class DriveAdapter:
     def import_file(self, file_id: str, *, consent: str | None = None, added_mark: str = "") -> dict[str, Any]:
         """One file, end to end. `consent`: the standing consent in force when the person picked the file. `added_mark`
         is the mark made then (`ShelfMarks.new`). Unchanged content stages nothing; its answer then has the
-        `original_sha256`, for a run from before that was kept."""
+        `original_sha256`, for a run from before that was kept. A new version names the one before it in its
+        metadata."""
         fetched = self.fetch(file_id)
         envelope = self.to_envelope(fetched)
         envelope.metadata[IMPORT_CONSENT] = consent
         previous = self._cache.previous(fetched.file_id)
         content_hash = content_sha256(normalize_text(fetched.text))
         path = self._cache.write(fetched.file_id, fetched.text)
+        if previous and previous.get("run_id"):
+            envelope.metadata["gdrive_revision_of"] = f"source.ingest.{previous['run_id']}"
         staged = envelope.model_copy(update={"content": None, "content_ref": str(path)})
         summary = {
             "file_id": fetched.file_id,
@@ -251,9 +254,14 @@ class DriveAdapter:
                 "mime_type": fetched.mime_type,
             },
         )
-        return {**summary, "status": run.status.value, "run_id": run.run_id,
-                "staging_scope": run.staging_scope.id, "segments": run.segment_count,
-                "warnings": fetched.warnings + list(run.warnings)}
+        return {
+            **summary,
+            "status": run.status.value,
+            "run_id": run.run_id,
+            "staging_scope": run.staging_scope.id,
+            "segments": run.segment_count,
+            "warnings": fetched.warnings + list(run.warnings),
+        }
 
     def imports(self) -> list[dict[str, Any]]:
         """The latest import of each file, this Workspace's only (ADR-062), newest first."""

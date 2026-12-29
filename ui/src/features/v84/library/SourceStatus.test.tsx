@@ -60,3 +60,10 @@ it.each([[null, 'Sai 分不出這份屬於哪個區域'], ['new_region', 'Sai �
 it('says that the text looks garbled, whatever the state', () => {
   expect(draw({ text_quality: { low_quality: true } }).querySelector('[data-testid="v85-source-garbled"]')?.textContent).toContain('亂碼')
 })
+
+it('leads from an older version that is off to the newest one, with no button that would seem to do nothing', () => {
+  const el = draw({ active: false, off: true, newer: 'source.ingest.r2' })
+  expect(el.textContent).toBe('這是舊版本，Sai 不會使用它。 打開最新版本')
+  expect(el.querySelector('[data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.r2')
+  expect(el.querySelector('button[data-testid="v85-activate-open"]')).toBeNull()
+})

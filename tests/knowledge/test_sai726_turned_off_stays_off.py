@@ -152,19 +152,18 @@ def test_a_changed_drive_file_that_is_off_stays_off_with_its_new_version(
     drive.add(FILE, "text/plain", PLAIN.encode(), name=NAME)
     new = pick(base)
     assert (new["status"], new["state"], new["activated"]) == ("STAGED", "off", False)
-    both = {f"source.ingest.{old}", f"source.ingest.{new['run_id']}"}
-    assert listed(core) == dict.fromkeys(both, (True, False)) and in_use(core) == set()
+    assert listed(core) == {f"source.ingest.{new['run_id']}": (True, False)} and in_use(core) == set()
 
     drive.add(FILE, "text/plain", b"A third version.\n", name=NAME)
-    both.add(pick_and_stop(base, monkeypatch))
+    third = pick_and_stop(base, monkeypatch)
     start(core)
-    assert listed(core) == dict.fromkeys(both, (True, False))
+    assert listed(core) == {third: (True, False)}
     rows = core.library.file.read_bytes()
     start(core)
     assert core.library.file.read_bytes() == rows
 
     assert post(base, f"/v1/knowledge/{old}/activate", {})[0] == 200
-    assert in_use(core) == both
+    assert in_use(core) == {third}
 
 
 @pytest.mark.parametrize("first", ["hand", "drive"])

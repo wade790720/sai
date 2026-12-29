@@ -7,13 +7,14 @@ from typing import Any, cast
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.standing_grant import consent_id
-from sai.knowledge.taken_away import DELETED, keep_original, left_out
+from sai.knowledge.taken_away import DELETED, OFF, file_is_off, keep_choice, keep_original, left_out, version_before
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, safe_scope_dir
 from sai.runtime.routes._handler import Handler
 from sai.runtime.routes.collections import (
     _PROMOTE_LOCK,
     _promote,
     _shelve_activated,
+    archive_off,
     finish_withdrawals,
     stays_off,
     still_wanted,
@@ -39,16 +40,19 @@ def _state(core: Any, run_id: str, added: str | None = None) -> str:
 def _activate(core: Any, run_id: str, added: str | None = None) -> bool:
     """ADR-134 point 10: a Drive import is active on arrival, through the same promote path as a local import. A file
     that is turned off stays off, its new version too. A start that finishes the import passes `added` (`left_out`).
+    Older versions of a file the person once took away leave with the archive step, also when this one stays out.
     True when this call turned something on."""
     if not run_id or not core.staging_run_visible(run_id):
         return False
     left = core.collections.kept_out(core.workspace_id, [run_id], added).get(run_id)
     if left in (PERSONAL, DELETED) or _state(core, run_id) != "staged" or stays_off(core, f"source.ingest.{run_id}"):
+        archive_off(core)
         return False
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles = [(run_id, _promote(core, run_id, scope))]
     with _PROMOTE_LOCK:
         bundles = still_wanted(core, bundles, added)
+    archive_off(core)
     _shelve_activated(core, *(bundle for _run, bundle in bundles))
     return bool(bundles)
 
@@ -94,11 +98,15 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
                 str(data.get("file_id") or ""), consent=consent, added_mark=core.library.marks.new()
             )
             run_id = str(summary.get("run_id") or "")
+            summary["revision_of"] = version_before(core.library, f"source.ingest.{run_id}")
             sha = str(summary.pop("original_sha256", ""))
             keep_original(core.library, f"source.ingest.{run_id}", sha)
+            keep_choice(core.library, f"source.ingest.{run_id}")
             activated = _activate(core, run_id)
             keep_original(core.library, f"source.ingest.{run_id}", sha)  # a file in use from now on has its row
             state = _state(core, run_id) if run_id else "staged"
+            # Another file with these bytes is off, and the person never turned this one off.
+            summary["same_as_off"] = state == OFF and not file_is_off(core.library, f"source.ingest.{run_id}")
             if state == PERSONAL and _live(core, f"source.ingest.{run_id}"):  # its bytes are known only now
                 finish_withdrawals(core)
             h._json(
