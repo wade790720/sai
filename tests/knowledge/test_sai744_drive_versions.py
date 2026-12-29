@@ -314,8 +314,8 @@ def test_a_file_turned_off_whose_import_row_is_lost_stays_off_after_a_change(
 
 class Later(datetime):
     @classmethod
-    def now(cls, tz: Any = None) -> datetime:
-        return datetime.now(tz) + timedelta(minutes=5)
+    def now(cls, tz: Any = None) -> Later:
+        return super().now(tz) + timedelta(minutes=5)
 
 
 @pytest.mark.parametrize("start", [True, False], ids=["after a start", "at once"])
