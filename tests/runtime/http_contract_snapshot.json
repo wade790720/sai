@@ -3052,6 +3052,7 @@
     "purpose": "str",
     "resend_batches": "number",
     "retries_per_batch": "number",
+    "saved_job": "null",
     "scope": "str",
     "source_ids": [],
     "unread": "number"
