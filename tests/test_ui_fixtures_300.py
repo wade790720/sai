@@ -132,7 +132,7 @@ def test_a_start_changes_no_data_and_search_finds_the_concepts(tmp_path, monkeyp
     root = tmp_path / "1m"
     monkeypatch.setenv("SAI_ROOT", str(root))
     fx.generate("1m", root)
-    core = SaiCore(prefer_mock=True, development_mode=True, persist_knowledge=True)
+    core = SaiCore(prefer_mock=True, development_mode=True, persist_knowledge=True, persist_attachments=True)
     before = _tree(root)
     assert activate_staged(core) is True
     assert {k: v for k, v in _tree(root).items() if k in before or not k.endswith(".lock")} == before

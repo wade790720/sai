@@ -165,6 +165,21 @@ def test_slow_model_call_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatc
     assert after["state"] == "TIMED_OUT" and router.stages() == ["plan"] and after["plan"] == run["plan"]
 
 
+def test_a_call_that_never_ends_is_left_when_the_time_is_over(monkeypatch) -> None:
+    """The clock is the real one here: the other tests of the deadline set it."""
+    monkeypatch.setitem(R.BUDGET, "max_seconds", 0.3)
+    run: dict[str, Any] = {"deadline": {"abandoned": []}}
+    turn = R.ResearchCoordinator(
+        ResearchStore(), run, router=None, provider_hint=None, allow_fallback=False, emit=lambda **_: None
+    )
+    ended = threading.Event()
+    threading.Timer(20, ended.set).start()
+    with pytest.raises(R.Stop, match="TIME_BUDGET"):
+        turn.bounded("planning", ended.wait)
+    assert not ended.is_set() and [a["stage"] for a in run["deadline"]["abandoned"]] == ["planning"]
+    ended.set()
+
+
 def test_slow_fetch_is_abandoned_at_the_deadline(tmp_path: Path, monkeypatch) -> None:
     gate, fetching = threading.Event(), threading.Event()
     research_time_ends_in(monkeypatch, "fetch", fetching)
