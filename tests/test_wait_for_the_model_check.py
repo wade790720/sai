@@ -16,7 +16,7 @@ from sai.knowledge.auto_growth import route as standing_route
 from sai.knowledge.library_reorg import ReorgError
 from sai.models import model_sweep
 from sai.models.model_sweep import ModelSweep
-from sai.models.provider_chain import answer_route, library_call
+from sai.models.provider_chain import LIBRARY_ROUTE, answer_route, library_call
 from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.route_health import RouteHealth
 from sai.models.routing import ModelRouter
@@ -226,24 +226,66 @@ def test_updating_the_self_portrait_right_after_the_start_finds_the_local_model(
     assert portrait.refresh("button", "zh-TW") == {"started": False, "reason": "too_little"}
 
 
-@pytest.mark.parametrize("host", ["http://127.0.0.1:1", "http://192.0.2.7:1"])
-def test_a_wait_never_sends_the_text_to_a_computer_the_screen_did_not_name(tmp_path: Path, host: str) -> None:
+def _beside_a_service_that_is_down(tmp_path: Path, host: str) -> Started:
     down = Engine("openai", up=False)
     down.base_url = "http://127.0.0.1:9"
     s = Started(tmp_path, down)
     s.local.base_url = host
-    assert s.router.answer_reach(None)["egress_hosts"] == ["127.0.0.1"]
-    s.answers_after(0.3)
-    s.router.generate_request(ModelRequest("private"))
+    s.router.config["library_leaves_out"] = []
+    assert s.router.answer_reach(LIBRARY_ROUTE)["egress_hosts"] == ["127.0.0.1"]
+    return s
+
+
+def _comes_up(s: Started) -> None:
     s.local.gate.set()
     s.sweep.wait_for_local(5)
+
+
+@pytest.mark.parametrize("call", ["any", "essence"])
+@pytest.mark.parametrize("host", ["http://127.0.0.1:1", "http://192.0.2.7:1"])
+def test_a_wait_never_sends_the_text_to_a_computer_the_screen_did_not_name(
+    tmp_path: Path, host: str, call: str
+) -> None:
+    s = _beside_a_service_that_is_down(tmp_path, host)
+    s.answers_after(0.3)
+    if call == "any":
+        s.router.generate_request(ModelRequest("private"))
+    else:
+        library_call(s.router, ModelRequest("private"), task_type="essence")
+    _comes_up(s)
     assert ("private" in s.local.prompts) == ("127.0.0.1" in host)
 
 
-def test_the_only_service_is_waited_for_also_on_another_computer(started: Started) -> None:
-    started.local.base_url = "http://192.0.2.7:1"
-    started.answers_after(0.3)
-    assert started.router.generate_request(ModelRequest("hello")).provider == LOCAL
+def test_a_portrait_goes_only_to_the_services_whose_hosts_the_person_saw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = _beside_a_service_that_is_down(tmp_path, "http://192.0.2.7:1")
+    portrait = _core(s.router).portrait
+
+    def write(_trigger: str, locale: str, _parts: Any, **_kw: Any) -> None:
+        _comes_up(s)  # after the press was accepted
+        portrait._call("private", locale, "run")
+
+    monkeypatch.setattr(portrait, "_decide", lambda _trigger: ("write", {}))
+    monkeypatch.setattr(portrait, "write", write)
+    assert portrait.refresh("button", "zh-TW", ["127.0.0.1"]) == {"started": True}
+    portrait.wait()
+    assert "private" not in s.local.prompts
+
+
+@pytest.mark.parametrize("other", ["none", "no key", "off"])
+def test_the_only_service_is_waited_for_also_on_another_computer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, other: str
+) -> None:
+    cloud = Engine("openai", up=other == "off")
+    if other == "no key":
+        monkeypatch.setattr(cloud, "configured", lambda: False)
+    s = Started(tmp_path, *[] if other == "none" else [cloud])
+    if other == "off":
+        monkeypatch.setitem(s.router._forced, "openai", False)
+    s.local.base_url = "http://192.0.2.7:1"
+    s.answers_after(0.3)
+    assert s.router.generate_request(ModelRequest("hello")).provider == LOCAL
 
 
 def test_work_that_leaves_the_local_model_out_does_not_wait_for_it(tmp_path: Path) -> None:

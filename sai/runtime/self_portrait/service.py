@@ -202,6 +202,8 @@ class PortraitService:
         self.core = core
         self.store = store
         self._run_lock = threading.Lock()
+        #: The services of the hosts that the person saw before this run; None for a run of the schedule.
+        self._named: frozenset[str] | None = None
         self._thread: threading.Thread | None = None
         self._last_check: float | None = None
         #: The end of the last write in this process, also when it wrote no run row (a plain mock, a reset).
@@ -302,14 +304,25 @@ class PortraitService:
         decision, parts = self._decide(trigger)
         if decision != "write":
             return {"started": False, "reason": decision}
-        if egress_hosts is not None and egress_hosts != self.egress_hosts():
-            raise PortraitError(409, "consent_mismatch", reason="egress_host_changed")
-        self._start(trigger, locale_of(locale), parts, _never)
+        named = None
+        if egress_hosts is not None:  # read before the hosts: a service that comes up in between fails the check
+            named = frozenset(self.core.router._answering_providers(None))
+            if egress_hosts != self.egress_hosts():
+                raise PortraitError(409, "consent_mismatch", reason="egress_host_changed")
+        self._start(trigger, locale_of(locale), parts, _never, named)
         return {"started": True}
 
-    def _start(self, trigger: str, locale: str, parts: dict[str, Any], stopping: Callable[[], bool]) -> None:
+    def _start(
+        self,
+        trigger: str,
+        locale: str,
+        parts: dict[str, Any],
+        stopping: Callable[[], bool],
+        named: frozenset[str] | None = None,
+    ) -> None:
         if not self._run_lock.acquire(blocking=False):
             raise PortraitError(409, "portrait_running")
+        self._named = named
 
         def work() -> None:
             try:
@@ -333,11 +346,18 @@ class PortraitService:
             try:
                 with call_scope(run_id=run_id, stage="self_portrait"):
                     box["resp"] = self.core.router.generate_request(
-                        ModelRequest(prompt=prompt, system=system_prompt(locale), capability=Capability.GENERAL.value,
-                                     temperature=0.2, max_tokens=MAX_TOKENS,
-                                     metadata={"sai_run_id": run_id, "task": "self_portrait"}),
+                        ModelRequest(
+                            prompt=prompt,
+                            system=system_prompt(locale),
+                            capability=Capability.GENERAL.value,
+                            temperature=0.2,
+                            max_tokens=MAX_TOKENS,
+                            metadata={"sai_run_id": run_id, "task": "self_portrait"},
+                        ),
                         provider="mock" if self.core.prefer_mock else None,
-                        allow_fallback=self.core.allow_fallback)
+                        allow_fallback=self.core.allow_fallback,
+                        only_providers=None if self.core.prefer_mock else self._named,
+                    )
             except BaseException as exc:
                 box["error"] = exc
 

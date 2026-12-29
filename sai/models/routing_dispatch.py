@@ -126,10 +126,6 @@ class RouterDispatch(RouterState):
             allow_fallback=allow_fallback,
         )
 
-    def _can_be_named(self, name: str) -> bool:
-        p = self.providers.get(name)
-        return p is not None and configured_now(p) and not self.hidden(name) and not self.route_disabled(name)
-
     def generate_request(
         self,
         request: ModelRequest,
@@ -169,8 +165,7 @@ class RouterDispatch(RouterState):
             and (provider is None or allow_fallback)
             and (only_providers is None or LOCAL in only_providers)
             and (allow is None or LOCAL in allow)
-            # On another computer it is a host that no screen named while another service was there to name.
-            and (stays_here(self, LOCAL) or not any(self._can_be_named(name) for name in chain))
+            and self.wait_names_no_other_host()
         )
         if not chain and not may_wait:
             return self._no_eligible_provider(privacy_requirement, allow)
@@ -241,7 +236,7 @@ class RouterDispatch(RouterState):
 
         def to_try() -> Iterator[str]:
             """The chain. When none of it could be called, a local model that came up meanwhile, and nothing else:
-            `may_wait` keeps the text from a host the person was not told of."""
+            `wait_names_no_other_host` keeps the text from a host the person was not told of."""
             nonlocal preferred
             yield from chain
             if attempted or not may_wait:
