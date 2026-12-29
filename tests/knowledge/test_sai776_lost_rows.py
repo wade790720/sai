@@ -88,6 +88,20 @@ def test_a_personal_choice_holds_while_the_shelf_log_cannot_be_written(
     assert core.collections.get(cid, WS)["status"] == "CONFIRMED"
 
 
+def test_personal_takes_an_older_version_along_whose_import_row_was_not_written(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, base = server
+    with monkeypatch.context() as patch:
+        hold_the_log(patch)
+        add(base, {f"筆記/{NAME}": "舊的一版。\n"})
+    cid, items = add(base, {f"筆記/{NAME}": TEXT})
+    assert post(base, f"/v1/collections/{cid}/confirm", {"routes": dict.fromkeys(items, "personal")})[0] == 200
+    for _ in range(2):
+        assert reachable(core) == set()
+        start(core)
+
+
 def test_a_personal_choice_without_its_row_beats_an_earlier_knowledge_and_gives_way_to_a_later_one(
     server: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -96,9 +96,11 @@ class Rule:
     def take(self, pressed: Text, state: str) -> None:
         document = self.document(pressed)
         for one in document:
+            if state == PERSONAL and not one.file and one is not pressed and one.letter in self.knowledge:
+                continue  # the person called this copy Knowledge
             if state != OFF or one.state == ON:
                 one.since, one.pressed = (self.step, int(one is not pressed)), True
-            one.state, one.foreign = state, False
+            one.state, one.foreign = DELETED if state == PERSONAL else state, False
         for name in {one.file for one in document} - {""}:
             file = self.files[name]
             file.said, file.chosen, file.away = state, True, self.step
@@ -134,10 +136,7 @@ class Rule:
         return states == {OFF}
 
     def call_personal(self, letter: str) -> None:
-        document = self.document(self.copies[letter])
-        self.take(self.copies[letter], DELETED)
-        for name in {one.file for one in document} - {""}:
-            self.files[name].said = PERSONAL
+        self.take(self.copies[letter], PERSONAL)
         self.copies[letter].state = PERSONAL
         self.personal.add(letter)
         self.knowledge.pop(letter, None)
@@ -147,9 +146,8 @@ class Rule:
         self.personal.discard(letter)
         self.knowledge[letter] = self.step
         for file in self.files.values():
-            let_in = [one.letter for one in file.versions if one.state != KEPT_OUT]
-            ended = letter in let_in and (letter == let_in[-1] or self.personal.isdisjoint(let_in))
-            if file.said == PERSONAL and ended:
+            let_in = {one.letter for one in file.versions if one.state != KEPT_OUT}
+            if file.said == PERSONAL and letter in let_in and self.personal.isdisjoint(let_in):
                 file.said = BACK
 
     def settle(self, names: str = "") -> None:
@@ -187,12 +185,12 @@ class Rule:
     def _arrive(self, file: File, text: Text) -> None:
         letters = {one.letter for one in file.versions if one.state != KEPT_OUT}
         if file.said in (DELETED, PERSONAL):
-            ends_it = {text.letter} if file.said == PERSONAL or self.personal & letters else {*letters, text.letter}
-            if any(self.knowledge.get(one, 0) > file.away for one in ends_it):
+            later = any(self.knowledge.get(one, 0) > file.away for one in {*letters, text.letter})
+            if later and self.personal.isdisjoint(letters):
                 file.said = ON
-        if file.said == DELETED and self.personal & letters:
+        if file.said == DELETED and self.personal & {*letters, text.letter}:
             file.said = PERSONAL
-        own = file.chosen and text.letter in letters
+        own = file.chosen and any(one.listed and one.letter == text.letter for one in file.versions)
         text.since = (self.step, 1)
         if file.said in (DELETED, PERSONAL):
             text.state = file.said
@@ -352,7 +350,8 @@ class World:
         out += [f"{what} {name}" for what in ("lose", "stop") for name in FILES if self.rule.files[name].versions]
         out += [f"change {name} {letter}" for name in FILES for letter in LETTERS]
         out += [f"add {letter}" for letter in LETTERS]
-        out += [f"knowledge {letter}" for letter in self.rule.personal for _ in range(4)]
+        out += [f"knowledge {letter}" for letter in sorted(self.rule.personal) for _ in range(4)]
+        out += [f"knowledge {letter}" for letter, one in self.rule.copies.items() if one.state == ON for _ in range(2)]
         for one in self.rule.texts():
             file = self.rule.files.get(one.file)
             if not one.listed or (file and file.chosen and not one.foreign and one is not file.newest()):
@@ -409,6 +408,18 @@ def world(server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, tmp_pa
 
 
 NAMED = {
+    "an earlier Knowledge, then Personal and a start": (
+        "pick F, add B, change F B, pick F, knowledge B, add A, personal A, restart, pick F, change F C, pick F"
+    ),
+    "an earlier Knowledge for the bytes that come next": (
+        "add C, knowledge C, add A, pick F, personal A, change F C, pick F, restart"
+    ),
+    "a Knowledge that leaves another version Personal": (
+        "add A, pick F, change F B, pick F, personal A, knowledge B, restart, pick F, knowledge A, restart"
+    ),
+    "Personal reaches a file through another one": (
+        "add A, knowledge A, pick F, pick G, change G B, pick G, add B, personal B, restart, pick F, knowledge A, pick F"
+    ),
     "a change after turning on again": "pick F, off F, change F B, pick F, on F, change F C, pick F, restart",
     "turned on before the change": "pick F, off F, on F, change F B, pick F, change F C, pick F, restart",
     "old bytes from the computer": "pick F, off F, change F B, pick F, on F, add A, restart, add A",
@@ -481,6 +492,21 @@ def test_a_choice_that_a_new_version_takes_over_is_no_later_choice_about_the_per
         world.add("B")
     for step in ("change F B", "pick F", "restart", "restart"):
         world.do(step)
+    assert world.live() - world.before == set(world.copies["B"])
+
+
+def test_a_copy_called_knowledge_comes_in_after_a_stop_although_the_drive_file_with_its_bytes_became_personal(
+    world: World,
+) -> None:
+    world.begin()
+    for step in ("add B", "knowledge B", "add A", "pick F", "change F B", "pick F"):
+        world.do(step)
+    with world.patch.context() as held:
+        held.setattr(collections, "promote_bundle", locked)
+        world.add("B")
+    for step in ("personal A", "restart", "restart"):
+        world.do(step)
+        world.check([step])
     assert world.live() - world.before == set(world.copies["B"])
 
 

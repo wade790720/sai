@@ -876,5 +876,5 @@ def test_the_personal_choice_alone_takes_a_source_out_of_retrieval(
     core, base = server
     _cid, items = add(base, {NAME: TEXT})
     sha = core.library.held(core.workspace_id)[items[NAME]["run_id"]]
-    monkeypatch.setattr(core.library, "choices", lambda _ws: Choices({sha: "personal"}, {}, {}))
+    monkeypatch.setattr(core.library, "choices", lambda _ws: Choices({sha: "personal"}, {}, {}, {}))
     assert reachable(core) == set()

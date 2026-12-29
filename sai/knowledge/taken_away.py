@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
-from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices
+from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices, instant
 from sai.knowledge.job_requests import _Counted
 
 DELETED, OFF = "deleted", "off"
@@ -18,6 +18,9 @@ DELETED, OFF = "deleted", "off"
 RECLASSIFIED = "reclassified_personal"
 #: The Library reason of a Google Drive file that the person turned off in Settings when that hid it.
 _OFF_IN_SETTINGS = "drive_deactivated"
+#: The Library reason of the mark that Sai sets on a source that comes in off, and the one of 停用. Older rows have the
+#: second one for both (`_arrivals`).
+ARRIVED_OFF, TURNED_OFF = "arrived_off", "turned_off"
 _PREFIX = "source.ingest."
 
 
@@ -145,17 +148,54 @@ def _spoken_for(library: Any, source_id: str) -> str | None:
     has no shelf row. A mark taken over from an earlier version is passed over too, and that version says the same."""
     rows = library._stored_rows()
     known = {*library._current_map(rows), *library._active_ids()}
-    return _last_before(library, source_id, known - _marked_on_arrival(rows))
+    return _last_before(library, source_id, known - _marked_on_arrival(library, rows))
 
 
-def _marked_on_arrival(rows: list[dict[str, Any]]) -> set[str]:
+def _marked_on_arrival(library: Any, rows: list[dict[str, Any]]) -> set[str]:
     """The sources that Sai marked as off when they came in, and that no one said anything about since."""
-    marks: dict[str, list[bool]] = {}
-    for row in rows:
-        sid = str(row["source_id"])
-        if sid not in marks or "off" in row or row.get("withdrawn"):
-            marks.setdefault(sid, []).append(bool(row.get("off")))
-    return {sid for sid, said in marks.items() if said == [True]}
+    marks, out = _arrivals(library, rows), set()
+    for n, row in enumerate(rows):
+        if n in marks:
+            out.add(str(row["source_id"]))
+        elif "off" in row or row.get("withdrawn"):
+            out.discard(str(row["source_id"]))
+    return out
+
+
+def _arrivals(library: Any, rows: list[dict[str, Any]]) -> set[int]:
+    """Which of these rows are marks that Sai set when a source came in. The reason says it. A row from before that
+    reason is one when it is the first of its source and something explains it (`_came_in_off`)."""
+    known: set[str] = set()
+    out: set[int] = set()
+    originals: _Originals | None = None
+    for n, row in enumerate(rows):
+        sid, reason = str(row["source_id"]), row.get("reason")
+        if reason == ARRIVED_OFF:
+            out.add(n)
+        elif reason == TURNED_OFF and sid not in known and not row.get("copies"):
+            originals = originals or _Originals(library)
+            if _came_in_off(library, originals, rows, n):
+                out.add(n)
+        known.add(sid)
+    return out
+
+
+def _came_in_off(library: Any, originals: _Originals, rows: list[dict[str, Any]], n: int) -> bool:
+    """Whether another version of the file, or another source with the same bytes, was off before this row. Without one
+    the import row is lost and the person pressed 停用. One press wrote a row for each copy within a moment, so the rows
+    just before this one explain nothing: when the clock cannot tell, the mark counts as the person's."""
+    sid, start = str(rows[n]["source_id"]), n
+    while start and rows[start - 1].get("reason") == TURNED_OFF and _at_once(rows[start - 1], rows[start]):
+        start -= 1
+    name, mine = drive_file(library._find_source(sid)), originals.shas(sid)
+    return any(
+        (name and drive_file(library._find_source(one)) == name) or originals.shas(one) & mine
+        for one in library.off_ids(rows[:start]) - {sid}
+    )
+
+
+def _at_once(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    return abs((instant(other.get("at")) - instant(one.get("at"))).total_seconds()) < 1
 
 
 def file_is_off(library: Any, source_id: str) -> bool:
@@ -185,10 +225,11 @@ def keep_choice(library: Any, source_id: str) -> None:
     if left.get(before or "") not in (PERSONAL, DELETED):
         return
     why = left.get(source_id) or left[before or ""]
-    said = {"reason": RECLASSIFIED} if why == PERSONAL else library._current_map(library._stored_rows())[before]
-    shas = _Originals(library).shas(source_id)
-    if source_id in left or not _called_knowledge_since(library.choices(library.workspace_id), shas, said):
-        reason = RECLASSIFIED if why == PERSONAL else DELETED
+    reason = RECLASSIFIED if why == PERSONAL else DELETED
+    said = {**library._current_map(library._stored_rows()).get(before, {}), "reason": reason}
+    if source_id in left or not _choice_ended(
+        library.choices(library.workspace_id), _Originals(library), source_id, said
+    ):
         library._append(source_id, by="owner", reason=reason, withdrawn=True, inherited=True)
 
 
@@ -205,17 +246,16 @@ def replace_older(library: Any) -> None:
 
 
 def once_taken_away(library: Any) -> frozenset[str]:
-    """The sources the person has turned off, deleted or called Personal at some time, also those in use again. A mark of
-    停用 that is the first row of its source is none: Sai set it when the source came in, because of an earlier version,
-    which is here itself, or because another file with the same bytes is off."""
-    known: set[str] = set()
-    out: set[str] = set()
-    for row in library._stored_rows():
-        sid = str(row["source_id"])
-        if row.get("withdrawn") or (row.get("off") and sid in known):
-            out.add(sid)
-        known.add(sid)
-    return frozenset(out)
+    """The sources the person has turned off, deleted or called Personal at some time, also those in use again. A mark
+    that Sai set when a source came in is none: it is there because of an earlier version, which is here itself, or
+    because another file with the same bytes is off."""
+    rows = library._stored_rows()
+    marks = _arrivals(library, rows)
+    return frozenset(
+        str(row["source_id"])
+        for n, row in enumerate(rows)
+        if row.get("withdrawn") or (row.get("off") and n not in marks)
+    )
 
 
 def newest_only(library: Any, files: list[list[str]]) -> list[list[str]]:
@@ -223,7 +263,7 @@ def newest_only(library: Any, files: list[list[str]]) -> list[list[str]]:
     ones that are off only because another file has their bytes are left out, so the version before them stays in use."""
     taken = once_taken_away(library)
     chosen = [list(ids) for ids in files if not taken.isdisjoint(ids)]
-    arrived = _marked_on_arrival(library._stored_rows()) if chosen else set()
+    arrived = _marked_on_arrival(library, library._stored_rows()) if chosen else set()
     for ids in chosen:
         while len(ids) > 1 and ids[-1] in arrived and not file_is_off(library, ids[-1]):
             ids.pop()
@@ -369,14 +409,18 @@ def left_out(
             out[sid] = OFF
         elif added is not None:
             name = drive_file(library._find_source(sid))
-            if any(
-                shas & originals.shas(one) or (name and drive_file(library._find_source(one)) == name)
-                for one, row in gone.items()
-                if not row.get("inherited")
-                and _place(row) > added_place
-                and not _choice_ended(choices, originals, sid, row)
-            ):
-                out[sid] = DELETED
+            knowledge = any(choices.routes.get(sha) == KNOWLEDGE for sha in shas)
+            for one, row in gone.items():
+                if row.get("inherited") or _place(row) <= added_place:
+                    continue
+                # Bytes the person called Knowledge can leave with another Drive file for the Personal of its other version.
+                along = knowledge and row.get("reason") == RECLASSIFIED
+                same_file = name and drive_file(library._find_source(one)) == name
+                if not same_file and (along or not shas & originals.shas(one)):
+                    continue
+                if not _choice_ended(choices, originals, sid, row):
+                    out[sid] = DELETED
+                    break
     return out
 
 
@@ -386,25 +430,25 @@ def _place(row: dict[str, Any]) -> float:
 
 
 def _called_knowledge_since(choices: Choices, shas: set[str], row: dict[str, Any]) -> bool:
-    """A Personal choice ends with any later choice of Knowledge. A delete ends only with one made after it, and
-    a choice with no place in the shelf log ends none."""
-    return any(
-        row.get("reason") == RECLASSIFIED or choices.place[sha] > _place(row)
-        for sha in shas
-        if choices.routes.get(sha) == KNOWLEDGE
+    """Whether the person called one of these files Knowledge after this row. A choice from before choices had a place in
+    the shelf log ends no delete, and of a Personal its time tells."""
+    knowledge = [sha for sha in shas if choices.routes.get(sha) == KNOWLEDGE]
+    if any(choices.place[sha] > _place(row) for sha in knowledge):
+        return True
+    return row.get("reason") == RECLASSIFIED and any(
+        not choices.place[sha] and choices.at[sha] > instant(row.get("at")) for sha in knowledge
     )
 
 
 def _choice_ended(choices: Choices, originals: _Originals, source_id: str, row: dict[str, Any]) -> bool:
     """Whether a later choice of Knowledge ended this delete or Personal. The versions of a Drive file share one choice,
-    so Knowledge for the bytes of another version ends it too, unless one of them is still Personal."""
-    if _called_knowledge_since(choices, originals.shas(source_id), row):
-        return True
+    so Knowledge for the bytes of any version ends it, unless one of them is still Personal."""
     if KNOWLEDGE not in choices.routes.values():
         return False
     shas = originals.of_file(source_id)
-    personal = any(choices.routes.get(sha) == PERSONAL for sha in shas)
-    return not personal and _called_knowledge_since(choices, shas, {**row, "reason": DELETED})
+    if any(choices.routes.get(sha) == PERSONAL for sha in shas):
+        return False
+    return _called_knowledge_since(choices, shas, row)
 
 
 def off_in_document(library: Any, source_id: str) -> set[str]:

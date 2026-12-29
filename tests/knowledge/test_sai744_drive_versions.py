@@ -4,10 +4,14 @@ Personal stays so when a new version arrives (SAI-744)."""
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
 
+from sai.knowledge import library as library_module
+from sai.knowledge.ingestion.stored import Choices
+from sai.knowledge.taken_away import left_out
 from sai.runtime.routes import gdrive
 from sai.runtime.routes.collections import finish_withdrawals
 from tests.knowledge.test_auto_growth import drain, turn_on
@@ -28,6 +32,7 @@ from tests.knowledge.test_sai725_taken_away import (
     start_again,
     take,
 )
+from tests.knowledge.test_sai776_lost_rows import hold_the_log
 from tests.test_gdrive_connector import FakeDrive
 
 __all__ = ["drive", "sent", "server"]
@@ -265,6 +270,101 @@ def test_a_file_whose_shelf_row_was_not_written_stays_off_after_a_change(
     switch(base, old, on=False)
     change(drive, NEW)
     assert pick(base)["state"] == "off" and reachable(core) == set()
+
+
+def as_main_wrote(core: Any) -> None:
+    """The shelf log without what main did not write yet: marks, `copies` and a reason for a mark on arrival."""
+    rows = [json.loads(line) for line in core.library.file.read_text(encoding="utf-8").splitlines()]
+    for row in rows:
+        row.pop("copies", None)
+        if row.get("reason") == "arrived_off":
+            row["reason"] = "turned_off"
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows if row.get("source_id"))
+    core.library.file.write_text(text, encoding="utf-8")
+
+
+def lose_import_row(core: Any, sid: str) -> None:
+    lines = core.library.file.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if not (json.loads(line).get("source_id") == sid and "off" not in json.loads(line))]
+    assert len(kept) == len(lines) - 1
+    core.library.file.write_text("".join(kept), encoding="utf-8")
+
+
+@pytest.mark.parametrize("pressed", ["alone", "the file", "its copy"])
+@pytest.mark.parametrize("made_by", ["main", "now"])
+def test_a_file_turned_off_whose_import_row_is_lost_stays_off_after_a_change(
+    server: Any, drive: FakeDrive, pressed: str, made_by: str
+) -> None:
+    core, base = server
+    old = picked(base)
+    copy = "" if pressed == "alone" else sid_of(add(base, {NAME: TEXT})[1][NAME])
+    switch(base, copy if pressed == "its copy" else old, on=False)
+    lose_import_row(core, old)
+    if made_by == "main":
+        as_main_wrote(core)
+    start_again(core)
+    change(drive, NEW)
+    got = pick(base)
+    assert (got["state"], got["same_as_off"]) == ("off", False)
+    start_again(core)
+    assert in_use(core) == set()
+
+
+@pytest.mark.parametrize("made_by", ["main", "now"])
+def test_a_mark_set_on_arrival_for_another_file_says_nothing_about_the_next_version(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, made_by: str
+) -> None:
+    core, base = server
+    copy = sid_of(add(base, {NAME: TEXT})[1][NAME])
+    switch(base, copy, on=False)
+    pressed = library_module._now()
+    later = (datetime.fromisoformat(pressed) + timedelta(seconds=30)).isoformat()
+    monkeypatch.setattr(library_module, "_now", lambda: later)
+    assert pick(base)["same_as_off"] is True
+    if made_by == "main":
+        as_main_wrote(core)
+    change(drive, NEW)
+    new = picked(base)
+    assert in_use(core) == {new}
+
+
+@pytest.mark.parametrize(("minutes", "ended"), [(5, True), (-5, False)], ids=["later", "earlier"])
+def test_the_time_orders_a_knowledge_from_before_choices_had_a_place(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, minutes: int, ended: bool
+) -> None:
+    core, base = server
+    cid, _items = add(base, {NAME: TEXT})
+    old = picked(base)
+    take(server, "personal", cid, old)
+    said = core.library.choices(core.workspace_id)
+    at = datetime.fromisoformat(core.library._current_map()[old]["at"]) + timedelta(minutes=minutes)
+    ((sha, _route),) = said.routes.items()
+    monkeypatch.setattr(
+        core.library, "choices", lambda _ws: Choices({sha: "knowledge"}, said.held, {sha: 0}, {sha: at})
+    )
+    assert left_out(core.library, [old]) == ({} if ended else {old: "personal"})
+
+
+@pytest.mark.parametrize("how", ["off", "deleted", "used"])
+def test_a_pick_while_the_shelf_log_is_held_names_the_file_to_wait_for(
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """`used`: the older version of a file that was turned on again has still to get its mark."""
+    core, base = server
+    old = picked(base)
+    if how == "deleted":
+        core.library.delete(old)
+    else:
+        switch(base, old, on=False)
+    if how == "used":
+        switch(base, old, on=True)
+    change(drive, NEW)
+    with monkeypatch.context() as patch:
+        hold_the_log(patch)
+        status, body = post(base, "/v1/connectors/gdrive/import", {"file_id": FILE})
+    assert (status, body["error"], body["file"]) == (503, "collection_busy", "shelves.jsonl")
+    assert pick(base)["state"] == {"off": "off", "deleted": "deleted", "used": "active"}[how]
+    assert len(reachable(core)) == (how == "used")
 
 
 def test_an_import_record_from_before_versions_were_named_still_loads(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import logging
@@ -45,6 +46,14 @@ class CollectionBusy(CollectionError):
 
     def payload(self) -> dict[str, Any]:
         return {**super().payload(), "file": self.files[0], "files": list(self.files)}
+
+
+class ShelfLogBusy(CollectionBusy, PermissionError):
+    """Another program holds the shelf log, so no row was added."""
+
+    def __init__(self, file: str) -> None:
+        super().__init__(file)
+        self.errno, self.strerror, self.filename = errno.EACCES, self.message, file
 
 
 class CollectionBroken(CollectionError):
@@ -179,12 +188,13 @@ def sha_of(item: dict[str, Any], files: dict[str, Any]) -> str | None:
 
 class Choices(NamedTuple):
     """A choice belongs to the bytes: `routes` is the latest route the person chose for a SHA-256, in any collection
-    of the Workspace, `held` is the SHA-256 of each stored run, and `place` is where each choice stands in the shelf log
-    (`Kept.place`)."""
+    of the Workspace, `held` is the SHA-256 of each stored run, `place` is where each choice stands in the shelf log
+    (`Kept.place`), and `at` is its time, for one from before it had a place."""
 
     routes: dict[str, str]
     held: dict[str, str]
     place: dict[str, float]
+    at: dict[str, datetime]
 
     def route(self, run_id: str) -> str | None:
         return self.routes.get(self.held.get(run_id, ""))
@@ -244,7 +254,8 @@ def choices_in(kept: Iterable[Kept]) -> Choices:
         held.update(one.held)
     chosen.sort()
     routes = {sha: PERSONAL if personal else KNOWLEDGE for _place, _at, personal, sha in chosen}
-    return Choices(routes, held, {sha: place for place, _at, _personal, sha in chosen})
+    places = {sha: place for place, _at, _personal, sha in chosen}
+    return Choices(routes, held, places, {sha: at for _place, at, _personal, sha in chosen})
 
 
 def read_leaving(root: Path, workspace_id: str) -> dict[str, dict[str, list[str]]]:
