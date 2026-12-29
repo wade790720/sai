@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MoreHorizontal, Pencil } from 'lucide-react'
 import { Button } from '../../../components/Button'
@@ -281,6 +281,11 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   const [deleteFailed, setDeleteFailed] = useState<{ unreadFile: string | null } | null>(null)
   const [originalFailed, setOriginalFailed] = useState(false)
   const [offFailed, setOffFailed] = useState(false)
+  const [askingOff, setAskingOff] = useState(false)
+  const [same, setSame] = useState<string[]>([])
+  const copies = page.maybe_copies ?? []
+  const copiesInUse = copies.filter((c) => !c.off)
+  const [copiesChanged, setCopiesChanged] = useState(false)
   const deleteCancel = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (deleteImpact) deleteCancel.current?.focus() }, [deleteImpact])
   const showDeleteError = (err: unknown) => setDeleteFailed({ unreadFile: err instanceof RuntimeHttpError ? err.file : null })
@@ -295,23 +300,33 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
       window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
     } catch { setOriginalFailed(true) }
   }
-  const turnOff = async () => {
-    setOffFailed(false)
-    try { await runtimeLibraryDeactivate(page.id); onChanged() } catch { setOffFailed(true) }
+  /** A ticked PDF is no longer in question: nothing was taken away, and the open dialog shows the list as it is now. */
+  const askAgain = (err: unknown) => {
+    const changed = err instanceof RuntimeHttpError && err.code === 'copies_changed'
+    if (changed) { setCopiesChanged(true); setSame([]); onChanged() }
+    return changed
   }
+  const turnOff = async () => {
+    setOffFailed(false); setCopiesChanged(false)
+    try {
+      await runtimeLibraryDeactivate(page.id, same)
+      setAskingOff(false); onChanged()
+    } catch (err) { if (!askAgain(err)) { setAskingOff(false); setOffFailed(true) } }
+  }
+  const askOff = () => { setSame([]); setCopiesChanged(false); if (copiesInUse.length) setAskingOff(true); else void turnOff() }
   const askDelete = async () => {
-    setDeleteFailed(null); setDeleteBusy(true)
+    setDeleteFailed(null); setDeleteBusy(true); setSame([])
     try {
       const impact = await runtimeLibraryDelete(page.id)
       if (impact.already_deleted) onDeleted(impact); else setDeleteImpact(impact)
     } catch (err) { showDeleteError(err) } finally { setDeleteBusy(false) }
   }
   const confirmDelete = async () => {
-    setDeleteFailed(null); setDeleteBusy(true)
+    setDeleteFailed(null); setDeleteBusy(true); setCopiesChanged(false)
     try {
-      const result = await runtimeLibraryDelete(page.id, true)
+      const result = await runtimeLibraryDelete(page.id, true, same)
       setDeleteImpact(null); onDeleted({ ...result, title: page.title })
-    } catch (err) { showDeleteError(err) } finally { setDeleteBusy(false) }
+    } catch (err) { if (askAgain(err)) await askDelete(); else showDeleteError(err) } finally { setDeleteBusy(false) }
   }
   const items: MenuItem[] = []
   const { uri, file } = page.original
@@ -320,8 +335,8 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
   if ((refined || refine.originalOnly) && !page.off) items.push({ key: 'refine', label: t(refined ? 'library.src.reRefine' : 'library.src.refine'), onSelect: refine.open, disabled: refine.busy })
   if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
-  if (page.active && !page.off) items.push({ key: 'off', label: t('library.src.turnOff'), onSelect: () => void turnOff() })
-  items.push({ key: 'delete', label: t('library.src.delete'), onSelect: () => void askDelete(), danger: true, disabled: deleteBusy || deleteImpact !== null })
+  if (page.active && !page.off) items.push({ key: 'off', label: t('library.src.turnOff'), onSelect: askOff })
+  items.push({ key: 'delete', label: t('library.src.delete'), onSelect: () => { setCopiesChanged(false); void askDelete() }, danger: true, disabled: deleteBusy || deleteImpact !== null })
   return <>
     <Menu icon label={t('library.src.more')} items={items} testId="v85-source-more">
       <MoreHorizontal size={16} aria-hidden="true" />
@@ -346,10 +361,43 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
           <li data-testid="v85-delete-claims">{t('library.src.deleteClaims', { count: deleteImpact.claims ?? 0 })}</li>
           <li data-testid="v85-delete-concepts">{t('library.src.deleteConcepts', { count: deleteImpact.concepts ?? 0 })}</li>
         </ul>
+        {copiesChanged && <p className="lerr" role="alert">{t('library.src.copiesChanged')}</p>}
+        {copies.length > 0 && <MaybeCopies ask={t('library.src.copiesDelete', { count: copies.length })} copies={copies} same={same} onSame={setSame} />}
         <p>{t('library.src.deleteKeep')}</p>
       </div>}
     </Dialog>
+    <Dialog open={askingOff} onClose={() => setAskingOff(false)} closeLabel={t('library.cancel')} title={t('library.src.turnOffTitle', { title: page.title })}
+      footer={<>
+        <Button variant="text" onClick={() => setAskingOff(false)}>{t('library.cancel')}</Button>
+        <Button variant="primary" data-testid="v85-off-send" onClick={() => void turnOff()}>{t('library.src.turnOff')}</Button>
+      </>}>
+      {copiesChanged && <p className="lerr" role="alert">{t('library.src.copiesChanged')}</p>}
+      {copiesInUse.length > 0 && <MaybeCopies ask={t('library.src.copiesOff', { count: copiesInUse.length })} copies={copiesInUse} same={same} onSame={setSame} />}
+    </Dialog>
   </>
+}
+
+/** Sai cannot tell whether these are the same file as the one that leaves, so nothing is ticked for the person. */
+function MaybeCopies({ ask, copies, same, onSame }: {
+  ask: string
+  copies: NonNullable<LibraryPage['maybe_copies']>
+  same: string[]
+  onSame: (ids: string[]) => void
+}) {
+  const { t, i18n } = useTranslation('saiShell')
+  const asking = useId()
+  const date = (iso: string | null) => new Date(iso ?? '').toLocaleDateString(i18n.language, { dateStyle: 'medium' })
+  return (
+    <div role="group" aria-labelledby={asking} data-testid="v85-maybe-copies">
+      <p id={asking}>{ask}</p>
+      {copies.map((c) => (
+        <label key={c.id} className="tg">
+          <Checkbox checked={same.includes(c.id)} onChange={(on) => onSame(on ? [...same, c.id] : same.filter((id) => id !== c.id))} />
+          {c.imported_at ? t('library.src.copyRow', { title: c.title, date: date(c.imported_at) }) : c.title}
+        </label>
+      ))}
+    </div>
+  )
 }
 
 /** On an active source the standing grant, read when 整理成筆記 is pressed, starts the run at once or shows why it is paused. */

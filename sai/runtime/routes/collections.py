@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote
@@ -19,6 +19,7 @@ from sai.knowledge.taken_away import (
     off_in_document,
     replace_older,
     replaced_by,
+    the_same_file,
 )
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
 from sai.runtime import http_input
@@ -57,13 +58,15 @@ def _shelve_activated(core: Any, *bundles: Any) -> None:
         core.auto_growth.on_activated(added)
 
 
-def turn_off(core: Any, source_id: str) -> None:
+def turn_off(core: Any, source_id: str, same: Iterable[str] = ()) -> None:
     """停用 (ADR-138): every version and copy of the document leaves answers, growth and refining, and stays in the
-    Library. The marks come first: a stop before the archive is finished at the next start."""
-    ids = core.library.whole_document(source_id)
-    for sid in ids:
-        core.library.add(sid, reason="promote")  # its import failed to: a mark as first row is one set on arrival
-    core.library.set_off(ids, True)
+    Library. The marks come first: a stop before the archive is finished at the next start. `same` as in
+    `Library.delete`."""
+    with the_same_file(core.library, source_id, same):
+        ids = core.library.whole_document(source_id)
+        for sid in ids:
+            core.library.add(sid, reason="promote")  # its import failed to: a mark as first row is one set on arrival
+        core.library.set_off(ids, True)
     archive_off(core)
 
 

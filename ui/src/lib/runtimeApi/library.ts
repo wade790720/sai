@@ -305,14 +305,14 @@ export interface LibraryDeleteImpact {
   deleted?: string[]
 }
 
-export async function runtimeLibraryDelete(id: string, confirm = false): Promise<LibraryDeleteImpact> {
+export async function runtimeLibraryDelete(id: string, confirm = false, same: string[] = []): Promise<LibraryDeleteImpact> {
   return fetchJson<LibraryDeleteImpact>(`/v1/library/sources/${encodeURIComponent(id)}/delete`,
-    confirm ? { method: 'POST', body: JSON.stringify({ confirm: true }) } : undefined)
+    confirm ? { method: 'POST', body: JSON.stringify({ confirm: true, ...(same.length ? { same } : {}) }) } : undefined)
 }
 
-/** 停用: the source stays in the Library, and Sai no longer uses it. `runtimeActivateStaged` turns it on again. */
-export async function runtimeLibraryDeactivate(id: string): Promise<void> {
-  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/deactivate`, { method: 'POST', body: '{}' })
+/** 停用: the source stays in the Library, and Sai no longer uses it. `runtimeActivateStaged` turns it on again. `same` as for a delete. */
+export async function runtimeLibraryDeactivate(id: string, same: string[] = []): Promise<void> {
+  await fetchJson(`/v1/library/sources/${encodeURIComponent(id)}/deactivate`, { method: 'POST', body: JSON.stringify(same.length ? { same } : {}) })
 }
 
 /** What one organize call would send, and to which provider (ADR-081). Sends nothing. */

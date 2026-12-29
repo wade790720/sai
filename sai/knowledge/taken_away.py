@@ -4,7 +4,8 @@ copy, and `Library.whole_document` names the versions and copies that leave toge
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any
 
@@ -292,6 +293,53 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
             sure = files.get(sid) in names or originals.shas(sid, exact=True) & mine
             for one in linked(sid):
                 passed_on.setdefault(one, originals.shas(one, exact=True) if sure else set())
+
+
+def possible_copies(library: Any, source_id: str) -> dict[str, set[str]]:
+    """The PDFs from Google Drive that may be a copy of this document: an import kept no SHA-256, has the size of a
+    file from the computer in the document, and matches no file by its text. One source for each Drive file, with the
+    SHA-256 of the files it may be. Only the person can say whether it is one."""
+    held = library.held(library.workspace_id)
+    ids = set(library.whole_document(source_id))
+    mine = {held[run] for sid in ids if (run := sid.removeprefix(_PREFIX)) in held}
+    if not mine:
+        return {}
+    rows, originals = library._current_map(), _Originals(library)
+    found: dict[str, tuple[str, set[str]]] = {}
+    for sid in dict.fromkeys([*rows, *sorted(library._active_ids())]):
+        source = library._find_source(sid)
+        name = "" if sid in ids or rows.get(sid, {}).get("withdrawn") else drive_file(source)
+        if name and not originals.shas(sid) and (shas := library.same_size(source, mine)):
+            found[name] = sid, shas
+    return dict(found.values())
+
+
+class CopiesChanged(ValueError):
+    """One of the PDFs the person ticked is no longer in question."""
+
+
+@contextmanager
+def the_same_file(library: Any, source_id: str, copies: Iterable[str]) -> Iterator[None]:
+    """The person says that these PDFs from Google Drive are this document, together with a choice about it. The choice
+    is stored inside this block and reaches them. The answer is kept only after it, as their SHA-256, so a choice that
+    fails leaves none behind."""
+    with library._lock:
+        ticked = set(copies)
+        found = possible_copies(library, source_id) if ticked else {}
+        if ticked and not ticked <= {*found, *library.whole_document(source_id)}:
+            raise CopiesChanged
+        shas = {sid: found[sid] for sid in sorted(ticked) if sid in found}
+        before = library.picked
+        library.picked = before | {sid: before.get(sid, frozenset()) | own for sid, own in shas.items()}
+        try:
+            yield
+        except BaseException:
+            library.picked = before
+            raise
+        for sid, own in shas.items():
+            for sha in sorted(own):
+                # by "sai": the last row of the owner is the choice, and one without `withdrawn` would end the delete
+                library._append(sid, by="sai", reason="same_file", original_sha256=sha)
 
 
 def left_out(

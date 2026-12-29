@@ -28,7 +28,7 @@ from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
-from sai.knowledge.taken_away import left_out, newer_version, newest_only, with_drive_copies
+from sai.knowledge.taken_away import left_out, newer_version, newest_only, the_same_file, with_drive_copies
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime.source_passage import Headed, headed
 from sai.text_fold import fold_script
@@ -119,6 +119,8 @@ class Library:
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {})
         #: Those of these SHA-256 whose file a Drive import without one can be made from, or None (HeldOriginals).
         self.drive_original: Callable[[Any, Iterable[str]], set[str] | None] = lambda _source, _shas: None
+        #: Those of these SHA-256 whose file has the size of this PDF from Drive (HeldOriginals.same_size).
+        self.same_size: Callable[[Any, Iterable[str]], set[str]] = lambda _source, _shas: set()
         self.picked: dict[str, frozenset[str]] = {}  # what `keep_original` was told since the start
         self.archive_export: Any = None
 
@@ -310,21 +312,27 @@ class Library:
             "concepts": len(concepts),
         }
 
-    def delete(self, source_id: str) -> dict[str, Any] | None:
+    def delete(self, source_id: str, same: Iterable[str] = ()) -> dict[str, Any] | None:
         """The Owner deletes a source: its whole document (every revision and same-bytes copy, also one that an
         unreadable collection file hides) is withdrawn.
 
         One withdrawn row per id, appended. The original's bytes, segments, claims and concepts stay on
-        disk. A restore would append an Owner row without `withdrawn` for the same ids.
+        disk. A restore would append an Owner row without `withdrawn` for the same ids. Each row names all the ids, so
+        the first one is the whole delete: an error before it changes nothing, and one after it leaves nothing in use.
+        `same`: the PDFs from Google Drive that the person says are this document (`the_same_file`).
         """
-        with self._lock:
-            impact = self.delete_impact(source_id)
-            if impact is None or impact["already_deleted"]:
-                return impact
-            for sid in impact["ids"]:
-                self._append(sid, by="owner", reason="deleted", withdrawn=True, copies=impact["ids"])
-        self._unpublish_archive()
-        return {**impact, "deleted": impact["ids"]}
+        try:
+            with self._lock:
+                impact = self.delete_impact(source_id)
+                if impact is None or impact["already_deleted"]:
+                    return impact
+                with the_same_file(self, source_id, same):
+                    ids = self.whole_document(source_id)
+                    for sid in ids:
+                        self._append(sid, by="owner", reason="deleted", withdrawn=True, copies=ids)
+        finally:
+            self._unpublish_archive()
+        return {**impact, "ids": ids, "deleted": ids}
 
     def withdrawn_ids(self, workspace_id: str) -> set[str]:
         if workspace_id != self.workspace_id:

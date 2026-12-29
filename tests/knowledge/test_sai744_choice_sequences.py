@@ -337,6 +337,8 @@ class World:
             sid = self.sids(one)[0]
             if len(names) > 1:
                 self.fail_a_press(sid, what, int(names[1]))
+                if what == DELETED and int(names[1]):  # the first row is the whole delete
+                    self.rule.take(one, what)
                 self.rule.settle()
             assert self.press(sid, what) == 200, step
             while not one.file and (left := self.sids(one)):
@@ -364,7 +366,7 @@ class World:
                 out += [f"on {name}"] * 3 + [f"deleted {name}"]
             else:
                 out += [f"off {name}", f"off {name}", f"deleted {name}"]
-                out += [f"{OFF} {name} {rows}" for rows in range(2)]
+                out += [f"{what} {name} {rows}" for what in (OFF, DELETED) for rows in range(2)]
         return out
 
     def start(self) -> None:
@@ -447,6 +449,10 @@ NAMED = {
     "a second file that was off before": "pick F, off F, pick G, change G B, pick G, off G, on G, restart",
     "a second file that came in off": "pick G, off G1, pick F, change G B, add B, pick G, off B, on B, restart, on F",
     "a second file, from the page of the copy": "add A, pick F, pick G, change G B, pick G, off A, on G, restart",
+    "a delete whose second row fails": "add A, pick F, change F B, pick F, pick G, deleted A 1, restart",
+    "a delete of a copy tied to a replaced version, whose second row fails": (
+        "pick F, off F, change F B, pick F, change F C, add C, pick F, deleted C 1, change G A, pick G"
+    ),
 }
 
 

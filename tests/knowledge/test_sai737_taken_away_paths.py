@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from sai import changes
+from sai.connectors.cache import ConnectorCache
 from sai.connectors.gdrive import DriveAdapter, adapter
 from sai.knowledge import library_reorg, vector_index
 from sai.knowledge.ingestion.stored import Choices
@@ -433,9 +434,15 @@ def _older_pick(
         envelope.metadata.pop("original_sha256")
         return envelope
 
+    record = ConnectorCache.record
+
+    def without_sha(self: ConnectorCache, file_id: str, entry: dict[str, Any]) -> Path:
+        return record(self, file_id, {k: v for k, v in entry.items() if k != "picked_sha256"})
+
     drive.add(FILE, mime, body, name=name, **({"size": size} if size else {}))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(DriveAdapter, "to_envelope", older)
+        patch.setattr(ConnectorCache, "record", without_sha)
         return f"source.ingest.{pick(base)['run_id']}"
 
 

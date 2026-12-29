@@ -2836,6 +2836,7 @@
      "content_hash": "null",
      "id": "str",
      "imported_at": "str",
+     "maybe_copies": [],
      "newer": "null",
      "ocr": "null",
      "off": "bool",

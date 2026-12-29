@@ -460,8 +460,11 @@ def test_http_a_delete_that_writes_nothing_is_an_error(monkeypatch, tmp_path: Pa
 
     core = SaiCore(prefer_mock=True, development_mode=True, workspace_id=WS, persist_knowledge=True)
     core.library.add(Source(id="source.ingest.r2", source_kind=SourceKind.ARTICLE, title="乙"))
-    monkeypatch.setattr(core.library, "delete", lambda sid: {"source_id": sid, "already_deleted": False,
-                                                             "ids": [], "deleted": []})
+    monkeypatch.setattr(
+        core.library,
+        "delete",
+        lambda sid, _same=(): {"source_id": sid, "already_deleted": False, "ids": [], "deleted": []},
+    )
     httpd, base = _serve(monkeypatch, core)
     try:
         status, body = _call(f"{base}/v1/library/sources/source.ingest.r2/delete", {"confirm": True})

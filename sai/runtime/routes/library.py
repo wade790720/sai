@@ -12,6 +12,8 @@ from sai.connectors.web.extract import import_text_as_markdown, whole_page
 from sai.errors import PersistenceError
 from sai.knowledge.ingestion.intake import PDF_CUT, PDF_EMPTY_PAGES
 from sai.knowledge.ingestion.stored import CollectionBusy
+from sai.knowledge.library_lineage import imported_at
+from sai.knowledge.taken_away import CopiesChanged, possible_copies
 from sai.models.egress import host_stays_here
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
@@ -192,6 +194,14 @@ def _library_archive_zip(h: Handler, export: Any) -> None:
     )
 
 
+def _ticked(data: Body | None) -> list[str]:
+    """`same` in the body of a delete or a 停用: the PDFs from Google Drive that the person says are the same file."""
+    same = (data or {}).get("same") or []
+    if not isinstance(same, list):
+        raise CopiesChanged
+    return [str(sid) for sid in same]
+
+
 def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str, Any] | None = None) -> None:
     """KNOWLEDGE-LIBRARY-001. This Workspace only; another Workspace's id is not found."""
     library = getattr(core, "library", None)
@@ -338,7 +348,10 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             h._json(400, {"ok": False, "error": "confirm_required"})
             return
         try:
-            result = library.delete(source_id) if method == "POST" else library.delete_impact(source_id)
+            result = library.delete(source_id, _ticked(data)) if method == "POST" else library.delete_impact(source_id)
+        except CopiesChanged:
+            h._json(409, {"ok": False, "error": "copies_changed"})
+            return
         except CollectionBusy as exc:
             h._json(exc.status, exc.payload())
             return
@@ -358,7 +371,11 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         if library.head(source_id) is None:
             h._json(404, {"ok": False, "error": "not_found"})
             return
-        turn_off(core, source_id)
+        try:
+            turn_off(core, source_id, _ticked(data))
+        except CopiesChanged:
+            h._json(409, {"ok": False, "error": "copies_changed"})
+            return
         h._json(200, {"ok": True, "source_id": source_id, "off": True})
         return
     if method == "POST" and rest.endswith("/region"):
@@ -475,6 +492,16 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         detail["original"]["file"] = bool(name)
         ext = os.path.splitext(name)[1].lower()
         detail["original"]["markdown"] = ext in {".md", ".markdown"}
+        off = library.off_ids()
+        detail["maybe_copies"] = [
+            {
+                "id": sid,
+                "title": library.display_title(sid),
+                "off": sid in off,
+                "imported_at": imported_at(library._find_source(sid), library._current(sid)),
+            }
+            for sid in possible_copies(library, rest)
+        ]
         detail["aliases"] = h.srv._alias_names(core, rest)
         detail["auto_growth"] = core.auto_growth.source_view(rest)
         # An image source's text, its route and the model's description, which the page shows apart (ADR-048).

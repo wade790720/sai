@@ -291,7 +291,8 @@ def wire(
     core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
     core.library.unread, core.library.held = core.collections.unread, core.collections.held
     core.library.choices = core.collections.known
-    core.library.drive_original = HeldOriginals(core.collections.blobs.blob_path, core.library._staged.file)
+    originals = HeldOriginals(core.collections.blobs.blob_path, core.library._staged.file)
+    core.library.drive_original, core.library.same_size = originals, originals.same_size
     core.library.aliases = core.source_aliases
     core.assembler.taken_away = core.library.taken_away
     core.assembler.source_name = core.library.display_title

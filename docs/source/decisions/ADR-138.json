@@ -121,6 +121,11 @@
       "on": "2026-12-29",
       "by": "SAI-744",
       "change": "Points (6) and (7), for Google Drive files: ADR-149 says what happens to a new version. 重新啟用 uses the newest version only, and a new version of a deleted or Personal file stays out."
+    },
+    {
+      "on": "2026-12-29",
+      "by": "SAI-779",
+      "change": "Point (7): ADR-150 says what happens when Sai cannot tell whether an older PDF from Google Drive is a copy. The person is asked."
     }
   ],
   "acceptance_note": "Written by the executor of SAI-725 from the ticket and the Owner's words: Sai uses what she adds without asking, and she corrects afterwards. The Owner may revise it."

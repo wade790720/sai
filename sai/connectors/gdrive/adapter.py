@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import io
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from itertools import accumulate
 from pathlib import Path
@@ -27,7 +28,8 @@ from sai.connectors.gdrive.client import FILE_ID_RE, DriveClient
 from sai.connectors.gdrive.oauth import DriveError
 from sai.knowledge.ingestion.models import IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text
-from sai.knowledge.ingestion.pipeline import run_ingestion
+from sai.knowledge.ingestion.pipeline import default_staging_root, run_ingestion
+from sai.knowledge.library_staging import StagedSources
 from sai.knowledge.standing_grant import IMPORT_CONSENT
 
 GOOGLE_DOC = "application/vnd.google-apps.document"
@@ -98,7 +100,7 @@ class HeldOriginals:
     the cells of a row, so a real pair only loses line breaks. Where one version has a space and another has none, the
     two do not match and the Drive copy stays in use, because "陳美 玉珍" (two cells) and "陳美玉珍" (one) can be two
     documents. Accepted: another file of equal size with the same words and one more line can match. It asks Google
-    nothing."""
+    nothing. `same_size` names the PDFs this leaves open, for the person to decide."""
 
     def __init__(self, blob_path: Callable[[str], Path], kept_file: Callable[[str, str], Path | None]) -> None:
         self._blob_path = blob_path
@@ -122,6 +124,23 @@ class HeldOriginals:
             except (OSError, ValueError, MemoryError):  # a file that is locked now is tried again the next time
                 continue
         return found
+
+    def same_size(self, source: Any, shas: Iterable[str]) -> set[str]:
+        """The PDFs from the computer with the size of this PDF from Drive."""
+        size = str(source.metadata.get("gdrive_size") or "")
+        if not size or source.metadata.get("gdrive_mime_type") != PDF:
+            return set()
+        found: set[str] = set()
+        for sha in shas:
+            with suppress(OSError):  # a file that is locked now is tried again the next time
+                if self._size(sha) == size and self._is_pdf(sha):
+                    found.add(sha)
+        return found
+
+    def _is_pdf(self, sha: str) -> bool:
+        """A PDF names itself near its start; readers allow other bytes before that."""
+        with self._blob_path(sha).open("rb") as file:
+            return b"%PDF-" in file.read(1024)
 
     def _size(self, sha: str) -> str:
         if sha not in self._sizes:
@@ -228,7 +247,7 @@ class DriveAdapter:
             "external_ref": staged.external_ref(),
             "warnings": fetched.warnings,
         }
-        if previous and previous.get("content_hash") == content_hash:
+        if previous and (previous.get("content_hash") == content_hash or self._same_file(previous, fetched)):
             picked = previous.get("picked_sha256") or []
             if fetched.sha256 not in picked:
                 self._cache.record(fetched.file_id, {**previous, "picked_sha256": [*picked, fetched.sha256]})
@@ -252,6 +271,7 @@ class DriveAdapter:
                 "added_mark": added_mark,
                 "title": fetched.title,
                 "mime_type": fetched.mime_type,
+                "picked_sha256": [fetched.sha256],
             },
         )
         return {
@@ -262,6 +282,18 @@ class DriveAdapter:
             "segments": run.segment_count,
             "warnings": fetched.warnings + list(run.warnings),
         }
+
+    def _same_file(self, previous: dict[str, Any], fetched: FetchedFile) -> bool:
+        """Whether the last import read this same file. Another pypdf puts other spaces in the text of one PDF, so the
+        bytes decide; for an import that kept no SHA-256, the size and the time of the last change on Drive do."""
+        root = self.staging_root or default_staging_root()
+        source = StagedSources(self.owner.workspace_id, root).source(f"source.ingest.{previous.get('run_id')}")
+        kept = source.metadata if source else {}
+        known = {*(previous.get("picked_sha256") or []), kept.get("original_sha256")} - {None}
+        if known:
+            return fetched.sha256 in known
+        was = (kept.get("gdrive_size"), kept.get("gdrive_modified_time"))
+        return all(was) and was == (fetched.meta.get("size"), fetched.meta.get("modifiedTime"))
 
     def imports(self) -> list[dict[str, Any]]:
         """The latest import of each file, this Workspace's only (ADR-062), newest first."""

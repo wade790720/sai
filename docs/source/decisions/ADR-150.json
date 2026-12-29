@@ -1,0 +1,36 @@
+{
+  "id": "ADR-150",
+  "title": "When Sai cannot tell whether an older PDF from Google Drive is the file a person takes away, it names it and the person decides",
+  "status": "accepted",
+  "date": "2026-12-29",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-779. Imports from Google Drive before SAI-725 kept no SHA-256, so Sai ties such a PDF to its copy from the computer by size and text. Versions of pypdf put other spaces in the text of some PDFs: 2 of 35 test files did not match, a web page printed by Edge and a PDF with every character spaced apart. When the person deleted the file from the computer, the Drive copy stayed in use and nothing said so. SAI-769 tried rules about which spaces do not matter, and each rule tied two different documents in some case. The same change of spaces made Sai store a second version when an unchanged PDF was picked again.",
+  "decision": "(1) Sai adds no rule about spaces. When an older PDF from Google Drive has the size of a file in the document and matches no file by its text, Sai does not know, and it says so. (2) The source page names it when the person presses 刪除 or 停用. No box is ticked for the person. What they tick leaves too. Each row of a delete names every file that leaves (copies), so the first row is the whole delete: after an error before it nothing has changed, and after a later error all of them are out, the folder copy is brought in line and a retry answers already_deleted. What they leave stays in the Library as it is, so one that was off stays off. The ticks travel with the delete or the 停用 request and are kept only when it goes through. When a ticked PDF is no longer in question by then, nothing happens, and the dialog shows the list as it is now and says so. (3) A tick means that the two are the same file. Sai keeps the SHA-256 for that Drive source, so every choice about the document reaches it from then on: turned off, deleted, withdrawn and Personal, also after a restart, and 重新啟用 brings both back. (4) When Sai is sure, it asks nothing: an equal text or SHA-256 leaves together, and a known other SHA-256, another size, a text file, or a file from the computer that is no PDF is no question. (5) A picked Drive file whose SHA-256 is the one Sai knows is unchanged, whatever its text looks like now. For an import that kept none, an equal size and an equal time of the last change on Drive mean the same.",
+  "consequences": [
+    "Two different PDFs of exactly equal size lead to a question that was not needed. That is rare, and the answer is to tick nothing",
+    "The person can tick a file that is another document. 重新啟用 brings it back after 停用; a deleted Drive file has to be added from the computer again",
+    "Files called Personal through the API are not asked about on a screen, because no screen of the Library offers that choice today. An answer given with an earlier 停用 holds for it",
+    "The question is asked on the page of the file from the computer. On the page of the Drive copy Sai does not name the file from the computer",
+    "SPEC knowledge_library and source_connectors updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-062",
+    "ADR-064",
+    "ADR-072",
+    "ADR-085",
+    "ADR-086",
+    "ADR-089",
+    "ADR-116",
+    "ADR-126",
+    "ADR-134",
+    "ADR-138",
+    "ADR-141",
+    "ADR-142",
+    "ADR-149"
+  ],
+  "replaces": [
+    "ADR-138 consequence about the PDF reader that changed since an import: such a Drive copy is no longer passed over in silence, the person is asked",
+    "ADR-072 point 6, extended: unchanged means the same file, not only the same text"
+  ]
+}
