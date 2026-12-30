@@ -643,14 +643,14 @@ class _Sync:
                 pending = waiting
                 continue
             victim = self._cycle(waiting, planned)
-            if victim is None:
+            if victim is None or not self._park(victim, *planned[victim]):
                 for sid in waiting:
                     self.held.append({"source_id": sid, "rel": planned[sid][0], "reason": "occupied"})
                     self._note_if_edited(sid)
                 break
-            self.cleanup.append(self.ledger.pop(victim))
             self.save()
             self._clean()
+            self._drop_empty_dirs()
         there = {
             row["sha256"]
             for sid, row in self.ledger.items()
@@ -776,6 +776,20 @@ class _Sync:
             if entry is not None and any(_overlaps(entry["rel"].lower(), target) for target in targets):
                 return sid
         return None
+
+    def _park(self, source_id: str, rel: str, original: Original) -> bool:
+        """Its old copy makes room, after a new one stands in the root, where no planned path is: the ledger names that
+        one until the source is written at `rel`. The name comes from the source, so a sync after a crash finds it. A
+        copy that the person changed or removed needs none. False: another file has that name, and nothing changed."""
+        previous = self.ledger[source_id]
+        old = self._file(previous["rel"])
+        if old is None or _sha_file(old) != previous["sha256"]:
+            self.cleanup.append(self.ledger.pop(source_id))
+            return True
+        name = rel.rpartition("/")[2]
+        stem, ext = os.path.splitext(name)
+        self._write_new(source_id, _suffixed(stem, f" ({sha(source_id.encode())[:8]}){ext}", len(name)), original)
+        return self.ledger[source_id] is not previous
 
     def _claimed(self, rel: str) -> bool:
         key = rel.lower()
@@ -949,10 +963,10 @@ def _overwrite(dest: Path, data: bytes, expected: str) -> bool:
 
 
 def _remove_temp_files(root: Path, rels: Iterable[str]) -> None:
-    folders = {rel.rsplit("/", 1)[0] for rel in rels if "/" in rel}
-    for folder in folders:
+    folders = {rel.rpartition("/")[0] for rel in rels}
+    for folder in {"", *folders}:
         try:
-            path = contained(root, folder)
+            path = contained(root, folder) if folder else root
         except UnsafePath:
             continue
         if not path.is_dir():

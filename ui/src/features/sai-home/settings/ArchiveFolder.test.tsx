@@ -152,9 +152,11 @@ describe('ArchiveFolder: a damaged import record', () => {
   it('names the files and says to import them again, in both languages', async () => {
     await mount(status({ last_error: '讀不到匯入紀錄 col_1.json，它的檔案先不更新。', import_again: ['定價.txt', '合約.pdf'] }))
     await vi.waitFor(() => expect(box()?.textContent).toContain('先刪掉它，再把檔案重新匯入'))
+    expect(box()!.textContent).toContain('從原本的資料夾選同一個、沒有改過的檔案')
     expect([...box()!.querySelectorAll('li')].map((node) => node.textContent)).toEqual(['定價.txt', '合約.pdf'])
     await act(async () => { await i18n.changeLanguage('en') })
     expect(box()!.textContent).toContain('delete it, then import the file again')
+    expect(box()!.textContent).toContain('choose the same unchanged file from its original folder')
   })
 
   it('shows nothing when no file needs it, or while export is off', async () => {

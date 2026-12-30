@@ -263,7 +263,7 @@
     "modified": "You changed these files, so they were not overwritten or deleted:",
     "blocked": "Something else is already at these paths, so nothing was written:",
     "unread": "The archive settings could not be read.",
-    "importAgain": "Sai's import record or stored original of these files is damaged, and Sai cannot repair it. If the Archive still shows the document, delete it, then import the file again. If it does not, import the file again:",
+    "importAgain": "Sai's import record or stored original of these files is damaged, and Sai cannot repair it. If the Archive still shows the document, delete it, then import the file again. If it does not, choose the same unchanged file from its original folder and import it again:",
     "needsPath": "Choose the export folder again. The archive record was damaged and its folder could not be read; save a folder before turning export on.",
     "kept": "You changed these files. Their source moved or was withdrawn, so Sai left them where they are and did not delete them:",
     "keptEmpty": "No changed files were left at an old location.",

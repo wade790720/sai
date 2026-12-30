@@ -16,6 +16,7 @@ from sai.runtime.local_dates import LocalDateError
 from sai.runtime.outward_json import encode_json
 from sai.runtime.routes._handler import Body, Handler, Qs
 from sai.runtime.schema import SaiRequest, SaiResponse, SelectedContext
+from sai.runtime.self_portrait.schema import clip
 from sai.runtime.turn_stream import PING, TurnEvent, TurnPhase, TurnStream, current_turn_stream, encode_event
 from sai.runtime.weekly import monday_of
 
@@ -100,7 +101,9 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         used = [core.personal_context.get(item_id) for item_id in summary.get("personal_context_used") or []]
         # Read now and never stored with the run: one that the person took away since is None.
         summary["personal_context_titles"] = [
-            (i.title or i.content) if i and i.status == "active" and i.workspace_id == core.workspace_id else None
+            (i.title or clip(i.content, 40))
+            if i and i.status == "active" and i.workspace_id == core.workspace_id
+            else None
             for i in used
         ]
         h._json(200, {"ok": True, "summary": summary})
