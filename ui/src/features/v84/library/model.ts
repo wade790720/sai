@@ -394,9 +394,9 @@ export function importOutcomes(
     return {
       path: i.original_path || i.path, outcome: o,
       ...(o === 'read_failed' ? { code: i.reason } : {}),
-      ...((o === 'added' || o === 'revised' || o === 'off_revised' || o === 'off_same') && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
+      ...((o === 'added' || o === 'revised' || o === 'off_revised' || o === 'off_same' || o === 'off_older') && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
       ...(o === 'duplicate' ? { sourceId: i.same_bytes_as } : {}),
-      ...(o === 'off' || o === 'off_older' ? { sourceId: i.same_bytes_as ?? `source.ingest.${i.run_id}` } : {}),
+      ...(o === 'off' ? { sourceId: i.same_bytes_as ?? `source.ingest.${i.run_id}` } : {}),
     }
   })]
 }

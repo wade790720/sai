@@ -193,7 +193,6 @@ def _activate_collection(
     if known:
         out = stay_off(core.library, sids)
         older = older_versions(core.library, sids)
-    read = len(core.library._stored_rows()) if known else 0
     for item in targets:
         try:
             if f"source.ingest.{item['run_id']}" in out | older:
@@ -202,8 +201,6 @@ def _activate_collection(
         except (WorkspaceKnowledgeError, OSError, ValueError) as exc:
             failed.append({"path": item["path"], "error": str(exc)})
     with _PROMOTE_LOCK:
-        if known and len(core.library._stored_rows()) != read:  # a press while the files were read
-            stay_off(core.library, sids)
         bundles = still_wanted(core, bundles, added)
         if known:
             for sid in older:

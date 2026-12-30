@@ -144,7 +144,7 @@ it.each([
   ['zh-TW', 'old.md 已經在檔案庫，但沒有使用。這是較舊版本的內容，Sai 現在用的是最新版本。 打開'],
   ['en', 'old.md Already in the archive, but not in use. This is the content of an older version. Sai uses the newest one. Open'],
 ] as const)('says that a newer version is in use and opens this copy, for a file with the content of an older one (%s)', async (locale, says) => {
-  const { el } = draw([], [{ path: 'old.md', folder: '', kind: 'md', status: 'STAGED', run_id: 'col_1-0000', off: true, newest: 'source.ingest.v2' }])
+  const { el } = draw([], [{ path: 'old.md', folder: '', kind: 'md', status: 'STAGED', run_id: 'col_1-0000', same_bytes_as: 'source.ingest.v1', off: true, newest: 'source.ingest.v2' }])
   await act(async () => { await setAppLocale(locale) })
   const row = el.querySelector('li[data-outcome="off_older"]')
   expect(row?.textContent).toBe(says)
