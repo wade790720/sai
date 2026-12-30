@@ -64,7 +64,7 @@ class DriveError(RuntimeError):
 def no_answer(what: str, exc: httpx.HTTPError) -> DriveError:
     """The error for a request to Google that got no answer."""
     if isinstance(exc, CertificateFileError):
-        return DriveError("certificate_file", f"{what} failed: {exc}", hint="check SSL_CERT_FILE", status=502)
+        return DriveError("certificate_file", f"{what} failed: {exc}", hint="repair the certificate file", status=502)
     return DriveError("transport", f"{what} failed: {exc}", hint="check the network", status=502)
 
 

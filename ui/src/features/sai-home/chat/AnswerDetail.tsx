@@ -71,7 +71,7 @@ export function AnswerDetail({ message, runId }: { message: StreamMessage; runId
             {uncited.map((r, i) => (
               <li key={`${r.url}-${i}`} className={r.status === 'FAILED' ? 'is-failed' : undefined}>
                 {r.host || r.url}
-                {r.status === 'FAILED' && ` · ${t('used.couldNotOpen')}`}
+                {r.status === 'FAILED' && ` · ${t(r.failure_code === 'CERTIFICATE_FILE' ? 'used.certificateFile' : 'used.couldNotOpen')}`}
               </li>
             ))}
           </ul>}

@@ -95,6 +95,7 @@ _FAILURE_TEXT = {
     "DNS_FAILED": ("找不到這個網站", "the site could not be found"),
     "CONNECT_FAILED": ("無法連線", "could not connect"),
     "TLS_FAILED": ("安全連線失敗", "the secure connection failed"),
+    "CERTIFICATE_FILE": ("Sai 讀不到這台電腦設定的憑證檔", "Sai cannot read the certificate file set on this computer"),
     "TOO_LARGE": ("內容太大", "too large"),
     "TOO_MANY_REDIRECTS": ("轉址次數太多", "too many redirects"),
     "BLOCKED_ADDRESS": ("不允許讀取的位址", "address not allowed"),
@@ -254,9 +255,7 @@ class ResearchStore:
         self._by_id: dict[str, dict[str, Any]] = {}
         if persist:
             rows, _ = read_jsonl_safe(self._file())
-            for row in rows:
-                if rid := row.get("research_run_id"):
-                    self._by_id[rid] = row
+            self._by_id = {row["research_run_id"]: row for row in rows if row.get("research_run_id")}
 
     def _file(self) -> Path:
         from sai.paths import get_data_dir

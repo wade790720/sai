@@ -67,6 +67,7 @@
     "webFailed_one": "Could not open {{count}} web page",
     "webFailed_other": "Could not open {{count}} web pages",
     "couldNotOpen": "could not open",
+    "certificateFile": "not opened, because Sai cannot read the certificate file set on this computer",
     "detail": "Details",
     "hideDetail": "Hide details",
     "aboutYou": "Read your own page (As you know yourself)",

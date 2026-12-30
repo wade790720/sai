@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any, cast
 
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
@@ -19,6 +20,8 @@ from sai.runtime.routes.collections import (
     stays_off,
     still_wanted,
 )
+
+_log = logging.getLogger(__name__)
 
 
 def _live(core: Any, sid: str) -> bool:
@@ -130,6 +133,47 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         h._json(400, {"ok": False, "error": str(exc)})
 
 
+#: Why the connection failed, by the code of the DriveError.
+_NOT_CONNECTED = {
+    "certificate_file": (
+        (
+            "Google Drive 沒有連線，因為 Sai 讀不到這台電腦設定的憑證檔。請修好那個檔案，再回到 Sai 按「連線 Google Drive」；"
+            "如果改了憑證檔的設定，請先重新啟動 Sai。"
+        ),
+        (
+            "Google Drive is not connected, because Sai cannot read the certificate file set on this computer. Repair that "
+            "file, then go back to Sai and press Connect Google Drive. If you changed the certificate setting, restart Sai "
+            "first."
+        ),
+    ),
+    "transport": (
+        "Google Drive 沒有連線，因為 Sai 連不到 Google。請確認網路，再回到 Sai 按「連線 Google Drive」。",
+        (
+            "Google Drive is not connected, because Sai could not reach Google. Check the network, then go back to Sai and "
+            "press Connect Google Drive."
+        ),
+    ),
+    "bad_state": (
+        "Google Drive 沒有連線，因為這次登入已經過期。請回到 Sai，再按一次「連線 Google Drive」。",
+        (
+            "Google Drive is not connected, because this sign-in has expired. Go back to Sai and press Connect Google Drive "
+            "again."
+        ),
+    ),
+    "scope_denied": (
+        "Google Drive 沒有連線，因為 Google 沒有允許 Sai 讀你挑選的檔案。請回到 Sai，再按一次「連線 Google Drive」，並勾選允許。",
+        (
+            "Google Drive is not connected, because Google did not allow Sai to read the files you pick. Go back to Sai, "
+            "press Connect Google Drive again and allow it."
+        ),
+    ),
+}
+_NOT_CONNECTED_OTHER = (
+    "Google 沒有完成連線。請回到 Sai，再按一次「連線 Google Drive」。",
+    "Google did not complete the connection. Go back to Sai and press Connect Google Drive again.",
+)
+
+
 def _gdrive_callback(h: Handler, oauth: Any, qs: dict[str, list[str]]) -> None:
     """Google's redirect lands here in the person's browser: a plain page, never a token."""
     from sai.connectors.gdrive import DriveError
@@ -137,16 +181,23 @@ def _gdrive_callback(h: Handler, oauth: Any, qs: dict[str, list[str]]) -> None:
     state = (qs.get("state") or [""])[0]
     code = (qs.get("code") or [""])[0]
     if (qs.get("error") or [""])[0] or not code:
-        ok, line = False, "Google Drive 沒有連線（已取消或被拒絕）。"
+        ok = False
+        lines = ("Google Drive 沒有連線（已取消或被拒絕）。", "Google Drive is not connected (canceled or refused).")
     else:
         try:
             oauth.complete(state, code)
-            ok, line = True, "Google Drive 已連線。可以關閉此分頁，回到 Sai。"
+            ok = True
+            lines = (
+                "Google Drive 已連線。可以關閉此分頁，回到 Sai。",
+                "Google Drive is connected. You can close this tab and go back to Sai.",
+            )
         except DriveError as exc:
-            ok, line = False, f"Google Drive 連線失敗：{exc.code}。請回 Sai 重新按「連線」。"
+            _log.warning("Google Drive did not connect: %r", exc.code)
+            ok, lines = False, _NOT_CONNECTED.get(exc.code, _NOT_CONNECTED_OTHER)
     body = (
         f"<!doctype html><meta charset=utf-8><title>Sai</title>"
-        f"<p style='font:16px system-ui;margin:3em auto;max-width:32em'>{line}</p>"
+        f"<div style='font:16px system-ui;margin:3em auto;max-width:32em'>"
+        f"<p lang=zh-Hant>{lines[0]}</p><p lang=en>{lines[1]}</p></div>"
     ).encode()
     # A page the browser navigated to, so no CORS headers.
     h._bytes(

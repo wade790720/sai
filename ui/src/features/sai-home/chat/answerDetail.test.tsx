@@ -92,6 +92,15 @@ it('no empty list stands under the count when every page is in the source list',
   expect([...host.querySelectorAll('.sn-chat-used-list')].filter((ul) => !ul.children.length)).toEqual([])
 })
 
+it.each([
+  ['zh-TW', '沒有連線，因為 Sai 讀不到這台電腦設定的憑證檔'],
+  ['en', 'not opened, because Sai cannot read the certificate file set on this computer'],
+])('a link that was not opened because of the certificate file says so in %s', async (locale, cause) => {
+  await i18n.changeLanguage(locale)
+  await open(message({ read_sources: [{ ...web('https://youtu.be/a', 'youtube.com', 'FAILED'), failure_code: 'CERTIFICATE_FILE' }] }))
+  expect(host.querySelector('.is-failed')!.textContent).toBe(`youtube.com · ${cause}`)
+})
+
 it('a card in 詳細 has no code for the kind of source, and Escape closes only the card', async () => {
   await open()
   const mark = host.querySelector<HTMLElement>('.sai-cite__mark')!

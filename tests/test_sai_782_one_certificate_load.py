@@ -36,6 +36,7 @@ from sai.models.providers.openai import OpenAIProvider
 from sai.models.providers.openai_compatible import OpenAICompatibleProvider
 from sai.models.routing import ModelRouter
 from sai.runtime import retrieval_service
+from sai.runtime.read_now import FAILED, ReadNowService
 from sai.runtime.reflex import JevProvider
 from sai.runtime.search import BraveSearchAdapter, TavilySearchAdapter
 from tests.test_living_004c_search import _core, _go, _run
@@ -146,6 +147,7 @@ def _certificate(
 @dataclass
 class Servers:
     ca: Path
+    another_ca: Path
     ports: dict[str, int] = field(default_factory=dict)
     #: One entry for each request that a server could read: the client had accepted its certificate.
     read: list[str] = field(default_factory=list)
@@ -155,7 +157,7 @@ class Servers:
 def servers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Servers]:
     folder = tmp_path_factory.mktemp("certificates")
     ca_path, ca = _certificate(folder, "test-ca", ca=True)
-    _, stranger = _certificate(folder, "stranger-ca", ca=True)
+    stranger_path, stranger = _certificate(folder, "stranger-ca", ca=True)
     files = {
         "good": _certificate(folder, "good", issuer=ca)[0],
         "expired": _certificate(folder, "expired", issuer=ca, days=-1)[0],
@@ -163,7 +165,7 @@ def servers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Servers]:
         "another host": _certificate(folder, "another-host", issuer=ca, hosts=("other.example",))[0],
         "unknown issuer": _certificate(folder, "unknown-issuer", issuer=stranger)[0],
     }
-    out = Servers(ca=ca_path)
+    out = Servers(ca=ca_path, another_ca=stranger_path)
 
     class Answer(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -200,9 +202,8 @@ def servers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Servers]:
 
 
 def _forget() -> None:
-    base.tls_context.cache_clear()
-    if hasattr(fetch, "_tls_context"):
-        fetch._tls_context.cache_clear()
+    base._load.cache_clear()
+    fetch._tls_context.cache_clear()
 
 
 @pytest.fixture(autouse=True)
@@ -337,17 +338,45 @@ def test_research_says_why_it_did_not_search_and_counts_no_search(unreadable: Pa
     assert (search["refused"], search["calls"], search["cost"]) == ("CERTIFICATE_FILE", 0, 0)
 
 
-def test_pages_are_read_again_once_a_missing_file_is_back(
-    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("bad", ["missing", "no certificate in it", "the certificate of another company"])
+@pytest.mark.parametrize("name", AWAY)
+def test_a_file_that_is_repaired_in_place_works_without_a_restart(
+    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, bad: str
 ) -> None:
     path = tmp_path / "company.pem"
+    if bad != "missing":
+        path.write_bytes(b"nothing" if bad == "no certificate in it" else servers.another_ca.read_bytes())
     monkeypatch.setenv("SSL_CERT_FILE", str(path))
     _send_to(monkeypatch, servers.ports["good"])
-    refused = _ask("read a page")
-    assert isinstance(refused, fetch.FetchError)
-    assert refused.code == "TLS_FAILED"
+    before = len(servers.read)
+    _ask(name)
+    assert len(servers.read) == before
     path.write_bytes(servers.ca.read_bytes())
-    assert _ask("read a page").status == 200
+    _ask(name)
+    assert len(servers.read) == before + 1
+
+
+@pytest.mark.parametrize("api_key", ["", "test"], ids=["oembed", "data api"])
+def test_a_youtube_link_says_that_the_certificate_file_cannot_be_read(
+    unreadable: Path, monkeypatch: pytest.MonkeyPatch, api_key: str
+) -> None:
+    monkeypatch.setenv("YOUTUBE_API_KEY", api_key)
+    source = ReadNowService(transcript_lookup=lambda _video: None).read("https://youtu.be/aaaaaaaaaaa")
+    assert (source.status, source.failure_code) == (FAILED, "CERTIFICATE_FILE")
+    assert "certificate file" in str(source.failure)
+
+
+def test_a_context_that_does_not_read_the_setting_does_not_blame_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(certifi, "where", lambda: str(tmp_path / "gone.pem"))
+    for trust_env in (False, True):
+        with pytest.raises(base.CertificateFileError) as refused:
+            base.tls_context(trust_env)
+        assert "SSL_CERT_FILE" not in str(refused.value)
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "company.pem"))
+    with pytest.raises(base.CertificateFileError, match="SSL_CERT_FILE"):
+        base.tls_context(True)
 
 
 def _router(**providers: Any) -> ModelRouter:

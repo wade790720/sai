@@ -67,6 +67,7 @@
     "webFailed_one": "{{count}} 個網頁打不開",
     "webFailed_other": "{{count}} 個網頁打不開",
     "couldNotOpen": "打不開",
+    "certificateFile": "沒有連線，因為 Sai 讀不到這台電腦設定的憑證檔",
     "detail": "詳細",
     "hideDetail": "收起詳細",
     "aboutYou": "參考了你寫的「你認識的你」",

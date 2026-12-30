@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-from sai.models.base import http_client
+from sai.models.base import CertificateFileError, http_client
 from sai.models.secrets import get_api_key, redact
 
 OEMBED_URL = "https://www.youtube.com/oembed"
@@ -123,6 +123,8 @@ class VideoMetadata:
     duration_seconds: float | None = None
     language: str | None = None
     source: str = "none"
+    #: The certificate file could not be read, so YouTube was not asked.
+    certificate_file_unreadable: bool = False
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -192,6 +194,7 @@ class YouTubeClient:
             return VideoMetadata(
                 video_id=video_id,
                 source="unavailable",
+                certificate_file_unreadable=isinstance(exc, CertificateFileError),
                 warnings=[
                     f"could not read video metadata: {redact(str(exc))} — "
                     "the transcript still imported, but the title is unknown"

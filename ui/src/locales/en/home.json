@@ -288,6 +288,7 @@
       "DNS_FAILED": "The site could not be found",
       "CONNECT_FAILED": "Could not connect",
       "TLS_FAILED": "The secure connection failed",
+      "CERTIFICATE_FILE": "Sai cannot read the certificate file set on this computer",
       "TOO_LARGE": "Too large",
       "TOO_MANY_REDIRECTS": "Too many redirects",
       "BLOCKED_ADDRESS": "Address not allowed",

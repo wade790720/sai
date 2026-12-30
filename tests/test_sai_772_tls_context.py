@@ -45,8 +45,7 @@ def loads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
         raise httpx.ConnectError("refused", request=request)
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)
-    if hasattr(base, "tls_context"):
-        base.tls_context.cache_clear()
+    base._load.cache_clear()
     return seen
 
 

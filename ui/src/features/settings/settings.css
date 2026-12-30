@@ -35,7 +35,7 @@
 .sai-engines__bad {
   margin: var(--sai-space-8) 0 0;
   font-size: var(--sai-fs-12-5);
-  color: var(--sai-rose-1);
+  color: var(--v-red);
 }
 
 .sai-engines__mono {
@@ -72,7 +72,7 @@
   margin: 0;
   max-width: 100%;
   font-size: var(--sai-fs-meta);
-  color: var(--sai-rose-1);
+  color: var(--v-red);
   text-align: right;
   line-height: 1.3;
 }

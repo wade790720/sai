@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import os
 import ssl
 from abc import ABC, abstractmethod
-from functools import cache
+from functools import lru_cache
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
@@ -15,20 +16,39 @@ LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 class CertificateFileError(httpx.TransportError):
-    """The certificate file that SSL_CERT_FILE names cannot be read, so nothing was sent."""
+    """The certificate file cannot be read, so nothing was sent."""
 
 
-@cache
+FileState = tuple[str, int, int]
+
+
+def file_state(path: str | None) -> FileState | None:
+    """What changes when a person repairs this file. A file that is not there has a state as well."""
+    if not path:
+        return None
+    try:
+        found = os.stat(path)
+    except OSError:
+        return path, 0, 0
+    return path, found.st_mtime_ns, found.st_size
+
+
 def tls_context(trust_env: bool) -> ssl.SSLContext:
     """The TLS context that requests share. httpx loads the certificates again for each client and each proxy
     in the environment, and with OpenSSL 3 on Windows (Python 3.11 and up) one load takes over half a second.
 
-    Call it where the request handles its errors: an SSL_CERT_FILE that cannot be read raises CertificateFileError
-    here. A failed load is not kept, so the next request tries again."""
+    Call it where the request handles its errors: a certificate file that cannot be read raises CertificateFileError
+    here. A failed load is not kept, and a changed SSL_CERT_FILE is loaded again, so a repaired file works at once."""
+    return _load(trust_env, file_state(os.environ.get("SSL_CERT_FILE")) if trust_env else None)
+
+
+@lru_cache(maxsize=4)
+def _load(trust_env: bool, person_file: FileState | None) -> ssl.SSLContext:
     try:
         return httpx.create_ssl_context(trust_env=trust_env)
     except OSError as exc:
-        raise CertificateFileError(f"the certificate file in SSL_CERT_FILE cannot be read: {exc}") from exc
+        which = "in SSL_CERT_FILE" if person_file else "of the certifi package"
+        raise CertificateFileError(f"the certificate file {which} cannot be read: {exc}") from exc
 
 
 def host_of(url: object) -> str:

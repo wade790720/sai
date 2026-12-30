@@ -346,7 +346,7 @@ def test_http_connect_callback_import_is_active_and_can_be_turned_off(served):
 def test_http_errors_and_guards(served, monkeypatch):
     base, _auth, _oauth, _core = served
     status, page = _req("GET", f"{base}/v1/connectors/gdrive/callback?state=forged&code=abc", origin=None)
-    assert status == 400 and "bad_state" in page
+    assert status == 400 and "已經過期" in page and "has expired" in page and "bad_state" not in page
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": "missingFile1"})
     assert status == 404 and body["error"] == "not_found"
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/import", {"file_id": DOC_ID}, origin="https://evil.example")
@@ -357,6 +357,17 @@ def test_http_errors_and_guards(served, monkeypatch):
     assert status == 403
     status, body = _req("POST", f"{base}/v1/connectors/gdrive/picker", {})
     assert status == 409 and body["error"] == "not_connected"
+
+
+def test_http_callback_names_the_certificate_file_and_shows_no_code(served, monkeypatch, tmp_path):
+    base, _auth, _oauth, _core = served
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "gone.pem"))
+    _status, body = _req("POST", f"{base}/v1/connectors/gdrive/connect", {})
+    state = parse_qs(urlparse(body["auth_url"]).query)["state"][0]
+    status, page = _req("GET", f"{base}/v1/connectors/gdrive/callback?state={state}&code=abc", origin=None)
+    assert status == 400
+    assert "讀不到這台電腦設定的憑證檔" in page and "cannot read the certificate file" in page
+    assert "certificate_file" not in page
 
 
 def _signed_in(base, auth):

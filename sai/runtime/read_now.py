@@ -622,6 +622,14 @@ class ReadNowService:
             return ReadSource(**base, status=METADATA_ONLY, authority="UNKNOWN",
                               failure_code="NO_TRANSCRIPT",
                               failure="no transcript is available for this video")
+        if getattr(meta, "certificate_file_unreadable", False):
+            return ReadSource(
+                **base,
+                status=FAILED,
+                failure_code="CERTIFICATE_FILE",
+                failure="Sai cannot read the certificate file set on this computer, so it did not ask "
+                "YouTube; the video itself may be fine",
+            )
         return ReadSource(**base, status=FAILED, failure_code="VIDEO_UNAVAILABLE",
                           failure="YouTube returned no information for this video (private, removed or unavailable)")
 

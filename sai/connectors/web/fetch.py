@@ -21,10 +21,12 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from functools import cache
+from functools import lru_cache
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import httpcore
+
+from sai.models.base import FileState, file_state
 
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 ALLOWED_PORTS = frozenset({80, 443})
@@ -146,11 +148,11 @@ def resolve_public(host: str, port: int) -> str:
     return addresses[0]
 
 
-@cache
-def _tls_context(_paths: ssl.DefaultVerifyPaths) -> ssl.SSLContext:
+@lru_cache(maxsize=1)
+def _tls_context(_file: FileState | None) -> ssl.SSLContext:
     """This computer's own certificates, not those of httpx: a page may need a certificate that a company installed.
-    Loading them can take over half a second. `_paths` names the files that are there now, so a missing
-    SSL_CERT_FILE that is put back is read by the next request."""
+    Loading them can take over half a second. `_file` is the state of the certificate file, so the next request
+    loads a repaired one."""
     return ssl.create_default_context()
 
 
@@ -188,7 +190,7 @@ class SafeFetcher:
         current = requested
         redirects: list[str] = []
         pool = httpcore.ConnectionPool(
-            ssl_context=_tls_context(ssl.get_default_verify_paths()),
+            ssl_context=_tls_context(file_state(ssl.get_default_verify_paths().cafile)),
             max_connections=2,
             retries=0,
             network_backend=self._backend or _GuardedBackend(),

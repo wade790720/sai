@@ -288,6 +288,7 @@
       "DNS_FAILED": "找不到這個網站",
       "CONNECT_FAILED": "無法連線",
       "TLS_FAILED": "安全連線失敗",
+      "CERTIFICATE_FILE": "Sai 讀不到這台電腦設定的憑證檔",
       "TOO_LARGE": "內容太大",
       "TOO_MANY_REDIRECTS": "轉址次數太多",
       "BLOCKED_ADDRESS": "不允許讀取的位址",
