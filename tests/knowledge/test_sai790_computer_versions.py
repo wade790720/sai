@@ -361,12 +361,14 @@ class PathRule(Rule):
         return found
 
     def deleted_with(self, pressed: Text) -> list[Text]:
-        """Not the versions of another file from the computer that only the links between copies tie to this one."""
-        document, file = self.document(pressed), self.files.get(pressed.file)
-        if not self.ours(pressed):
-            return document
-        own = [one for one in document if one is pressed or not self.ours(one) or (file and one in file.versions)]
-        return [one for one in document if one in own or one.letter in {mine.letter for mine in own}]
+        """The versions of this file and every copy of their content, a Drive file whole. Not the versions of another
+        file from the computer that only the links between copies tie to this one."""
+        file = self.files.get(pressed.file)
+        own = [one for one in self.texts() if one is pressed or (file and one in self.at_path(file))]
+        document = [*own, *(one for one in self.document(pressed) if one not in own)]
+        mine = {one.letter for one in own}
+        drive = {one.file for one in document if one.file and not self.ours(one) and one.letter in mine}
+        return [one for one in document if one in own or one.letter in mine or one.file in drive]
 
     def _held_off(self, text: Text) -> bool:
         """Whether a 停用 holds on this content, with no copy in use and no later 重新啟用 on the file that gets it."""

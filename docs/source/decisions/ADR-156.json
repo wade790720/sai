@@ -18,7 +18,8 @@
     "What a chat said about the file before the choice stays in that chat",
     "A file that came back before this rule has a new source id already, and keeps it. What Sai wrote from the old id counts as changed there and can be made again. 停用 or 刪除 of the new one does not bring the old one back. A file that stays away for this reason has its content in use in another file, or the person took that one away",
     "A file the person had turned off before it became Personal is in use when they call it Knowledge again, because that is the later choice",
-    "The change log counts the second import of the file and its return, because both happened. The weekly page lists only a row it can open"
+    "The change log counts the second import of the file and its return, because both happened. The weekly page lists only a row it can open",
+    "A copy that came in turned off, while its file was not yet Personal, has no archived bundle and does not come back when that Personal ends (an exception to point 3). The source whose content it copies does come back, and importing the copy again lists it with 重新啟用"
   ],
   "checked_against": [
     "ADR-012",

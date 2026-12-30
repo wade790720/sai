@@ -950,16 +950,18 @@ def newer_in_use(library: Any, source_id: str) -> dict[str, Any]:
 
 
 def deleted_with(library: Any, source_id: str) -> list[str]:
-    """What leaves with a delete: the document, without the versions of another file from the computer that only the
-    links tie to it. Of that file only the versions with content that is deleted here leave."""
-    ids: list[str] = library.whole_document(source_id)
+    """What leaves with a delete: the versions of this file and every copy of their content, the whole Drive file too when
+    one of them is a copy. The other versions of another file, which only the links tie to it, stay."""
     find, originals = library._find_source, _Originals(library)
     file = _file_of(source_id, _file_versions(library, by_path=True, repeats=True))
-    mine = {sha for sid in ids if sid in file or drive_file(find(sid)) for sha in originals.shas(sid)}
-    if drive_file(find(source_id)) or not mine:
+    ids = [*dict.fromkeys([*library.whole_document(source_id), *file])]
+    if not (mine := {sha for sid in file for sha in originals.shas(sid)}):
         return ids
+    names = {name for sid in ids if originals.shas(sid) & mine and (name := drive_file(find(sid)))}
     return [
-        sid for sid in ids if sid in file or drive_file(find(sid)) or not (own := originals.shas(sid)) or own & mine
+        sid
+        for sid in ids
+        if sid in file or drive_file(find(sid)) in names or not (own := originals.shas(sid)) or own & mine
     ]
 
 

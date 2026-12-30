@@ -12,7 +12,7 @@ from sai.runtime.routes import collections
 from tests.knowledge.test_intake_collection import http, post
 from tests.knowledge.test_sai725_sai_uses_it import add, server, sid_of
 from tests.knowledge.test_sai725_taken_away import drive, reachable
-from tests.knowledge.test_sai744_choice_sequences import OFF, World, world
+from tests.knowledge.test_sai744_choice_sequences import DELETED, OFF, World, world
 from tests.knowledge.test_sai790_choices_under_paths import Paths
 from tests.knowledge.test_sai790_computer_versions import press
 
@@ -47,6 +47,10 @@ ORDERS = {
         "A",
     ),
     "刪除 on one file keeps the later version of the other": ("put Q B, put Q A, put P B, deleted P B", "A"),
+    "刪除 on a version whose content another file has takes its own file along": (
+        "put P B, put Q A, put Q B, deleted Q B",
+        "",
+    ),
     "刪除 on a copy that repeats the newest version takes the whole file": (
         "put P B, put P C, put P B, put P B, deleted P B",
         "",
@@ -67,6 +71,32 @@ def test_what_is_in_use_after(world: World, steps: str, used: str) -> None:
         paths.check(done[:n])
         if n >= len(done) - 1:
             assert {paths.letter[sid] for sid in paths.live()} == set(used), step
+
+
+def test_a_delete_through_a_drive_file_keeps_the_other_versions_of_a_file_from_the_computer(world: World) -> None:
+    paths = Paths(world)
+    paths.do("put Q A")
+    world.do("pick F")
+    paths.do("put Q B")
+    (drive_file,) = world.versions["F"]
+    press(world, drive_file, DELETED)
+    for _start in range(2):
+        assert {paths.letter[sid] for sid in paths.live()} == {"B"}
+        world.start()
+
+
+def test_a_delete_keeps_a_version_that_a_drive_file_has_too(world: World) -> None:
+    paths = Paths(world)
+    paths.do("put Q B")
+    paths.do("put Q A")
+    world.do("pick F")
+    (drive_file,) = world.versions["F"]
+    paths.do("put P B")
+    press(world, paths.last("P", "B"), DELETED)
+    for _start in range(2):
+        assert {paths.letter[sid] for sid in paths.live()} == {"A"}
+        assert drive_file in reachable(world.core)
+        world.start()
 
 
 def test_a_drive_file_that_is_off_does_not_come_back_with_another_file(world: World) -> None:
