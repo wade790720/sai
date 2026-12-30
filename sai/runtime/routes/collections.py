@@ -136,7 +136,7 @@ def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = 
 def _bring_back(core: Any, source_ids: list[str]) -> list[dict[str, Any]]:
     """What left as Personal together with these sources and comes back with them, first: a stop in between leaves the
     import itself to the next start, and so does a file that another program holds (OSError). An older reading comes back
-    to the Library, and only the last one to use. Returns what cannot come back."""
+    to the Library, and only the last one to use. Returns what cannot come back, without a file whose bytes come in now."""
     library = core.library
     ids = comes_with(library, source_ids)
     if not ids:
@@ -145,13 +145,16 @@ def _bring_back(core: Any, source_ids: list[str]) -> list[dict[str, Any]]:
     replaced = {str(one.metadata.get("revision_of")) for one in found if one.metadata.get("reread")}
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
+    held = library.held(core.workspace_id)
+    arriving = {held.get(sid.removeprefix("source.ingest.")) for sid in source_ids}
     for sid in ids:
         run_id = sid.removeprefix("source.ingest.")
         try:
             if sid not in replaced:
                 bundles.append((run_id, _promote(core, run_id, scope)))
         except (WorkspaceKnowledgeError, ValueError) as exc:
-            failed.append({"path": library.display_title(sid), "error": str(exc)})
+            if held.get(run_id) not in arriving:
+                failed.append({"path": library.display_title(sid), "error": str(exc)})
     with _PROMOTE_LOCK:
         bundles = still_wanted(core, bundles)
         runs = [run_id for run_id, _bundle in bundles]

@@ -334,13 +334,15 @@ class PersonalOnly:
 
 def _left(library: Any) -> list[str]:
     """The files from the computer that left as Personal after they had been in use, in the order of the shelf log. Not
-    one that a later file with its bytes took the place of: until SAI-721 a file came back under a new id."""
+    one that a later file with its bytes took the place of: until SAI-721 a file came back under a new id. What the
+    person did with that one since, 停用 and 刪除 too, does not bring the old one back."""
     folder = safe_scope_dir(library.knowledge.root, library.workspace_id)
     rows, held = library._stored_rows(), library.held(library.workspace_id)
     came: dict[str, int] = {}
     went: dict[str, int] = {}
     for at, row in enumerate(rows):
-        came.setdefault(row["source_id"], at)
+        if not row.get("withdrawn"):
+            came.setdefault(row["source_id"], at)
         if row.get("reason") == RECLASSIFIED:
             went[row["source_id"]] = at
     left = [
@@ -351,9 +353,9 @@ def _left(library: Any) -> list[str]:
         and (folder / f"bundle.workspace.{sid.removeprefix(_PREFIX)}.yaml.archived").is_file()
         and not drive_file(library._find_source(sid))
     ]
-    sha = {sid: held.get(sid.removeprefix(_PREFIX)) for sid in left}
-    last = {sha[sid]: came[sid] for sid in sorted(left, key=came.__getitem__)}
-    return [sid for sid in left if went[sid] > last[sha[sid]]]
+    sha = {sid: held.get(sid.removeprefix(_PREFIX)) for sid in came}
+    last = {sha[sid]: at for sid, at in came.items() if sha[sid]}  # `came` is in the order of the log
+    return [sid for sid in left if went[sid] > last.get(sha.get(sid), -1)]
 
 
 def known_as(library: Any, sha: str) -> Any:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -296,6 +297,42 @@ def test_a_file_that_came_back_under_a_new_id_before_this_rule_keeps_that_one(
     assert post(world.base, f"/v1/collections/{cid}/activate", {})[0] == 200
     assert world.sid not in in_use(world.core)
     assert used <= in_use(world.core)
+
+
+@pytest.mark.parametrize("how", ["deleted", "off"])
+def test_a_file_taken_away_under_its_new_id_does_not_come_back_under_its_old_one(
+    world: World, monkeypatch: pytest.MonkeyPatch, sent: list[str], how: str
+) -> None:
+    """A library in which a file came back under a new id before this rule. The person then deletes it or turns it off."""
+    core = world.core
+    take(world.server, "personal", world.cid, world.sid)
+    without = in_use(core)
+    with monkeypatch.context() as before:
+        before.setattr(collection, "known_as", lambda *_args: None)
+        before.setattr(collections, "comes_with", lambda *_args: [])
+        world.call_it_knowledge()
+    (new,) = in_use(core) - without
+    take(world.server, how, "", new)
+    start_again(core)
+    _cid, items = add(world.base, {"排班二.txt": f"{PLAIN}{OTHER_LINE}。第二份。\n"})
+    assert in_use(core) - core.library.withdrawn_ids(core.workspace_id) == without | {sid_of(items["排班二.txt"])}
+    sent.clear()
+    post(world.base, "/v1/chat", {"input": "藍鯨定價法先問客人什麼？", "provider": "qwen"})
+    assert sent and not any("先問客人願意付" in prompt for prompt in sent)
+
+
+def test_a_file_whose_first_import_lost_its_folder_comes_back_from_the_new_import(world: World) -> None:
+    take(world.server, "personal", world.cid, world.sid)
+    without = in_use(world.core)
+    shutil.rmtree(world.core.collections.staging_root / world.sid.removeprefix("source.ingest."))
+    cid, _items = add(world.base, {NAME: TEXT})
+    assert post(world.base, f"/v1/collections/{cid}/confirm", {"routes": {NAME: "knowledge"}})[0] == 200
+    status, answer = post(world.base, f"/v1/collections/{cid}/activate", {})
+    assert (status, answer["failed"], len(answer["activated"])) == (200, [], 1)
+    used = in_use(world.core)
+    assert len(used - without) == 1 and world.sid not in used
+    start_again(world.core)
+    assert in_use(world.core) == used
 
 
 def near(text: str) -> list[str]:

@@ -895,11 +895,12 @@ class CollectionService:
                     item.pop("kept_personal", None)
                 elif want == KNOWLEDGE and item.get("kept_personal") and self.library is not None:
                     before = known_as(self.library, str(sha_of(item, state["files"])))
-                    if before is not None:
+                    run = before.id.removeprefix("source.ingest.") if before is not None else ""
+                    if before is not None and (self.staging_root / run).is_dir():
                         for key in _KNOWN_BY:
                             item.pop(key, None)
                         item.update({key: value for key in _KNOWN_BY if (value := before.metadata.get(key))})
-                        item.update(run_id=before.id.removeprefix("source.ingest."), title=before.title)
+                        item.update(run_id=run, title=before.title)
                 if item["status"] == IMAGE and want == KNOWLEDGE:
                     item.update(status=UNSUPPORTED, reason="image_not_knowledge", route=None)
             # A confirm that failed part way saved no ids, so the notes it did create are found by their file.
