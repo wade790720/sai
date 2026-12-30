@@ -100,10 +100,14 @@ class Paths:
 
 
 NAMED = [
-    "personal P A, put P C, put Q A, put R A, put Q B, knowledge Q A, personal R B, knowledge P B, restart, "
-    "personal R B",
-    "put R A, personal R C, knowledge R C, put P C, personal Q A, knowledge P A, put Q C, put R B, put R B, "
-    "personal R C, personal R B, knowledge P B, restart",
+    (
+        "personal P A, put P C, put Q A, put R A, put Q B, knowledge Q A, personal R B, knowledge P B, restart, "
+        "personal R B"
+    ),
+    (
+        "put R A, personal R C, knowledge R C, put P C, personal Q A, knowledge P A, put Q C, put R B, put R B, "
+        "personal R C, personal R B, knowledge P B, restart"
+    ),
     "put Q C, put Q B, put R C, personal P B, put Q C, put Q A, put P C, knowledge P B, restart",
     "put Q A, put Q C, personal R C, put P A, knowledge R C, personal R C, knowledge R C, put Q B, restart",
     "personal R C, personal P B, personal P A, knowledge P C, knowledge Q A, personal P B, restart",

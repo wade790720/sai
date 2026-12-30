@@ -255,6 +255,13 @@ class Kept(NamedTuple):
         return self.places.get(self.mark, -1)
 
 
+def is_own_run(run_id: str, collection_id: str) -> bool:
+    """Whether this collection staged the run. An id that names no collection is its own: only `known_as` brings in one
+    of another collection, and that one names it."""
+    first = run_id.partition("-")[0]
+    return first == collection_id or not first.startswith("col_")
+
+
 def kept_of(state: dict[str, Any]) -> Kept:
     """`leaving` pairs the SHA-256 of each marked file with the runs that leave with it. `told` holds the bytes that
     were Personal already when this collection was read. `paths` names the path of each run, and whether the run is of
@@ -274,7 +281,7 @@ def kept_of(state: dict[str, Any]) -> Kept:
         held.update(dict.fromkeys(_runs(item), sha))
         uploaded = str(item.get("original_path") or item.get("path") or "")
         path = identity_key(_identity_path(cid, uploaded, files.get(uploaded)))
-        paths.update({run: (run.partition("-")[0] == cid, path) for run in _runs(item)})
+        paths.update({run: (is_own_run(run, cid), path) for run in _runs(item)})
         if item.get("kept_personal"):
             told.add(sha)
         if state.get("status") == CONFIRMED and _person_chose(item):

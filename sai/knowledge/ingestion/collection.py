@@ -88,6 +88,7 @@ from sai.knowledge.ingestion.stored import (
     independence,
     inherited_key,
     instant,
+    is_own_run,
     leaving_runs,
     new_collection,
     opened,
@@ -466,9 +467,8 @@ class CollectionService:
     def _prior_copies(self, workspace_id: str, collection_id: str) -> dict[str, dict[str, Any]]:
         """Maps each blob sha to {run_id, independence_key} of its first staged copy in this Workspace's other collections.
 
-        LIB-IDEAL-002: also maps "path:<uploaded path>" to the latest revision staged at that
-        path ({run_id, independence_key, revision, lineage, path}). The uploaded path is
-        a source's identity across re-imports. "personal:<sha>" marks bytes the person last routed to Personal.
+        LIB-IDEAL-002: also maps "path:<uploaded path>" to the latest revision staged at that path ({run_id,
+        independence_key, revision, lineage, path}). The uploaded path is a source's identity across re-imports. "personal:<sha>" marks bytes the person last routed to Personal.
         A copy or revision that is withdrawn is not in the map.
         """
         found: list[tuple[tuple[int, datetime], str, dict[str, str]]] = []
@@ -498,7 +498,7 @@ class CollectionService:
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
                                    "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
-                if uploaded and item["run_id"].startswith(str(state.get("id"))):  # else a source known by another path
+                if uploaded and is_own_run(item["run_id"], str(state.get("id"))):  # else a source known by another path
                     number = int(item.get("revision") or 1)
                     revisions.append((number, at, item["run_id"], {
                         "run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
