@@ -365,7 +365,9 @@ class PathRule(Rule):
         file from the computer that only the links between copies tie to this one."""
         file = self.files.get(pressed.file)
         own = [one for one in self.texts() if one is pressed or (file and one in self.at_path(file))]
-        document = [*own, *(one for one in self.document(pressed) if one not in own)]
+        document = list(own)
+        for version in own:
+            document += [one for one in self.document(version) if one not in document]
         mine = {one.letter for one in own}
         drive = {one.file for one in document if one.file and not self.ours(one) and one.letter in mine}
         return [one for one in document if one in own or one.letter in mine or one.file in drive]

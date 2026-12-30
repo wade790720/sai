@@ -51,6 +51,10 @@ ORDERS = {
         "put P B, put Q A, put Q B, deleted Q B",
         "",
     ),
+    "刪除 takes a copy of an older version that no link ties to the pressed one": (
+        "put P B, put Q A, put Q B, put R A, deleted Q B",
+        "",
+    ),
     "刪除 on a copy that repeats the newest version takes the whole file": (
         "put P B, put P C, put P B, put P B, deleted P B",
         "",

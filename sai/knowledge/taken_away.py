@@ -954,7 +954,7 @@ def deleted_with(library: Any, source_id: str) -> list[str]:
     one of them is a copy. The other versions of another file, which only the links tie to it, stay."""
     find, originals = library._find_source, _Originals(library)
     file = _file_of(source_id, _file_versions(library, by_path=True, repeats=True))
-    ids = [*dict.fromkeys([*library.whole_document(source_id), *file])]
+    ids = [*dict.fromkeys(one for sid in (source_id, *file) for one in library.whole_document(sid))]
     if not (mine := {sha for sid in file for sha in originals.shas(sid)}):
         return ids
     names = {name for sid in ids if originals.shas(sid) & mine and (name := drive_file(find(sid)))}
