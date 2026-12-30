@@ -109,3 +109,20 @@ it.each(['#/library/source/50%', '#/atlas/d0/constructor'])('starts on a page it
   expect(['lv-doc', 'lv-city']).toContain(level())
   expect(location.hash).not.toBe(address)
 })
+
+it.each([0, 20, 60, 120])('設定 opened from 最近造訪 stays when an address that names no page is typed %i ms later', async (ms) => {
+  const map = mount()
+  for (const page of ['doc:settings', 'doc:lib']) {
+    await map.go(page)
+    await later(400)
+  }
+  ;[...root.querySelectorAll<HTMLElement>('#v84recent button')].find((b) => b.textContent === '設定')!.click()
+  if (ms) await later(ms)
+  location.hash = '#/nowhere'
+  window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+  await later(1_500)
+  expect(location.hash).toBe('#/settings')
+  click('#v84back')
+  await later(1_500)
+  expect(location.hash).toBe('#/library')
+}, 10_000)

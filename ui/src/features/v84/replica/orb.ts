@@ -132,6 +132,24 @@ void main(){
 export const orbHTML = (size: string): string =>
   `<span class="orbx ${size}"><i class="core"></i><i class="ring"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="adot"></i></span>`
 
+const widths = new WeakMap<Element, number>()
+let sizes: ResizeObserver | undefined
+/** The width of an orb, measured when it is first drawn and after each change of its size: the loops ask on every frame. */
+function widthOf(orb: Element): number {
+  const known = widths.get(orb)
+  if (known !== undefined) return known
+  sizes ??= new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (target.isConnected) widths.set(target, target.clientWidth)
+      else { widths.delete(target); sizes!.unobserve(target) }
+    }
+  })
+  sizes.observe(orb)
+  const width = orb.clientWidth
+  widths.set(orb, width)
+  return width
+}
+
 function rot3(v: Vec3, a: Vec3): Vec3 {
   let [x, y, z] = v, c = Math.cos(a[2]), s = Math.sin(a[2]);
   [x, y] = [x * c - y * s, x * s + y * c]
@@ -195,7 +213,7 @@ export function createOrb(host: OrbHost): Orb {
   function dots(now: number) {
     const T = host.reducedMotion() ? 0 : now / 1000, tilt = -18 * Math.PI / 180, cr = Math.cos(tilt), sr = Math.sin(tilt), moving = state === 'think' || state === 'new'
     if (moving) for (const o of root.querySelectorAll<HTMLElement>('.orbx')) {
-      const w = o.clientWidth
+      const w = widthOf(o)
       if (w < 20) continue
       o.querySelectorAll<HTMLElement>('.dot').forEach((d, i) => {
         const a = T * (1.15 + i * .22) + i * 2.1, x = Math.cos(a) * w * .95, y = Math.sin(a) * w * .31
@@ -286,7 +304,7 @@ export function createOrb(host: OrbHost): Orb {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       const dpr = Math.min(2, devicePixelRatio || 1)
       for (const o of document.querySelectorAll<HTMLElement>('.orbx')) {
-        const d = o.clientWidth
+        const d = widthOf(o)
         if (!d) continue
         let c = o.querySelector<HTMLCanvasElement>('canvas.orbcv')
         if (!c) { c = document.createElement('canvas'); c.className = 'orbcv'; o.appendChild(c) }

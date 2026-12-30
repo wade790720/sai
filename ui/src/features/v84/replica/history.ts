@@ -142,7 +142,7 @@ export function createTrail({ url, known, portable }: Pick<Routes, 'url' | 'know
       index = items.indexOf(cur)
       native = true
       if (!own) replaceUrl(s)
-      return s
+      return cur.s
     },
     /** Replaces every page with `to(page)`. */
     rewrite(to: (s: Snapshot) => Snapshot) {

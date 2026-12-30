@@ -14,7 +14,7 @@ import { RowButton } from '../../components/RowButton'
 import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
-type Kind = 'page' | 'region' | 'source' | 'conversation' | 'concept' | 'claim' | 'candidate'
+type Kind = 'page' | 'region' | 'source' | 'conversation' | 'concept' | 'candidate'
 type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
 
 const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null

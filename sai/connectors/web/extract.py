@@ -116,7 +116,7 @@ class _Parser(HTMLParser):
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """In HTML the slash of <script /> means nothing: up to </script> is code. Only a drawing closes it at once."""
         self.handle_starttag(tag, attrs)
-        if tag == "script" and not self.drawings:
+        if tag == "script" and not (self.drawings or self.skipping["svg"]):
             self.set_cdata_mode(tag)
             if "src" in dict(attrs):
                 # A browser runs the file src names and never the code between the tags.
@@ -221,7 +221,6 @@ class _Parser(HTMLParser):
             self.ids.append(a["id"])
         if tag == "script":
             self.scripts.append((a.get("type", ""), []))
-        self.drawings += tag == "svg"
         if self.skip_stack:
             if tag not in _VOID:
                 self._skip(tag)
@@ -234,6 +233,7 @@ class _Parser(HTMLParser):
             self._flush()
             self._skip(tag)
             return
+        self.drawings += tag == "svg"
         if self.document:
             if tag == "img":
                 src, alt = a.get("src", "").strip(), _WS.sub(" ", a.get("alt", "")).strip()
@@ -289,7 +289,8 @@ class _Parser(HTMLParser):
         if tag == "title":
             self.in_title = False
             return
-        self.drawings -= tag == "svg" and self.drawings > 0
+        if tag == "svg" and self.drawings and not self.skipping[tag]:
+            self.drawings -= 1
         if self.skip_stack:
             while self.skipping[tag]:
                 closed = self.skip_stack.pop()
@@ -391,6 +392,8 @@ _HTML_SPACE = re.compile(r"[ \t\n\r\f]+")
 _MARKDOWN = re.compile(r"[!-/:-@\[-`{-~]")
 #: An address Markdown can draw as a link that shows itself.
 _AUTOLINK = re.compile(r"(?:https?:|mailto:)[^\s<>|\\\x00-\x1f]+", re.IGNORECASE)
+#: What a browser takes off both ends of an address: the control characters and the space.
+_URL_EDGE = "".join(map(chr, range(33)))
 #: A place in the page itself, code or the data of a file: not where a link leads.
 _NO_ADDRESS = re.compile(r"#|javascript:|data:", re.IGNORECASE)
 _NOT_DRAWN = re.compile(r"(?:^|;)\s*display\s*:\s*none", re.IGNORECASE)
@@ -603,7 +606,7 @@ class _WholePage(_Parser):
         if tag == "img" and not self.in_pre:
             self.buf[at:] = [_escape(t) for t in self.buf[at:]]
         elif tag == "a":
-            address = re.sub(r"[\t\n\r]", "", dict(attrs).get("href") or "").strip()
+            address = re.sub(r"[\t\n\r]", "", (dict(attrs).get("href") or "").strip(_URL_EDGE)).strip()
             if address and not _NO_ADDRESS.match(address):
                 self.link = _Link(address, len(self.blocks), len(self.buf), self.row is not None)
         elif tag == "pre":
@@ -719,7 +722,9 @@ def whole_page(html: str) -> tuple[str, str, bool]:
     parser.feed(html)
     parser.close()
     blocks = [parser.numbered(t) for t, _ in parser.blocks]
-    plain = [t if t.startswith("```") else re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", t) for t in blocks]
+    # A < without a backslash is written here, around the address of a link.
+    marks = re.compile(r"\\([!-/:-@\[-`{-~])|<([^<>]+)>")
+    plain = [t if t.startswith("```") else marks.sub(lambda m: m[1] or m[2], t) for t in blocks]
     scripts = _script_text(parser, html, plain).blocks
     markdown = [_with_header(t) if t.startswith("|") else t for t in blocks]
     drawn = "\n\n".join([*markdown, *map(import_text_as_markdown, scripts)])

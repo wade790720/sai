@@ -543,7 +543,7 @@ __on(window,'resize',()=>{applyCam();renderNotes()});
 $('#bTour').onclick=()=>{toggleHelp(false);ADAPT.startTour()};
 
 
-const V84={ready:false,restoring:false,queue:null,typed:false};
+const V84={ready:false,restoring:null,queue:null,typed:false};
 const TR=createTrail(ROUTES,TRAIL);__on(window,'pagehide',TR.store);
 __on(window,'pageshow',e=>{if(e.persisted&&V84.ready){TR.shownAgain();$('#v84forward').disabled=!TR.canForward()}});
 function v84Snapshot(){
@@ -593,7 +593,7 @@ function v84Settle(s=v84Snapshot()){TR.settle(s);v84RenderNav()}
 function v84Restart(s){if(!ADAPT.stale?.())return false;clearTimeout(V84.queue);V84.queue=null;v84Commit();V84.ready=false;
  const path=x=>ROUTES.url(x).split('?')[0];if(!V84.restoring||path(TR.current())!==path(s))TR.push(s);
  ADAPT.restart();return true}
-async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);
+async function v84Restore(s){if(!s||__dead)return;V84.restoring=s;clearTimeout(V84.queue);V84.queue=null;v84CloseIndex();toggleHelp(false);
  try{
   await NAV.idle();
   if(__dead)return;
@@ -608,7 +608,7 @@ async function v84Restore(s){if(!s||__dead)return;V84.restoring=true;clearTimeou
    else if(s.kind==='city'){await NAV.go('city');CSEL=s.selected&&D(s.selected)?s.selected:null}
   }
   if(!__dead)updateUI();
- }finally{V84.restoring=false;if(!__dead)v84RenderNav()}
+ }finally{V84.restoring=null;if(!__dead)v84RenderNav()}
 }
 function v84Move(direction){const s=TR.step(direction);if(s)v84Restore(s)}
 function v84Back(){v84Move(-1)}
@@ -658,7 +658,7 @@ __on(window,'keydown',e=>{if(e.key==='Escape'&&$('#v84index').classList.contains
  if(e.altKey&&e.key==='ArrowRight'){e.stopImmediatePropagation();e.preventDefault();v84Forward();return}
  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&e.key.toLowerCase()==='g')v84OpenIndex();},true);
 __on(window,'popstate',e=>{returnFrom(ROUTES.url(v84Snapshot()));const named=()=>ROUTES.fromUrl(location.hash);
- const land=()=>{const s=TR.popped(e.state,named,V84.restoring?TR.current():v84Snapshot());if(s)v84Restore(s);else v84RenderNav()};
+ const land=()=>{const s=TR.popped(e.state,named,V84.restoring||v84Snapshot());if(s)v84Restore(s);else v84RenderNav()};
  if(e.state||named()){land();return}
  /* An address that names no page waits for a level change to end: only then does the snapshot say which page the person opened. That page gets no entry of its own meanwhile, or it would stand after this address. */
  V84.typed=true;NAV.idle().then(()=>{V84.typed=false;if(!__dead&&!named())land()})});

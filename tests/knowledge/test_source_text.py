@@ -397,6 +397,36 @@ def test_text_in_a_script_with_a_file_is_still_imported():
     assert "這一句完整的話寫在程式裡。" in whole_page(page)[1]
 
 
+@pytest.mark.parametrize("open_drawing", ["<noscript><svg></noscript>", "<noscript><svg><svg></svg></noscript>"])
+def test_a_drawing_left_open_in_a_noscript_ends_with_it(open_drawing: str):
+    quote = "這一句話只寫在沒有關上的程式標籤後面，瀏覽器不會顯示它。"
+    page = (
+        f"<p>前面的一段。</p>{open_drawing}<p>中間的一段。</p><script src=x /><p>{quote}</p></script><p>最後一段。</p>"
+    )
+    for text in (extract_page(page, document=True).text, *whole_page(page)[:2]):
+        assert "中間的一段。" in text and "最後一段。" in text and quote not in text, text
+
+
+def test_a_drawing_left_open_in_a_noscript_does_not_end_the_drawing_around_it():
+    page = "<svg><noscript><svg></noscript><script href=x /><text>圖說</text></svg><p>後面</p>"
+    assert whole_page(page)[1] == "圖說\n\n後面"
+
+
+@pytest.mark.parametrize("before", ["\x01", " \x01\t", "\x1f \x0b", "&#9;\x02"])
+def test_a_link_to_code_behind_control_characters_shows_no_address(before: str):
+    page = f'<p><a href="{before}javascript:go()">鈕</a><a href="{before}https://example.com/">站</a></p>'
+    assert whole_page(page)[:2] == ("鈕站 (<https://example.com/>)", "鈕站 (https://example.com/)")
+
+
+def test_the_plain_text_of_an_original_has_its_addresses_without_angle_brackets():
+    page = (
+        '<p>見<a href="https://example.com/a_b">說明</a>，寫信到<a href="mailto:a@example.com">信箱</a>。a &lt;b&gt; c</p>'
+        '<pre>x = <a href="https://example.com/s">str</a> &lt;y&gt;</pre>'
+    )
+    plain = "見說明 (https://example.com/a_b)，寫信到信箱 (mailto:a@example.com)。a <b> c"
+    assert whole_page(page)[1] == f"{plain}\n\n```\nx = str <y>\n```\n\nstr (https://example.com/s)"
+
+
 def test_a_self_closed_script_in_a_drawing_ends_at_once():
     page = "<svg><script href=x /><text>圖說</text></svg><p>後面</p>"
     assert whole_page(page)[1] == "圖說\n\n後面"

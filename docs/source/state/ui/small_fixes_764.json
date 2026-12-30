@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED 2026-12-30 (SAI-764)",
+  "what": "The original of a web page shows the same text as a browser after a drawing left open in a <noscript>, lists no address of a link to code behind control characters, and has no angle brackets around addresses in plain text. An address that names no page, typed right after 最近造訪 opened a page, comes back to that page. Quick search has no kind for claims. The Sai icon measures its width when it is first drawn and when its size changes, not on every frame.",
+  "evidence": ".audit/sai-721-792/evidence/sai-764/ (new tests failing on the code before and passing after; 40,000 random pages against Chromium; width reads in 10 s: 1204 before, 0 after; pictures at 768, 1024 and 1440 wide)."
+}
