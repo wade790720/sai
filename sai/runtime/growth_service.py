@@ -397,9 +397,8 @@ class GrowthService:
         """What the extractor is shown so it can say "already have this": the concepts this document grew before,
         then candidates that match the text, then activated concepts. Not one that only sources the person took away
         gave: its name is about their content."""
-        only_gone, resolver, left_out = self._only_gone(), self._resolver(), self.only_taken_away()
-        told = self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize))
-        by_id = {c.id: c for c in told if not left_out(c)}
+        only_gone, resolver = self._only_gone(), self._resolver()
+        by_id = {c.id: c for c in self._for_models()}
         found = [by_id[c.id] for c in self._grown_from(source_ref) if c.id in by_id] if source_ref else []
         for hit in retrieve_candidates(
             request_text=request_text,
@@ -456,6 +455,11 @@ class GrowthService:
 
         return left_out
 
+    def _for_models(self) -> list[Any]:
+        """The rows of `told`, without a candidate that only sources the person took away gave."""
+        left_out = self.only_taken_away()
+        return [c for c in self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize)) if not left_out(c)]
+
     def concepts_taken_away(self) -> set[str]:
         """The ids of the concepts that only sources the person took away gave (`only_taken_away`)."""
         left_out = self.only_taken_away()
@@ -463,14 +467,12 @@ class GrowthService:
         return {concept.id for concept in concepts if left_out(concept)}
 
     def recall(self, request_text: str) -> list[RecalledCandidate]:
-        """What the chat prompt gets: only the rows of `told`, without a candidate that only sources the person took
-        away gave."""
+        """What the chat prompt gets."""
         return retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
-            leave_out=self.only_taken_away(),
-            rows=self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize)),
+            rows=self._for_models(),
         )
 
     def universe(self) -> PersonalUniverse:
