@@ -339,7 +339,7 @@ class RuntimeTransport(BaseHTTPRequestHandler):
                 return False
         finally:
             self.rfile = tap.fp
-        # HTTP/0.9 has no headers, so no Host to check, and its answer has no status line.
+        # HTTP/0.9 has no headers, so no Host to check, and an HTTP/0.9 answer would have no status line.
         if self.request_version == "HTTP/0.9":
             self.send_error(505, "HTTP/0.9 is not supported")
             return False

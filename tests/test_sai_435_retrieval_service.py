@@ -27,6 +27,7 @@ from sai.runtime import retrieval_install, retrieval_service
 from sai.runtime import server as srv
 from sai.runtime.retrieval_service import RetrievalService
 from tests.ports import free_port
+from tests.retrieval_stub import STUB
 from tests.test_retrieval_hybrid_001 import WS, MockEmbedding, _core, _grant, _hybrid, _retriever
 
 pytestmark = pytest.mark.quick
@@ -34,20 +35,6 @@ pytestmark = pytest.mark.quick
 EMBED, RERANK = "Qwen/Qwen3-Embedding-0.6B", "Qwen/Qwen3-Reranker-0.6B"
 ROOT = Path(__file__).resolve().parents[1]
 READ_CARD = retrieval_install.accelerator  # the `clean` fixture replaces it
-
-# Few imports: under load, starting Python is most of what these tests wait for.
-STUB = """
-import json, sys
-from socketserver import StreamRequestHandler, ThreadingTCPServer
-a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
-body = json.dumps({"models": {"embed": a["--embed-model"], "rerank": a["--rerank-model"]}, "state": "ready"}).encode()
-class H(StreamRequestHandler):
-    def handle(self):
-        for line in self.rfile:  # keeps the connection: close-per-request resets loopback connections on Windows (ADR-052)
-            if line == b"\\r\\n": self.wfile.write(b"HTTP/1.1 200 OK\\r\\nContent-Length: %d\\r\\n\\r\\n" % len(body) + body)
-ThreadingTCPServer.allow_reuse_address = ThreadingTCPServer.daemon_threads = True
-ThreadingTCPServer((a["--host"], int(a["--port"])), H).serve_forever()
-"""
 
 
 def _engine(base_url: str) -> OpenAICompatibleEmbedding:
