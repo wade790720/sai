@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import hashlib
 import json
@@ -9,6 +10,7 @@ import logging
 import math
 import os
 import secrets
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
@@ -120,14 +122,33 @@ def read_state(path: Path) -> dict[str, Any]:
     raise ValueError("not a collection")
 
 
-def read_when_free(path: Path) -> dict[str, Any]:
-    """`read_state`. On Windows a read is refused for the moment in which a save replaces the file."""
-    for wait in (0.02, 0.05, 0.1):
-        try:
+def read_beside_saves(path: Path, saving: threading.Lock) -> dict[str, Any]:
+    """`read_state`. On Windows a read is refused in the moment in which a save, which holds `saving`, replaces the
+    file. A file that another program holds is refused at once."""
+    try:
+        return read_state(path)
+    except PermissionError:
+        with saving:
             return read_state(path)
-        except PermissionError:
-            time.sleep(wait)
-    return read_state(path)
+
+
+@contextlib.contextmanager
+def opened(
+    lock: threading.RLock, load: Callable[[str, str], dict[str, Any]], collection_id: str, workspace_id: str
+) -> Iterator[dict[str, Any]]:
+    """The collection to change, under the service lock. While another program holds its file for a moment, the change
+    waits without the lock, so it is not lost and nothing else waits for it."""
+    for wait in (0.02, 0.05, 0.1, None):
+        with lock:
+            try:
+                state = load(collection_id, workspace_id)
+            except CollectionBusy:
+                if wait is None:
+                    raise
+            else:
+                yield state
+                return
+        time.sleep(wait or 0)
 
 
 def stored_collections(root: Path, workspace_id: str) -> Iterator[dict[str, Any]]:

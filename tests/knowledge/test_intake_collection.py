@@ -492,6 +492,72 @@ def test_a_collection_can_be_read_while_it_is_saved(tmp_path: Path):
     assert refused == []
 
 
+def _held_for(patch: pytest.MonkeyPatch, path: Path, reads: float) -> None:
+    """Another program refuses the next `reads` reads of this file."""
+    real = Path.read_text
+    refused: list[Path] = []
+
+    def read_text(self: Path, *args, **kwargs) -> str:
+        if self == path and len(refused) < reads:
+            refused.append(self)
+            raise PermissionError(13, "held by another program", str(self))
+        return real(self, *args, **kwargs)
+
+    patch.setattr(Path, "read_text", read_text)
+
+
+def test_a_wait_for_a_held_collection_lets_an_upload_to_another_one_through(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    svc, held = build(tmp_path, {"a.xyz": b"a"})
+    other = svc.create(WS, "another import")["id"]
+    through: list[bool] = []
+
+    def wait(_seconds: float) -> None:
+        upload = threading.Thread(target=svc.add_file, args=(other, WS, f"{len(through)}.xyz", feed(b"b")), daemon=True)
+        upload.start()
+        upload.join(10)
+        through.append(not upload.is_alive())
+
+    with monkeypatch.context() as patch:
+        _held_for(patch, svc._state_path(held), float("inf"))
+        patch.setattr("time.sleep", wait)
+        with pytest.raises(CollectionError, match="another program is using"):
+            svc.add_file(held, WS, "b.xyz", feed(b"b"))
+
+    assert through
+    assert all(through), "the upload waited for the file of another import"
+    assert svc.get(other, WS)["file_count"] == len(through)
+
+
+def test_an_upload_and_a_split_are_saved_when_the_file_was_held_for_a_moment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    svc, cid = build(tmp_path, {"a.md": b"# A\n\nfirst text"})
+    for change in (
+        lambda: svc.add_file(cid, WS, "b.xyz", feed(b"b")),
+        lambda: svc.inventory(cid, WS),
+        lambda: svc.confirm(cid, WS, {}, PersonalContextStore(persist=False)),
+    ):
+        with monkeypatch.context() as patch:
+            _held_for(patch, svc._state_path(cid), 3)
+            change()
+    view = svc.get(cid, WS)
+    assert (view["file_count"], view["status"]) == (2, "CONFIRMED")
+
+
+def test_a_hundred_reads_of_a_held_collection_do_not_wait(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    svc, cid = build(tmp_path, {"a.xyz": b"a"})
+    waits: list[float] = []
+    with monkeypatch.context() as patch:
+        _held_for(patch, svc._state_path(cid), float("inf"))
+        patch.setattr("time.sleep", waits.append)
+        for _ in range(100):
+            with pytest.raises(CollectionError, match="another program is using"):
+                svc.original(WS, f"collection:{cid}/a.xyz")
+    assert waits == []
+
+
 def test_a_library_import_is_active_on_arrival_personal_files_too(server):
     """SAI-678 (ADR-134 point 10): 檔案庫「匯入檔案」 creates a loose_is_new collection and inventories it.
     Every readable file is active when the inventory answers, one whose text looks broken too (ADR-138)."""

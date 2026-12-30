@@ -90,9 +90,10 @@ from sai.knowledge.ingestion.stored import (
     instant,
     leaving_runs,
     new_collection,
+    opened,
     personal_among,
+    read_beside_saves,
     read_leaving,
-    read_when_free,
     sha_of,
     staged_metadata,
     stored_collections,
@@ -147,6 +148,7 @@ class CollectionService:
         self._staging_root = staging_root
         self.blobs = AttachmentStore(root=self.root)
         self._lock = threading.RLock()
+        self._saving = threading.Lock()
         self._releases: dict[str, threading.Lock] = {}
         self.library: Library | None = None
         self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
@@ -171,7 +173,7 @@ class CollectionService:
     def _load(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         path = self._state_path(collection_id)
         try:
-            state = read_when_free(path)
+            state = read_beside_saves(path, self._saving)
         except FileNotFoundError:
             state = None
         except (OSError, ValueError) as exc:
@@ -262,7 +264,8 @@ class CollectionService:
                 left.unlink()
         tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-        replace_when_free(tmp, path)
+        with self._saving:
+            replace_when_free(tmp, path)
         self._kept.saved(state)
 
     def create(
@@ -299,8 +302,7 @@ class CollectionService:
             return self._add_instagram(collection_id, workspace_id, path, stream)
         if source:
             raise CollectionError(400, "source_unsupported", "this import source is not supported")
-        with self._lock:
-            state = self._load_to_import(collection_id, workspace_id)
+        with opened(self._lock, self._load_to_import, collection_id, workspace_id) as state:
             if state["status"] != OPEN:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
             if len(state["files"]) >= MAX_FILES:
@@ -324,8 +326,7 @@ class CollectionService:
                        stream: Callable[[Callable[[bytes], None]], int]) -> dict[str, Any]:
         if _ext(path) != ZIP_EXT:
             raise CollectionError(400, "archive_invalid", "an Instagram export is a .zip file")
-        with self._lock:
-            state = self._load_to_import(collection_id, workspace_id)
+        with opened(self._lock, self._load_to_import, collection_id, workspace_id) as state:
             if state["status"] != OPEN:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
         sha, _size = self._store(stream, ZIP_BYTES)
@@ -356,8 +357,7 @@ class CollectionService:
         return {"path": path, "archive": True, "files": len(entries), "posts": len(posts)}
 
     def _record(self, collection_id: str, workspace_id: str, entries: dict[str, dict[str, Any]]) -> dict[str, Any]:
-        with self._lock:
-            state = self._load_to_import(collection_id, workspace_id)
+        with opened(self._lock, self._load_to_import, collection_id, workspace_id) as state:
             if state["status"] != OPEN:
                 raise CollectionError(409, "collection_closed", "this collection already has its inventory")
             state["files"].update(entries)
@@ -397,8 +397,7 @@ class CollectionService:
         """Stage every readable document; report the rest. Runs once."""
         from sai.connectors.web.extract import extract_page
 
-        with self._lock:
-            state = self._load_to_import(collection_id, workspace_id)
+        with opened(self._lock, self._load_to_import, collection_id, workspace_id) as state:
             if state["status"] != OPEN:
                 return self.view(state)
             if not state["files"]:
@@ -519,8 +518,7 @@ class CollectionService:
         not read stays out with the reason until a later run reads it. Bytes the person called Personal, in any
         import, are not sent: the choice is read again before each call of `ocr`.
         """
-        with self._lock:
-            state = self._load(collection_id, workspace_id)
+        with opened(self._lock, self._load, collection_id, workspace_id) as state:
             if state["status"] == OPEN:
                 raise CollectionError(409, "inventory_required", "build the inventory first")
             files, root = _layout(state)
@@ -552,8 +550,7 @@ class CollectionService:
                 )
             except _CalledPersonal:
                 new = {}
-            with self._lock:
-                state = self._load(collection_id, workspace_id)
+            with opened(self._lock, self._load, collection_id, workspace_id) as state:
                 item = state["items"][n]
                 if not _needs_vision(item, files.get(path) or {}):
                     continue
@@ -721,8 +718,7 @@ class CollectionService:
         """
         from sai.connectors.web.extract import extract_page
 
-        with self._lock:
-            state = self._load(collection_id, workspace_id)
+        with opened(self._lock, self._load, collection_id, workspace_id) as state:
             if state["status"] == OPEN:
                 raise CollectionError(409, "inventory_required", "build the inventory first")
             files, root = _layout(state)
@@ -814,8 +810,7 @@ class CollectionService:
         and the paths whose mark ends once they left. Bytes the person last called Knowledge stay. The route withdraws
         the runs and archives the promoted bundles. A run whose own collection file cannot be read waits, because a
         Knowledge choice in it would be missed: its path keeps the mark, and the next start finishes it."""
-        with self._lock:
-            state = self._load(collection_id, workspace_id)
+        with opened(self._lock, self._load, collection_id, workspace_id) as state:
             if not state.get("leaving"):
                 return {}, []
             state["leaving"] = self._marks(state, ())
@@ -842,8 +837,7 @@ class CollectionService:
 
     def mark_left(self, collection_id: str, workspace_id: str, paths: Iterable[str]) -> None:
         """Ends the mark of these paths, whose runs have all been withdrawn."""
-        with self._lock:
-            state = self._load(collection_id, workspace_id)
+        with opened(self._lock, self._load, collection_id, workspace_id) as state:
             left = {path: runs for path, runs in state.pop("leaving", {}).items() if path not in paths}
             self._save(state | ({"leaving": left} if left else {}))
 
@@ -863,8 +857,7 @@ class CollectionService:
         (never confirmed here); everything else stays Knowledge staging. The same split sent again
         changes nothing, so a caller whose withdrawal failed can repeat the whole request. The save that stores
         a Personal choice also marks its file as `leaving`, until the route has withdrawn it."""
-        with self._lock:
-            state = self._load(collection_id, workspace_id)
+        with opened(self._lock, self._load, collection_id, workspace_id) as state:
             if state["status"] == OPEN:
                 raise CollectionError(409, "inventory_required", "build the inventory first")
             if fixed := [i["path"] for i in state["items"] if i["status"] == FIGURE and i["path"] in routes]:
@@ -962,8 +955,7 @@ class CollectionService:
         return {sid.removeprefix("source.ingest."): why for sid, why in out.items()}
 
     def mark_activated(self, collection_id: str, workspace_id: str, run_ids: list[str]) -> dict[str, Any]:
-        with self._lock:
-            state = self._load(collection_id, workspace_id)
+        with opened(self._lock, self._load, collection_id, workspace_id) as state:
             done = set(run_ids)
             for item in state["items"]:
                 if item.get("run_id") in done:
