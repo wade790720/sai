@@ -35,6 +35,9 @@ sai = "sai.interfaces.cli.main:cli"
 where = ["."]
 include = ["sai*"]
 
+[tool.setuptools.package-data]
+sai = ["runtime/*.vectors"]
+
 [tool.ruff]
 line-length = 120
 # Without it ruff takes the target from requires-python, and editing that line would move the counts.

@@ -12,6 +12,7 @@ host_unreachable (a server on another host does not answer), or provider_error.
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import logging
 import math
 import threading
@@ -26,7 +27,7 @@ from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
 from sai.models.embedding import Embedded, EmbeddingError
 from sai.runtime import retrieval_service
-from sai.runtime.body_examples import ENTRIES, QUESTIONS, Examples, closeness, stored_vectors
+from sai.runtime.body_examples import ENTRIES, QUESTIONS, VECTORS, Examples, closeness, stored_vectors
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_OBJECTS,
@@ -103,6 +104,13 @@ LIMIT_MIN = -0.01
 LIMIT_PART_BELOW = 0.1
 #: The stored vectors of the examples hold for the service when its own vector of the first one is this close.
 SAME_MODEL = 0.99
+#: The sha256 of that file. A damaged one is not used: a wrong vector could hide a limit, and embedding the examples again
+#: only takes time. `python scripts/body_limit_eval.py examples` prints it.
+VECTORS_SHA256 = "c644004114c3056b49bbb5d68472ac4e8a8cc356c58e6a5bd702abb3e293ab20"
+#: More limits of one standing than places: a limit of the kind that the question is farther from stands behind this many
+#: more of the nearer kind for each 1.0 that it is farther. A question as near to both shares the places. One that is 0.08
+#: nearer to a kind gives it all 8.
+PLACES_BY_CLOSENESS = 100
 
 log = logging.getLogger(__name__)
 
@@ -186,11 +194,30 @@ _KNOWN_TEXTS = tuple(text for examples in (QUESTIONS, ENTRIES) for group in exam
 _ENTRIES_FROM = sum(map(len, QUESTIONS))
 
 
+def _whole_file() -> bool:
+    try:
+        return hashlib.sha256(VECTORS.read_bytes()).hexdigest() == VECTORS_SHA256
+    except OSError:
+        return False
+
+
 def _stored_for(first: list[float]) -> list[list[float]]:
     """The stored vectors of _KNOWN_TEXTS when the model that made `first`, the one of the first text, made them too."""
-    stored = stored_vectors(_KNOWN_TEXTS)
+    stored = stored_vectors(_KNOWN_TEXTS) if _whole_file() else []
     same = bool(stored) and len(stored[0]) == len(first) and _dot(stored[0], first) >= SAME_MODEL
     return stored if same else []
+
+
+def _places(limits: list[tuple[str, int, float]], to_food: float) -> dict[str, float]:
+    """The place of each limit of one standing, 0 first: (id, 1 only about food, -1 only about the body, 0 about both or
+    neither, its cosine to the question). The nearer kind comes first, then what is about both, and the farther kind
+    stands beside them, PLACES_BY_CLOSENESS back."""
+    nearer = 1 if to_food >= 0 else -1
+    ranked = sorted(limits, key=lambda limit: (limit[1] == nearer, limit[2]), reverse=True)
+    ahead = [item_id for item_id, kind, _ in ranked if kind != -nearer]
+    behind = [item_id for item_id, kind, _ in ranked if kind == -nearer]
+    back = abs(to_food) * PLACES_BY_CLOSENESS
+    return {**{i: float(n) for n, i in enumerate(ahead)}, **{i: n + back for n, i in enumerate(behind)}}
 
 
 class HybridRetriever:
@@ -435,10 +462,10 @@ class HybridRetriever:
 
     def bearing(self, question: str, items: list[PersonalContextItem]) -> dict[str, float] | None:
         """The Personal Context items judged by meaning, by id: the cosine of one that bears on the question, 0 for one
-        that does not, and BODY_LIMIT_SCORE more for a limit on the body (SAI_LIMIT_SCORE when only Sai's mark brings it
-        as one). Words decide about an item that is not in it (its vector is not made yet), and about every item when it
-        is None. `items` come newest first. It comes within BEARING_SECONDS. The items go to a service on this computer
-        only, under the person's retrieval grant (ADR-139).
+        that does not, and for a limit on the body BODY_LIMIT_SCORE (SAI_LIMIT_SCORE when only Sai's mark brings it as
+        one) and up to 1 more by its place among them. Words decide about an item that is not in it (its vector is not
+        made yet), and about every item when it is None. `items` come newest first. It comes within BEARING_SECONDS. The
+        items go to a service on this computer only, under the person's retrieval grant (ADR-139).
         """
         until = time.monotonic() + BEARING_SECONDS
         question = question.strip()
@@ -562,7 +589,7 @@ class HybridRetriever:
         """What bearing gives, from the vectors that are there in time, those of the limits first."""
         near: dict[str, float] = {}
         leanings: dict[str, tuple[float, float]] = {}
-        about = (False, False)
+        about, to_food = (False, False), 0.0
         waiting = list(dict.fromkeys((*limits, *map(_fact, items))))
         while waiting and time.monotonic() < until:
             with self._facts_ready:
@@ -574,7 +601,7 @@ class HybridRetriever:
                         break
                     self._facts_ready.wait(until - time.monotonic())
                     continue
-                about = self._asks_about(asked[0].vectors[0])
+                about, to_food = self._asks_about(asked[0].vectors[0])
             for text, (vector, leaning) in found.items():
                 if time.monotonic() > until:
                     break
@@ -587,6 +614,7 @@ class HybridRetriever:
             (near[_fact(i)] for i in judged if i.category != PersonalContextCategory.LANGUAGE.value), default=0.0
         )
         bears: dict[str, float] = {}
+        standings: dict[tuple[bool, bool], list[tuple[str, int, float]]] = {}
         for item in judged:
             cosine = near[_fact(item)]
             takes_in, uses_body = leanings[_fact(item)]
@@ -599,17 +627,20 @@ class HybridRetriever:
             if not (sure or item.marked_a_limit):
                 continue
             if own or (about[0] and not only_body) or (about[1] and not only_food):
-                # The clearer kind goes first when there is no room for all.
-                clearer = (about[0] and only_food) or (about[1] and only_body)
-                bears[item.id] = (BODY_LIMIT_SCORE if sure else SAI_LIMIT_SCORE) + clearer + max(cosine, 0.0)
+                kind = only_food - only_body if any(about) else 0
+                standings.setdefault((sure, known_limit(item)), []).append((item.id, kind, cosine))
+        for (sure, _known), limits_of_it in standings.items():
+            for item_id, place in _places(limits_of_it, to_food).items():
+                bears[item_id] = (BODY_LIMIT_SCORE if sure else SAI_LIMIT_SCORE) + 1 / (1 + place)
         return bears
 
-    def _asks_about(self, vector: list[float]) -> tuple[bool, bool]:
-        """Whether a question is about taking something in, and whether it is about using the body."""
+    def _asks_about(self, vector: list[float]) -> tuple[tuple[bool, bool], float]:
+        """Whether a question is about taking something in, whether it is about using the body, and how much closer it is
+        to the first than to the second."""
         takes_in, uses_body = self._closeness(vector, QUESTIONS, 0)
         most = max(takes_in, uses_body)
         needed = most - PART_BELOW_OTHER if most > PART_MIN else math.inf
-        return takes_in >= needed, uses_body >= needed
+        return (takes_in >= needed, uses_body >= needed), takes_in - uses_body
 
     def _leaning(self, vector: list[float]) -> tuple[float, float]:
         """How much closer an entry is to a limit on what the person takes in, and on using the body, than to neither."""

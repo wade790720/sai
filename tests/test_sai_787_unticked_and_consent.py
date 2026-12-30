@@ -5,16 +5,18 @@ from __future__ import annotations
 
 import math
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import tomllib
 
 from sai.knowledge.claims import ClaimError
 from sai.models.call_log import current_scope
 from sai.models.embedding import Embedded
-from sai.runtime import hybrid_retriever, limit_marks, personal_context
-from sai.runtime.body_examples import stored_vectors
+from sai.runtime import body_examples, hybrid_retriever, limit_marks, personal_context
+from sai.runtime.body_examples import VECTORS, stored_vectors
 from sai.runtime.hybrid_retriever import _KNOWN_TEXTS
 from sai.runtime.personal_context import (
     MARKED_BY_PERSON,
@@ -267,6 +269,60 @@ def test_when_there_is_no_room_the_limits_of_the_clearer_kind_go_first() -> None
     assert len(came) == 8 and set(clear) <= came
 
 
+LEANS_BODY, LEANS_LITTLE, AS_NEAR = "週末爬山", "一週菜單", "兩天露營"
+LEANINGS = {LEANS_BODY: (0.51, 0.6, 0.3), LEANS_LITTLE: (0.55, 0.6, 0.3), AS_NEAR: (0.6, 0.6, 0.3)}
+
+
+@pytest.mark.parametrize(
+    ("question", "each", "body", "food"),
+    [
+        (LEANS_BODY, 5, 5, 3),
+        (LEANS_BODY, 8, 8, 0),
+        (LEANS_BODY, 10, 8, 0),
+        (LEANS_LITTLE, 5, 5, 3),
+        (LEANS_LITTLE, 8, 6, 2),
+        (AS_NEAR, 5, 4, 4),
+        (AS_NEAR, 8, 4, 4),
+        (AS_NEAR, 10, 4, 4),
+        (FOOD, 10, 0, 8),
+    ],
+)
+@pytest.mark.parametrize("mark", [None, SAI_YES, body_limit_mark(True, MARKED_BY_PERSON)])
+def test_more_limits_than_places_bring_those_of_the_kind_the_question_is_nearest_to(
+    question, each, body, food, mark
+) -> None:
+    store = PersonalContextStore(persist=False)
+    for n in range(each):
+        for text in (f"膝{n}", f"食{n}"):
+            store.create(category="CONSTRAINT", title="", content=text, body_limit=mark, workspace_id=WORKSPACE)
+    places = {**QUESTION_PLACES, **LEANINGS, "膝": (0.2, 0.6, 0.3), "食": (0.6, 0.2, 0.3)}
+    came = _comes(store, _retriever(Placed(places)), question)
+    assert (sum("膝" in t for t in came), sum("食" in t for t in came)) == (body, food)
+
+
+def test_the_places_are_counted_among_limits_of_the_same_standing() -> None:
+    """Entries that only look like a limit on the body are nearest to the question, and take no place of the marked ones."""
+    store = PersonalContextStore(persist=False)
+    for text in [*(f"像{n}" for n in range(6)), *(f"膝{n}" for n in range(5)), *(f"食{n}" for n in range(5))]:
+        mark = None if "像" in text else body_limit_mark(True, MARKED_BY_PERSON)
+        store.create(category="CONSTRAINT", title="", content=text, body_limit=mark, workspace_id=WORKSPACE)
+    places = {**LEANINGS, "膝": (0.2, 0.6, 0.3), "食": (0.6, 0.2, 0.3), "像": (0.1, 0.7, 0.3)}
+    came = _comes(store, _retriever(Placed(places)), LEANS_LITTLE)
+    assert sorted(t[0] for t in came) == ["膝"] * 5 + ["食"] * 3
+
+
+def test_limits_that_are_marked_or_named_go_before_entries_that_only_look_like_one() -> None:
+    store = PersonalContextStore(persist=False)
+    confirmed, named = [f"食{n}" for n in range(3)], [f"對第{n}種東西過敏" for n in range(3)]
+    for n, text in enumerate([*confirmed, *named, *(f"像{n}" for n in range(10))]):
+        mark = body_limit_mark(True, MARKED_BY_PERSON) if n < len(confirmed) else None
+        store.create(category="CONSTRAINT", title="", content=text, body_limit=mark, workspace_id=WORKSPACE)
+    limit, looks = (0.4, 0.6, 0.3), (0.6, 0.2, 0.3)  # of the farther kind, and of the kind the question is about
+    places = {**LEANINGS, "食": limit, "對第": limit, "像": looks}
+    came = _comes(store, _retriever(Placed({**places, LEANS_BODY: (0.6, 0.55, 0.3)})), LEANS_BODY)
+    assert len(came) == 8 and {*confirmed, *named} <= came
+
+
 def test_the_first_question_brings_the_limit_from_a_slow_service_with_nothing_warmed(monkeypatch) -> None:
     service = Near(seconds=0.25)
     monkeypatch.setattr(hybrid_retriever, "stored_vectors", lambda texts: [service._vector(t) for t in texts])
@@ -281,6 +337,34 @@ def test_the_stored_vectors_are_those_of_the_examples_and_serve_no_other_model()
     assert stored_vectors([*_KNOWN_TEXTS[:-1], "another"]) == []
     assert hybrid_retriever._stored_for(stored[0]) == stored
     assert hybrid_retriever._stored_for(stored[1]) == hybrid_retriever._stored_for([1.0]) == []
+
+
+@pytest.mark.parametrize("damage", ["missing", "empty", "short", "one vector changed", "longer"])
+def test_a_damaged_file_of_vectors_costs_time_and_no_limit(damage, monkeypatch, tmp_path) -> None:
+    raw, first = VECTORS.read_bytes(), stored_vectors(_KNOWN_TEXTS)[0]
+    made = {
+        "empty": b"",
+        "short": raw[:-1],
+        "one vector changed": raw[:-2048] + raw[32 : 32 + 2048],
+        "longer": raw + b"0" * 10,
+    }
+    broken = tmp_path / "broken.vectors"
+    if damage in made:
+        broken.write_bytes(made[damage])
+    monkeypatch.setattr(hybrid_retriever, "VECTORS", broken)
+    monkeypatch.setattr(body_examples, "VECTORS", broken)
+    assert hybrid_retriever._stored_for(first) == []
+    service = Near()
+    assert _comes(_store(None, NUTS, BUDGET), _retriever(service)) == {NUTS}
+    assert sum(text in _KNOWN_TEXTS for text in service.sent) == len(_KNOWN_TEXTS)
+
+
+def test_an_installed_package_holds_the_vectors() -> None:
+    root = Path(__file__).resolve().parents[1]
+    packaged = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"][
+        "package-data"
+    ]
+    assert VECTORS in [file for pattern in packaged["sai"] for file in (root / "sai").glob(pattern)]
 
 
 def test_an_entry_is_not_compared_with_examples_of_other_model_files() -> None:

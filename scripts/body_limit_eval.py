@@ -21,6 +21,7 @@ examples: writes sai/runtime/body_examples.vectors. Run it after a change of an 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import sys
 import tempfile
@@ -162,7 +163,8 @@ def examples(_part: str, retriever: Any) -> None:
 
     vectors = [v for text in _KNOWN_TEXTS for v in retriever.embedder.embed([text]).vectors]
     VECTORS.write_bytes(pack_vectors(_KNOWN_TEXTS, vectors))
-    print(f"{len(vectors)} vectors written")
+    digest = hashlib.sha256(VECTORS.read_bytes()).hexdigest()
+    print(f"{len(vectors)} vectors written. Set VECTORS_SHA256 in sai/runtime/hybrid_retriever.py to {digest}")
 
 
 def main() -> None:
