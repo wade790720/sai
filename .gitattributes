@@ -7,3 +7,6 @@
 # main stay first); `git merge main` would put the branch's rows above them.
 # data/dev/executions.jsonl is a local mirror only (gitignored); not merged here.
 docs/source/LOG.jsonl merge=union
+
+# 16-bit floats: a changed line end would break them.
+*.vectors binary

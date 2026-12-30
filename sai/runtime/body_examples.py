@@ -8,8 +8,11 @@ any person. The texts are compared by HybridRetriever.bearing, with the retrieva
 
 from __future__ import annotations
 
+import hashlib
 import heapq
-from collections.abc import Callable
+import struct
+from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import NamedTuple
 
 
@@ -46,6 +49,8 @@ QUESTIONS = Examples(
         "週末想去爬山，要準備什麼？",
         "家裡要打掃和整理，怎麼做比較快？",
         "想自己動手修房子、爬上爬下",
+        "把家具換到另一個位置",
+        "這個零件要怎麼自己拆下來換？",
         "要站一整天，怎麼撐？",
         "想去玩水上活動",
         "長時間坐車或坐飛機，身體怎麼舒服一點？",
@@ -73,6 +78,9 @@ QUESTIONS = Examples(
         "房間的顏色怎麼搭配？",
         "推薦一本書或一部電影",
         "比賽的結果和規則是什麼？",
+        "這種運動的分數怎麼算？",
+        "孩子學校的活動和我的工作撞期",
+        "幫一個攤位想一句口號",
         "開一間餐廳要多少成本？",
         "合約和法律的問題",
         "怎麼照顧家裡的寵物？",
@@ -122,6 +130,7 @@ ENTRIES = Examples(
         "My doctor put me on a strict diet",
         "This medicine gives me a bad reaction",
         "I carry medicine for food reactions",
+        "治療期間飲食有很多規定",
     ),
     uses_body=(
         "膝蓋受過傷，不能跑步",
@@ -142,6 +151,8 @@ ENTRIES = Examples(
         "My joint gives way",
         "I get short of breath easily",
         "I have a chronic illness",
+        "要固定去醫院做治療",
+        "I am being treated for a serious illness",
     ),
     other=(
         "我喜歡吃某一種料理",
@@ -153,6 +164,9 @@ ENTRIES = Examples(
         "開會不要排在早上",
         "回答要簡短",
         "我在做一份和健康有關的工作",
+        "打算搬到離工作近一點的地方",
+        "客戶的事不對外說",
+        "每天早點睡",
         "我在寫一本書",
         "週末喜歡做菜",
         "我固定運動",
@@ -180,6 +194,33 @@ ENTRIES = Examples(
 #: A text counts as close to a part by its mean closeness to this many of the examples nearest to it. One example alone
 #: decides too much.
 NEAREST = 5
+
+
+#: The vectors of all the examples from the model that config/models.yaml names, as 16-bit floats after the sha256 of the
+#: texts, so the first question after a start need not wait for them. `python scripts/body_limit_eval.py examples` writes it.
+VECTORS = Path(__file__).with_name("body_examples.vectors")
+
+
+def pack_vectors(texts: Sequence[str], vectors: list[list[float]]) -> bytes:
+    flat = [x for vector in vectors for x in vector]
+    return _digest(texts) + struct.pack(f"<{len(flat)}e", *flat)
+
+
+def stored_vectors(texts: Sequence[str]) -> list[list[float]]:
+    """The stored vector of each text, or none when the file is missing or of other texts."""
+    try:
+        raw = VECTORS.read_bytes()
+    except OSError:
+        return []
+    digest = _digest(texts)
+    if not raw.startswith(digest):
+        return []
+    size = (len(raw) - len(digest)) // len(texts)
+    return [list(struct.unpack_from(f"<{size // 2}e", raw, len(digest) + n * size)) for n in range(len(texts))]
+
+
+def _digest(texts: Sequence[str]) -> bytes:
+    return hashlib.sha256("\n".join(texts).encode("utf-8")).digest()
 
 
 def closeness(near: Callable[[int], float], examples: Examples) -> tuple[float, float]:

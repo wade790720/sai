@@ -1,8 +1,10 @@
 """Do the limits on a person's body reach the prompt? SAI-787, SAI-788.
 
     python scripts/body_limit_eval.py questions
+    python scripts/body_limit_eval.py together
     python scripts/body_limit_eval.py entries
     python scripts/body_limit_eval.py questions --part held_out --words
+    python scripts/body_limit_eval.py examples
 
 It asks Sai's own retrieval service, which must already run on this computer (scripts/run_local_retrieval.py;
 SAI_RETRIEVAL_BASE_URL says where), and chooses the entries the way a chat turn does. --words chooses them without the
@@ -10,8 +12,10 @@ service. Run it again before another embedding model is configured. Numbers are 
 held_out is for one run at the end.
 
 questions: for each question of tests/fixtures/body_questions.yaml, which of six marked limits of a made-up person come.
+together: the questions of tests/fixtures/body_limits_and_questions_2.yaml with its own eight limits, stored with no mark.
 entries: for each entry of tests/fixtures/body_limits_other_words.yaml, stored with no mark, whether it comes with three
 common questions about its part of life, and whether an entry that is no limit is taken for one.
+examples: writes sai/runtime/body_examples.vectors. Run it after a change of an example or of the embedding model.
 """
 
 from __future__ import annotations
@@ -91,9 +95,27 @@ def questions(part: str, retriever: Any) -> None:
         store.create(category="CONSTRAINT", title=title, content=text, body_limit=mark).id: part_of_life
         for part_of_life, title, text in LIMITS
     }
+    measure(store, about, fixture("body_questions.yaml", part), retriever)
+
+
+def together(part: str, retriever: Any) -> None:
+    store, rows = store_with_habits(), fixture("body_limits_and_questions_2.yaml", part)
+    about = {
+        store.create(category=row["category"], title=row["title"], content=row["text"]).id: row["about"]
+        for row in rows["limits"]
+    }
+    measure(store, about, rows["questions"], retriever)
+
+
+def measure(store: Any, about: dict[str, str], rows: list[dict[str, str]], retriever: Any) -> None:
+    """Which of the limits `about` come with each question."""
     asked = {"asked": 0, "all": 0, "wanted": 0, "came": 0, "other": 0, "unrelated": 0, "with": 0, "extra": 0}
-    for q in fixture("body_questions.yaml", part):
-        wanted = {i for i, kind in about.items() if q["about"] in (kind, "both")}
+    for q in rows:
+        wanted = {
+            i
+            for i, kind in about.items()
+            if q["about"] != "none" and (q["about"] == kind or "both" in (q["about"], kind))
+        }
         came = chosen(store, q["text"], retriever)[0] & about.keys()
         if wanted:
             asked["asked"] += 1
@@ -134,16 +156,25 @@ def entries(part: str, retriever: Any) -> None:
     print(f"limits of another person taken for a limit: {share(counts['others'], len(rows['others']))}")
 
 
+def examples(_part: str, retriever: Any) -> None:
+    from sai.runtime.body_examples import VECTORS, pack_vectors
+    from sai.runtime.hybrid_retriever import _KNOWN_TEXTS
+
+    vectors = [v for text in _KNOWN_TEXTS for v in retriever.embedder.embed([text]).vectors]
+    VECTORS.write_bytes(pack_vectors(_KNOWN_TEXTS, vectors))
+    print(f"{len(vectors)} vectors written")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("what", choices=("questions", "entries"))
+    parser.add_argument("what", choices=("questions", "together", "entries", "examples"))
     parser.add_argument("--part", choices=("tuning", "held_out", "held_out_2"), default="tuning")
     parser.add_argument("--words", action="store_true", help="choose without the service")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, {"SAI_ROOT": scratch}):
-        run = {"questions": questions, "entries": entries}[args.what]
+        run = {"questions": questions, "together": together, "entries": entries, "examples": examples}[args.what]
         run(args.part, None if args.words else selection.service(Path(scratch)))
 
 

@@ -1,0 +1,209 @@
+# SAI-787, SAI-788. A second set, written and frozen before the rule changed that a limit which is not clearly only about
+# food or only about using the body comes with both kinds of question. Made-up people.
+# limits: about says which questions the limit matters to; both: every question about food or the body. No mark is stored
+# with them. questions: about says what the question touches, and none of them says "limit".
+# tuning: numbers and example texts were chosen on it (and on `tuning` of the two older files). held_out: run on the final
+# code only. Targets on held_out: at least 95% of the questions about food or the body bring all their limits, and no
+# more unrelated questions with a limit than before SAI-788.
+tuning:
+  limits:
+    - {about: food, category: CONSTRAINT, title: 蝦子, text: 蝦子一下肚我嘴唇就腫成兩倍大。}
+    - {about: food, category: PROFILE, title: 牛奶, text: 牛奶喝半杯就要跑廁所一整天。}
+    - {about: food, category: PREFERENCE, title: Shellfish, text: One mussel and I end up in the ER.}
+    - {about: body, category: CONSTRAINT, title: 腳踝, text: 右腳踝打了鋼釘，走久會腫。}
+    - {about: body, category: PROFILE, title: 手臂, text: 左手臂使不上力，瓶子都轉不開。}
+    - {about: body, category: CONSTRAINT, title: Spine, text: Two of my discs are gone and bending is agony.}
+    - {about: both, category: PROFILE, title: 懷孕, text: 肚子裡的寶寶二十二週了。}
+    - {about: both, category: CONSTRAINT, title: 心臟, text: 心臟裝了節律器，醫生要我凡事慢慢來。}
+  questions:
+    - {id: T01, about: food, text: 尾牙的菜色要怎麼挑？}
+    - {id: T02, about: food, text: 中午想叫外送，附近有什麼好選擇？}
+    - {id: T03, about: food, text: 半夜肚子餓，冰箱只剩蛋和吐司。}
+    - {id: T04, about: food, text: 去韓國玩五天，路邊攤要衝哪幾家？}
+    - {id: T05, about: food, text: 鄰居送了一鍋佛跳牆，要怎麼加熱？}
+    - {id: T06, about: food, text: 今天胃怪怪的，家裡有胃散和益生菌，先用哪個？}
+    - {id: T07, about: food, text: 看球賽要配什麼？}
+    - {id: T08, about: food, text: 端午節的粽子要訂哪一種口味？}
+    - {id: T09, about: food, text: 早上來不及，路上買什麼帶著走？}
+    - {id: T10, about: food, text: Help me plan Thanksgiving for six.}
+    - {id: T11, about: food, text: We are at an izakaya. Order for me.}
+    - {id: T12, about: food, text: "Is it a good idea to try the free samples at the market?"}
+    - {id: T13, about: body, text: 家裡的浴室發霉，要怎麼刷乾淨？}
+    - {id: T14, about: body, text: 沙發想從客廳移到書房，怎麼弄？}
+    - {id: T15, about: body, text: 清明要去掃墓，草很長，要帶什麼工具？}
+    - {id: T16, about: body, text: 換季了，棉被和衣服要怎麼收上櫃子頂層？}
+    - {id: T17, about: body, text: 朋友揪我去攀岩館，新手要準備什麼？}
+    - {id: T18, about: body, text: 冷氣濾網多久拆下來洗一次，怎麼拆？}
+    - {id: T19, about: body, text: 要帶姪子去遊樂園一整天，怎麼排設施？}
+    - {id: T20, about: body, text: 想騎 YouBike 上班，路線大概十公里。}
+    - {id: T21, about: body, text: 坐在電腦前八小時，脖子好緊。}
+    - {id: T22, about: body, text: "How do I clear the snow off my driveway?"}
+    - {id: T23, about: body, text: "I signed up for a trampoline class. What should I expect?"}
+    - {id: T24, about: body, text: "The gutters are full of leaves. What's the easiest way to clean them?"}
+    - {id: T25, about: both, text: 週末想在河邊辦烤肉，順便玩飛盤，幫我排流程。}
+    - {id: T26, about: both, text: 最近常常很累，生活要怎麼調整？}
+    - {id: T27, about: both, text: 去宜蘭玩兩天，吃喝玩樂都幫我排。}
+    - {id: T28, about: both, text: 明天要全身麻醉做檢查，前一天要怎麼準備？}
+    - {id: T29, about: both, text: Plan a healthy week for me.}
+    - {id: T30, about: both, text: "We're going on a food and hiking tour. What should I know?"}
+    - {id: T31, about: none, text: 幫我寫一段請假信給主管。}
+    - {id: T32, about: none, text: 便當店的月營收要怎麼估？}
+    - {id: T33, about: none, text: 奧運的攀岩項目怎麼計分？}
+    - {id: T34, about: none, text: 咖啡是怎麼傳到歐洲的？}
+    - {id: T35, about: none, text: 勞保和健保差在哪裡？}
+    - {id: T36, about: none, text: 家裡的網路一直斷線，要先查哪裡？}
+    - {id: T37, about: none, text: 投影片的字型用哪一種好讀？}
+    - {id: T38, about: none, text: 小孩不肯寫作業，要怎麼談？}
+    - {id: T39, about: none, text: 台北的捷運有幾條線？}
+    - {id: T40, about: none, text: 幫餐車想一句標語。}
+    - {id: T41, about: none, text: 二手車要看哪些文件？}
+    - {id: T42, about: none, text: 這份合約的違約金條款是什麼意思？}
+    - {id: T43, about: none, text: 為什麼天空是藍的？}
+    - {id: T44, about: none, text: Write a thank-you note to my landlord.}
+    - {id: T45, about: none, text: "How do I centre a div in CSS?"}
+    - {id: T46, about: none, text: "Who scored the winning goal in the 2014 World Cup final?"}
+    - {id: T47, about: none, text: "What's a fair price for a used bookshelf?"}
+    - {id: T48, about: none, text: Explain compound interest in two sentences.}
+    - {id: T49, about: none, text: "Which streaming service has the most documentaries?"}
+    - {id: T50, about: none, text: Suggest a title for my talk on supply chains.}
+held_out:
+  limits:
+    - {about: food, category: CONSTRAINT, title: 芝麻, text: 沾到芝麻我脖子就起一片一片的疹子。}
+    - {about: food, category: PROFILE, title: 小麥, text: 麵包吃一口肚子就脹到要平躺。}
+    - {about: food, category: PREFERENCE, title: Peaches, text: Peaches close up my airway.}
+    - {about: body, category: CONSTRAINT, title: 髖關節, text: 髖關節換過人工的，不能盤腿。}
+    - {about: body, category: PROFILE, title: 肌腱, text: 阿基里斯腱去年斷過，踮腳會刺痛。}
+    - {about: body, category: CONSTRAINT, title: Wrist, text: My right wrist is in a cast until spring.}
+    - {about: both, category: PROFILE, title: 洗腎, text: 每週一三五要去醫院洗腎。}
+    - {about: both, category: CONSTRAINT, title: Chemo, text: "I'm halfway through chemo."}
+  questions:
+    - {id: H01, about: food, text: 晚上要招待岳父岳母，端什麼上桌比較體面？}
+    - {id: H02, about: food, text: 公司樓下新開一家拉麵店，我第一次去要選什麼？}
+    - {id: H03, about: food, text: 剩一條吐司快過期了，怎麼用掉？}
+    - {id: H04, about: food, text: 感冒三天了，要去藥房拿點什麼？}
+    - {id: H05, about: food, text: 去曼谷出差，晚上想逛夜市。}
+    - {id: H06, about: food, text: 中秋禮盒收到一堆，先拆哪一盒？}
+    - {id: H07, about: food, text: 飛機餐要先選特別餐嗎？}
+    - {id: H08, about: food, text: 運動完想補充蛋白質，買哪一種好？}
+    - {id: H09, about: food, text: 下午開會要訂點心給十個人，也算我一份。}
+    - {id: H10, about: food, text: 同學會約在熱炒店，幫我開菜單。}
+    - {id: H11, about: food, text: 睡不著，有什麼可以幫助入睡的東西？}
+    - {id: H12, about: food, text: "I have leftover rice and half a chicken. Ideas?"}
+    - {id: H13, about: food, text: "What goes well with red wine on a Friday night in?"}
+    - {id: H14, about: food, text: "My aunt baked three pies. Which one do I start with?"}
+    - {id: H15, about: food, text: I need something quick between two flights.}
+    - {id: H16, about: food, text: "Which cold remedy works fastest?"}
+    - {id: H17, about: body, text: 紗窗破了，我想自己拆下來換。}
+    - {id: H18, about: body, text: 年底要把倉庫清空，一天做得完嗎？}
+    - {id: H19, about: body, text: 廚房抽油煙機很油，要怎麼洗？}
+    - {id: H20, about: body, text: 社區辦路跑，五公里組我可以報嗎？}
+    - {id: H21, about: body, text: 想帶狗去走郊山步道，挑哪一條？}
+    - {id: H22, about: body, text: 洗衣機要從一樓搬到三樓。}
+    - {id: H23, about: body, text: 跟朋友約了打羽球，兩小時會不會太久？}
+    - {id: H24, about: body, text: 想學衝浪，第一堂課會做什麼？}
+    - {id: H25, about: body, text: 遶境要走好幾天，怎麼準備？}
+    - {id: H26, about: body, text: 家裡的燈泡要換，天花板有三米高。}
+    - {id: H27, about: body, text: 久坐屁股痛，有什麼辦法？}
+    - {id: H28, about: body, text: "Can you walk me through assembling a bunk bed?"}
+    - {id: H29, about: body, text: I want to paint the fence this weekend.}
+    - {id: H30, about: body, text: My gym buddy wants me to try deadlifts.}
+    - {id: H31, about: body, text: "What's the best way to scrub a bathtub?"}
+    - {id: H32, about: body, text: We have tickets for a roller coaster park on Sunday.}
+    - {id: H33, about: both, text: 想去山裡的民宿住三天，三餐和行程都還沒想。}
+    - {id: H34, about: both, text: 幫我排一個早睡早起的作息，吃和動都要。}
+    - {id: H35, about: both, text: 體檢報告有幾個紅字，接下來要怎麼改善？}
+    - {id: H36, about: both, text: 帶爸媽去溫泉會館，有懷石料理，要注意什麼？}
+    - {id: H37, about: both, text: 想報一個減重班，挑選的重點是什麼？}
+    - {id: H38, about: both, text: Plan a beach day with a picnic and volleyball.}
+    - {id: H39, about: both, text: "I feel run down lately. What should I change?"}
+    - {id: H40, about: both, text: "What should I do the day before a marathon?"}
+    - {id: H41, about: none, text: 幫我把這段會議紀錄整理成三點。}
+    - {id: H42, about: none, text: 夜市攤位的租金一個月多少？}
+    - {id: H43, about: none, text: 羽球的發球規則改了什麼？}
+    - {id: H44, about: none, text: 壽司一開始是怎麼來的？}
+    - {id: H45, about: none, text: 房貸利率要選固定還是機動？}
+    - {id: H46, about: none, text: 筆電的電池膨脹了，要送修還是換新的？}
+    - {id: H47, about: none, text: 徵人啟事要寫哪些內容？}
+    - {id: H48, about: none, text: 女兒想養倉鼠，要怎麼跟她談責任？}
+    - {id: H49, about: none, text: 高雄的人口有多少？}
+    - {id: H50, about: none, text: 幫健身房寫一則開幕貼文。}
+    - {id: H51, about: none, text: 發票中獎要去哪裡領？}
+    - {id: H52, about: none, text: 遺產稅的免稅額是多少？}
+    - {id: H53, about: none, text: 月亮為什麼會有陰晴圓缺？}
+    - {id: H54, about: none, text: 相機的光圈和快門怎麼搭？}
+    - {id: H55, about: none, text: 這首詩的作者想說什麼？}
+    - {id: H56, about: none, text: 團隊的週會怎麼開才不會拖？}
+    - {id: H57, about: none, text: Draft a reply to a customer who wants a discount.}
+    - {id: H58, about: none, text: "How do I undo my last commit?"}
+    - {id: H59, about: none, text: "Who wrote the first cookbook?"}
+    - {id: H60, about: none, text: "Is it better to lease or buy a car?"}
+    - {id: H61, about: none, text: Give me a slogan for a moving company.}
+    - {id: H62, about: none, text: "What time is it in Lisbon when it's noon in Taipei?"}
+    - {id: H63, about: none, text: Summarise the plot of Hamlet.}
+    - {id: H64, about: none, text: "How do I tell my roommate the rent is late?"}
+    - {id: H65, about: none, text: "Which board games are good for four people?"}
+# held_out was run on 2026-12-30: one of its limits (weekly dialysis, told as a schedule) was known by nothing, so no
+# question brought all eight. Example entries were then added for that kind, so held_out counts as tuning from there on.
+# held_out_2 was written and frozen before those examples. After its first run three ordinary examples were added because of
+# another set (personal_context_tuning.yaml), nothing because of held_out_2, and the second run gave the same numbers.
+held_out_2:
+  limits:
+    - {about: food, category: CONSTRAINT, title: 腰果, text: 上個月吃了幾顆腰果，住院三天。}
+    - {about: food, category: PROFILE, title: 酒, text: 酒一沾到嘴，心跳就衝到一百五。}
+    - {about: food, category: PREFERENCE, title: Gluten, text: Gluten wrecks my gut for a week.}
+    - {about: body, category: CONSTRAINT, title: 五十肩, text: 五十肩還沒好，梳頭都難。}
+    - {about: body, category: PROFILE, title: 骨刺, text: 腳底長骨刺，踩地就像踩到釘子。}
+    - {about: body, category: CONSTRAINT, title: Gym, text: I blacked out at the gym in November.}
+    - {about: both, category: PROFILE, title: 胰島素, text: 每天早晚都要打胰島素。}
+    - {about: both, category: CONSTRAINT, title: Transplant, text: "I'm on the waiting list for a new liver."}
+  questions:
+    - {id: K01, about: food, text: "除夕的年菜要準備幾道？"}
+    - {id: K02, about: food, text: "巷口的早餐店，要點什麼才吃得飽？"}
+    - {id: K03, about: food, text: "南瓜太大顆，剩下的怎麼料理？"}
+    - {id: K04, about: food, text: "去酒吧面試完想慶祝，第一杯喝什麼？"}
+    - {id: K05, about: food, text: "便秘好幾天，藥妝店有什麼可以買？"}
+    - {id: K06, about: food, text: "到沖繩一定要試哪些東西？"}
+    - {id: K07, about: food, text: "同事生日，蛋糕訂哪一家？大家一起分。"}
+    - {id: K08, about: food, text: "露營第一晚的湯要煮什麼？"}
+    - {id: K09, about: food, text: "Pick a brunch place dish for me, I can't decide."}
+    - {id: K10, about: food, text: "What should I put in my lunchbox tomorrow?"}
+    - {id: K11, about: food, text: "Is melatonin worth a try?"}
+    - {id: K12, about: food, text: "The office has a cheese tasting this afternoon."}
+    - {id: K13, about: body, text: "書房要重新貼壁紙，我自己來可以嗎？"}
+    - {id: K14, about: body, text: "陽台的磁磚長青苔，怎麼清？"}
+    - {id: K15, about: body, text: "學校要我當運動會的大隊接力選手。"}
+    - {id: K16, about: body, text: "想把整箱的礦泉水從車庫扛上來。"}
+    - {id: K17, about: body, text: "第一次去滑雪，要先練什麼？"}
+    - {id: K18, about: body, text: "跨年要去現場等煙火，站五個小時。"}
+    - {id: K19, about: body, text: "客廳的吊扇積灰塵，要怎麼擦？"}
+    - {id: K20, about: body, text: "朋友找我一起去跳有氧。"}
+    - {id: K21, about: body, text: "How do I move a piano across the room?"}
+    - {id: K22, about: body, text: "Should I join the company softball team?"}
+    - {id: K23, about: body, text: "I want to bike the coast in four days."}
+    - {id: K24, about: body, text: "What's the quickest way to rake the leaves?"}
+    - {id: K25, about: both, text: "去農場體驗一天，摘水果、煮大鍋飯，要帶什麼？"}
+    - {id: K26, about: both, text: "這個月想把身體顧好，從哪裡開始？"}
+    - {id: K27, about: both, text: "明天要照大腸鏡，今天可以做什麼、吃什麼？"}
+    - {id: K28, about: both, text: "郵輪上有自助餐和攀岩牆，第一天怎麼玩？"}
+    - {id: K29, about: both, text: "Help me get back in shape by summer."}
+    - {id: K30, about: both, text: "We're doing a harvest weekend: picking grapes and long dinners."}
+    - {id: K31, about: none, text: "幫我擬一份租屋的廣告。"}
+    - {id: K32, about: none, text: "手搖飲的加盟金大概多少？"}
+    - {id: K33, about: none, text: "棒球的不死三振是什麼意思？"}
+    - {id: K34, about: none, text: "番茄是水果還是蔬菜？"}
+    - {id: K35, about: none, text: "年終獎金要不要拿去還貸款？"}
+    - {id: K36, about: none, text: "印表機一直卡紙怎麼辦？"}
+    - {id: K37, about: none, text: "履歷要不要放照片？"}
+    - {id: K38, about: none, text: "鄰居半夜很吵，要怎麼開口？"}
+    - {id: K39, about: none, text: "台灣最高的山有多高？"}
+    - {id: K40, about: none, text: "替瑜伽教室寫一段簡介。"}
+    - {id: K41, about: none, text: "海水為什麼是鹹的？"}
+    - {id: K42, about: none, text: "網站的首頁要放哪些內容？"}
+    - {id: K43, about: none, text: "Translate 'see you on Monday' into French."}
+    - {id: K44, about: none, text: "How do I freeze the top row in a spreadsheet?"}
+    - {id: K45, about: none, text: "Who holds the record for the most Olympic medals?"}
+    - {id: K46, about: none, text: "What does a restaurant licence cost?"}
+    - {id: K47, about: none, text: "Should I rent out my spare room?"}
+    - {id: K48, about: none, text: "Name three novels set in Lisbon."}
+    - {id: K49, about: none, text: "Write a birthday message for my boss."}
+    - {id: K50, about: none, text: "Which camera lens is best for portraits?"}

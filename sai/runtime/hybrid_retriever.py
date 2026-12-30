@@ -26,7 +26,7 @@ from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
 from sai.models.embedding import Embedded, EmbeddingError
 from sai.runtime import retrieval_service
-from sai.runtime.body_examples import ENTRIES, QUESTIONS, Examples, closeness
+from sai.runtime.body_examples import ENTRIES, QUESTIONS, Examples, closeness, stored_vectors
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_OBJECTS,
@@ -86,19 +86,23 @@ _FACT_FOR = (
     "account\nQuery: {}"
 )
 #: How much closer to the examples of a part than to the rest a question must be (body_examples), and how far the weaker
-#: of the two parts may be behind the other. Chosen on `tuning` of tests/fixtures/body_questions.yaml (2026-12-30): it
-#: misses 3 of 44 questions and takes 2 of 36 unrelated ones, as every step from 0.004 on does; 0.0 misses none and
-#: takes 3.
-PART_MIN = 0.01
-PART_BELOW_OTHER = 0.06
+#: of the two parts may be behind the other. Chosen on `tuning` of tests/fixtures/body_questions.yaml and
+#: body_limits_and_questions_2.yaml (2026-12-30), where a missed limit counts for more than an extra entry: all 74
+#: questions bring all their limits and 3 of 56 unrelated ones bring some. At 0.01 three miss, and at -0.005 six bring some.
+#: The weaker part is at most 0.062 behind there, and 0.1 leaves room for other questions.
+PART_MIN = 0.0
+PART_BELOW_OTHER = 0.1
 #: Examples in one embedding call: the texts are short, and a computer without a graphics card must answer in time.
 EXAMPLES_BATCH = 16
 #: How much closer to the examples of a limit than to the rest an entry must be before it counts as one with no mark, and
-#: how far the weaker part may be behind the other for the limit to come with both. Chosen on `tuning` of
-#: body_limits_other_words.yaml and on personal_context_tuning.yaml `limits` (2026-12-30): 0.0 knows 81 of 82 limits and
-#: counts 2 of 66 other entries, and nothing changes up to 0.03; -0.01 knows all and counts 3.
-LIMIT_MIN = 0.0
-LIMIT_PART_BELOW = 0.04
+#: how far the weaker part may be behind the other for the limit to come with both. Chosen on `tuning` of the same two sets
+#: of entries and on personal_context_tuning.yaml `limits` (2026-12-30): -0.01 knows every limit there, as 0.0 does but for
+#: one, and -0.02 takes three more entries that are none. Limits that matter to both are at most
+#: 0.065 apart, and one on beer stands 0.075 nearer to the body.
+LIMIT_MIN = -0.01
+LIMIT_PART_BELOW = 0.1
+#: The stored vectors of the examples hold for the service when its own vector of the first one is this close.
+SAME_MODEL = 0.99
 
 log = logging.getLogger(__name__)
 
@@ -180,6 +184,13 @@ def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalCont
 #: What every text is compared with, embedded once.
 _KNOWN_TEXTS = tuple(text for examples in (QUESTIONS, ENTRIES) for group in examples for text in group)
 _ENTRIES_FROM = sum(map(len, QUESTIONS))
+
+
+def _stored_for(first: list[float]) -> list[list[float]]:
+    """The stored vectors of _KNOWN_TEXTS when the model that made `first`, the one of the first text, made them too."""
+    stored = stored_vectors(_KNOWN_TEXTS)
+    same = bool(stored) and len(stored[0]) == len(first) and _dot(stored[0], first) >= SAME_MODEL
+    return stored if same else []
 
 
 class HybridRetriever:
@@ -522,7 +533,8 @@ class HybridRetriever:
                 kept = set(map(_fact, items_to_rank(self.entries())))
                 texts = [t for t in texts if t in kept]
             known = len(self._known)
-            examples = _KNOWN_TEXTS[known:][:EXAMPLES_BATCH]
+            # The first one alone says whether the stored vectors are of this model, so the rest need not be sent.
+            examples = _KNOWN_TEXTS[known:][: EXAMPLES_BATCH if known else 1]
             texts = texts[:BEARING_BATCH]
             if not texts:
                 self._embedding = False
@@ -532,7 +544,7 @@ class HybridRetriever:
             self._adopt(made.fingerprint)
             if known == len(self._known):  # fewer when these vectors come from other model files than the examples did
                 if examples:
-                    self._known += made.vectors
+                    self._known += made.vectors if known else _stored_for(made.vectors[0]) or made.vectors
                 else:
                     self._facts.update((t, (v, self._leaning(v))) for t, v in zip(texts, made.vectors, strict=True))
             self._facts_ready.notify_all()
@@ -580,23 +592,24 @@ class HybridRetriever:
             takes_in, uses_body = leanings[_fact(item)]
             own = cosine >= max(BEARS_MIN, best - BEARS_BELOW_BEST)
             bears[item.id] = cosine if own else 0.0
-            clear = max(takes_in, uses_body) >= LIMIT_MIN
-            sure = known_limit(item) or (item.persons_mark is None and clear)
-            floor = max(takes_in, uses_body) - (LIMIT_PART_BELOW if clear else 0.0)
-            own = own or (about[0] and takes_in >= floor) or (about[1] and uses_body >= floor)
-            # A marked limit whose text does not say which of the two it is about comes with both.
-            marked = item.marked_a_limit and (own or (not clear and any(about)))
-            if sure and (own or (marked and item.persons_mark)):
-                bears[item.id] = BODY_LIMIT_SCORE + max(cosine, 0.0)
-            elif marked:
-                bears[item.id] = SAI_LIMIT_SCORE + max(cosine, 0.0)
+            says_so = max(takes_in, uses_body) >= LIMIT_MIN
+            sure = known_limit(item) or (item.persons_mark is None and says_so)
+            only_food = says_so and takes_in - uses_body > LIMIT_PART_BELOW
+            only_body = says_so and uses_body - takes_in > LIMIT_PART_BELOW
+            if not (sure or item.marked_a_limit):
+                continue
+            if own or (about[0] and not only_body) or (about[1] and not only_food):
+                # The clearer kind goes first when there is no room for all.
+                clearer = (about[0] and only_food) or (about[1] and only_body)
+                bears[item.id] = (BODY_LIMIT_SCORE if sure else SAI_LIMIT_SCORE) + clearer + max(cosine, 0.0)
         return bears
 
     def _asks_about(self, vector: list[float]) -> tuple[bool, bool]:
         """Whether a question is about taking something in, and whether it is about using the body."""
-        near = self._closeness(vector, QUESTIONS, 0)
-        needed = max(PART_MIN, max(near) - PART_BELOW_OTHER)
-        return near[0] >= needed, near[1] >= needed
+        takes_in, uses_body = self._closeness(vector, QUESTIONS, 0)
+        most = max(takes_in, uses_body)
+        needed = most - PART_BELOW_OTHER if most > PART_MIN else math.inf
+        return takes_in >= needed, uses_body >= needed
 
     def _leaning(self, vector: list[float]) -> tuple[float, float]:
         """How much closer an entry is to a limit on what the person takes in, and on using the body, than to neither."""
