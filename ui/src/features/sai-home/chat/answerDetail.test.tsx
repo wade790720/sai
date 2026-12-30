@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import i18n from '../../../i18n'
 import { ToastProvider } from '../../../components/Toast'
+import { runtimeRunSummary } from '../../../lib/runtimeApi'
 import { LibrarySourceContext } from '../../home/citationTitle'
 import type { StreamMessage } from '../../home/types'
 import { UsedLine } from './UsedLine'
@@ -45,7 +46,7 @@ let root: ReturnType<typeof createRoot>
 const open = async (m = message()) => {
   await act(async () => {
     root.render(
-      <MemoryRouter><ToastProvider><LibrarySourceContext value={(id) => id === 'source.ingest.a' ? { title: '燈塔精華' } : undefined}>
+      <MemoryRouter><ToastProvider><LibrarySourceContext value={(id) => ['source.ingest.a', 'source.ingest.twin'].includes(id) ? { title: '燈塔精華' } : undefined}>
         <UsedLine message={m} />
       </LibrarySourceContext></ToastProvider></MemoryRouter>)
   })
@@ -67,6 +68,15 @@ it('the steps name sources and kinds of context, never an id or a code', async (
   expect(host.textContent).not.toMatch(/source\.|segment\.|concept\.|ctx_|COMPLETE|goal/)
   await act(async () => { await i18n.changeLanguage('en') })
   expect(rows()).toEqual(['Goals2 items', '燈塔精華2 passages', 'Material with no known name2 passages'])
+})
+
+it('two sources with one title are two rows in the steps', async () => {
+  vi.mocked(runtimeRunSummary).mockResolvedValueOnce({
+    history_integrity: { status: 'COMPLETE' },
+    knowledge_used: [used('source.ingest.a', 'segment.1'), used('source.ingest.twin', 'segment.1'), used('source.ingest.a', 'segment.2')],
+  })
+  await open()
+  expect([...host.querySelectorAll('.sai-why__item')].map((li) => li.textContent)).toEqual(['燈塔精華2 段', '燈塔精華1 段'])
 })
 
 it('a page that is in the source list is counted as read but not listed a second time', async () => {

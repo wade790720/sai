@@ -79,7 +79,7 @@ export function AnswerDetail({ message, runId }: { message: StreamMessage; runId
       )}
       {aboutYou && (
         <p className="sn-chat-used-note" data-testid="about-you-used"><i aria-hidden />
-          {headings.length ? t('used.aboutYouHeadings', { headings: headings.join('、') }) : t('used.aboutYou')}
+          {headings.length ? t('used.aboutYouHeadings', { headings: headings.join(t('saiShell:library.listSep')) }) : t('used.aboutYou')}
         </p>
       )}
       {Boolean(meta?.portrait_used) && (

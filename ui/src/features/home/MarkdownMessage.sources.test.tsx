@@ -119,3 +119,25 @@ it('stored answers follow a rename, and keep the name they were saved with once 
   expect(rows(cites).rows).toEqual(['[1] 燈塔筆記', '[2] 港口筆記'])
   expect(rows([{ ...cites[0], title: '甲' }, { ...cites[0], id: '2', title: '乙' }]).rows).toEqual(['[1] [2] 甲、乙'])
 })
+
+it('the places of one source are joined as the language joins them', async () => {
+  const page = (id: string, title: string, n?: number) => ({ id, title, document: 'Harbour', source_type: 'SOURCE', source_id: 'h', page: n })
+  const cites = [page('1', 'Harbour', 2), page('2', 'Harbour', 3), page('3', 'Lights', 4)]
+  expect(rows(cites).rows).toEqual(['[1] [2] [3] Harbour › 第 2 頁、第 3 頁、Lights，第 4 頁'])
+  await i18n.changeLanguage('en')
+  try {
+    expect(rows(cites).rows).toEqual(['[1] [2] [3] Harbour › Page 2, Page 3, Lights, Page 4'])
+  } finally {
+    await i18n.changeLanguage('zh-TW')
+  }
+})
+
+it('an image in an old answer says in English how a model read it', async () => {
+  const image = { id: '1', title: '圖.png · 模型文字辨識', source_type: 'SOURCE', source_id: 'ref.1', attachment: true, representation: 'ocr' }
+  await i18n.changeLanguage('en')
+  try {
+    expect(rows([image]).rows).toEqual(['[1] 圖.png · Model text recognition'])
+  } finally {
+    await i18n.changeLanguage('zh-TW')
+  }
+})

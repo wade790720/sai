@@ -34,7 +34,7 @@
 .v84r .sn-chat-stream { gap: var(--sai-space-28); padding: var(--sai-space-28) 0 var(--sai-space-40); }
 .v84r .sai-msg__body { font-size: var(--sai-fs-16); line-height: 1.95; letter-spacing: .02em; color: var(--t1); }
 .v84r .sai-msg--user .sai-msg__body { font-size: var(--sai-fs-15); line-height: 1.7; color: var(--t2); border-radius: var(--sai-radius-14); }
-.v84r .sn-chat-composer { padding-bottom: var(--sai-space-18); background: linear-gradient(transparent, var(--bg) 30%); }
+.v84r .sn-chat-composer { padding-bottom: var(--sai-space-18); }
 .v84r .sai-composer__inner { border-radius: var(--sai-radius-14); box-shadow: var(--shadow); }
 .v84r .sai-composer__inner:focus-within { border-color: var(--accent); }
 

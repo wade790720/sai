@@ -5,7 +5,7 @@ import {
 import { useCollectionImport, type CollectionImport } from '../../sai-home/collection/useCollectionImport'
 import type { LibraryPage, LibraryProposal, LibrarySource, LibraryTree, SourcePlace } from '../../sai-home/knowledge/library/model'
 
-type Known = { title: string } & Pick<SourcePlace, 'primary_region'>
+type Known = Pick<LibrarySource, 'title' | 'original_title'> & Pick<SourcePlace, 'primary_region'>
 
 export interface LibraryData {
   tree: LibraryTree | null
@@ -22,8 +22,8 @@ export interface LibraryStore extends LibraryData {
   refresh(): void
   setProposals(rows: LibraryProposal[] | ((prev: LibraryProposal[]) => LibraryProposal[])): void
   setEssence(regionId: string, essence: EssenceResult | null): void
-  /** A source page that was opened: its title and region, for the breadcrumb. */
-  notePage(page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>): void
+  /** A source page that was opened: its names and region, for the breadcrumb and for the citations of old answers. */
+  notePage(page: Pick<LibraryPage, 'id' | 'title' | 'original_title' | 'primary_region'>): void
   source(id: string): Known | undefined
   imports: CollectionImport
 }
@@ -94,8 +94,8 @@ export function useLibraryData(language: string): LibraryStore {
     essences.set(regionId, essence)
     return { ...prev, essences }
   }), [])
-  const notePage = useCallback((page: Pick<LibraryPage, 'id' | 'title' | 'primary_region'>) => {
-    pages.current.set(page.id, { title: page.title, primary_region: page.primary_region })
+  const notePage = useCallback((page: Pick<LibraryPage, 'id' | 'title' | 'original_title' | 'primary_region'>) => {
+    pages.current.set(page.id, { title: page.title, original_title: page.original_title, primary_region: page.primary_region })
   }, [])
   const sources = data.sources
   const byId = useMemo(() => new Map((sources ?? []).map((s) => [s.id, s])), [sources])

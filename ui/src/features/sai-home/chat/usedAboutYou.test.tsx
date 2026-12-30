@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { StreamMessage } from '../../home/types'
 import { AnswerDetail } from './AnswerDetail'
 
-vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string, o?: { headings?: string }) => (o?.headings ? `${k}:${o.headings}` : k) }) }))
+vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t: (k: string, o?: { headings?: string }) => (k === 'saiShell:library.listSep' ? '、' : o?.headings ? `${k}:${o.headings}` : k) }) }))
 
 const msg = (metadata: Record<string, unknown>) => ({ id: 'm', role: 'ASSISTANT', content: 'x', metadata }) as unknown as StreamMessage
 const html = (metadata: Record<string, unknown>) =>

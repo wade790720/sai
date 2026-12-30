@@ -93,3 +93,9 @@ it('a failed summary read keeps the summary of that language only', async () => 
   await draw('en')
   expect(store.essences.has('dom_a')).toBe(false)
 })
+
+it('a source page that was opened keeps the name the source came with, for the citations of old answers', async () => {
+  await draw()
+  act(() => { store.notePage({ id: 'new', title: '新名', original_title: '舊名', primary_region: null }) })
+  expect(store.source('new')).toEqual({ title: '新名', original_title: '舊名', primary_region: null })
+})

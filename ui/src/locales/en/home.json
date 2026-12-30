@@ -186,11 +186,13 @@
   "citation": {
     "unknownSource": "Source",
     "originKnowledge": "Sai Knowledge",
-    "origin": "Source",
+    "origin": "Source: {{origin}}",
     "openSource": "Open source",
     "markLabel": "Source {{n}}: {{title}}",
     "sourcesLabel": "Sources",
     "page": "Page {{page}}",
+    "placeSep": ", ",
+    "titleOnly": "Only the title and channel that YouTube gives. No transcript.",
     "modelDerived": "model-derived, not the original",
     "provider": {
       "Attachment": "Attachment",
@@ -202,6 +204,20 @@
     "rep": {
       "ocr": "Model text recognition",
       "vision_description": "Model visual description"
+    },
+    "type": {
+      "EVIDENCE": "Evidence",
+      "CLAIM": "Claim",
+      "CONCEPT": "Concept",
+      "CASE": "Case",
+      "PRINCIPLE": "Principle"
+    },
+    "sourceLabel": {
+      "note": "Your saved note",
+      "transcribed": "Transcribed by a model",
+      "supplied": "Supplied by you",
+      "verified": "Verified source",
+      "unverified": "Unverified source"
     }
   },
   "research": {

@@ -101,6 +101,14 @@ def test_an_item_without_a_known_source_still_has_a_title():
         ("燈塔的光\n- 要穩定\n- 要夠亮／p.11", []),
         ("燈塔的光\n- 要穩定／第 6 章\n- 要夠亮／第 2 章", []),
         ("燈塔的光\n第 1 章\n第 2 章", []),
+        # A line that points at another place says nothing about where this record comes from.
+        ("燈塔的光\n光要穩定。\n參考／第 5 章", []),
+        ("燈塔的光\n光要穩定。\n延伸閱讀：港口／p.30", []),
+        ("燈塔的光\n- 要穩定\n- 參考／第 5 章", []),
+        ("The light\nSee also: harbours／p.30", []),
+        ("燈塔的光\n參考：港口／第 5 章\n第 6 章", ["第 6 章"]),
+        ("燈塔的光\n見習船員／第 5 章", ["第 5 章"]),
+        ("燈塔的光\n參考價格／第 5 章", ["第 5 章"]),
         # The passage was cut here, so the chapter's name may be cut as well.
         ("燈塔的光\n第 6 章 燈塔的[truncated]", []),
     ],
@@ -140,3 +148,39 @@ def test_the_name_of_a_source_kind_is_not_a_provider(kind, provider):
 
     item = SimpleNamespace(source_id=NOTE, type="SOURCE", title="定位", excerpt="先選客群。")
     assert build_citation_catalog([item], kind_by_source={NOTE: kind})[0]["provider"] == provider
+
+
+def test_two_bundles_with_one_source_id_each_cite_their_own_page(tmp_path):
+    """Two imports with one run id give two bundles the same source and segment ids, as in SAI-774 F08."""
+    from sai.knowledge.ingestion import IngestionRequest, run_ingestion
+    from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+    from sai.knowledge.workspace_store import WorkspaceKnowledgeStore, promote_bundle
+
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=WS)
+    root = tmp_path / "ws"
+    pages = {}
+    for name, text, page in (("alpha", "燈塔的光要穩定。", 3), ("beta", "燈塔的光要很亮。", 8)):
+        (tmp_path / f"{name}.txt").write_text(text, encoding="utf-8")
+        staging = tmp_path / f"staging_{name}"
+        run_ingestion(
+            IngestionRequest(
+                source_path=str(tmp_path / f"{name}.txt"), requested_destination_scope=scope, run_id="run-shared"
+            ),
+            staging_root=staging,
+        )
+        run_dir = (staging / "run-shared").rename(staging / f"run-{name}")
+        bundle = promote_bundle(run_dir, destination_scope=scope, workspace_root=root)
+        path = root / WS / f"{bundle.id}.segments.jsonl"
+        rows = [{**json.loads(line), "page": page} for line in path.read_text(encoding="utf-8").splitlines()]
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        pages[text] = page
+    core = SaiCore(
+        prefer_mock=True,
+        development_mode=True,
+        growth_enabled=False,
+        knowledge=WorkspaceKnowledgeStore(persist_dir=root),
+    )
+    core.assembler.hybrid_retriever = None
+    found = core.assembler.assemble(SaiRequest(input="燈塔的光"), ConversationSession()).citation_catalog
+    assert len({e["source_id"] for e in found}) == 1 and len({e["bundle_id"] for e in found}) == 2
+    assert {e["snippet"]: e["page"] for e in found} == pages

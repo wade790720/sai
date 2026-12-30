@@ -17,10 +17,17 @@ export function RelatedBlock({
   const { t } = useTranslation('saiChat')
   const titleOf = useCitationTitle()
   const placeOf = useCitationPlace()
-  /** Passages of one source by their place, or by their first words when the source gives them none. */
-  const placesOf = (passages: RelatedItem[]) =>
-    [...new Set(passages.map((c) => placeOf(c).place || (c.snippet ? t('relate.quote', { text: opening(c.snippet) }) : '')))]
-      .filter(Boolean).join('、')
+  /** The name over the lines of one source. Without a name, the title that all its passages share. */
+  const headOf = (passages: RelatedItem[]) => {
+    const places = new Set(passages.map((c) => placeOf(c).place))
+    return placeOf(passages[0]).name || (places.size === 1 ? [...places][0] : '')
+  }
+  /** Passages of one source by their place, or by their first words when the place says nothing beside the name. */
+  const placesOf = (passages: RelatedItem[], head: string) =>
+    [...new Set(passages.map((c) => {
+      const { place } = placeOf(c)
+      return place !== head && place || (c.snippet ? t('relate.quote', { text: opening(c.snippet) }) : '')
+    }))].filter(Boolean).join(t('saiShell:library.listSep'))
   const relate = relateOf(raw)
   const cited = new Set(citations.map(citationSource))
   const rows = [...bySource(relate?.related ?? [])].filter(([key]) => !cited.has(key))
@@ -37,11 +44,11 @@ export function RelatedBlock({
           if (reasons.length === 1) return <li key={key}><Line passages={passages} face={titleOf(...passages)} /></li>
           return (
             <li key={key}>
-              {placeOf(passages[0]).name || t('home:citation.unknownSource')}
+              {headOf(passages) || t('home:citation.unknownSource')}
               <ul>
                 {reasons.map((why) => {
                   const said = passages.filter((c) => (c.why ?? '') === why)
-                  return <li key={why}><Line passages={said} face={placesOf(said) || titleOf(...said)} /></li>
+                  return <li key={why}><Line passages={said} face={placesOf(said, headOf(passages))} /></li>
                 })}
               </ul>
             </li>
@@ -52,12 +59,13 @@ export function RelatedBlock({
   )
 }
 
-/** Passages that share one reason. */
+/** Passages that share one reason. The reason opens the passage when nothing else names it. */
 function Line({ passages, face }: { passages: RelatedItem[]; face: string }) {
+  const { why } = passages[0]
   return (
     <>
-      <CitationMark n="" citation={passages[0]} face={face} />
-      {passages[0].why && <span className="sn-chat-related-why"> · {passages[0].why}</span>}
+      <CitationMark n="" citation={passages[0]} face={face || why} />
+      {face && why && <span className="sn-chat-related-why"> · {why}</span>}
     </>
   )
 }

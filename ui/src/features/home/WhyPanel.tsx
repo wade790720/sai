@@ -15,12 +15,14 @@ export function WhyPanel({ runId }: { runId: string }) {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const source = use(LibrarySourceContext)
-  /** One row per name with how many times it was used. What has no name left, such as a deleted source, is one last row. */
-  const rowsOf = ({ key, used }: ProvenanceGroup): [string, number][] => {
-    const names = used.map((id) => (id && (key === 'knowledge' ? source(id)?.title : i18n.exists(`saiShell:category.${id}`) && t(`saiShell:category.${id}`))) || '')
-    const unnamed = names.filter((name) => !name).length
-    const rows = [...new Set(names)].filter(Boolean).map((name): [string, number] => [name, names.filter((n) => n === name).length])
-    return unnamed ? [...rows, [t('why.unnamed'), unnamed]] : rows
+  /** One row per source or category with how many times it was used: two sources can share a name. What has no name
+   *  left, such as a deleted source, is one last row. */
+  const rowsOf = ({ key, used }: ProvenanceGroup): { id: string; name: string; count: number }[] => {
+    const nameOf = (id: string | null) =>
+      (id && (key === 'knowledge' ? source(id)?.title : i18n.exists(`saiShell:category.${id}`) && t(`saiShell:category.${id}`))) || ''
+    const unnamed = used.filter((id) => !nameOf(id)).length
+    const rows = [...new Set(used)].flatMap((id) => (id && nameOf(id) ? [{ id, name: nameOf(id), count: used.filter((u) => u === id).length }] : []))
+    return unnamed ? [...rows, { id: '', name: t('why.unnamed'), count: unnamed }] : rows
   }
 
   useEffect(() => {
@@ -72,8 +74,8 @@ export function WhyPanel({ runId }: { runId: string }) {
                 </p>
               ) : (
                 <ul className="sai-why__list">
-                  {rowsOf(group).map(([name, count]) => (
-                    <li key={name} className="sai-why__item">
+                  {rowsOf(group).map(({ id, name, count }) => (
+                    <li key={id} className="sai-why__item">
                       <span className="sai-why__item-label">{name}</span>
                       <span className="sai-why__item-detail">{t(`why.count.${group.key}`, { count })}</span>
                     </li>

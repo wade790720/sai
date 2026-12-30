@@ -186,11 +186,13 @@
   "citation": {
     "unknownSource": "來源",
     "originKnowledge": "Sai Knowledge",
-    "origin": "來源",
+    "origin": "來源：{{origin}}",
     "openSource": "查看來源",
     "markLabel": "來源 {{n}}：{{title}}",
     "sourcesLabel": "來源",
     "page": "第 {{page}} 頁",
+    "placeSep": "，",
+    "titleOnly": "只有 YouTube 提供的標題與頻道，沒有逐字稿。",
     "modelDerived": "模型推得，非原文",
     "provider": {
       "Attachment": "附件",
@@ -202,6 +204,20 @@
     "rep": {
       "ocr": "模型文字辨識",
       "vision_description": "模型視覺解析"
+    },
+    "type": {
+      "EVIDENCE": "證據",
+      "CLAIM": "主張",
+      "CONCEPT": "概念",
+      "CASE": "案例",
+      "PRINCIPLE": "原則"
+    },
+    "sourceLabel": {
+      "note": "你儲存的筆記",
+      "transcribed": "模型轉錄",
+      "supplied": "使用者提供",
+      "verified": "已驗證來源",
+      "unverified": "未驗證來源"
     }
   },
   "research": {

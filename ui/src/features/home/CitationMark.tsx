@@ -4,6 +4,15 @@ import { Link } from '../../components/Link'
 import type { Citation } from '../../lib/runtimeApi'
 import { useCitationRoute, useCitationTitle } from './citationTitle'
 
+/** The labels of `source_label_for` in sai/runtime/epistemics.py. Every stored answer holds them in Chinese. */
+const SOURCE_LABELS: Record<string, string> = {
+  你儲存的筆記: 'note',
+  模型轉錄: 'transcribed',
+  使用者提供: 'supplied',
+  已驗證來源: 'verified',
+  未驗證來源: 'unverified',
+}
+
 /** RUNTIME-CHAT-001 / 001.1: on the text line, not a superscript, and never raw SOURCE | syntax. */
 export function CitationMark({
   citation,
@@ -69,17 +78,18 @@ export function CitationMark({
   const titleOf = useCitationTitle()
   const title = (citation && titleOf(citation)) || t('citation.unknownSource', '來源')
   const snippet = citation?.snippet || ''
+  const named = (key: string) => (i18n.exists(`home:citation.${key}`) ? t(`citation.${key}`) : null)
   const routeOf = useCitationRoute()
   const route = citation ? routeOf(citation) : null
   const url = citation?.url
   const origin = [
     // An old answer can hold a kind of source here, such as OTHER. It has no name in the locale and is left out.
-    citation?.provider && i18n.exists(`home:citation.provider.${citation.provider}`) ? t(`citation.provider.${citation.provider}`) : null,
-    citation?.source_type !== 'SOURCE' ? citation?.label : null,
+    named(`provider.${citation?.provider}`),
+    named(`type.${citation?.source_type}`),
     // KNOWLEDGE-TRUST-001 / RUNTIME-CHAT-002: a fetched page is not a verified one.
     citation?.representation === 'ocr' || citation?.representation === 'vision_description'
       ? t(`citation.rep.${citation.representation}`)
-      : citation?.source_label,
+      : named(`sourceLabel.${SOURCE_LABELS[citation?.source_label ?? '']}`),
     // RUNTIME-CHAT-003C/D: an image's text or description is a model's reading of it.
     citation?.authority === 'MODEL_DERIVED' ? t('citation.modelDerived') : null,
   ]
@@ -121,9 +131,11 @@ export function CitationMark({
           tabIndex={-1}
         >
           <span className="sai-cite__title">{title}</span>
-          {snippet ? <span className="sai-cite__snippet">「{snippet}」</span> : null}
+          {snippet ? <span className="sai-cite__snippet">
+            {citation?.read_status === 'METADATA_ONLY' ? t('citation.titleOnly') : t('saiChat:relate.quote', { text: snippet })}
+          </span> : null}
           <span className="sai-cite__meta">
-            {t('citation.origin', '來源')}：{origin}
+            {t('citation.origin', { origin })}
           </span>
           {safeUrl ? (
             <a

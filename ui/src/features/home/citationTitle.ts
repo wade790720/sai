@@ -28,6 +28,9 @@ export function bySource<T extends Citation>(citations: readonly T[]): Map<strin
 /** Headings the HTML reader made up. Answers saved before the runtime left them out still carry them. */
 const MADE_UP = /^網頁互動內容 \d+(?:：(?:測驗$)?|$)/
 
+/** What the runtime writes after the file name of an image it read, in Chinese in every stored answer. */
+const IMAGE_REP = / · (?:模型文字辨識|模型視覺解析)$/
+
 /** A citation as the source's name and the place in it: the source's own heading, chapter or page, or ''. The name
  *  is the one in the Library now, so an old answer follows a rename; without the source it is the name saved with
  *  the answer. */
@@ -36,22 +39,26 @@ export function useCitationPlace(): (c: Citation) => { name: string; place: stri
   const source = use(LibrarySourceContext)
   return (c) => {
     const page = c.page ? t('citation.page', { page: c.page }) : ''
-    if (c.attachment) return { name: page ? c.title.replace(` · 第 ${c.page} 頁`, '') : c.title, place: page }
+    if (c.attachment) {
+      const title = c.title.replace(IMAGE_REP, () => ` · ${t(`citation.rep.${c.representation}`)}`)
+      return { name: page ? title.replace(` · 第 ${c.page} 頁`, '') : title, place: page }
+    }
     const id = sourceIdOf(c)
     const inLibrary = id ? source(id) : undefined
     const doc = inLibrary?.title || c.document || ''
     const title = c.title.replace(MADE_UP, '')
     const isName = title === doc || title === c.document || title === inLibrary?.original_title
-    return { name: doc, place: [isName ? '' : title, page].filter(Boolean).join('，') }
+    return { name: doc, place: [isName ? '' : title, page].filter(Boolean).join(t('citation.placeSep')) }
   }
 }
 
 /** The source's name, then every place these passages of it stand in. */
 export function useCitationTitle(): (...passages: Citation[]) => string {
+  const { t } = useTranslation('saiShell')
   const placeOf = useCitationPlace()
   return (...passages) => {
     const places = new Set(passages.map((c) => placeOf(c).place).filter(Boolean))
-    return [placeOf(passages[0]).name, [...places].join('、')].filter(Boolean).join(' › ')
+    return [placeOf(passages[0]).name, [...places].join(t('library.listSep'))].filter(Boolean).join(' › ')
   }
 }
 

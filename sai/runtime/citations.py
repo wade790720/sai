@@ -334,14 +334,14 @@ def build_citation_catalog(
     kind_by_source: dict[str, str | None] | None = None,
     metadata_by_source: dict[str, dict[str, Any] | None] | None = None,
     title_by_source: dict[str, str] | None = None,
-    pages: dict[tuple[str, str], int] | None = None,
+    pages: dict[tuple[str, str, str], int] | None = None,
     start: int = 1,
 ) -> list[dict[str, Any]]:
     """Stable [S1]… catalog from retrieved Knowledge items for one turn.
 
     `title` is the place in the source (its own heading, or chapter and page), else the
     source's name in the Library, which `title_by_source` gives and `document` holds. `pages` is the page of each PDF segment, by
-    (source id, segment id).
+    (bundle id, source id, segment id): two bundles can hold the same source id.
 
     `start` lets Read-Now sources (RUNTIME-CHAT-002) take [S1]… first.
 
@@ -371,8 +371,9 @@ def build_citation_catalog(
         )
         segments = getattr(item, "segments", None)
         object_id = getattr(item, "object_id", None) or (item.get("object_id") if isinstance(item, dict) else None)
+        bundle_id = getattr(item, "bundle_id", None) or (item.get("bundle_id") if isinstance(item, dict) else None)
         document = safe_title((title_by_source or {}).get(str(source_id)))
-        page = (pages or {}).get((str(source_id), str(object_id)))
+        page = (pages or {}).get((str(bundle_id), str(source_id), str(object_id)))
         place = _own_heading(str(title or ""), str(excerpt or ""), segments)
         source_kind = kind_by_source.get(str(source_id)) if source_id else None
         profile = profile_for_source(
@@ -385,8 +386,7 @@ def build_citation_catalog(
             "display_id": str(index),
             "id": str(index),
             "scope_id": getattr(item, "scope_id", None) or (item.get("scope_id") if isinstance(item, dict) else None),
-            "bundle_id": getattr(item, "bundle_id", None)
-            or (item.get("bundle_id") if isinstance(item, dict) else None),
+            "bundle_id": bundle_id,
             "object_id": object_id,
             "source_ref": source_id,
             "source_id": source_id,

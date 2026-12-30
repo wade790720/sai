@@ -399,7 +399,7 @@ class ContextAssembler:
         # ref already live (LIVING-002C, LIVING-001 §3). Nothing new is persisted.
         metadata_by_source: dict[str, dict | None] = {}
         title_by_source: dict[str, str] = {}
-        pages: dict[tuple[str, str], int] = {}
+        pages: dict[tuple[str, str, str], int] = {}
         store = getattr(self.knowledge_retriever, "store", None) if self.knowledge_retriever else None
         if store is not None and items:
             try:
@@ -419,7 +419,7 @@ class ContextAssembler:
                 for item in items:
                     for seg in store.get_segments(item.source_id, scope_id=self.workspace_id, bundle_id=item.bundle_id):
                         if seg.id == item.object_id and seg.page:
-                            pages[str(item.source_id), seg.id] = seg.page
+                            pages[str(item.bundle_id), str(item.source_id), seg.id] = seg.page
                 # A passage without a heading is titled with the source's original title: it takes the new name too.
                 items = [
                     replace(i, title=title_by_source[i.source_id])

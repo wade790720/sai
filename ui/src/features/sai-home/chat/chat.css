@@ -166,7 +166,8 @@
   bottom: 0;
   margin-top: auto;
   padding-bottom: var(--sai-space-12);
-  background: linear-gradient(transparent, var(--sai-bg) 28%);
+  /* Solid from the top of the panel's content, so the answer never shows behind the attachments. */
+  background: linear-gradient(transparent, var(--sai-bg) var(--sai-space-12));
 }
 .sn-chat-composer .sai-composer--panel { padding-left: 0; padding-right: 0; }
 

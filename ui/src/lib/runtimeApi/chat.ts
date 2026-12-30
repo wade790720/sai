@@ -262,6 +262,7 @@ export type Citation = {
   source_label?: string
   /** RUNTIME-CHAT-002: a link Sai read in this turn. */
   read_now?: boolean
+  read_status?: string
   /** RUNTIME-CHAT-003B/C: an attached file's entry, and for an image which
    *  model-derived representation this is. `page` is a real page of a PDF. */
   attachment?: boolean

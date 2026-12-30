@@ -33,6 +33,12 @@ _PLACE = re.compile(
     r"|(?:chapter|ch|part)\.?\s?(?:\d+|[ivx]+)\b[^。！？!?；;]{0,60}",
     re.IGNORECASE,
 )
+#: A line that starts with one of these points at another place and does not say where the record comes from.
+_ELSEWHERE = re.compile(
+    r"(?:- )?(?:參[見閱照]|[另詳]見|延伸閱讀|see also\b|further reading"
+    r"|(?:參考(?:資料|書目|文獻)?|見|see|cf\.?|references?)\s*(?:$|[:：《「]))",
+    re.IGNORECASE,
+)
 #: Script text read per page. Hostile code takes up to 9 s per million characters and an import reads a page
 #: up to 3 times under the collection lock.
 #: shortcut: scripts are read in page order, so a bundle this large hides the data after it; the page then counts
@@ -804,8 +810,8 @@ def _stated(lines: list[str]) -> list[str]:
 
 def _place_fields(line: str) -> list[str]:
     # A passage cut to fit the prompt ends with this mark, and the cut may be inside a chapter's name or a page number.
-    fields = (field.strip() for field in line.split("／") if not field.endswith("[truncated]"))
-    return [field for field in fields if _PLACE.fullmatch(field)]
+    fields = [field.strip() for field in line.split("／") if not field.endswith("[truncated]")]
+    return [] if any(map(_ELSEWHERE.match, fields)) else [field for field in fields if _PLACE.fullmatch(field)]
 
 
 def _shared(stated: list[list[str]]) -> list[str]:
