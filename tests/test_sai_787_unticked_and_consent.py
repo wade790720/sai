@@ -207,6 +207,19 @@ def test_the_prompt_gets_the_part_of_a_long_entry_that_states_the_limit(limit, b
     assert any(limit in text for text in _comes(store, _retriever(Near())))
 
 
+@pytest.mark.parametrize("at", [900, 1000, 1100, 1300, 3000])
+@pytest.mark.parametrize("limit", [NUTS, MUM])
+def test_a_limit_anywhere_in_a_long_entry_comes_once_it_is_marked(limit, at) -> None:
+    """The model gives no mark for a limit of another person (MUM). The dialog tells the person to mark it by hand."""
+    store = _store(None, f"{(FILLER * 3)[:at]}{limit}。{FILLER}")
+    _store_other(store)
+    _run(store, FakeRouter(_marks))
+    (item,) = [i for i in store.list_active(workspace_id=WORKSPACE) if limit in i.content]
+    assert item.marked_a_limit is (limit == NUTS)
+    store.mark_body_limit(item.id, True, by=MARKED_BY_PERSON)
+    assert any(limit in text for text in _comes(store, None))
+
+
 def test_a_long_entry_about_food_with_an_injury_at_its_end_comes_with_a_question_about_the_body() -> None:
     store = _store(None, f"花生{FILLER * 2}膝蓋受過傷")
     assert len(_comes(store, _retriever(Near()), "這箱書我自己搬可以嗎")) == 1

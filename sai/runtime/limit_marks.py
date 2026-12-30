@@ -261,8 +261,9 @@ def _work(
             for item_id, mark in marks:
                 read.setdefault(item_id, []).append(mark)
             run.done += 1
+        # Where the first part begins that gave the mark. For None too: the person may mark that entry by hand.
         answers = {
-            i: (keys[i], _whole(marks), marks.index(True) * PART_STEP if True in marks else 0)
+            i: (keys[i], _whole(marks), marks.index(_whole(marks)) * PART_STEP)
             for i, marks in read.items()
             if len(marks) == parts[i]
         }
