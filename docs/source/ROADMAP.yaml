@@ -206,6 +206,8 @@ nodes:
       - {text: "從 Google Drive 挑選檔案移到檔案庫，設定只管連線；以前在設定停用的檔案會列在檔案庫", state: done, ticket: SAI-726, version: "v2.5"}
       - {text: "Google Drive 檔案改過之後再挑一次，新版本取代舊版本；停用、刪除或改為個人的檔案，新版本也照你的選擇", state: done, ticket: SAI-744, version: "v2.5"}
       - {text: "Sai 無法確定 Google Drive 的 PDF 是不是同一份時，刪除與停用會列出它讓人選；沒改過的 Drive PDF 再挑一次不會多存", state: done, ticket: SAI-779, version: "v2.5"}
+      - {text: "停用、刪除或改成個人的內容，不會從舊版本或另一個位置的副本再被使用。從電腦加入的檔案和 Google Drive 檔案照同一條規則", state: done, ticket: SAI-790, version: "v2.5"}
+      - {text: "兩份掃描檔只有一行相同的字時，不再被當成同一份檔案", state: done, ticket: SAI-760, version: "v2.5"}
   - id: capture
     title: 擷取與瀏覽器擴充
     layer: intake
@@ -282,6 +284,7 @@ nodes:
       - {text: "對話的金額上限", state: todo}
       - {text: "金鑰遮罩不再遮一般檔名，供應商的錯誤訊息先遮再截斷（#361）", state: done, ticket: SAI-530, version: "v2"}
       - {text: "模型回空內容時改試下一個供應商，不當成成功", state: done, ticket: SAI-635, version: "v2.5"}
+      - {text: "每種連線只載入一次憑證；讀不到憑證檔時，畫面會說原因", state: done, ticket: SAI-782, version: "v2.5"}
   - id: model-chain
     title: 供應商內模型鏈
     layer: reasoning
@@ -430,6 +433,7 @@ nodes:
       - {text: "私人詞彙讀不到時，研究不送出網路搜尋，研究面板顯示原因", state: done, ticket: SAI-549, version: "v2"}
       - {text: "網路搜尋避開每一筆研究要求和「關於你」條目裡的私人用詞，不再只看最近幾百筆", state: done, ticket: SAI-748, version: "v2.5"}
       - {text: "Owner 真實驗收", state: todo}
+      - {text: "很長的要求，後段的私人用詞也不會進到網路搜尋。一般對話的用詞維持不納入", state: done, ticket: SAI-762, version: "v2.5"}
   - id: triggered-discovery
     title: 觸發式發現
     layer: reasoning
@@ -474,6 +478,7 @@ nodes:
       - {text: "匯入紀錄檔讀不到時，檔案庫寫出檔名；文件的副本和等待中的筆記都保留，檔案可以讀取後自己繼續", state: done, ticket: SAI-718, version: "v2.5"}
       - {text: "加進檔案庫的檔案立刻可用，文字有亂碼也一樣；來源頁寫出整理的狀態，不要的可以停用，停用後只有你能重新啟用", state: done, ticket: SAI-725, version: "v2.5"}
       - {text: "拿走的來源，在建索引、重新排序或等待送出的途中也不再送出；只由它長出的概念名稱和建議區域名稱，也不進入之後的請求", state: done, ticket: SAI-737, version: "v2.5"}
+      - {text: "匯入中斷後再跑：清掉留下的暫存檔，檔案短暫被占用時會等一下再存", state: done, ticket: SAI-228, version: "v2.5"}
   - id: semantic-extraction
     title: 語意抽取（K-003B）
     layer: knowledge
@@ -610,6 +615,7 @@ nodes:
     items:
       - {text: "矛盾辨識：混合檢索 6 題過 5 題", state: half, ticket: SAI-292, version: "v1.5"}
       - {text: "點主張的引文會打開原件，停在那一段並標示出來；返回時回到原本的位置", state: done, ticket: SAI-441, version: "v2.5"}
+      - {text: "引用卡和步驟照畫面的語言顯示；同名的兩份來源分成兩行", state: done, ticket: SAI-763, version: "v2.5"}
   - id: personal-world
     title: 個人世界形成
     layer: knowledge
@@ -701,6 +707,8 @@ nodes:
       - {text: "個人脈絡改用意思挑選，過敏和受傷這類限制優先；只送到這台電腦上的檢索服務，沒有服務時比對字詞。限制仍可能漏掉：有服務時 20 題漏抓 6.2%，38 種寫法漏 4 種（都是英文，有些會致命）；只比對字詞時漏抓 28.1%，38 種漏 24 種", state: done, ticket: SAI-735, version: "v2.5"}
       - {text: "從全部個人條目裡挑選，不再只看最新 200 筆", state: done, ticket: SAI-777, version: "v2.5"}
       - {text: "每筆條目存著是不是身體的限制：模型先標，你確認條目時一起確認，之後也能改；確認過的限制優先帶進回答。別人的限制，模型不標", state: done, ticket: SAI-754, version: "v2.5"}
+      - {text: "換個說法寫的身體限制也認得出來。「關於你」可以按一次，請雲端模型標記還沒標的條目，你同意才送出，標完由你確認。沒標記的條目仍可能漏掉", state: done, ticket: SAI-787, version: "v2.5"}
+      - {text: "問題沒有寫明是吃的或和身體有關時，也會帶出相關的限制", state: done, ticket: SAI-788, version: "v2.5"}
   - id: memory
     title: 記憶紀錄
     layer: self
@@ -761,6 +769,7 @@ nodes:
     horizon: v1
     items:
       - {text: "移除每日計畫、晚間回顧與每日想起", state: done, ticket: SAI-696, version: "v2.5"}
+      - {text: "電腦時鐘往回調之後，今天的信、自我描述和知識提問都不會漏掉新的內容", state: done, ticket: SAI-789, version: "v2.5"}
   - id: self-model
     title: 分層自我模型
     layer: self
@@ -964,6 +973,7 @@ nodes:
       - {text: "匯出的 ZIP 會寫明少了哪些檔案和原因，不再默默漏掉", state: done, ticket: SAI-756, version: "v2.5"}
       - {text: "重置或還原之前先停下整理，舊工作不會寫進新的資料", state: done, ticket: SAI-759, version: "v2.5"}
       - {text: "請求等太久或中途出錯時一定會收到回應；同時最多 128 個連線排隊，以前是 5 個", state: done, ticket: SAI-765, version: "v2.5"}
+      - {text: "Windows 設不了記憶體上限時，不讀那份 PDF；清除資料被中斷時，會還原或列出改了哪些", state: done, ticket: SAI-783, version: "v2.5"}
   - id: permissions
     title: 權限與 Guardian
     layer: platform
@@ -1028,6 +1038,10 @@ nodes:
       - {text: "列出介面裡沒人用的程式：91 筆逐一判斷，真正能整個刪掉的只有 3 個型別。只出報告，沒有刪東西", state: done, ticket: SAI-770, version: "v2.5"}
       - {text: "兩份資料的來源編號相同時，測試會抓到文字混在一起；以前把這道過濾拿掉，測試照樣通過", state: done, ticket: SAI-774, version: "v2.5"}
       - {text: "找出偶發失敗的測試的原因：連接埠重複、時間限制太短、驗證工具優先順序太低；安全測試會分辨請求在到達 Sai 之前是否被改過", state: done, ticket: SAI-765, version: "v2.5"}
+      - {text: "CI 固定工具版本，三條 Semgrep 規則補上漏抓的寫法", state: done, ticket: SAI-784, version: "v2.5"}
+      - {text: "電腦忙的時候，測試和畫面驗證的結果仍然一樣", state: done, ticket: SAI-792, version: "v2.5"}
+      - {text: "三年份的測試資料有測試，每一條主張都不同", state: done, ticket: SAI-750, version: "v2.5"}
+      - {text: "查出 CI 那台 WSL 時鐘跳動的原因：Windows 和 WSL 各自校時，互相拉扯。做法等 Owner 選", state: half, ticket: SAI-778, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1221,6 +1235,7 @@ nodes:
       - {text: "檔案庫、來源與筆記頁不顯示星圖的 + / − 縮放鈕，Tab 也走不到", state: done, ticket: SAI-669, version: "v2.5"}
       - {text: "星圖和地形連續拖曳，每一次都移動完整距離", state: done, ticket: SAI-719, version: "v2.5"}
       - {text: "快速搜尋的概念不再被來源擠掉；打開過區域後，地形圖仍列出每個區域名稱；輸入不存在的網址會回到剛打開的頁面", state: done, ticket: SAI-746, version: "v2.5"}
+      - {text: "來源頁顯示的網頁內容和瀏覽器看到的一致；快速搜尋用上下鍵選時，清單跟著捲動", state: done, ticket: SAI-764, version: "v2.5"}
   - id: settings
     title: 設定與引擎控制
     layer: surface
@@ -1241,6 +1256,7 @@ nodes:
       - {text: "Google Drive 卡片不出現設定名稱或檔名", state: done, ticket: SAI-663, version: "v2.5"}
       - {text: "自訂引擎的位址在這台電腦上時，顯示「模型名稱（本機）」；ChatGPT 訂閱抽屜不出現環境變數名稱", state: done, ticket: SAI-673, version: "v2.5"}
       - {text: "每個同意畫面依服務的主機寫明文字會不會離開這台電腦；主機換了就要重新同意", state: done, ticket: SAI-761, version: "v2.5"}
+      - {text: "狀態說明寫清楚：「Sai 認識的你」的文字送到哪裡、哪一個匯入紀錄損壞、該怎麼處理", state: done, ticket: SAI-791, version: "v2.5"}
   - id: i18n
     title: 介面多語
     layer: surface
@@ -1364,6 +1380,9 @@ nodes:
       - {text: "透過執行中的 Sai 移除 21 份 Sai 專案文件，重做商業策略的跨書整理；備份放在 repo 之外，沒有改程式", state: done, ticket: SAI-724, version: "v2.5"}
       - {text: "選「只處理之後加入的來源」時，同意之前已開始的匯入不會送給模型，不論做到哪一步", state: done, ticket: SAI-780, version: "v2.5"}
       - {text: "模型已經回答的整理工作，檔案暫時讀不到或磁碟寫不進去時會留著答案，之後寫入，不再送出也不再計費。答案存好之前 Sai 就關閉，仍會遺失", state: done, ticket: SAI-785, version: "v2.5"}
+      - {text: "檔案改成個人後，檔名和只有它支持的概念都不再顯示，也不送給模型；改回知識就全部恢復", state: done, ticket: SAI-721, version: "v2.5"}
+      - {text: "主張檢查：刪掉其中一份來源後，寫法確定來自其他來源的主張仍可檢查；沒檢查的會寫明數量和原因", state: done, ticket: SAI-741, version: "v2.5"}
+      - {text: "整理檔案庫的同意畫面寫明是哪一份來源、呼叫幾次、還剩幾份沒有列入", state: done, ticket: SAI-786, version: "v2.5"}
   - id: essence-synthesis
     title: 跨書整理
     layer: reasoning
