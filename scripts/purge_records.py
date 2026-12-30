@@ -237,8 +237,13 @@ def main(argv: list[str] | None = None) -> int:
     with _stops_noted(args.confirm) as stops:
         print(f"root: {root}")
         print(f"mode: {'APPLY' if args.confirm else 'DRY RUN'}\n")
-        removed = purge(root, plan, apply=args.confirm, stops=stops)
-        print(f"\n{'removed' if args.confirm else 'would remove'} {removed} row(s)")
+        try:
+            removed = purge(root, plan, apply=args.confirm, stops=stops)
+        except Refused as exc:
+            print(exc, file=sys.stderr, flush=True)
+            return 1
+        # Flushed before the handlers go back: the default action of a stop signal ends the process at once.
+        print(f"\n{'removed' if args.confirm else 'would remove'} {removed} row(s)", flush=True)
     if not args.confirm:
         print("re-run with --confirm to apply")
     return 0

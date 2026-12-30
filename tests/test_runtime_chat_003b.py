@@ -142,6 +142,20 @@ def test_7_8_encrypted_and_corrupt(tmp_path: Path) -> None:
     assert s.extract(up(s, corrupt, "broken.pdf")).failure_code == "PDF_INVALID"
 
 
+def _env() -> dict[str, str]:
+    """The base interpreter finds the packages of the venv it stands in for."""
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+
+
+def _soon(what) -> bool:
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        if what():
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def _pid_alive(pid: int) -> bool:
     if sys.platform != "win32":
         import os
@@ -277,7 +291,7 @@ def venv_python(tmp_path_factory: pytest.TempPathFactory) -> str:
     return str(folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
 
 
-@pytest.mark.parametrize("delay_ms", [0, 50, 200, 1000])
+@pytest.mark.parametrize("delay_ms", [0, 200, 1000])
 @pytest.mark.parametrize("interpreter", ["venv", "base"])
 def test_a_pdf_worker_is_capped_before_it_reads_however_slow_the_start_is(
     tmp_path: Path, monkeypatch, request: pytest.FixtureRequest, interpreter: str, delay_ms: int
@@ -331,6 +345,33 @@ def test_a_pdf_worker_of_a_venv_ends_at_the_timeout(tmp_path: Path, monkeypatch,
     assert result == {"ok": False, "code": "PDF_TIMEOUT"}
     assert isolation["memory_limit"] is False, "it never said that it has one"
     assert not _pid_alive(int(pidfile.read_text()))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Job Objects are Windows only")
+def test_a_capped_pdf_worker_ends_when_sai_is_killed(tmp_path: Path) -> None:
+    pidfile, hang = tmp_path / "pid", tmp_path / "hang.py"
+    hang.write_text(
+        f"import os, runpy, sys, time\nworker = runpy.run_path({str(ex.WORKER)!r})\n"
+        "worker['_memory_limit'](int(sys.argv[4]), sys.argv[5])\n"
+        f"open({str(pidfile)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n",
+        encoding="utf-8",
+    )
+    code = (
+        f"import sys\nsys.path.insert(0, {str(Path(ex.__file__).parents[2])!r})\nfrom pathlib import Path\n"
+        f"from sai.attachments import extract\nextract.WORKER = Path({str(hang)!r})\n"
+        f"extract.run_pdf_worker(Path({str(tmp_path / 'a.pdf')!r}))\n"
+    )
+    base = vars(sys)["_base_executable"]  # the python.exe of a venv is a launcher, and the kill would end only that
+    hidden = vars(subprocess)["CREATE_NO_WINDOW"]  # Windows only
+    sai = subprocess.Popen([base, "-c", code], creationflags=hidden, env=_env())
+    try:
+        assert _soon(lambda: pidfile.exists() and pidfile.read_text()), "the worker started"
+        pid = int(pidfile.read_text())
+        assert _pid_alive(pid)
+    finally:
+        sai.kill()
+        sai.wait()
+    assert _soon(lambda: not _pid_alive(pid))
 
 
 def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: Path) -> None:

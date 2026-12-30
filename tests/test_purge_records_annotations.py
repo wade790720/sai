@@ -8,6 +8,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -353,6 +354,7 @@ def test_a_purge_interrupted_at_any_line_tells_what_it_changed_and_the_next_run_
         said = ""
         with monkeypatch.context() as patch:
             _refuse_renames(patch, refused)
+            patch.setattr(time, "sleep", lambda _s: None)  # `refused` counts the tries, no time has to pass
             lines = _interrupt(patch, purge, at=at, again=again)
             try:
                 purge.main(["--plan", str(plan_file), "--root", str(root), "--confirm"])
@@ -364,7 +366,8 @@ def test_a_purge_interrupted_at_any_line_tells_what_it_changed_and_the_next_run_
                     told = told.__context__
             finally:
                 sys.settrace(None)
-        said += capsys.readouterr().out
+        printed = capsys.readouterr()
+        said += printed.out + printed.err
         after = _contents(root)
         changed = {name for name in before if after[name] != before[name]}
         backups = {p.name: p for p in (root / "data").rglob("*.purge-backup")}
@@ -390,10 +393,58 @@ def test_a_purge_interrupted_at_any_line_tells_what_it_changed_and_the_next_run_
                 wrong.append(f"{where}the next run does not end like one good run")
         if len(lines) < at:
             break
-        if held != "nothing":  # up to here the run is the one with nothing held
-            at = max(at, next((n for n, line in enumerate(lines) if line.startswith("_rewrite ")), 0))
+        # Nothing is written before `_stops_noted`, and up to `_rewrite` every case is the one with nothing held.
+        start = "_stops_noted " if held == "nothing" else "_rewrite "
+        at = max(at, next((n for n, line in enumerate(lines) if line.startswith(start)), 0))
     assert at > 100, "the whole run was tried"
     assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_a_stop_signal_after_the_purge_finds_the_message_already_out(tmp_path: Path, held: bool) -> None:
+    """The first moment a stop signal can end the process is when its default handler is back."""
+    root = _made(tmp_path / "root")
+    plan_file = tmp_path / "plan.json"
+    plan_file.write_text(json.dumps(PLAN), encoding="utf-8")
+    argv = ["--plan", str(plan_file), "--root", str(root), "--confirm", "--port", str(free_port())]
+    code = f"""
+import importlib.util, os, pathlib, signal
+spec = importlib.util.spec_from_file_location("purge_records", {str(SCRIPT)!r})
+purge = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(purge)
+real, rename, done = signal.signal, os.replace, []
+def stop_at_once(number, handler):
+    before = real(number, handler)
+    if number == signal.SIGTERM and handler == signal.SIG_DFL:
+        signal.raise_signal(number)
+    return before
+def refuse_after_two(src, dst):
+    if str(dst).endswith(".jsonl"):
+        if {held} and len(done) >= 2:
+            raise PermissionError(13, "held", str(dst))
+        done.append(dst)
+    rename(src, dst)
+signal.signal = stop_at_once
+os.replace = pathlib.Path.replace = refuse_after_two
+purge.main({argv!r})
+print("the signal never came")
+"""
+    ran = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", code], check=False, capture_output=True, encoding="utf-8", timeout=60
+    )
+    assert ran.returncode != 0 and "never came" not in ran.stdout, ran.stderr
+    if held:
+        assert "The purge stopped" in ran.stderr and "Changed, and not put back" in ran.stderr, ran.stdout
+    else:
+        assert "removed 4 row(s)" in ran.stdout, ran.stderr
+
+
+def test_a_noted_stop_ends_the_purge_before_the_next_store(tmp_path: Path) -> None:
+    root = _made(tmp_path / "root")
+    before = _contents(root)
+    with pytest.raises(SystemExit, match="No store was changed"):
+        _purge_module().purge(root, PLAN, apply=True, stops=["SIGINT"])
+    assert _contents(root) == before
 
 
 def test_a_plan_cannot_name_annotations_directly(tmp_path: Path, monkeypatch, capsys) -> None:

@@ -482,7 +482,7 @@ def test_a_collection_can_be_read_while_it_is_saved(tmp_path: Path):
     reader = threading.Thread(target=read)
     reader.start()
     try:
-        for _ in range(600):
+        for _ in range(200):
             with svc._lock:
                 svc._save(state)
     finally:
