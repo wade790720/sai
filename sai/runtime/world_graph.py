@@ -23,6 +23,7 @@ placements without changing the placement row (see domain_placement.py).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from sai.cognition.candidates import CandidateKind, KnowledgeCandidateStore
@@ -56,6 +57,8 @@ class PersonalWorldGraphService:
         self.knowledge_candidates = knowledge_candidates
         self.key_resolver: Any | None = None
         self.region_index: Any | None = None
+        #: Leaves out what only Personal files gave (sai.knowledge.personal_only). Set by SaiCore.
+        self.shown: Callable[[list[Any]], list[Any]] = lambda rows: rows
 
     def build(self) -> dict[str, Any]:
         resolver = self.key_resolver() if self.key_resolver is not None else None
@@ -72,7 +75,7 @@ class PersonalWorldGraphService:
         all_candidates: list[Any] = []
         if self.knowledge_candidates is not None:
             ref = UniverseRef.for_workspace(self.workspace_id)
-            all_candidates = list(self.knowledge_candidates.list(owner=ref, limit=MAX_KNOWLEDGE_SCAN))
+            all_candidates = self.shown(self.knowledge_candidates.list(owner=ref, limit=MAX_KNOWLEDGE_SCAN))
             knowledge_nodes = project_knowledge_nodes(all_candidates)
             visible_knowledge_ids = {str(n.get("id")) for n in knowledge_nodes}
 

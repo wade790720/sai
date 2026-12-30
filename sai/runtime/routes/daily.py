@@ -6,6 +6,7 @@ from functools import partial
 from typing import Any
 
 from sai.errors import PersistenceError
+from sai.knowledge.personal_only import personal_only
 from sai.knowledge.taken_away import changes_in_use
 from sai.runtime.core import SaiCore
 from sai.runtime.local_dates import LocalDateError, tz_offset
@@ -48,13 +49,14 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                         tally=letter.store_tally(core),
                         retry=(qs.get("retry") or [""])[0] == "1",
                         readable=partial(changes_in_use, core.library),
+                        shown=personal_only(core.library).changes,
                     ),
                 },
             )
             return
 
         if path == "/v1/changes":
-            from sai.changes import ChangeLogStore
+            from sai.changes import ChangeLogStore, count_kinds
 
             offset = h._bounded_int(qs, "tz_offset_minutes", 0, -840, 840)
             if offset is None:
@@ -71,7 +73,8 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             except (ValueError, OverflowError):
                 h._json(400, {"ok": False, "error": "invalid_time"})
                 return
-            h._json(200, {"ok": True, **result})
+            changes = personal_only(core.library).changes(result["changes"])
+            h._json(200, {"ok": True, **result, "changes": changes, "counts": count_kinds(changes)})
             return
 
         if path == "/v1/reviews/weekly":
@@ -113,6 +116,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                             index=data.get("index"),
                             text=data.get("text"),
                             context_store=core.personal_context,
+                            shown=personal_only(core.library).changes,
                         ),
                     },
                 )

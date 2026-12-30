@@ -108,6 +108,12 @@ describe('renderLetter', () => {
     expect(html).toContain('data-letter-draft="1">a&lt;b</textarea>')
   })
 
+  it('a question after a hidden one keeps its place in the stored letter', () => {
+    const { html } = renderLetter({ ...written, questions: [{ text: '第二題？', refs: ['chg_1'], index: 1 }] }, new Map([[1, '草稿']]))
+    expect(html).toContain('data-letter-draft="1">草稿</textarea>')
+    expect(html).toContain('data-letter-answer="1"')
+  })
+
   it('escapes the model text', () => {
     const { html } = renderLetter(written)
     expect(html).toContain('讀了一份 &lt;筆記&gt;。')

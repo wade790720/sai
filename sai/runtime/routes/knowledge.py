@@ -8,6 +8,7 @@ from sai.cognition.candidates import ALLOWED_TRANSITIONS, RevisionConflict
 from sai.errors import PersistenceError
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.knowledge.taken_away import DELETED, newer_version
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
@@ -91,7 +92,7 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                 "growth_enabled": core.growth.enabled,
                 "growth": {"enabled": core.growth.enabled, "conversation_enabled": core.growth.conversation_enabled},
                 "totals": core.growth.totals(),
-                "candidates": core.growth.list_knowledge_nodes(),
+                "candidates": personal_only(core.library).nodes(core.growth.list_knowledge_nodes()),
             },
         )
         return

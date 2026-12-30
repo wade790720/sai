@@ -27,7 +27,14 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, ChangeLogStore, _moment
+from sai.changes import (
+    CONCEPT_REJECTED,
+    DOMAIN_REJECTED,
+    PERSONAL_CONTEXT_CHANGED,
+    ChangeLogStore,
+    _moment,
+    count_kinds,
+)
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.claims import ClaimStore
 from sai.knowledge.library_jobs import SUCCEEDED
@@ -56,6 +63,8 @@ WRITTEN, FAILED, EMPTY = "written", "failed", "empty"
 
 #: text, error code, provider and model used; text is None when the call did not produce a real answer
 Writer = Callable[[str, str], tuple[str | None, str, dict[str, Any]]]
+#: Change-log rows as the screens show them (PersonalOnly.changes)
+Shown = Callable[[list[dict[str, Any]]], list[dict[str, Any]]]
 #: (since, until) to the numbers other stores hold for that window; a number is None when its store could not be read
 Tally = Callable[[str, str], dict[str, int | None]]
 
@@ -164,8 +173,32 @@ def confirmed_context(store: Any, workspace_id: str) -> list[Any]:
     return [i for i in active if shapes_answers(i)][:MAX_CONTEXT]
 
 
-def public(row: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in row.items() if k not in ("tenant_id", "version", "last_change_id")}
+def public(row: dict[str, Any], shown: Shown) -> dict[str, Any]:
+    """The letter as it is shown now. A sentence that rests on a change without its words any more is left out, and each
+    question keeps its place in the stored letter as `index`, which an answer names."""
+    out = {k: v for k, v in row.items() if k not in ("tenant_id", "version", "last_change_id", "change_ids")}
+    if ids := set(row.get("change_ids") or []):
+        rows = ChangeLogStore().query(tenant_id=row["tenant_id"], after="")["changes"]
+        told = shown([r for r in rows if r.get("id") in ids])
+        out.update(counts=count_kinds(told), total=len(told))
+    cited = [
+        {**e, "id": key, "kind": e.get("change_kind"), "summary": e["label"]}
+        for key, e in row["evidence"].items()
+        if e["kind"] == "change"
+    ]
+    unsaid = {r["id"] for r in cited} - {r["id"] for r in shown(cited) if not r.get("personal")}
+
+    def kept(sentence: dict[str, Any]) -> bool:
+        return unsaid.isdisjoint(sentence["refs"])
+
+    paragraphs = [said for p in row["paragraphs"] if (said := [s for s in p if kept(s)])]
+    insight = row["insight"] if row["insight"] and kept(row["insight"]) else None
+    questions = [{**q, "index": n} for n, q in enumerate(row["questions"]) if kept(q)]
+    evidence = {key: e for key, e in row["evidence"].items() if key not in unsaid}
+    out.update(paragraphs=paragraphs, insight=insight, questions=questions, evidence=evidence)
+    if row["status"] == WRITTEN and not (paragraphs or insight or questions):
+        out["status"] = EMPTY
+    return out
 
 
 def _within(at: Any, since: str, until: str) -> bool:
@@ -211,7 +244,15 @@ class AnswerError(Exception):
         self.code, self.status = code, status
 
 
-def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context_store: Any) -> dict[str, Any]:
+def answer_question(
+    *,
+    tenant_id: str,
+    date: str,
+    index: Any,
+    text: Any,
+    context_store: Any,
+    shown: Shown = lambda rows: rows,
+) -> dict[str, Any]:
     """The Owner's answer becomes a Personal Context candidate in the Owner's own words. The Owner confirms it
     elsewhere; until then nothing reads it into a prompt. Answering the same question again writes nothing."""
     answer = text.strip() if isinstance(text, str) else ""
@@ -228,7 +269,7 @@ def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context
             raise AnswerError("not_found", 404)
         question = questions[index]
         if question.get("context_id"):
-            return public(row)
+            return public(row, shown)
         item = context_store.create(
             category=PersonalContextCategory.PREFERENCE.value, title=question["text"],
             content=scrub_secrets(f"問：{question['text']}／答：{answer}"),
@@ -236,7 +277,7 @@ def answer_question(*, tenant_id: str, date: str, index: Any, text: Any, context
             lifecycle=CANDIDATE_STATUS,
             workspace_id=tenant_id, metadata={"source": "daily_letter", "letter_date": date, "refs": question["refs"]})
         questions[index] = {**question, "context_id": item.id}
-        return public(store.append({**row, "questions": questions}))
+        return public(store.append({**row, "questions": questions}), shown)
 
 
 def today_letter(
@@ -248,10 +289,11 @@ def today_letter(
     tally: Tally,
     retry: bool = False,
     now: datetime | None = None,
-    readable: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] = lambda changes: changes,
+    readable: Shown = lambda changes: changes,
+    shown: Shown = lambda rows: rows,
 ) -> dict[str, Any]:
     """Today's letter for the local day `offset_minutes` east of UTC. Never raises for a model failure. `readable`
-    keeps the changes that a model may read (changes_in_use)."""
+    keeps the changes that a model may read (changes_in_use), and `shown` those that a screen may show."""
     now = now or _now()
     day = (now + timedelta(minutes=offset_minutes)).date().isoformat()
     store = LetterStore()
@@ -259,16 +301,22 @@ def today_letter(
         mine = [r for r in store.rows(tenant_id) if r.get("date") == day]
         today = mine[-1] if mine else None
         if today and (today["status"] == WRITTEN or not retry):
-            return public(today)
+            return public(today, shown)
         # An answer adds the row of its letter again, so a letter counts from where its first row stands.
         written = {r.get("date"): r for r in store.rows(tenant_id) if r.get("status") == WRITTEN}
         last = [*written.values()][-1] if written else {}
         since = last.get("through", "")
         through = _iso(now)
         found = ChangeLogStore().query(since=since, after=last.get("last_change_id", ""), tenant_id=tenant_id)
-        changes = found["changes"]
-        base = {"date": day, "since": since, "through": through, "counts": found["counts"], "total": len(changes),
-                **tally(since, through)}
+        changes = shown(found["changes"])
+        base = {
+            "date": day,
+            "since": since,
+            "through": through,
+            "counts": count_kinds(changes),
+            "total": len(changes),
+            **tally(since, through),
+        }
         if not changes:
             return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
         confirmed = {i.id for i in context}
@@ -283,7 +331,8 @@ def today_letter(
             "tenant_id": tenant_id,
             **base,
             "created_at": through,
-            "last_change_id": changes[-1].get("id"),
+            "last_change_id": found["changes"][-1].get("id"),
+            "change_ids": [c.get("id") for c in found["changes"]],
             "status": FAILED,
             "error": "",
             "paragraphs": [],
@@ -307,7 +356,7 @@ def today_letter(
         except Exception as exc:
             _log.warning("daily letter not written: %s", exc)
             row["error"] = re.sub(r"\s+", " ", str(exc))[:120] or type(exc).__name__
-        return public(store.append(scrub_secrets(row)))
+        return public(store.append(scrub_secrets(row)), shown)
 
 
 def router_writer(router: Any) -> Writer:

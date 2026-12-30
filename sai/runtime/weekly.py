@@ -20,10 +20,18 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from sai.changes import CONCEPT_REJECTED, DOMAIN_REJECTED, PERSONAL_CONTEXT_CHANGED, SOURCE_PLACED, ChangeLogStore
+from sai.changes import (
+    CONCEPT_REJECTED,
+    DOMAIN_REJECTED,
+    PERSONAL_CONTEXT_CHANGED,
+    SOURCE_PLACED,
+    ChangeLogStore,
+    count_kinds,
+)
 from sai.cognition.candidates import CandidateKind
 from sai.cognition.universe import UniverseRef
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.knowledge.personal_only import PersonalOnly, personal_only
 from sai.knowledge.primary_region import region_one_tap_rejectable
 from sai.knowledge.taken_away import changes_in_use
 from sai.models.call_log import call_scope
@@ -94,7 +102,10 @@ class WeeklyStore:
         return row
 
 
-def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _evidence(
+    core: Any, monday: date, offset_minutes: int, personal: PersonalOnly
+) -> tuple[dict[str, Any], list[dict[str, Any]], set[str]]:
+    """Numbers, evidence, and the ids of the changes whose words are not shown any more."""
     sunday = monday + timedelta(days=6)
     first, last = monday.isoformat(), sunday.isoformat()
     ws = core.workspace_id
@@ -105,14 +116,17 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
     later = ChangeLogStore().query(since=first, tenant_id=ws, offset_minutes=offset_minutes)["changes"]
     rejected = {c.get("subject_id") for c in later if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
     evidence: list[dict[str, Any]] = []
-    for row in log["changes"]:
+    changes = personal.changes(log["changes"])
+    unsaid = {str(r.get("id")) for r in log["changes"]} - {str(r.get("id")) for r in changes if not r.get("personal")}
+    for row in changes:
         if row["kind"] == PERSONAL_CONTEXT_CHANGED:
             text = "改過個人脈絡"
         elif row.get("subject_id") in rejected:
             text = "退回了一項提案"
         else:
             text = str(row.get("summary") or row["kind"])
-        refs = row.get("refs") if isinstance(row.get("refs"), list) else []
+        given = row.get("refs")
+        refs = given if isinstance(given, list) else []
         evidence.append(
             {
                 "id": str(row.get("id")),
@@ -123,10 +137,11 @@ def _evidence(core: Any, monday: date, offset_minutes: int) -> tuple[dict[str, A
                 "subject_kind": str(row.get("subject_kind") or ""),
                 "subject_id": str(row.get("subject_id") or ""),
                 "refs": [str(r) for r in refs],
+                **({"personal": True} if row.get("personal") else {}),
             }
         )
-    numbers = {"changes": len(log["changes"]), "changes_by_kind": log["counts"], "empty": not log["changes"]}
-    return numbers, evidence
+    numbers = {"changes": len(changes), "changes_by_kind": count_kinds(changes), "empty": not changes}
+    return numbers, evidence, unsaid
 
 
 def _in_week(stamp: str, first: str, last: str, offset_minutes: int) -> bool:
@@ -134,7 +149,7 @@ def _in_week(stamp: str, first: str, last: str, offset_minutes: int) -> bool:
     return day is not None and first <= day.isoformat() <= last
 
 
-def _learned(core: Any, monday: date, offset_minutes: int) -> list[dict[str, Any]]:
+def _learned(core: Any, monday: date, offset_minutes: int, personal: PersonalOnly) -> list[dict[str, Any]]:
     """Candidate concepts, links and regions Sai grew in this local week, still undecided."""
     sunday = monday + timedelta(days=6)
     first, last = monday.isoformat(), sunday.isoformat()
@@ -152,7 +167,7 @@ def _learned(core: Any, monday: date, offset_minutes: int) -> list[dict[str, Any
         for bundle in knowledge.list_bundles(scope_id=ws):
             for item in bundle.concepts:
                 titles.setdefault(item.id, item.canonical_name)
-    for c in core.growth.candidates.list(owner=owner, status=CANDIDATE_STATUS, limit=100_000):
+    for c in personal.candidates(core.growth.candidates.list(owner=owner, status=CANDIDATE_STATUS, limit=100_000)):
         if c.kind not in (CandidateKind.CONCEPT, CandidateKind.RELATION):
             continue
         if (c.metadata or {}).get("merged_into"):
@@ -232,7 +247,7 @@ def _digest(evidence: list[dict[str, Any]]) -> str:
     return hashlib.sha1("\n".join(f"{e['id']}\t{e['text']}" for e in evidence).encode()).hexdigest()[:16]
 
 
-def latest_ended_week(core: Any, offset_minutes: int = 0) -> str | None:
+def latest_ended_week(core: Any, offset_minutes: int, personal: PersonalOnly) -> str | None:
     """Monday of the newest finished local week that holds a record, or None. One pass over the change log.
 
     A week is empty exactly when `numbers.empty` is true, so the dates of changes decide it.
@@ -242,7 +257,7 @@ def latest_ended_week(core: Any, offset_minutes: int = 0) -> str | None:
     days: list[date] = []
     changes = ChangeLogStore().query(until=(this_monday - timedelta(days=1)).isoformat(), tenant_id=ws,
                                      offset_minutes=offset_minutes)["changes"]
-    days += [d for d in (local_date(str(c["at"]), offset_minutes) for c in changes) if d]
+    days += [d for d in (local_date(str(c["at"]), offset_minutes) for c in personal.changes(changes)) if d]
     ended = [d for d in days if d < this_monday]
     return monday_of(max(ended).isoformat(), 0).isoformat() if ended else None
 
@@ -252,24 +267,30 @@ def weekly_view(
 ) -> dict[str, Any]:
     """Numbers, evidence and the stored summary of one week. Never calls a model."""
     monday = monday_of(week, offset_minutes)
-    numbers, evidence = _evidence(core, monday, offset_minutes)
-    learned = _learned(core, monday, offset_minutes)
+    personal = personal_only(core.library)
+    numbers, evidence, unsaid = _evidence(core, monday, offset_minutes, personal)
+    learned = _learned(core, monday, offset_minutes, personal)
     placed = _placed(core, monday, offset_minutes)
     new_regions = core.library_reorg.new_region_groups()
     if learned or placed or new_regions:
         numbers = {**numbers, "empty": False}
     saved = (store or WeeklyStore()).latest(core.workspace_id, monday.isoformat())
     summary = None
-    if saved is not None:
-        summary = {"sentences": saved["sentences"], "at": saved.get("at"), "route": saved.get("route"),
-                   "stale": saved.get("digest") != _digest(evidence)}
-    cited = {c for s in (summary or {"sentences": []})["sentences"] for c in s["cites"]}
+    sentences = [s for s in saved["sentences"] if unsaid.isdisjoint(s["cites"])] if saved is not None else []
+    if saved is not None and sentences:
+        summary = {
+            "sentences": sentences,
+            "at": saved.get("at"),
+            "route": saved.get("route"),
+            "stale": saved.get("digest") != _digest(evidence),
+        }
+    cited = {c for s in sentences for c in s["cites"]}
     shown = {e["id"] for e in evidence[-MAX_EVIDENCE:]} | cited
     return {
         "week": {"start": monday.isoformat(), "end": (monday + timedelta(days=6)).isoformat()},
         "numbers": numbers,
         "summary": summary,
-        "latest_ended_week": latest_ended_week(core, offset_minutes),
+        "latest_ended_week": latest_ended_week(core, offset_minutes, personal),
         "evidence": [e for e in evidence if e["id"] in shown],
         "learned": learned,
         "placed": placed,
@@ -301,7 +322,7 @@ def _write_summary(core: Any, week: str | None, offset_minutes: int, store: Week
     from sai.models.schema import Capability, ModelRequest
 
     monday = monday_of(week, offset_minutes)
-    numbers, evidence = _evidence(core, monday, offset_minutes)
+    numbers, evidence, _unsaid = _evidence(core, monday, offset_minutes, personal_only(core.library))
     if numbers["empty"] or not evidence:
         raise LocalDateError("week_empty", 409)
     saved = store.latest(core.workspace_id, monday.isoformat())

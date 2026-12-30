@@ -477,6 +477,7 @@
     "decidedElsewhere": "這個概念已在別處決定，這裡已更新。"
   },
   "timeline": {
-    "named": " 「{{name}}」"
+    "named": " 「{{name}}」",
+    "personalFile": "：一個個人檔案"
   }
 }

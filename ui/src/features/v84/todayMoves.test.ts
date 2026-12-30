@@ -4,6 +4,7 @@ import type { DailyLetter } from '../../lib/runtimeApi'
 import type { TimelineItem } from './timeline'
 import { letterReportsActivity } from './letter'
 import { rowsToShow, weekBlock } from './todayMoves'
+import { resolveChanges } from './timeline'
 
 const quiet: DailyLetter = {
   date: '2026-12-18', since: '2026-12-17T00:00:00+00:00', through: '2026-12-18T01:00:00+00:00',
@@ -38,5 +39,18 @@ describe('today week block uses the letter', () => {
       item('source_imported', 'src:s', '筆記'),
       item('concept_created', null, '概念'),
     ]).map((it) => it.kind)).toEqual(['source_imported'])
+  })
+
+  it('counts a file called Personal and says no name of it', () => {
+    const row = { at: '2026-12-18T01:00:00+00:00', kind: 'source_imported', subject_kind: 'source', refs: [] }
+    const items = resolveChanges([
+      { ...row, id: 'a', subject_id: 'mine', summary: 'Imported: a personal file', personal: true },
+      { ...row, id: 'b', subject_id: 'open', summary: 'Imported: 成本' },
+    ], { concept: () => undefined, domain: () => undefined, source: (id) => ({ name: id === 'mine' ? '私人日記' : '成本', go: `src:${id}` }) })
+    const html = weekBlock(read(2), items)
+    expect(html).toContain('匯入來源：一個個人檔案')
+    expect(html).toContain('匯入來源 「成本」')
+    expect(html).not.toContain('私人日記')
+    expect(html.match(/data-go=/g)).toHaveLength(1)
   })
 })

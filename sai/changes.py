@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -83,6 +84,10 @@ def _moment(text: str, *, end_of_day: bool = False, offset_minutes: int = 0) -> 
     return when
 
 
+def count_kinds(rows: Iterable[dict[str, Any]]) -> dict[str, int]:
+    return dict(Counter(row["kind"] for row in rows))
+
+
 class ChangeLogStore:
     def __init__(self, path: Path | None = None) -> None:
         self._path = path
@@ -142,10 +147,7 @@ class ChangeLogStore:
         if after is None:
             found.sort(key=lambda pair: pair[0])  # stable: same second keeps file order
         changes = [row for _, row in found]
-        counts: dict[str, int] = {}
-        for row in changes:
-            counts[row["kind"]] = counts.get(row["kind"], 0) + 1
-        return {"changes": changes, "counts": counts, "skipped_lines": skipped}
+        return {"changes": changes, "counts": count_kinds(changes), "skipped_lines": skipped}
 
 
 def record_change(

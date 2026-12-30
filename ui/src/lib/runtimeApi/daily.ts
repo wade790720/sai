@@ -30,8 +30,9 @@ export type DailyLetter = {
   status: 'written' | 'failed' | 'empty'
   paragraphs: LetterSentence[][]
   insight: LetterSentence | null
-  /** `context_id` is the Personal Context candidate the Owner's answer became. */
-  questions: (LetterSentence & { context_id?: string })[]
+  /** `context_id` is the Personal Context candidate the Owner's answer became. `index` is the question's place in the stored
+   *  letter, which an answer names: a question about what is hidden now is left out. */
+  questions: (LetterSentence & { context_id?: string; index?: number })[]
   evidence: Record<string, LetterEvidence>
 }
 
@@ -58,6 +59,7 @@ export interface WeeklyEvidence {
   subject_kind?: string
   subject_id?: string
   refs?: string[]
+  personal?: boolean
 }
 
 /** One local week (Monday to Sunday). Numbers and evidence are records; the summary is a model's text, every sentence citing evidence ids. */
@@ -100,8 +102,9 @@ export async function runtimeWriteWeeklySummary(week: string): Promise<WeeklyRev
   })
 }
 
-/** One row of the change log (GET /v1/changes). `summary` is English and carries titles, so the screen builds its own sentence. */
-export interface ChangeRow { id: string; at: string; kind: string; subject_kind: string; subject_id: string; summary: string; refs: string[] }
+/** One row of the change log (GET /v1/changes). `summary` is English and carries titles, so the screen builds its own sentence.
+ *  `personal`: the row is about a file the person called Personal, whose name the server leaves out. */
+export interface ChangeRow { id: string; at: string; kind: string; subject_kind: string; subject_id: string; summary: string; refs: string[]; personal?: boolean }
 
 /** Rows between two local dates (inclusive, either may be omitted), oldest first. */
 export async function runtimeChanges(range: { since?: string; until?: string }): Promise<ChangeRow[]> {

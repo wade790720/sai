@@ -1,6 +1,7 @@
 import { computeDomainMetrics, knowledgeStock, loadDepthEvents, recordDepthEvent, edgeStrength, terrainPeakHeight } from './starMetrics.ts'
 import { CONTOUR_LEVELS, contourPath, declutterTerrain, terrainCanvas, terrainField } from './terrain.ts'
 import { weekPlace, weekRange } from '../weekLabel.ts'
+import { moveRow } from '../todayMoves.ts'
 import { weekChangeRows, weekPlacementsHTML } from '../weekActions.ts'
 import { returnFrom } from '../library/kept.ts'
 import { esc } from './html.ts'
@@ -105,7 +106,6 @@ ${ADAPT.letter().props}${ADAPT.todayHTML}${ADAPT.letter().html}`,
  chats:()=>'',settings:()=>'',
  review:()=>{if(WK.state==='idle'){WK.state='loading';queueMicrotask(wkOpen)}return wkHTML()},
  self:()=>'<div id="v84self"></div>'};
-const wkind=k=>T('kind.'+k,{defaultValue:k});
 const tlGo=g=>{if(!g)return '';if(g.startsWith('district:')){const r=RID[g.slice(9)];return r?`district:${r}`:''}return g};
 const wkShift=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 function wkOpen(){WKBOOT.then(()=>{if(__dead||DOC!=='review')return;if(wkNew()){WK.week=wkEnded();wkStore.set(WKSEEN,wkEnded());wkSide()}wkLoad(WK.week)})}
@@ -116,10 +116,9 @@ function wkLoad(week){WK.week=week;WK.state='loading';WK.msg='';if(DOC==='review
 function wkWrite(){const week=WK.data.week.start;WK.writing=true;WK.msg='';renderDoc();
  return ADAPT.weekly.write(week).then(d=>{if(WK.data.week.start===week)WK.data=d}).catch(e=>{WK.msg=/no_model_available/.test(String(e&&e.message))?'wk.noModel':'wk.writeFailed'})
   .then(()=>{WK.writing=false;if(!__dead&&DOC==='review'&&LV==='doc')renderDoc()})}
-function wkMoves(d){const items=ADAPT.timeline.resolve(weekChangeRows(d.evidence)).filter(it=>tlGo(it.go));
+function wkMoves(d){const items=ADAPT.timeline.resolve(weekChangeRows(d.evidence)).filter(it=>it.personal||tlGo(it.go));
  if(!items.length)return '';
- return `<ul class="srcs">${items.map(it=>{const go=tlGo(it.go),text=esc(wkind(it.kind))+(it.name?T('timeline.named',{name:esc(it.name)}):'');
-  return `<li><button type="button" class="sai-row erow" data-go="${esc(go)}"><b>${text}</b></button></li>`}).join('')}</ul>`}
+ return `<ul class="srcs">${items.map(it=>moveRow(it,tlGo(it.go))).join('')}</ul>`}
 function wkHTML(){const d=WK.data;
  if(!d||(WK.week&&d.week.start!==WK.week))return `<div class="dateline">${T('docName.review')}</div><h1 class="greet">${T('docName.review')}</h1><p class="empty">${WK.state==='failed'?T('wk.failed'):T('wk.loading')}</p>${WK.state==='failed'?`<p><button class="d-btn d-btn-secondary" data-wkretry>${T('letter.retry')}</button></p>`:''}`;
  const n=d.numbers,w=d.week,place=weekPlace(localDay(new Date()),w.start),range=weekRange(w.start,w.end);

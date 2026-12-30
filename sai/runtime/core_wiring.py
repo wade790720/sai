@@ -10,6 +10,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
 from sai.attachments import AttachmentService
+from sai.knowledge.personal_only import personal_only
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models.routing import ModelRouter
@@ -318,6 +319,7 @@ def wire(
     core.domain_formation.key_resolver = core.key_resolver
     core.world_graph.key_resolver = core.key_resolver
     core.world_graph.region_index = core.library.region_index
+    core.world_graph.shown = lambda rows: personal_only(core.library).candidates(rows)
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver
         core.growth.withdrawn = core.library.withdrawn_refs

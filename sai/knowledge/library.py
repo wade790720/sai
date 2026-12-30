@@ -26,6 +26,7 @@ from sai.knowledge.library_fields import kind_of, quality_of, refs, regions_of
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source
+from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
 from sai.knowledge.taken_away import (
@@ -774,7 +775,7 @@ class Library:
                 continue
             if set(resolver.candidate_refs(candidate)) & keys:
                 linked.append(candidate)
-        return linked
+        return personal_only(self).candidates(linked)
 
     def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         keys = set(refs(source_id, source))

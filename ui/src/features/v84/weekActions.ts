@@ -12,6 +12,7 @@ export function weekChangeRows(evidence: readonly WeeklyEvidence[]): ChangeRow[]
       subject_id: e.subject_id ?? '',
       summary: '',
       refs: e.refs ?? [],
+      personal: e.personal,
     }]
   })
 }

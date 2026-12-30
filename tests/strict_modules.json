@@ -70,6 +70,7 @@
   "sai/knowledge/library_staging.py",
   "sai/knowledge/loader.py",
   "sai/knowledge/models.py",
+  "sai/knowledge/personal_only.py",
   "sai/knowledge/primary_region.py",
   "sai/knowledge/research_claims.py",
   "sai/knowledge/retrieval_grant.py",

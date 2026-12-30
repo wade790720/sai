@@ -107,6 +107,6 @@ export function renderLetter(state: LetterState, drafts: LetterDrafts = new Map(
   const insight = letter.insight
     ? `<div class="insight"><small>${T('noticed')}</small><p>${sentence(letter.insight)}</p><div class="v84r-basis" hidden></div></div>` : ''
   const lead = open(letter) ? `<p class="lead2">${T('lead', { count: open(letter) })}</p>` : ''
-  const asks = letter.questions.map((q, i) => askHTML(q, i, drafts.get(i) ?? '')).join('')
+  const asks = letter.questions.map((q, i) => askHTML(q, q.index ?? i, drafts.get(q.index ?? i) ?? '')).join('')
   return { props: chips(letter), html: `${paragraphs}${insight}${lead}${asks}<p class="sign">— Sai</p>` }
 }

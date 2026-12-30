@@ -8,7 +8,7 @@ import { esc } from './replica/html'
 const T = (key: string, vars?: Record<string, unknown>) => i18n.t(`saiWorkspace:${key}`, vars ?? {}) as string
 
 /**
- * Kinds whose row count equals the letter's count, and every row opens a screen.
+ * Kinds whose row count equals the letter's count, and every row opens a screen or is a personal file.
  * A partial list would disagree with 「讀了 N 份」, so that kind is left out.
  */
 export function rowsToShow(counts: Record<string, number>, items: readonly TimelineItem[]): TimelineItem[] {
@@ -22,15 +22,16 @@ export function rowsToShow(counts: Record<string, number>, items: readonly Timel
   for (const [kind, count] of Object.entries(counts)) {
     if (!count) continue
     const list = byKind.get(kind) ?? []
-    if (list.length === count && list.every((it) => it.go)) keep.add(kind)
+    if (list.length === count && list.every((it) => it.go || it.personal)) keep.add(kind)
   }
   return items.filter((it) => keep.has(it.kind))
 }
 
-function moveLabel(it: TimelineItem): string {
-  const kind = T(`kind.${it.kind}`, { defaultValue: it.kind })
-  const name = it.name ? T('timeline.named', { name: it.name }) : ''
-  return esc(kind + name)
+/** One change as a list row. `go` is the page it opens; a personal file opens none. */
+export function moveRow(it: TimelineItem, go: string | null = it.go): string {
+  const name = it.personal ? T('timeline.personalFile') : it.name ? T('timeline.named', { name: it.name }) : ''
+  const text = `<b>${esc(T(`kind.${it.kind}`, { defaultValue: it.kind }) + name)}</b>`
+  return go ? `<li><button type="button" class="sai-row erow" data-go="${esc(go)}">${text}</button></li>` : `<li>${text}</li>`
 }
 
 export const importFirstHTML = (): string =>
@@ -49,7 +50,7 @@ export function weekBlock(letter: LetterState, linked: readonly TimelineItem[] |
   if (!linked) return ''
   const shown = rowsToShow(letter.counts, linked)
   if (!shown.length) return ''
-  const lis = shown.map((it) => `<li><button type="button" class="sai-row erow" data-go="${esc(it.go!)}"><b>${moveLabel(it)}</b></button></li>`).join('')
+  const lis = shown.map((it) => moveRow(it)).join('')
   return `<h3 class="sh">${T('today.thisWeek')}</h3><ul class="srcs">${lis}</ul>`
 }
 

@@ -1,0 +1,43 @@
+{
+  "id": "ADR-156",
+  "title": "A concept that only Personal files gave is hidden on every screen, and a Personal file is counted without its name",
+  "status": "accepted",
+  "date": "2026-12-30",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-721. A person can call a file Personal after Sai has read it. The file then leaves the Library, answers and every model request (ADR-138 point 7), but the rule of SAI-399 let the concepts grown from it stay on the star map, and the change log kept its name in the row of its import. The Owner saw both in made-up data on 2026-12-30 and chose to hide the name and the concepts.",
+  "decision": "(1) A concept is hidden when every source it has is a file the person called Personal. It is hidden on every surface that names a concept: the star map with its links and region panels, the concept list and search dialog, the source page, the weekly review and the letter. A link, a piece of evidence or a line of a concept's history is hidden with it when it names the hidden concept, or when only Personal files gave it. A concept that another source gave too stays, also when that other source was deleted or turned off. So does a concept that the person proposed or that came from a conversation without a source, even if a Personal file gave it later. (2) In the answers of the change log and in the weekly review the import of a Personal file still counts. Its row says 一個個人檔案 (a personal file) and opens nothing. Rows about a hidden concept are left out and not counted. A sentence of a stored letter or weekly summary that rests on such a row is left out, because a model wrote it from the name. (3) Nothing stored changes. It is decided at each read, so when the person calls the file Knowledge again, all of it comes back. (4) One function answers for all surfaces: sai/knowledge/personal_only.py. No screen has a rule of its own. (5) A file whose withdrawal has not finished, and a document whose collection file cannot be read, count as Personal until that ends. (6) Deleted and turned-off sources keep the rule they had: their concepts and names stay.",
+  "consequences": [
+    "The note that Personal makes of the file in 關於你 keeps its title and text there: that is where the person sent it. Outside chats, it is the only place that shows the name",
+    "A region keeps its name, also one that was proposed from a Personal file. The person can rename it or reject it",
+    "Two runtimes on the same data are not covered: a second one reads the choice at its next start",
+    "A letter that told only of a hidden file is shown as a day without news. A question keeps its place in the stored letter, so an answer reaches the question the person saw",
+    "What a chat said about the file before the choice stays in that chat"
+  ],
+  "checked_against": [
+    "ADR-012",
+    "ADR-015",
+    "ADR-028",
+    "ADR-053",
+    "ADR-059",
+    "ADR-064",
+    "ADR-086",
+    "ADR-108",
+    "ADR-115",
+    "ADR-116",
+    "ADR-120",
+    "ADR-126",
+    "ADR-129",
+    "ADR-134",
+    "ADR-135",
+    "ADR-137",
+    "ADR-138",
+    "ADR-141",
+    "ADR-149",
+    "ADR-150"
+  ],
+  "replaces": [
+    "The rule of SAI-399 in SPEC knowledge_library.delete, that a concept grown from a source stays when the source leaves: for a source the person calls Personal, and for no other way of leaving"
+  ],
+  "acceptance_note": "The Owner chose to hide the name and the concepts on 2026-12-30. The executor of SAI-721 wrote the text and set the details of points 1, 2 and 5, for Owner review."
+}

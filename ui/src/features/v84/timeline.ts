@@ -8,6 +8,8 @@ export interface TimelineItem {
   name: string | null
   /** An engine route, or null when no screen shows this change. `district:<id>` carries a domain id. */
   go: string | null
+  /** A file the person called Personal: counted, and shown without its name or a link. */
+  personal?: boolean
 }
 
 /** What the screen can resolve right now. Each lookup returns undefined for what it does not hold. */
@@ -34,6 +36,7 @@ export function resolveChanges(rows: readonly ChangeRow[], look: TimelineLookup)
   const rejected = new Set(rows.filter((r) => REJECTED.has(r.kind)).map((r) => r.subject_id))
   return rows.map((r) => {
     const found = rejected.has(r.subject_id) ? undefined : find(r, look)
-    return { id: r.id, at: r.at, kind: r.kind, name: found?.name || null, go: found?.go ?? null }
+    const item = { id: r.id, at: r.at, kind: r.kind, name: found?.name || null, go: found?.go ?? null }
+    return r.personal ? { ...item, name: null, go: null, personal: true } : item
   })
 }
