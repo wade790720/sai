@@ -6,10 +6,13 @@ stays, so the check of the host name is the real one.
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import ipaddress
+import os
 import socket
 import ssl
+import sys
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -352,6 +355,58 @@ def test_a_file_that_is_repaired_in_place_works_without_a_restart(
     _ask(name)
     assert len(servers.read) == before
     path.write_bytes(servers.ca.read_bytes())
+    _ask(name)
+    assert len(servers.read) == before + 1
+
+
+@pytest.mark.parametrize("name", AWAY)
+def test_a_file_that_is_replaced_by_one_of_the_same_size_and_time_is_loaded(
+    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    path = tmp_path / "company.pem"
+    monkeypatch.setenv("SSL_CERT_FILE", str(path))
+    _send_to(monkeypatch, servers.ports["good"])
+    before = len(servers.read)
+    for ca, accepted in ((servers.another_ca, 0), (servers.ca, 1)):
+        path.write_bytes(ca.read_bytes().ljust(4000, b"\n"))
+        os.utime(path, ns=(10**18, 10**18))
+        _ask(name)
+        assert len(servers.read) == before + accepted
+
+
+@contextlib.contextmanager
+def _nobody_can_open(path: Path) -> Iterator[None]:
+    """On Windows a program holds the file and shares it with nobody. Elsewhere the file cannot be read."""
+    if sys.platform == "win32":
+        import _winapi
+
+        held = _winapi.CreateFile(str(path), _winapi.GENERIC_READ, 0, 0, _winapi.OPEN_EXISTING, 0, 0)
+        try:
+            yield
+        finally:
+            _winapi.CloseHandle(held)
+    else:
+        path.chmod(0)
+        try:
+            yield
+        finally:
+            path.chmod(0o600)
+
+
+@pytest.mark.parametrize("name", AWAY)
+def test_a_file_that_could_not_be_opened_works_as_soon_as_it_can(
+    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    path = tmp_path / "company.pem"
+    path.write_bytes(servers.ca.read_bytes())
+    monkeypatch.setenv("SSL_CERT_FILE", str(path))
+    _send_to(monkeypatch, servers.ports["good"])
+    before = len(servers.read)
+    with _nobody_can_open(path):
+        if os.name != "nt" and os.access(path, os.R_OK):
+            pytest.skip("this account can read every file")
+        _ask(name)
+        assert len(servers.read) == before
     _ask(name)
     assert len(servers.read) == before + 1
 
