@@ -49,6 +49,7 @@ from sai.runtime.personal_context import (
     PersonalContextItem,
     items_to_rank,
     known_limit,
+    limit_text,
 )
 
 LEXICAL_TOP_N = 20
@@ -167,7 +168,7 @@ _dot: Callable[[list[float], list[float]], float] = getattr(math, "sumprod", _pl
 
 def _fact(item: PersonalContextItem) -> str:
     """The text of an entry that the service gets."""
-    return f"{item.title}\n{item.content}"[:PASSAGE_CHARS]
+    return f"{item.title}\n{limit_text(item)}"[:PASSAGE_CHARS]
 
 
 def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalContextItem], list[PersonalContextItem]]:

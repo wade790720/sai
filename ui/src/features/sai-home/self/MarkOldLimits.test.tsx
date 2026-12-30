@@ -84,14 +84,28 @@ describe('找出身體的限制', () => {
     await settle(1100)
     expect(document.body.textContent).toContain('看完 3 筆，其中 2 筆標成身體的限制。')
     const spicy = [...document.querySelectorAll('label')].find((l) => l.textContent?.includes('不愛吃辣'))
+    const dialog = () => document.querySelector('[role="dialog"]')?.textContent ?? ''
+    expect(dialog()).toContain('回答要顧到這些嗎？')
+    expect(dialog()).toContain('家人和客人的限制也算，請保持勾選。')
+    expect(dialog()).not.toContain('可能不再顧到這一筆')
     await step(async () => { spicy?.querySelector('input')?.click() })
+    expect(spicy?.closest('li')?.textContent).toContain('之後的回答可能不再顧到這一筆')
     sent.length = 0
-    server.state = EMPTY
     await press('存下答案')
     expect(sent).toEqual([
       { method: 'PATCH', path: '/v1/context/ctx_a', body: { body_limit: true } },
       { method: 'PATCH', path: '/v1/context/ctx_b', body: { body_limit: null } },
     ])
+  })
+
+  it('leaves an entry alone that another window answered while this one was open', async () => {
+    const server = { state: { ...EMPTY, to_confirm: [{ id: 'ctx_a', title: '', content: '甲' }, { id: 'ctx_b', title: '', content: '乙' }] }, job: JOB }
+    const sent = runtime(server)
+    await draw()
+    await press('確認身體的限制（2）')
+    server.state = { ...EMPTY, to_confirm: [{ id: 'ctx_b', title: '', content: '乙' }] }
+    await press('存下答案')
+    expect(sent.map((s) => s.path)).toEqual(['/v1/context/ctx_b'])
   })
 
   it('says that nothing changed when the run fails, and offers it again', async () => {

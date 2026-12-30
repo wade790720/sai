@@ -27,6 +27,7 @@ from sai.errors import PersistenceError
 from sai.jsonl_store import append_jsonl_lines, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
+from sai.runtime.context_words import ALLERGY, BODY_LIMIT, LANGUAGE_NAME
 from sai.runtime.lexical_bridge import content_tokens, detect_category_hints, expand_tokens, fold_script
 from sai.runtime.self_admission import ADMITTED_STATUS, SENSITIVE_KEYS, sentence_key, shapes_answers
 from sai.vocabulary import (
@@ -88,6 +89,8 @@ BODY_LIMIT_RULE = (
 )
 #: The metadata key that says a model was asked about this wording of an unmarked entry.
 LIMIT_ASKED = "body_limit_asked"
+#: The one that says where the part begins that made that wording a limit, in "title\ncontent".
+LIMIT_FROM = "body_limit_from"
 
 #: Who set the mark "a limit on the body". The person's settles it. Sai's comes from the model that proposed the entry.
 MARKED_BY_SAI, MARKED_BY_PERSON = "sai", "person"
@@ -571,16 +574,18 @@ class PersonalContextStore:
                 return old
             return self._append_and_index(replace(old, body_limit=body_limit_mark(limit, by)))
 
-    def take_limit_answers(self, answers: dict[str, tuple[str, bool | None]]) -> list[PersonalContextItem]:
-        """Write Sai's answers about unmarked entries, by id with the claim_key asked about, in one write. An entry
-        changed, marked or removed since is left out. None, a limit of another person, is no mark."""
+    def take_limit_answers(self, answers: dict[str, tuple[str, bool | None, int]]) -> list[PersonalContextItem]:
+        """Write Sai's answers about unmarked entries, by id with the claim_key asked about and where the part with
+        the limit begins, in one write. An entry changed, marked or removed since is left out. None, a limit of another
+        person, is no mark."""
         with self._write:
             rows = []
-            for item_id, (key, limit) in answers.items():
+            for item_id, (key, limit, start) in answers.items():
                 old = self.get(item_id)
                 if old and old.status == "active" and old.body_limit is None and claim_key(old) == key:
                     mark = None if limit is None else body_limit_mark(limit, MARKED_BY_SAI)
-                    rows.append(replace(old, body_limit=mark, metadata={**old.metadata, LIMIT_ASKED: key}))
+                    meta = {**old.metadata, LIMIT_ASKED: key, LIMIT_FROM: start}
+                    rows.append(replace(old, body_limit=mark, metadata=meta))
             if rows:
                 self._append_and_index(*rows)
             return rows
@@ -739,35 +744,12 @@ _GLOBAL_PRIORITY_FLAG = "global_priority"
 BODY_LIMIT_SCORE = 100.0
 SAI_LIMIT_SCORE = 50.0
 
-#: The words that name a limit on the body. An answer that forgets one can hurt, so with no service it comes with every
-#: question. shortcut: a limit in other words ("a bad back") is not known by words, only by HybridRetriever.bearing.
-_BODY_LIMIT = re.compile(
-    fold_script(
-        "過敏|[糖質醇]不耐|不耐症|[受拉扭燙燒骨]傷|受過傷|舊傷|骨折|手術|開刀|懷孕|孕婦|哺乳|氣喘|糖尿病|[高低]血壓|心臟病|癲癇|椎間盤"
-        "|關節炎|疾病|慢性病|病史|服藥|吃藥|用藥(?![妝品])|忌口|身心障礙|[開動]過刀"
-        "|(?:不能|不可以|無法|沒辦法)再?(?:吃(?!虧)|喝|提(?![到及前早供出高問案])|搬(?!家)|抬|蹲|久站|久坐|運動)"
-    )
-    + r"|\b(?:allerg|intoleran|injur|pregnan|breastfe|asthma|diabet|epilep|arthritis|hypertension|surger|medication"
-    r"|disease|disabilit|celiac|coeliac|(?:can[’']?t|cannot|can not|must not|mustn[’']?t|unable to) (?:eat|drink|lift)\b)",
-    re.IGNORECASE,
-)
-
-_ALLERGY = re.compile(fold_script("過敏|不耐") + r"|\b(?:allerg|intoleran)", re.IGNORECASE)
-
-#: A LANGUAGE item nearly always names a language, so that name alone does not make it fit the question.
-_LANGUAGE_NAME = re.compile(
-    fold_script(
-        "[中英日韓法德俄泰台][文語]|[國華粵客]語|[繁簡]體(?:中文)?|普通話|廣東話|閩南語|客家話|西班牙[文語]|越南[文語]|印尼[文語]"
-    )
-    + r"|\b(?:english|chinese|mandarin|cantonese|taiwanese|japanese|korean|french|german|spanish|russian|thai"
-    r"|vietnamese|indonesian|portuguese|italian)\b",
-    re.IGNORECASE,
-)
-
-
 DEFAULT_SELECTION_LIMIT = 8
 DEFAULT_CHAR_BUDGET = 1200
 _TRUNCATION_MARKER = "[truncated]"
+#: A long limit has half of the budget for sure. A word in this much of its start is seen without leaving the start out,
+#: and one after it comes with this much of the text before it.
+KEPT_FROM_START, LEAD = 500, 200
 
 
 def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tuple[str, bool]:
@@ -786,7 +768,7 @@ def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tupl
     if available <= len(_TRUNCATION_MARKER):
         return _TRUNCATION_MARKER[:available], True
     cut = available - len(_TRUNCATION_MARKER)
-    head = content[:cut].rsplit(" ", 1)[0] if cut > 0 else ""
+    head = re.sub(r" \S{0,30}$", "", content[:cut])  # a half word goes, a Chinese text after its only space stays
     return head + _TRUNCATION_MARKER, True
 
 
@@ -801,7 +783,7 @@ def _always_included(item: PersonalContextItem) -> bool:
 
 
 def _words_name_a_limit(item: PersonalContextItem) -> bool:
-    return bool(_BODY_LIMIT.search(fold_script(f"{item.title} {item.content}")))
+    return bool(BODY_LIMIT.search(fold_script(f"{item.title} {item.content}")))
 
 
 def known_limit(item: PersonalContextItem) -> bool:
@@ -814,6 +796,20 @@ def limits_the_body(item: PersonalContextItem) -> bool:
     """An allergy, an injury, an illness: a limit whose neglect can hurt. A "yes" of Sai counts too, and a "no" of Sai
     settles nothing. A model picks the category, so any one counts."""
     return known_limit(item) or item.marked_a_limit
+
+
+def limit_text(item: PersonalContextItem) -> str:
+    """The content, and for a limit too long to be whole, its content from the part that states it: the part a model
+    marked, or a little before the word that names it.
+    shortcut: the first such part only; read the entry in parts when one entry often holds several limits."""
+    head = len(item.title) + 1
+    if head + len(item.content) <= DEFAULT_CHAR_BUDGET or not limits_the_body(item):
+        return item.content
+    start = item.metadata.get(LIMIT_FROM, 0) if item.metadata.get(LIMIT_ASKED) == claim_key(item) else 0
+    named = BODY_LIMIT.search(fold_script(f"{item.title} {item.content}"))
+    if not start and named and named.end() > KEPT_FROM_START:
+        start = named.start() - LEAD
+    return _TRUNCATION_MARKER + item.content[start - head :] if start > head else item.content
 
 
 def shown_limit(item: PersonalContextItem) -> bool | None:
@@ -830,7 +826,7 @@ def _mark_after_edit(old: PersonalContextItem) -> dict[str, Any] | None:
 
 
 def _without_language_names(text: str) -> str:
-    return _LANGUAGE_NAME.sub(" ", fold_script(text))
+    return LANGUAGE_NAME.sub(" ", fold_script(text))
 
 
 def items_to_rank(items: list[PersonalContextItem]) -> list[PersonalContextItem]:
@@ -888,9 +884,8 @@ def select_relevant_context(
         shorter one can still go in. Items ahead of the limits give way down to
         half of the budget. Other items are cut to the room that is left, with
         a "[truncated]" marker, on the returned copy only.
-        shortcut: a limit longer than char_budget (an imported file) is an
-        ordinary item and can be cut before what it warns of; store such a
-        limit as a short item of its own when that happens.
+        A limit longer than char_budget (an imported file) is an ordinary
+        item, cut to the part that states it (limit_text).
     """
     # DECLARED CANDIDATE stays out until confirm() or ADMITTED. INFERRED counts
     # only after confirm(). ADMITTED shapes answers and is never CONFIRMED.
@@ -935,7 +930,8 @@ def select_relevant_context(
         and size[i.id] <= char_budget
         and (i.marked_a_limit if i.id in by_words else score[i.id] >= SAI_LIMIT_SCORE)
     }
-    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or i.id in by_words & (known | sais)]
+    marked = {i.id for i in eligible if i.marked_a_limit}
+    scored = [i for i in eligible if fit[i.id] > 0 or _always_included(i) or i.id in by_words & (known | marked)]
     too_long = {i.id for i in scored if i.id in known - limits}
     # A limit is ordered by what it says. A model picks its category, so an injury can be filed as PROFILE.
     order = {
@@ -960,7 +956,7 @@ def select_relevant_context(
     def _rank(item: PersonalContextItem) -> tuple[bool, bool, bool, bool, int, float, bool, str]:
         judged = item.id in limits and score[item.id] >= BODY_LIMIT_SCORE
         group = 3 if item.id in limits else 2 if sais and item.id in too_long else 1 if item.id in sais else 0
-        allergy = group in (1, 3) and bool(_ALLERGY.search(fold_script(f"{item.title} {item.content}")))
+        allergy = group in (1, 3) and bool(ALLERGY.search(fold_script(f"{item.title} {item.content}")))
         named = some_judged and item.id in limits and (judged or item.id in by_words) and known_limit(item)
         return (_always_included(item), named, judged, item is best, group, order[item.id], allergy, item.updated_at)
 
@@ -990,7 +986,7 @@ def select_relevant_context(
             selected.append(replace(item))
         elif item.id not in limits and places > 0 and left > 0:
             title = item.title[:left]
-            content, _truncated = _truncate_to_budget(title, item.content, left)
+            content, _truncated = _truncate_to_budget(title, limit_text(item), left)
             selected.append(replace(item, title=title, content=content))
             left -= len(title) + len(content)
             places -= 1

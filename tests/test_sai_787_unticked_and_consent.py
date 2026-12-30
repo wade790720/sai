@@ -69,6 +69,21 @@ def test_a_box_without_a_tick_leaves_what_the_text_says_and_is_not_asked_again(t
     assert limit_marks.to_confirm(again, WORKSPACE) == limit_marks.to_mark(again, WORKSPACE) == []
 
 
+HOUSEMATE = "室友一碰到貓就喘"
+
+
+@pytest.mark.parametrize("ticked", [True, False])
+def test_a_tick_keeps_a_limit_of_another_person_that_only_sai_knows_and_no_tick_loses_it(ticked) -> None:
+    """The service does not know this text either, so the dialog must say what a box without a tick costs."""
+    store = _store(None, HOUSEMATE)
+    (item,) = store.list_active(workspace_id=WORKSPACE)
+    store.mark_body_limit(item.id, True, by=MARKED_BY_SAI)
+    assert [_comes(store, r) for r in (None, _retriever(Near()))] == [{HOUSEMATE}] * 2
+    assert [i.content for i in limit_marks.to_confirm(store, WORKSPACE)] == [HOUSEMATE]
+    store.mark_body_limit(item.id, True if ticked else None, by=MARKED_BY_PERSON)
+    assert [_comes(store, r) for r in (None, _retriever(Near()))] == [{HOUSEMATE} if ticked else set()] * 2
+
+
 @pytest.mark.parametrize("answer", [True, False])
 def test_a_box_without_a_tick_in_an_older_window_changes_no_answer_of_the_person(answer) -> None:
     store = _store(None, NUTS)
@@ -154,15 +169,61 @@ def test_a_service_that_moves_to_another_host_during_a_run_gets_nothing_more() -
     assert set(_held(store).values()) == {None}
 
 
+def test_a_stop_between_two_models_asks_no_second_one() -> None:
+    store = _store()
+    router = TwoModels(lambda _router: limit_marks.cancel(store, limit_marks._runs[store].id))
+    ended = _run(store, router)
+    assert (ended["state"], len(router.requests)) == ("cancelled", 1)
+    assert set(_held(store).values()) == {None}
+
+
 FILLER = "今天整理了書架，把小說和食譜分開放。" * 70
 
 
 def test_a_long_entry_is_read_whole_and_a_limit_at_its_end_counts() -> None:
     store, router = _store(None, FILLER + NUTS), FakeRouter(_marks)
-    assert len(FILLER) > limit_marks.PART_CHARS
+    assert len(FILLER) > limit_marks.WHOLE_CHARS
     done = _run(store, router)
     assert (done["answered"], done["limits"]) == (1, 1)
     assert "".join(str(r.prompt) for r in router.requests).count(NUTS) >= 1
+
+
+@pytest.mark.parametrize("after", ["", FILLER])
+@pytest.mark.parametrize("by_person", [False, True])
+@pytest.mark.parametrize("limit", [NUTS, OWN])
+def test_the_prompt_gets_the_part_of_a_long_entry_that_states_the_limit(limit, by_person, after) -> None:
+    store = _store(None, f"{FILLER}第 3 頁，{limit}。{after}")
+    _store_other(store)
+    if limit == NUTS:
+        assert _run(store, FakeRouter(_marks))["limits"] == 1
+        (item,) = limit_marks.to_confirm(store, WORKSPACE)
+        if by_person:
+            store.mark_body_limit(item.id, True, by=MARKED_BY_PERSON)
+    for question in (DINNER, "店面的燈要換哪一種"):
+        items = store.list_active(workspace_id=WORKSPACE)
+        chosen = select_relevant_context(items, request_text=question)
+        assert any(limit in i.content for i in chosen)
+        assert sum(len(i.title) + len(i.content) for i in chosen) <= 1200
+    assert any(limit in text for text in _comes(store, _retriever(Near())))
+
+
+def test_a_long_entry_about_food_with_an_injury_at_its_end_comes_with_a_question_about_the_body() -> None:
+    store = _store(None, f"花生{FILLER * 2}膝蓋受過傷")
+    assert len(_comes(store, _retriever(Near()), "這箱書我自己搬可以嗎")) == 1
+
+
+def _store_other(store: PersonalContextStore) -> None:
+    """An allergy of 550 characters, which leaves a long entry about half of the room."""
+    text = "對蝦子過敏" + "，" * 545
+    store.create(category="CONSTRAINT", title="蝦子", content=text, workspace_id=WORKSPACE)
+
+
+def test_an_edited_long_entry_is_not_cut_at_the_place_of_the_older_text() -> None:
+    store = _store(None, FILLER + NUTS)
+    _run(store, FakeRouter(_marks))
+    (item,) = store.list_active(workspace_id=WORKSPACE)
+    changed = store.update_supersede(item.id, content=NUTS + FILLER)
+    assert personal_context.limit_text(changed) == NUTS + FILLER
 
 
 @pytest.mark.parametrize("length", [1190, 1200, 1201, 2200, 2201, 5000])
@@ -203,8 +264,8 @@ def test_a_stop_after_the_last_answer_keeps_the_marks_out(monkeypatch) -> None:
 def test_an_answer_about_another_text_is_not_written() -> None:
     store = _store(None, NUTS)
     (item,) = store.list_active(workspace_id=WORKSPACE)
-    assert store.take_limit_answers({item.id: ("the key of an older text", False)}) == []
-    assert [i.body_limit for i in store.take_limit_answers({item.id: (claim_key(item), True)})] == [SAI_YES]
+    assert store.take_limit_answers({item.id: ("the key of an older text", False, 0)}) == []
+    assert [i.body_limit for i in store.take_limit_answers({item.id: (claim_key(item), True, 0)})] == [SAI_YES]
 
 
 def test_each_call_is_in_the_call_log_under_the_run() -> None:

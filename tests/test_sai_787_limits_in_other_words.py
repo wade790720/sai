@@ -138,7 +138,7 @@ def test_a_mark_of_sai_takes_no_entry_out_of_a_prompt_and_the_person_settles_it(
         i.content for i in select_relevant_context(store.list_active(workspace_id=WORKSPACE), request_text=DINNER)
     }
     store.take_limit_answers(
-        {i.id: (personal_context.claim_key(i), False) for i in store.list_active(workspace_id=WORKSPACE)}
+        {i.id: (personal_context.claim_key(i), False, 0) for i in store.list_active(workspace_id=WORKSPACE)}
     )
     after = {i.content for i in select_relevant_context(store.list_active(workspace_id=WORKSPACE), request_text=DINNER)}
     assert before <= after

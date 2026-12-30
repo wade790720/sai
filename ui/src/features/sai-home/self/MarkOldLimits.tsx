@@ -59,7 +59,11 @@ export function MarkOldLimits({ act, changed }: { act: Act; changed: unknown }) 
   }
   const confirm = async () => {
     setBusy(true)
-    await act(async () => { for (const i of state?.to_confirm ?? []) await runtimeMarkBodyLimit(i.id, not.has(i.id) ? null : true) }, 'old.saved', 'old.saveFailed')
+    await act(async () => {
+      // Every box starts ticked, so an entry that another window answered meanwhile is left as it was answered.
+      const open = new Set((await runtimeLimitMarks()).to_confirm.map((i) => i.id))
+      for (const i of waiting) if (open.has(i.id)) await runtimeMarkBodyLimit(i.id, not.has(i.id) ? null : true)
+    }, 'old.saved', 'old.saveFailed')
     await load()
     setBusy(false)
   }
@@ -99,6 +103,7 @@ export function MarkOldLimits({ act, changed }: { act: Act; changed: unknown }) 
                   })} />
                   {i.content || i.title}
                 </label>
+                {not.has(i.id) && <p className="sn-g-meta" role="status">{t('old.unticked')}</p>}
               </li>
             ))}</ul>
             <div className="sn-g-actions"><Button variant="primary" disabled={busy} onClick={() => void confirm()}>{t('old.confirm')}</Button></div>

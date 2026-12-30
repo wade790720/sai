@@ -45,10 +45,13 @@ from sai.runtime.understand import thinking_off
 
 PURPOSE = "personal_limit_marks"
 BATCH = 20
-#: The longest text of one row. A longer entry goes in parts, and each part repeats the end of the one before it, so a
-#: sentence at a cut is read whole.
-PART_CHARS = 1200
+#: The longest text that goes as one row. A longer entry goes in parts, and each part repeats the end of the one before
+#: it, so a sentence at a cut is read whole. A prompt gets a long entry from the part with the limit on (limit_text), and
+#: it has half of 1,200 characters for one, so a part fits there with its title.
+WHOLE_CHARS = 1200
+PART_CHARS = 500
 PART_OVERLAP = 200
+PART_STEP = PART_CHARS - PART_OVERLAP
 PART_TITLE = 80
 OUTPUT_TOKENS = 3000
 RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
@@ -112,8 +115,9 @@ def to_confirm(store: PersonalContextStore, workspace_id: str) -> list[PersonalC
 
 def _parts(item: PersonalContextItem) -> list[str]:
     title, text = scrub_secrets(item.title), scrub_secrets(f"{item.title}\n{item.content}")
-    step = PART_CHARS - PART_OVERLAP
-    later = range(step, len(text) - PART_OVERLAP, step)
+    if len(text) <= WHOLE_CHARS:
+        return [text]
+    later = range(PART_STEP, len(text) - PART_OVERLAP, PART_STEP)
     return [text[:PART_CHARS], *(f"{title[:PART_TITLE]}\n{text[at : at + PART_CHARS]}" for at in later)]
 
 
@@ -257,7 +261,11 @@ def _work(
             for item_id, mark in marks:
                 read.setdefault(item_id, []).append(mark)
             run.done += 1
-        answers = {i: (keys[i], _whole(marks)) for i, marks in read.items() if len(marks) == parts[i]}
+        answers = {
+            i: (keys[i], _whole(marks), marks.index(True) * PART_STEP if True in marks else 0)
+            for i, marks in read.items()
+            if len(marks) == parts[i]
+        }
         with _lock:  # a stop that came before this keeps the marks out, and a later one finds the run finished
             if run.stop:
                 return _end(run, CANCELLED)
