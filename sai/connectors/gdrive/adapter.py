@@ -100,8 +100,7 @@ class HeldOriginals:
     the cells of a row, so a real pair only loses line breaks. Where one version has a space and another has none, the
     two do not match and the Drive copy stays in use, because "陳美 玉珍" (two cells) and "陳美玉珍" (one) can be two
     documents. Accepted: another file of equal size with the same words and one more line can match. It asks Google
-    nothing. `same_size` names the PDFs this leaves open, for the person to decide, and `other_size` the files that a PDF
-    is certainly not, whatever their text: two scans can have equal text."""
+    nothing. `same_size` names the PDFs this leaves open, for the person to decide."""
 
     def __init__(self, blob_path: Callable[[str], Path], kept_file: Callable[[str, str], Path | None]) -> None:
         self._blob_path = blob_path
@@ -136,17 +135,6 @@ class HeldOriginals:
             with suppress(OSError):  # a file that is locked now is tried again the next time
                 if self._size(sha) == size and self._is_pdf(sha):
                     found.add(sha)
-        return found
-
-    def other_size(self, source: Any, shas: Iterable[str]) -> set[str]:
-        """The files from the computer that have another size than this PDF from Drive."""
-        size = str(source.metadata.get("gdrive_size") or "")
-        found: set[str] = set()
-        if size and source.metadata.get("gdrive_mime_type") == PDF:
-            for sha in shas:
-                with suppress(OSError):  # a file that is locked now may be the same one
-                    if self._size(sha) != size:
-                        found.add(sha)
         return found
 
     def _is_pdf(self, sha: str) -> bool:

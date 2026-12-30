@@ -88,7 +88,7 @@ def _edge_indexes(lines: list[str], is_chrome, limit: int) -> set[int]:
     return found
 
 
-def _running_key(line: str) -> str:
+def running_key(line: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"\d+", "#", line.strip()))
 
 
@@ -157,14 +157,14 @@ def _pdf_drops(page_lines: list[list[str]]) -> dict[tuple[int, int], str]:
 
     counts: Counter[str] = Counter()
     for lines in page_lines:
-        counts.update({_running_key(lines[i]) for i in edges(lines)})
+        counts.update({running_key(lines[i]) for i in edges(lines)})
     need = max(3, (len(text_pages) + 1) // 2)
     running = {key for key, n in counts.items() if n >= need and len(text_pages) >= 3}
 
     drop: dict[tuple[int, int], str] = {}
     for p, lines in enumerate(page_lines):
         def chrome(line: str) -> bool:
-            return _running_key(line) in running or (max_page >= 2 and _is_page_number(line, max_page))
+            return running_key(line) in running or (max_page >= 2 and _is_page_number(line, max_page))
 
         for i in _edge_indexes(lines, chrome, _PDF_EDGE_LINES):
             drop[(p, i)] = "page_number" if _is_page_number(lines[i], max_page) else "running_header_footer"

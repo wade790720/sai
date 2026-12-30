@@ -4,12 +4,14 @@ copy, and `Library.whole_document` names the versions and copies that leave toge
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
+from sai.knowledge.ingestion.normalize import running_key
 from sai.knowledge.ingestion.stored import KNOWLEDGE, PERSONAL, Choices, instant
 from sai.knowledge.job_requests import _Counted
 
@@ -26,6 +28,9 @@ ARRIVED_OFF, TURNED_OFF = "arrived_off", "turned_off"
 _SAME_FILE = "same_file"
 _PREFIX = "source.ingest."
 _PDF = "application/pdf"
+#: Text with fewer letters and digits than this tells no file: a scan holds nothing or a few words. A Chinese, Japanese
+#: or Korean character counts as two, so it is 20 of those.
+THIN_BELOW = 40
 
 
 class TakenAway(RuntimeError):
@@ -102,11 +107,33 @@ def file_versions(library: Any, sources: Iterable[Any], name_of: Callable[[Any],
     return out
 
 
+def _counts_pages(number: str, first: str, turn: int) -> bool:
+    """Whether a number in a line that came back `turn` times is the same as at first, or counts the pages."""
+    return number == first or (max(len(number), len(first)) < 5 and int(number) == int(first) + turn)
+
+
+def is_thin(text: str) -> bool:
+    """Whether a PDF has too little text to tell it from another one, as a scan does. A line that comes back counts
+    once, also when its numbers count the pages. Other numbers are content, so rows of amounts all count."""
+    first: dict[str, list[str]] = {}
+    times: dict[str, int] = {}
+    size = 0
+    for line in text.splitlines():
+        key, numbers = running_key(line), re.findall(r"\d+", line)
+        turn = times[key] = times.get(key, -1) + 1
+        start = first.setdefault(key, numbers)
+        if turn and all(_counts_pages(one, was, turn) for one, was in zip(numbers, start, strict=True)):
+            continue
+        size += sum(2 if ord(char) >= 0x2E80 else 1 for char in line if char.isalnum())
+    return size < THIN_BELOW
+
+
 class _Originals:
     """The SHA-256 of each original. A Drive import from before it was kept has every one that a match gives: the ones
     stored when the person picked the file again, and those of the files from the computer with the same text, or that
-    Drive's reader reads the same (`Library.drive_original`). A PDF matches no file of another size, and only the stored
-    ones once a row says that they are its own (`_SAME_FILE`)."""
+    Drive's reader reads the same (`Library.drive_original`). The text of a scan says too little (`is_thin`), so a scan
+    matches only a file of its size that reads the same, and only the stored ones once a row says that they are its own
+    (`_SAME_FILE`)."""
 
     def __init__(self, library: Any) -> None:
         self._library = library
@@ -115,6 +142,20 @@ class _Originals:
         self._told: set[str] = set()
         self._same_text: dict[str, set[str]] | None = None
         self._files: dict[str, set[str]] | None = None
+        self._scans: dict[str, bool] = {}
+
+    def scan(self, source: Any) -> bool:
+        """Whether this is a PDF from Drive whose text is too thin to tell the file by. A text that cannot be read is
+        not called thin, so its hash still ties the file."""
+        if source.metadata.get("gdrive_mime_type") != _PDF:
+            return False
+        if source.id not in self._scans:
+            path = self._library._staged.file(source.id, "normalized.txt")
+            try:
+                self._scans[source.id] = path is not None and is_thin(path.read_text(encoding="utf-8"))
+            except OSError:
+                self._scans[source.id] = False
+        return self._scans[source.id]
 
     def shas(self, source_id: str, exact: bool = False) -> set[str]:
         """`exact` leaves out the files that only match: equal text is not equal content, as with two scans."""
@@ -134,32 +175,33 @@ class _Originals:
                     if row.get("reason") == _SAME_FILE:
                         self._told.add(str(row["source_id"]))
         picked = self._picked.get(source_id, set()).union(self._library.picked.get(source_id, ()))
-        return picked if exact or source_id in self._told else picked | self._matches(source)
+        if exact or (source_id in self._told and self.scan(source)):
+            return picked
+        same_text = set() if self.scan(source) else self.same_text(source)
+        return picked | same_text | self._read_from(source)
 
-    def _matches(self, source: Any) -> set[str]:
-        """The SHA-256 of each file from the computer that this Drive import may have been read from."""
+    def _read_from(self, source: Any) -> set[str]:
+        """The SHA-256 of each file from the computer with the size of this Drive import that reads the same."""
+        found: set[str] | None = self._library.drive_original(source, self._held.values())
+        return found or set()
+
+    def same_text(self, source: Any) -> set[str]:
+        """The SHA-256 of each file from the computer with the text of this source."""
         if self._same_text is None:
             self._same_text = {}
             for held, sha in self._held.items():
                 meta = getattr(self._library._find_source(f"{_PREFIX}{held}"), "metadata", None) or {}
                 self._same_text.setdefault(str(meta.get("content_hash")), set()).add(sha)
-        same_text = self._same_text.get(str(source.metadata.get("content_hash") or ""), set())
-        read: set[str] = self._library.drive_original(source, self._held.values()) or set()
-        other: set[str] = self._library.other_size(source, same_text)
-        return (same_text - other) | read
+        return self._same_text.get(str(source.metadata.get("content_hash") or ""), set())
 
     def sure(self, source_id: str) -> set[str]:
-        """Those of `shas` that the file certainly has. The text of a scan says little, so an older PDF from Drive has a
-        file from the computer for certain only when that is the one file with its size and its text."""
-        found = self.shas(source_id)
-        metadata = getattr(self._library._find_source(source_id), "metadata", None) or {}
-        if metadata.get("gdrive_mime_type") != _PDF:
+        """Those of `shas` that the file certainly has. An older scan from Drive has a file from the computer for certain
+        only when that is the one file with its size and its text."""
+        found, known = self.shas(source_id), self.shas(source_id, exact=True)
+        source = self._library._find_source(source_id)
+        if found == known or not self.scan(source) or len(self._read_from(source)) == 1:
             return found
-        known = self.shas(source_id, exact=True)
-        if found == known or not metadata.get("gdrive_size"):
-            return known
-        matches = self._matches(self._library._find_source(source_id))
-        return known | matches if len(matches) == 1 else known
+        return known
 
     def of_file(self, source_id: str) -> set[str]:
         """The SHA-256 of every version of the Drive file that this source is a version of."""
@@ -445,9 +487,9 @@ def possible_copies(library: Any, source_id: str) -> dict[str, tuple[str, set[st
     """The PDFs that may be a copy of this document, of which only the person can say whether they are, each with the
     Drive import that kept no SHA-256 and the SHA-256 it has if the person says yes.
 
-    A PDF from Google Drive may be one when it has the size of a file from the computer in the document and matches no
-    file by its text: one source for each Drive file. When this source is itself such an import, a file from the computer
-    may be one in the same way, or when it has the text and is not the only one, or the import kept no size."""
+    A PDF from Google Drive may be one when it matches no file and has the size of a file from the computer in the
+    document, or is a scan with its text: one source for each Drive file. When this source is itself such an import, a
+    file from the computer may be one in the same way, also when several have the size and the text of a scan."""
     held = library.held(library.workspace_id)
     ids = set(library.whole_document(source_id))
     mine = {held[run] for sid in ids if (run := sid.removeprefix(_PREFIX)) in held}
@@ -460,15 +502,17 @@ def possible_copies(library: Any, source_id: str) -> dict[str, tuple[str, set[st
     found: dict[str, tuple[str, tuple[str, set[str]]]] = {}
     for sid in others if mine else ():
         source = library._find_source(sid)
-        if (name := drive_file(source)) and not originals.shas(sid) and (shas := library.same_size(source, mine)):
+        if not (name := drive_file(source)) or originals.shas(sid):
+            continue
+        if shas := library.same_size(source, mine) | (originals.same_text(source) & mine):
             found[name] = sid, (sid, shas)
     name = drive_file(library._find_source(source_id))
     for one in sorted(ids) if name else ():
         source = library._find_source(one)
-        if drive_file(source) != name or originals.shas(one, exact=True):
+        if drive_file(source) != name or originals.sure(one):
             continue
-        open_ = originals.shas(one) - originals.sure(one) or library.same_size(source, held.values())
-        for sid in others if not originals.sure(one) else ():
+        open_ = originals.same_text(source) | library.same_size(source, held.values())
+        for sid in others:
             if (sha := held.get(sid.removeprefix(_PREFIX), "")) in open_:
                 found.setdefault(sha, (sid, (one, {sha})))
     return dict(found.values())

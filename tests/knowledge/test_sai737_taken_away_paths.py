@@ -651,29 +651,37 @@ def test_an_older_drive_copy_is_tied_to_every_file_that_matches_it(server: Any, 
     assert old not in reachable(core)
 
 
-#: Two scans of other pages: the only text in each is the line that the scanner app adds.
-SCAN, OTHER_SCAN, THIRD_SCAN = (
-    one_page("Scanned with a phone app") + f"\n% {page}\n".encode() for page in ("lease", "visa", "recipe")
-)
+def _three(text: str) -> list[bytes]:
+    """Three PDFs of other sizes with one text."""
+    return [one_page(text) + f"\n% {page}\n".encode() for page in ("lease", "visa", "recipe")]
+
+
+#: Scans of other pages: the only text in each is the line that the scanner app adds.
+SCANS = SCAN, OTHER_SCAN, THIRD_SCAN = _three("Scanned with a phone app")
+#: One document, saved three times.
+SAVED = _three("Blue whale pricing asks the guest first what they want to pay")
+#: The PDFs, and whether equal text makes them one file.
+TEXTS = pytest.mark.parametrize("pdfs, one_file", [(SCANS, False), (SAVED, True)], ids=["thin text", "real text"])
 
 
 @pytest.mark.parametrize("how", CHOICES)
-@pytest.mark.parametrize("on_drive", [SCAN, OTHER_SCAN, THIRD_SCAN], ids=["the same scan", "the other scan", "a third"])
+@pytest.mark.parametrize("on_drive", [0, 1, 2], ids=["the same scan", "the other scan", "a third"])
 @pytest.mark.parametrize("known", ["picked again", "never picked again"])
+@TEXTS
 def test_a_choice_on_one_scan_leaves_another_scan_with_the_same_thin_text_in_use(
-    server: Any, drive: FakeDrive, how: str, on_drive: bytes, known: str
+    server: Any, drive: FakeDrive, how: str, on_drive: int, known: str, pdfs: list[bytes], one_file: bool
 ) -> None:
     core, base = server
-    old = _older_pick(base, drive, on_drive, size=str(len(on_drive)), name="old.pdf")
-    cid, mine = _by_hand(base, SCAN)
-    _cid, other = _by_hand(base, OTHER_SCAN, "visa.pdf")
+    old = _older_pick(base, drive, pdfs[on_drive], size=str(len(pdfs[on_drive])), name="old.pdf")
+    cid, mine = _by_hand(base, pdfs[0])
+    _cid, other = _by_hand(base, pdfs[1], "visa.pdf")
     if known == "picked again":
         assert pick(base)["status"] == "UNCHANGED"
     assert reachable(core) == {old, mine, other}
 
     _take_book(server, how, cid, mine)
 
-    left = {other} if on_drive is SCAN else {old, other}
+    left = {other} if one_file or not on_drive else {old, other}
     assert reachable(core) == left
     start_again(core)
     assert reachable(core) == left
@@ -684,32 +692,34 @@ def test_a_choice_on_one_scan_leaves_another_scan_with_the_same_thin_text_in_use
 
 
 @pytest.mark.parametrize("how", CHOICES)
+@TEXTS
 def test_a_choice_on_one_scan_leaves_the_drive_import_of_another_scan_in_use(
-    server: Any, drive: FakeDrive, how: str
+    server: Any, drive: FakeDrive, how: str, pdfs: list[bytes], one_file: bool
 ) -> None:
     core, base = server
-    _older_pick(base, drive, THIRD_SCAN, size=str(len(THIRD_SCAN)), name="old.pdf")
-    _by_hand(base, OTHER_SCAN, "visa.pdf")
-    drive.add("1OtherScanOnDrive_00000000", "application/pdf", OTHER_SCAN, name="visa on drive.pdf")
+    old = _older_pick(base, drive, pdfs[2], size=str(len(pdfs[2])), name="old.pdf")
+    _by_hand(base, pdfs[1], "visa.pdf")
+    drive.add("1OtherScanOnDrive_00000000", "application/pdf", pdfs[1], name="visa on drive.pdf")
     assert pick(base)["status"] == "UNCHANGED"
-    others = reachable(core)
+    others = reachable(core) - ({old} if one_file else set())
     others.add(f"source.ingest.{pick(base, '1OtherScanOnDrive_00000000')['run_id']}")
-    cid, mine = _by_hand(base, SCAN)
+    cid, mine = _by_hand(base, pdfs[0])
 
     _take_book(server, how, cid, mine)
 
-    assert len(others) == 3 and reachable(core) == others
+    assert len(others) == (2 if one_file else 3) and reachable(core) == others
 
 
-def test_deleting_an_older_drive_scan_itself_leaves_each_other_scan_with_its_text(
-    server: Any, drive: FakeDrive
+@TEXTS
+def test_deleting_an_older_drive_file_itself_takes_each_file_with_its_real_text(
+    server: Any, drive: FakeDrive, pdfs: list[bytes], one_file: bool
 ) -> None:
     core, base = server
-    old = _older_pick(base, drive, THIRD_SCAN, size=str(len(THIRD_SCAN)), name="old.pdf")
-    _cid, mine = _by_hand(base, SCAN)
-    _cid, other = _by_hand(base, OTHER_SCAN, "visa.pdf")
+    old = _older_pick(base, drive, pdfs[2], size=str(len(pdfs[2])), name="old.pdf")
+    _cid, mine = _by_hand(base, pdfs[0])
+    _cid, other = _by_hand(base, pdfs[1], "visa.pdf")
     take(server, "deleted", "", old)
-    assert reachable(core) == {mine, other}
+    assert reachable(core) == (set() if one_file else {mine, other})
 
 
 def test_a_second_pick_with_other_bytes_keeps_the_tie_of_the_first(server: Any, drive: FakeDrive) -> None:

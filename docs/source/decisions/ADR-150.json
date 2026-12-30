@@ -37,7 +37,7 @@
     {
       "on": "2026-12-30",
       "by": "SAI-760",
-      "change": "ADR-175: for a PDF, equal text ties only together with an equal size, and the page of the Drive copy names the files from the computer that Sai cannot tell apart."
+      "change": "ADR-175: for a PDF with only a few words, equal text ties only together with an equal size. A file with that text and another size is named as well, on the page of either one."
     }
   ]
 }
