@@ -553,14 +553,19 @@ class PersonalContextStore:
                 replace(old, lifecycle=CONFIRMED_STATUS, updated_at=_utcnow(), metadata=meta, body_limit=mark)
             )
 
-    def mark_body_limit(self, item_id: str, limit: bool, *, by: str) -> PersonalContextItem | None:
+    def mark_body_limit(self, item_id: str, limit: bool | None, *, by: str) -> PersonalContextItem | None:
         """Mark an active item as a limit on the body or not. Sai changes no mark of the person's and takes back no
-        "yes" of its own."""
+        "yes" of its own. None: the person did not agree with a "yes" of Sai. It goes, the text decides again, and no
+        "no" is stored."""
         with self._write:
             old = self.get(item_id)
             if old is None or old.status != "active":
                 return None
             mark = old.body_limit
+            if limit is None:
+                asked = {**old.metadata, LIMIT_ASKED: claim_key(old)}
+                sais_yes = mark == body_limit_mark(True, MARKED_BY_SAI)
+                return self._append_and_index(replace(old, body_limit=None, metadata=asked)) if sais_yes else old
             settled = by == MARKED_BY_SAI and mark and (mark["limit"] or mark["by"] == MARKED_BY_PERSON)
             if settled or mark == body_limit_mark(limit, by):
                 return old
@@ -763,8 +768,6 @@ _LANGUAGE_NAME = re.compile(
 DEFAULT_SELECTION_LIMIT = 8
 DEFAULT_CHAR_BUDGET = 1200
 _TRUNCATION_MARKER = "[truncated]"
-
-
 
 
 def _truncate_to_budget(title: str, content: str, remaining_budget: int) -> tuple[str, bool]:

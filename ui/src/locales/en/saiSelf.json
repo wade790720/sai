@@ -69,10 +69,10 @@
     "sendTitle_other": "{{count}} entries have no mark yet",
     "what_one": "Sai sends the title and text of this {{count}} entry to {{to}} ({{host}}) and asks whether it is a limit on your body, such as an allergy, an illness or an injury. This one time only.",
     "what_other": "Sai sends the title and text of these {{count}} entries to {{to}} ({{host}}) and asks of each one whether it is a limit on your body, such as an allergy, an illness or an injury. This one time only.",
-    "after": "Afterwards you confirm every yes. Until then, answers already respect it. A mark never takes an entry out of an answer. A limit of another person gets no mark.",
+    "after": "Afterwards you look at every yes. Until then, answers already respect it. A limit of another person gets no mark.",
     "send": "Send and mark",
     "confirmTitle": "Are these limits on your body?",
-    "confirmHint": "Sai marked these. A ticked one is kept as a limit on your body, and one without a tick as no limit.",
+    "confirmHint": "Sai marked these. A ticked one is kept as a limit on your body. For one without a tick, Sai only takes its own mark back and goes by the text again. An entry that says allergy or cannot eat still reaches the answer. Other wordings are known only while Find by meaning is on.",
     "confirm": "Save my answers",
     "saved": "Your answers are saved.",
     "saveFailed": "Not every answer was saved. The others stay here.",
@@ -84,6 +84,8 @@
       "marks_running": "The entries are being marked already.",
       "no_answer": "The model gave no complete answer. No entry was changed. You can press it again.",
       "model_failed": "The model did not answer. No entry was changed. You can press it again later.",
+      "host_changed": "The address of the model service changed on the way, so Sai stopped. No entry was changed. Read the new details and agree again.",
+      "not_saved": "The marks were not saved, and your entries are all still here. After a restart some may be marked already. You can press it again.",
       "no_model": "No model service can answer now. Add a provider key in Settings → Models, then come back.",
       "failed": "It did not finish. No entry was changed. Try again."
     }

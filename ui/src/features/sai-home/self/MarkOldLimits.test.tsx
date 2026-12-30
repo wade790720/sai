@@ -90,7 +90,7 @@ describe('找出身體的限制', () => {
     await press('存下答案')
     expect(sent).toEqual([
       { method: 'PATCH', path: '/v1/context/ctx_a', body: { body_limit: true } },
-      { method: 'PATCH', path: '/v1/context/ctx_b', body: { body_limit: false } },
+      { method: 'PATCH', path: '/v1/context/ctx_b', body: { body_limit: null } },
     ])
   })
 

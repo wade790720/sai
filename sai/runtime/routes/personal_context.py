@@ -310,9 +310,9 @@ def _patch(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                     return
                 h._json(200, {"ok": True, "item": item.to_safe_dict()})
                 return
-            if data.get("body_limit") is not None:
-                if len(data) > 1 or not isinstance(data["body_limit"], bool):
-                    h._json(400, {"ok": False, "error": "body_limit is true or false and is changed alone"})
+            if data.get("body_limit") is not None or list(data) == ["body_limit"]:
+                if len(data) > 1 or not isinstance(data["body_limit"], bool | None):
+                    h._json(400, {"ok": False, "error": "body_limit is true, false or null and is changed alone"})
                     return
                 item = core.personal_context.mark_body_limit(item_id, data["body_limit"], by=MARKED_BY_PERSON)
                 if item is None:

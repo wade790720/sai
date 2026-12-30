@@ -230,7 +230,7 @@ def test_a_write_that_fails_leaves_no_mark(monkeypatch, tmp_path) -> None:
         raise OSError("disk full")
 
     monkeypatch.setattr(personal_context, "append_jsonl_lines", full)
-    assert _run(store, FakeRouter(_marks))["error"] == "failed"
+    assert _run(store, FakeRouter(_marks))["error"] == "not_saved"
     assert set(_held(store).values()) == {None}
     with pytest.raises(PersistenceError):
         store.create(category="GOAL", title="t", content="c", workspace_id=WORKSPACE)

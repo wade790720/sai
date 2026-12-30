@@ -8,10 +8,11 @@ import { RuntimeHttpError, runtimeCancelLimitMarks, runtimeLimitMarks, runtimeLi
 import { useJobPoll } from '../../v84/library/useJobPoll'
 import type { Act } from './changes'
 
-const ERRORS = ['consent_mismatch', 'marks_running', 'no_answer', 'model_failed', 'no_model']
+const ERRORS = ['consent_mismatch', 'marks_running', 'no_answer', 'model_failed', 'host_changed', 'not_saved', 'no_model']
 
-/** 找出身體的限制: a model marks the entries stored before the mark existed, and the person answers for each mark. Nothing
- *  is sent before the person agrees. `changed` is any value that is new when the entries were read again. */
+/** 找出身體的限制: a model marks the entries stored before the mark existed, and the person looks at each mark. Nothing
+ *  is sent before the person agrees, and a box without a tick only takes Sai's own mark back.
+ *  `changed` is any value that is new when the entries were read again. */
 export function MarkOldLimits({ act, changed }: { act: Act; changed: unknown }) {
   const { t } = useTranslation('saiSelf')
   const { t: ts } = useTranslation('saiShell')
@@ -58,7 +59,7 @@ export function MarkOldLimits({ act, changed }: { act: Act; changed: unknown }) 
   }
   const confirm = async () => {
     setBusy(true)
-    await act(async () => { for (const i of state?.to_confirm ?? []) await runtimeMarkBodyLimit(i.id, !not.has(i.id)) }, 'old.saved', 'old.saveFailed')
+    await act(async () => { for (const i of state?.to_confirm ?? []) await runtimeMarkBodyLimit(i.id, not.has(i.id) ? null : true) }, 'old.saved', 'old.saveFailed')
     await load()
     setBusy(false)
   }

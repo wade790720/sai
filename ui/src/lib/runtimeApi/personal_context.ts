@@ -10,8 +10,9 @@ export async function runtimeAddContext(category: 'PROFILE' | 'PROJECT' | 'GOAL'
   return data.item
 }
 
-/** The person says whether an item is a limit on the body. The item keeps its id. */
-export async function runtimeMarkBodyLimit(id: string, limit: boolean): Promise<ContextItem> {
+/** The person says whether an item is a limit on the body. null takes back a yes of Sai and stores no answer of the
+ *  person. The item keeps its id. */
+export async function runtimeMarkBodyLimit(id: string, limit: boolean | null): Promise<ContextItem> {
   const data = await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}`, {
     method: 'PATCH', body: JSON.stringify({ body_limit: limit }),
   })
