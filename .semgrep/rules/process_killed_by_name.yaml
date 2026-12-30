@@ -28,7 +28,7 @@ rules:
     # several lines; pkill behind a path, sudo, sh -c or another command, and in TypeScript taskkill.exe with its
     # arguments apart; taskkill /FI "IMAGENAME eq ...", Get-Process piped to Stop-Process or followed by .Kill(), the
     # PowerShell aliases kill and spps, wmic, fuser, psutil; asyncio.create_subprocess_exec, os.exec*, os.spawn*, and a
-    # helper that starts the process under another name.
+    # helper that starts the process under another name; args= with a list that holds a call or another list before /IM.
     patterns:
       - pattern-either:
           - patterns:

@@ -22,9 +22,14 @@ rules:
     # that comes in as a parameter or is put together is not found: it can be a new file or a temporary one.
     # Also not found: text that was read inside a try, with or if and written after it, or that reaches write_text
     # through a second variable or as data=; write_bytes, open(path, "w") and path.open("w"); YAML from a variable or from
-    # yaml.dump, JSON, and a path from store[key].
+    # yaml.dump, JSON, and a path from store[key]; text read by with log.open(), by read_bytes().decode() or by := in an
+    # if; a file rewritten in place, outside a with or try, that is moved away later in the same block or under an if.
     # Refused although it is right: a temporary file written under an if and published after that if, and one published by
-    # a call that is not in the list below.
+    # a call that is not in the list below, or after a try with two handlers.
+    # The second list below must not look for the call inside a later if: a log trimmed under a lock and moved away only
+    # when it is large is rewritten in place. That takes this option and the regex on $DONE, neither alone.
+    options:
+      go_deeper_stmt: false
     match:
       all:
         - any:
@@ -155,6 +160,8 @@ rules:
                         - shutil.move($PATH, ...)
                         - shutil.move(str($PATH), ...)
                         - replace_when_free($PATH, ...)
+                    - metavariable: $DONE
+                      regex: ^(?!(if|def|async def)\b)
               - not:
                   inside:
                     all:

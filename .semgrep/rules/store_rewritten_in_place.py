@@ -206,6 +206,26 @@ def trim_in_place_or_rotate_after_the_lock(log: Path, large: bool, lock: Any) ->
     os.replace(log, log.with_suffix(".1"))
 
 
+def trim_in_place_then_rotate_when_large(log: Path, lock: Any) -> None:
+    text = log.read_text(encoding="utf-8")
+    with lock:
+        # ruleid: store-rewritten-in-place
+        log.write_text(text + "r", encoding="utf-8")
+    if log.stat().st_size > 1000:
+        os.replace(log, log.with_suffix(".1"))
+
+
+def trim_in_place_in_a_try_then_rotate_when_large(log: Path) -> None:
+    text = log.read_text(encoding="utf-8")
+    try:
+        # ruleid: store-rewritten-in-place
+        log.write_text(text + "s", encoding="utf-8")
+    except OSError:
+        return
+    if log.stat().st_size > 1000:
+        os.replace(log, log.with_suffix(".1"))
+
+
 def write_again_after_a_move(log: Path) -> None:
     text = log.read_text(encoding="utf-8")
     os.replace(log, log.with_suffix(".1"))
