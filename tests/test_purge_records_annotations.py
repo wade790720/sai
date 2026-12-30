@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -131,6 +132,167 @@ def test_what_stops_a_later_store_leaves_the_earlier_one_unchanged(tmp_path: Pat
 
     assert out.returncode != 0
     assert _files(tmp_path) == before
+
+
+PLAN = {"outcomes": ["a"], "threads": ["gone"]}
+STORES = {
+    "outcomes/outcomes.jsonl": [{"id": "a"}, {"id": "b"}],
+    "conversations/threads.jsonl": [{"id": "gone"}, {"id": "kept"}],
+    "conversations/messages.jsonl": [
+        {"id": "m1", "thread_id": "gone", "workspace_id": WS},
+        {"id": "m2", "thread_id": "kept", "workspace_id": WS},
+    ],
+    "conversations/message_annotations.jsonl": [
+        {"message_id": "m1", "workspace_id": WS},
+        {"message_id": "m2", "workspace_id": WS},
+    ],
+}
+
+
+def _made(root: Path) -> Path:
+    for rel, rows in STORES.items():
+        path = root / "data" / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return root
+
+
+def _contents(root: Path, pattern: str = "*.jsonl") -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in (root / "data").rglob(pattern)}
+
+
+@pytest.fixture
+def one_good_run(tmp_path: Path) -> dict[str, bytes]:
+    root = _made(tmp_path / "good")
+    assert _purge_module().purge(root, PLAN, apply=True) == 4
+    return _contents(root)
+
+
+def _refuse_renames(patch: pytest.MonkeyPatch, refused) -> None:
+    """`refused(renames done so far, name of the store)` says which renames another program stops."""
+    real = os.replace
+    done: list[str] = []
+
+    def replace(src, dst):
+        if refused(done, Path(dst).name):
+            raise PermissionError(13, "another program has the file open", str(dst))
+        real(src, dst)
+        done.append(Path(dst).name)
+
+    patch.setattr(os, "replace", replace)
+    patch.setattr(Path, "replace", replace)
+    patch.setattr("sai.attachments.store.time.sleep", lambda _s: None)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["the disk is full", "the disk is full at a backup", "the second store is in use", "the last store is in use"],
+)
+def test_a_purge_that_fails_part_way_changes_no_store_and_the_next_run_ends_like_one_good_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, one_good_run: dict[str, bytes], fault: str
+) -> None:
+    root = _made(tmp_path / "failed")
+    before = _contents(root)
+    purge = _purge_module()
+    with monkeypatch.context() as patch:
+        if fault == "the disk is full":
+            real = Path.write_text
+
+            def write_text(self: Path, data: str, *args, **kwargs):
+                if self.name == "messages.jsonl.tmp":
+                    real(self, data[:5], *args, **kwargs)
+                    raise OSError(28, "No space left on device", str(self))
+                return real(self, data, *args, **kwargs)
+
+            patch.setattr(Path, "write_text", write_text)
+        elif fault == "the disk is full at a backup":
+            real_bytes = Path.write_bytes
+
+            def write_bytes(self: Path, data: bytes) -> int:
+                if self.name.startswith("messages.jsonl."):
+                    real_bytes(self, data[:5])
+                    raise OSError(28, "No space left on device", str(self))
+                return real_bytes(self, data)
+
+            patch.setattr(Path, "write_bytes", write_bytes)
+        else:
+            stop_at = 1 if fault.startswith("the second") else 3
+            tries: list[int] = []
+
+            def refused(done: list[str], _name: str) -> bool:
+                if len(done) == stop_at and len(tries) < 6:
+                    tries.append(1)
+                    return True
+                return False
+
+            _refuse_renames(patch, refused)
+        with pytest.raises(SystemExit, match="No store was changed"):
+            purge.purge(root, PLAN, apply=True)
+
+    assert _contents(root) == before
+    backups = _contents(root, "*.purge-backup")
+    assert backups
+    assert all(content == before[name.split(".jsonl.")[0] + ".jsonl"] for name, content in backups.items())
+    assert not list(root.rglob("*.tmp"))
+
+    assert purge.purge(root, PLAN, apply=True) == 4
+    assert _contents(root) == one_good_run
+    assert backups.items() <= _contents(root, "*.purge-backup").items(), "no backup is deleted or changed"
+
+
+@pytest.mark.parametrize("held", ["every store", "the messages, once they are changed"])
+def test_a_purge_that_cannot_put_a_store_back_names_it_and_its_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, one_good_run: dict[str, bytes], held: str
+) -> None:
+    def refused(done: list[str], name: str) -> bool:
+        if held == "every store":
+            return len(done) >= 2
+        return name == "outcomes.jsonl" or (name == "messages.jsonl" and name in done)
+
+    root = _made(tmp_path / "failed")
+    before = _contents(root)
+    purge = _purge_module()
+    with monkeypatch.context() as patch:
+        _refuse_renames(patch, refused)
+        with pytest.raises(SystemExit) as stop:
+            purge.purge(root, PLAN, apply=True)
+
+    after = _contents(root)
+    changed = {name for name in before if after[name] != before[name]}
+    assert len(changed) == 2
+    said = str(stop.value)
+    for name in before:
+        [backup] = (root / "data").rglob(f"{name}.*.purge-backup")
+        assert backup.read_bytes() == before[name]
+        assert (str(backup) in said) == (name in changed), said
+    unchanged = said.partition("Not changed:")[2]
+    assert all((name in unchanged) == (name not in changed) for name in before), said
+
+    purge.purge(root, PLAN, apply=True)
+    assert _contents(root) == one_good_run
+
+
+def test_a_purge_killed_between_two_stores_is_finished_by_the_next_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, one_good_run: dict[str, bytes]
+) -> None:
+    class Killed(BaseException):
+        pass
+
+    for renames in range(4):
+        root = _made(tmp_path / f"killed{renames}")
+        purge = _purge_module()
+        with monkeypatch.context() as patch:
+
+            def kill(done: list[str], _name: str, at: int = renames) -> bool:
+                if len(done) == at:
+                    raise Killed
+                return False
+
+            _refuse_renames(patch, kill)
+            with pytest.raises(Killed):
+                purge.purge(root, PLAN, apply=True)
+        purge.purge(root, PLAN, apply=True)
+        assert _contents(root) == one_good_run, f"killed after {renames} renames"
 
 
 def test_a_plan_cannot_name_annotations_directly(tmp_path: Path, monkeypatch, capsys) -> None:

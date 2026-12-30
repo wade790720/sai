@@ -230,6 +230,32 @@ def test_a_pdf_worker_that_cannot_cap_its_memory_reads_nothing(tmp_path: Path, r
     assert not list(out.iterdir())
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Job Objects are Windows only")
+@pytest.mark.parametrize("cause", ["CreateJobObject", "AssignProcessToJobObject", "pywin32 is not installed"])
+@pytest.mark.parametrize("rendered", [False, True])
+def test_a_pdf_worker_without_a_job_object_reads_nothing(
+    tmp_path: Path, monkeypatch, cause: str, rendered: bool
+) -> None:
+    blob, out = tmp_path / "a.pdf", tmp_path / "out"
+    blob.write_bytes(make_pdf(PAGES))
+    out.mkdir()
+    if cause.startswith("pywin32"):
+        monkeypatch.setitem(sys.modules, "win32job", None)
+    else:
+        import pywintypes
+
+        def refuse(*_a):
+            raise pywintypes.error(5, cause, "Access is denied.")
+
+        monkeypatch.setattr(f"win32job.{cause}", refuse)
+    result, isolation = ex.run_pdf_worker(blob, render=(out, 400) if rendered else None)
+    assert result == {"ok": False, "code": "WORKER_FAILED"}
+    assert isolation["memory_limit"] is False
+    assert not list(out.iterdir())
+    snap = ex.extract_pdf(blob, "0" * 64)
+    assert (snap.status, snap.failure_code, snap.text) == (ex.FAILED, "WORKER_FAILED", "")
+
+
 def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: Path) -> None:
     s = svc(tmp_path)
     data = make_pdf(PAGES)

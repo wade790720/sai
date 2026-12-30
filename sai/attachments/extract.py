@@ -221,9 +221,7 @@ def _windows_job(pid: int, memory: int):
         import win32api
         import win32con
         import win32job
-    except ImportError:
-        return None
-    try:
+
         job = win32job.CreateJobObject(None, "")
         info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
         info["ProcessMemoryLimit"] = memory
@@ -240,7 +238,9 @@ def _windows_job(pid: int, memory: int):
             win32api.CloseHandle(handle)
         return job
     except Exception as exc:
-        logging.getLogger(__name__).warning("PDF worker runs without a Job Object memory cap (%s)", type(exc).__name__)
+        logging.getLogger(__name__).warning(
+            "PDF not read: its worker has no Job Object memory cap (%s)", type(exc).__name__
+        )
         return None
 
 
@@ -273,6 +273,10 @@ def run_pdf_worker(
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
     job = None if posix else _windows_job(proc.pid, limits.pdf_worker_memory_bytes)
     isolation["memory_limit"] = posix or job is not None
+    if not isolation["memory_limit"]:
+        proc.kill()
+        proc.communicate()
+        return {"ok": False, "code": "WORKER_FAILED"}, isolation
     try:
         out, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:

@@ -15,7 +15,10 @@ Each file is copied to <name>.<date-time>.purge-backup before it is rewritten.
 A run never overwrites the backup of an earlier run. The rewrite goes through
 a .tmp + rename so an interruption cannot leave a half-written store. Every
 store is checked before the first one is rewritten, so a plan or a record that
-stops the run stops it with no store changed.
+stops the run stops it with no store changed. When a rewrite fails (disk full, a
+store in use), the stores already changed are put back from their backups. If
+that fails too, the run names each changed store and its backup. The same
+command can then run again and ends like one good run.
 
 Usage:
     python scripts/purge_records.py --plan plan.json            # dry run
@@ -35,6 +38,7 @@ process would still serve the removed records until it restarts.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from collections.abc import Callable
@@ -44,6 +48,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from sai.attachments.store import replace_when_free
 from sai.backup import require_runtime_stopped
 from sai.paths import get_sai_root
 from scripts.cleanup_test_data import Refused, guard_write_root
@@ -72,6 +77,63 @@ def read_rows(path: Path) -> list[tuple[str, dict[str, Any] | None]]:
         except Exception:
             out.append((stripped, None))
     return out
+
+
+def _back_up(path: Path) -> Path:
+    content = path.read_bytes()
+    while True:  # the Windows clock can give two runs the same microsecond
+        backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
+        try:
+            backup.touch(exist_ok=False)
+        except FileExistsError:
+            continue
+        try:
+            backup.write_bytes(content)
+        except (OSError, KeyboardInterrupt):
+            backup.unlink()  # cut short, so it is no backup
+            raise
+        return backup
+
+
+def _put_back(path: Path, tmp: Path, backup: Path) -> bool:
+    try:
+        tmp.write_bytes(backup.read_bytes())
+        replace_when_free(tmp, path)
+    except OSError:
+        return False
+    return True
+
+
+def _rewrite(rewrites: list[tuple[Path, list[str]]]) -> None:
+    """Every store or none. The new files are all written before the first store changes, because that is where a
+    full disk stops."""
+    staged: list[tuple[Path, Path, Path]] = []
+    changed: list[tuple[Path, Path, Path]] = []
+    try:
+        for path, keep in rewrites:
+            staged.append((path, path.with_suffix(path.suffix + ".tmp"), _back_up(path)))
+            staged[-1][1].write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
+        for path, tmp, backup in staged:
+            replace_when_free(tmp, path)
+            changed.append((path, tmp, backup))
+    except (OSError, KeyboardInterrupt) as exc:
+        while changed and _put_back(*changed[-1]):  # the last one first: what stays changed is what the next run finds
+            changed.pop()
+        for _path, tmp, _backup in staged:
+            with contextlib.suppress(OSError):
+                tmp.unlink()
+        why = f"The purge stopped: {type(exc).__name__} {exc}\n"
+        if not changed:
+            raise Refused(why + "No store was changed. Run the same command again.") from exc
+        done = {path for path, _tmp, _backup in changed}
+        raise Refused(
+            why
+            + "Changed, and not put back. To undo, copy the backup over the store:\n"
+            + "".join(f"  {path}\n    backup: {backup}\n" for path, _tmp, backup in changed)
+            + "Not changed:\n"
+            + "".join(f"  {path}\n" for path, _keep in rewrites if path not in done)
+            + "To finish the purge instead, run the same command again."
+        ) from exc
 
 
 def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
@@ -128,18 +190,10 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
         for p in problems:
             print(f"  - {p}")
 
-    for path, keep in rewrites if apply else []:
-        while True:  # the Windows clock can give two runs the same microsecond
-            backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
-            try:
-                with backup.open("xb") as f:
-                    f.write(path.read_bytes())
-                break
-            except FileExistsError:
-                continue
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
-        tmp.replace(path)
+    if apply:
+        # Annotations are found through the messages, so they go first: a run that is killed between two stores
+        # leaves the next one everything it needs.
+        _rewrite(rewrites[::-1])
     return total_removed
 
 
