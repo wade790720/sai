@@ -109,11 +109,11 @@ def test_ensure_starts_the_server_on_loopback_a_second_runtime_attaches_and_stop
         assert second.ensure() is None and second.child is None, "a second runtime attaches instead of starting another"
         first.child.kill()
         first.child.wait(timeout=5)
-        assert retrieval_service.probe(engine) == "free"
+        assert _wait_for(engine, "free") == "free", "on Windows the venv launcher ends before the server it started"
         assert first.ensure() == "unreachable", "a server that served and exited is started again at once"
         assert _wait_for(engine, "ours") == "ours"
         first.stop()
-        assert first.child.poll() is not None and retrieval_service.probe(engine) == "free"
+        assert first.child.poll() is not None and _wait_for(engine, "free") == "free"
         assert first.ensure() is None and first.child.poll() is not None, "after stop() nothing starts it again"
     finally:
         first.stop()
@@ -214,7 +214,7 @@ def test_when_the_runtime_that_started_it_exits_the_other_runtime_starts_it_on_i
         starter.ensure()
         assert _wait_for(engine, "ours") == "ours" and other.service.ensure() is None
         starter.stop()
-        assert retrieval_service.probe(engine) == "free"
+        assert _wait_for(engine, "free") == "free"
 
         found = other.retrieve(request_text="running shoes", workspace_id=WS)
         assert found.trace == {"mode": "lexical", "reason": "unreachable"}, "this turn says the server is starting"
