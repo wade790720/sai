@@ -28,13 +28,14 @@ import logging
 import math
 import re
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 from uuid import uuid4
 
 from sai.cognition.grounding import MATERIAL_BUDGET_CHARS
 from sai.knowledge.auto_growth_guard import REFUSED, Stopped
 from sai.knowledge.library_reorg import consented_models
+from sai.knowledge.personal_only import SOURCE_PERSONAL, personal_only
 from sai.model_json import first_object, without_reasoning
 from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json
@@ -219,7 +220,7 @@ def _plan(
         chain = provider_chain(router, provider, Capability.FAST.value) if provider else []
     room = _room(router, provider, chain)
     sources = _read(core, target["ids"], target["subject"], room)
-    replies = store.replies(core.library, target["key"])
+    replies = _replies(core.library, target["key"])
     readable = sum(1 for s in sources if s["text"])
     error = "no_model" if provider is None else "too_few_sources" if readable < MIN_SOURCES else None
     return {
@@ -535,7 +536,7 @@ class _Run:
         job = self.job
         read = _read(self.core, job["source_ids"], job["subject"], job["room"])
         sources = [s for s in read if s["text"]]
-        replies = store.replies(self.library, job["key"])
+        replies = _replies(self.library, job["key"])
         scope = _scope({"key": job["key"], "subject": job["subject"]}, job["language"], job["room"], read, replies)
         if scope != job["scope"]:
             raise self._lose("write", "source_changed")
@@ -836,13 +837,53 @@ def _without_removed(library: Any, row: dict[str, Any], gone: set[str]) -> dict[
     }
 
 
+def _personal(library: Any, rows: Iterable[dict[str, Any]]) -> set[str]:
+    """The stored handbooks that were written from a file which is Personal now (ADR-156)."""
+    made = {row["id"]: {s["id"] for s in row["sources"]} for row in rows}
+    personal = personal_only(library).among(set().union(*made.values()))
+    return {one for one, ids in made.items() if ids & personal}
+
+
+def _asked(library: Any, key: str, answers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """These answers of the person, without the question where only a handbook from a Personal file asks it."""
+    books = [h for h in store.handbooks(library).values() if h["key"] == key]
+    personal = _personal(library, books)
+    asks = {q["id"] for h in books if h["id"] not in personal for q in h["questions"]}
+    lost = {q["id"] for h in books if h["id"] in personal for q in h["questions"]} - asks
+    return [{**a, "question": ""} if a["question_id"] in lost else a for a in answers]
+
+
+def _replies(library: Any, key: str) -> list[dict[str, Any]]:
+    return _asked(library, key, store.replies(library, key))
+
+
+def _withheld(row: dict[str, Any], personal: set[str]) -> dict[str, Any]:
+    """A handbook written from a Personal file: what it was made of and when, the person's answers, and no word that Sai
+    wrote. A source called Personal has no title."""
+    listed = {
+        name: [{**s, "title": None} if s["id"] in personal else s for s in row[name]]
+        for name in ("sources", "not_used")
+    }
+    return {
+        **row,
+        **listed,
+        "not_used": [{**s, "detail": None} for s in listed["not_used"]],
+        **{name: [{**a, "question": None} for a in row[name]] for name in ("answers", "replies")},
+        "passages": [],
+        "body": "",
+        "questions": [],
+        "quote_check": {"total": 0, "verbatim": 0, "rejected": []},
+    }
+
+
 def view(core: Any, row: dict[str, Any]) -> dict[str, Any]:
     """A stored handbook as it is shown now: without a deleted source (`_without_removed`), whether its sources changed, and
     which answers it does not have yet."""
     library = core.library
     now = {s["id"]: library.content_hash(s["id"]) if library.head(s["id"]) else None for s in row["sources"]}
     listed = {s["id"] for s in [*row["sources"], *row["not_used"]]}
-    gone = {sid for sid in listed if library.head(sid) is None}
+    away = {sid for sid in listed if library.head(sid) is None}
+    gone = away - personal_only(library).back(away)
     changed = any(now[s["id"]] != s["content_hash"] for s in row["sources"])
     stale = "source_removed" if gone & set(now) else "source_changed" if changed else None
     used = {a["question_id"]: a["text"] for a in row["answers"]}
@@ -851,13 +892,17 @@ def view(core: Any, row: dict[str, Any]) -> dict[str, Any]:
             **{k: r[k] for k in ("question_id", "question", "text")},
             "in_handbook": used.get(r["question_id"]) == r["text"],
         }
-        for r in store.replies(library, row["key"])
+        for r in _replies(library, row["key"])
     ]
-    row = {**row, "replies": replies}
-    row = _without_removed(library, row, gone) if gone else row
+    row = {**row, "replies": replies, "answers": _asked(library, row["key"], row["answers"])}
+    if row["id"] in _personal(library, [row]):
+        row, stale = _withheld(row, personal_only(library).among(listed)), SOURCE_PERSONAL
+    elif gone:
+        row = _without_removed(library, row, gone)
+    row.update({name: [{**a, "question": a["question"] or None} for a in row[name]] for name in ("answers", "replies")})
     return {
         **{k: v for k, v in row.items() if k not in ("type", "workspace_id")},
-        "sources": [{**s, "available": s["id"] not in gone} for s in row["sources"]],
+        "sources": [{**s, "available": s["id"] not in away} for s in row["sources"]],
         "stale": stale is not None,
         "stale_reason": stale,
     }
@@ -867,7 +912,7 @@ def overview(core: Any, route: tuple[str | None, str | None], body: dict[str, An
     """What a region or a set of sources has: the plan of a run, the handbook to show, its versions and the last job.
 
     The handbook to show is the newest complete one. A newer one that is not complete is named apart, and shown only
-    when there is no complete one.
+    when there is no complete one. One written from a Personal file is the one to show only when there is no other.
     """
     shown, standing = _offered(core, route, body)
     if "key" not in shown:
@@ -877,6 +922,8 @@ def overview(core: Any, route: tuple[str | None, str | None], body: dict[str, An
     versions = _versions(library, shown["key"], language)
     if shown.get("error") in GONE and not versions:
         return shown
+    personal = _personal(library, versions)
+    versions = [h for h in versions if h["id"] not in personal] or versions
     best = next((h for h in reversed(versions) if h["status"] == COMPLETE), versions[-1] if versions else None)
     newer = versions[-1] if versions and versions[-1] is not best else None
     with _LOCK:

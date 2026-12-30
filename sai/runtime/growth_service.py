@@ -565,12 +565,14 @@ class GrowthService:
         with self._claims_lock:
             for c in self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000):
                 if c.status != REJECTED_STATUS and " ".join(str(c.payload.get("canonical_name") or c.title).split()).casefold() == key:
+                    self.candidates.proposed_again(c.id, text)
                     return {"candidate": self.get_candidate(c.id), "existing": True}
             concept = Concept(id=f"concept.{_slug(text)}", canonical_name=text, status="CANDIDATE")
             found = self.candidates.append(KnowledgeCandidate(
                 kind=CandidateKind.CONCEPT, owner=self.ref, title=text, payload=concept.model_dump(mode="json"),
                 provenance={"origin": "EXPLICIT_USER_PROPOSAL", "actor": "user", "at": _utcnow()},
             ))
+            self.candidates.proposed_again(found.id, text)
         return {"candidate": self.get_candidate(found.id), "existing": False}
 
     def _assert_owned(self, candidate_id: str) -> None:

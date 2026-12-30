@@ -74,7 +74,8 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
 
         subject_id = unquote(path[len("/v1/versions/") :])
         language = (parse_qs(urlparse(h.path).query).get("language") or [""])[0]
-        h._json(200, {"ok": True, "subject_id": subject_id, "versions": list_versions(core, subject_id, language)})
+        versions = personal_only(core.library).versions(list_versions(core, subject_id, language))
+        h._json(200, {"ok": True, "subject_id": subject_id, "versions": versions})
         return
 
     if path == "/v1/universe":
@@ -170,7 +171,8 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
                 domain_ref=domain_ref,
                 reason="named in the file-under picker",
             )
-        h._json(200 if out["existing"] else 201, {"ok": True, **out})
+        (node,) = personal_only(core.library).nodes([out["candidate"]])
+        h._json(200 if out["existing"] else 201, {"ok": True, **out, "candidate": node})
         return
 
     if path.startswith("/v1/world/domains/") and path.endswith("/reject"):

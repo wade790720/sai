@@ -6,10 +6,13 @@
   "spec_version": "0.78",
   "area": "knowledge",
   "context": "SAI-721. A person can call a file Personal after Sai has read it. The file then leaves the Library, answers and every model request (ADR-138 point 7), but the rule of SAI-399 let the concepts grown from it stay on the star map, and the change log kept its name in the row of its import. The Owner saw both in made-up data on 2026-12-30 and chose to hide the name and the concepts.",
-  "decision": "(1) A concept is hidden when every source it has is a file the person called Personal. It is hidden on every surface that names a concept: the star map with its links and region panels, the concept list and search dialog, the source page, the weekly review and the letter. A link, a piece of evidence or a line of a concept's history is hidden with it when it names the hidden concept, or when only Personal files gave it. A concept that another source gave too stays, also when that other source was deleted or turned off. So does a concept that the person proposed or that came from a conversation without a source, even if a Personal file gave it later. (2) In the answers of the change log and in the weekly review the import of a Personal file still counts. Its row says 一個個人檔案 (a personal file) and opens nothing. Rows about a hidden concept are left out and not counted. A sentence of a stored letter or weekly summary that rests on such a row is left out, because a model wrote it from the name. (3) Nothing stored changes. It is decided at each read, so when the person calls the file Knowledge again, all of it comes back. (4) One function answers for all surfaces: sai/knowledge/personal_only.py. No screen has a rule of its own. (5) A file whose withdrawal has not finished, and a document whose collection file cannot be read, count as Personal until that ends. (6) Deleted and turned-off sources keep the rule they had: their concepts and names stay.",
+  "decision": "(1) A concept is hidden when every source it has is a file the person called Personal. It is hidden on every surface that names a concept: the star map with its links and region panels, the concept list and search dialog, the source page, the weekly review and the letter. A link, a piece of evidence or a line of a concept's history is hidden with it when it names the hidden concept, or when only Personal files gave it. A concept that another source gave too stays, also when that other source was deleted or turned off. So does a concept that came from a conversation without a source, and one that the person made theirs: they proposed it, proposed it again while it was hidden, rewrote it, or merged their own into it, in any number of steps. A Personal file that gives it before or after changes nothing about that. While only Personal files stand behind such a concept, it is shown with the person's name for it and without the description, other names and quotes that Sai took from the file; its links use that name too. (2) In the answers of the change log and in the weekly review the import of a Personal file still counts. Its row says 一個個人檔案 (a personal file) and opens nothing. The row of the note that the file became in 關於你 says the same. That note is found by the run of its import, never by its title, so an entry of the person with the same title keeps its name. Rows about a hidden concept are left out and not counted. A sentence of a stored letter or weekly summary that rests on such a row is left out, because a model wrote it from the name. (3) Nothing stored changes. It is decided at each read, so when the person calls the file Knowledge again, all of it comes back. (4) One function answers for all surfaces: sai/knowledge/personal_only.py. No screen has a rule of its own. (5) A file whose withdrawal has not finished, and a document whose collection file cannot be read, count as Personal until that ends. (6) Deleted and turned-off sources keep the rule they had: their concepts and names stay. (7) What Sai wrote from a Personal file is not shown while the file is Personal: the summary of a region (short version) and each earlier version of it, a handbook (long version), and a claim whose wording Sai wrote with that file among its sources. A quote from the file leaves every claim, and the claim stays when its wording came from other sources or from the person. The page says that the text was written from a file that is now personal and that it can be made again, with the button that was there before. Sai makes nothing again by itself and sends nothing to a model. An answer the person gave for a handbook stays, and the question it answers is not shown and not sent to a model when only a handbook from a Personal file asks it.",
   "consequences": [
-    "The note that Personal makes of the file in 關於你 keeps its title and text there: that is where the person sent it. Outside chats, it is the only place that shows the name",
-    "A region keeps its name, also one that was proposed from a Personal file. The person can rename it or reject it",
+    "The note that Personal makes of the file in 關於你 keeps its title and text there: that is where the person sent it. Outside chats, the only other place with the name is the record of the import, where the person made the choice",
+    "A region keeps its name, also one that was proposed from a Personal file. Nothing renames it. The person can rename it or reject it",
+    "A concept that another source gave too keeps the description and other names it has, because no row says which source gave which words",
+    "The versions of a summary keep their numbers, so a hidden one leaves a gap",
+    "A claim that Sai wrote from a Personal file and another one stays hidden when Sai writes the same words again from the other one alone, because the store takes the same claim and quote once",
     "Two runtimes on the same data are not covered: a second one reads the choice at its next start",
     "A letter that told only of a hidden file is shown as a day without news. A question keeps its place in the stored letter, so an answer reaches the question the person saw",
     "What a chat said about the file before the choice stays in that chat"
@@ -22,10 +25,13 @@
     "ADR-059",
     "ADR-064",
     "ADR-086",
+    "ADR-088",
     "ADR-108",
+    "ADR-112",
     "ADR-115",
     "ADR-116",
     "ADR-120",
+    "ADR-124",
     "ADR-126",
     "ADR-129",
     "ADR-134",
@@ -39,5 +45,5 @@
   "replaces": [
     "The rule of SAI-399 in SPEC knowledge_library.delete, that a concept grown from a source stays when the source leaves: for a source the person calls Personal, and for no other way of leaving"
   ],
-  "acceptance_note": "The Owner chose to hide the name and the concepts on 2026-12-30. The executor of SAI-721 wrote the text and set the details of points 1, 2 and 5, for Owner review."
+  "acceptance_note": "The Owner chose to hide the name and the concepts on 2026-12-30. The executor of SAI-721 wrote the text and set the details of points 1, 2 and 5, for Owner review. The coordinator of the run added point 7 on the same day, within that choice, for Owner review."
 }

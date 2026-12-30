@@ -109,6 +109,19 @@ describe('where the text of the essence goes', () => {
     expect(consent(page)?.querySelector('small')?.textContent).toBe(words)
   })
 
+  it('a summary from a file that is now personal has no text, says so, and is made again only after the consent', async () => {
+    const withheld = essence({ summary: '', used: [], logic: [], stale: true, stale_reason: 'source_personal' })
+    const fetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => json(String(input).includes('/v1/essence') ? { essence: withheld, reach: HERE } : { claims: [], count: 0 }))
+    vi.stubGlobal('fetch', fetch)
+    const page = await show({ view: 'shelf', shelf: KEY }, withheld)
+    const note = page.querySelector('[data-testid="v85-essence-personal"]')
+    expect(note?.querySelector('p')?.textContent).toBe('這份跨書整理是從一份現在屬於個人的檔案寫成的，所以不顯示。可以用其他來源再做一次。')
+    expect(page.querySelector('[data-testid="v85-essence-ask"]')).toBeNull()
+    await act(async () => { note!.querySelector('button')!.click(); await new Promise((r) => setTimeout(r, 0)) })
+    expect(consent(page)).not.toBeNull()
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+  })
+
   it('nothing can be sent while the hosts cannot be read, and they can be read again', async () => {
     let reach: typeof AWAY | undefined
     const fetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => json(String(input).includes('/v1/essence') ? { essence: null, reach } : { claims: [], count: 0 }))

@@ -132,6 +132,8 @@ class Library:
         self.same_size: Callable[[Any, Iterable[str]], set[str]] = lambda _source, _shas: set()
         self.gone_concepts: Callable[[], set[str]] = set  # GrowthService.concepts_taken_away
         self.picked: dict[str, frozenset[str]] = {}  # what `keep_original` was told since the start
+        #: Every note of 關於你, those that a file called Personal became among them.
+        self.notes: Callable[[str], list[Any]] = lambda _workspace_id: []
         self.archive_export: Any = None
 
     def _publish_archive(self) -> None:
@@ -769,12 +771,8 @@ class Library:
 
         owner = UniverseRef.for_workspace(self.workspace_id)
         resolver = KeyResolver(find=self._find_source)
-        linked = []
-        for candidate in self.candidates.list(owner=owner, limit=100_000):
-            if candidate.status == REJECTED_STATUS:
-                continue
-            if set(resolver.candidate_refs(candidate)) & keys:
-                linked.append(candidate)
+        rows = self.candidates.list(owner=owner, limit=100_000)
+        linked = [c for c in rows if c.status != REJECTED_STATUS and set(resolver.candidate_refs(c)) & keys]
         return personal_only(self).candidates(linked)
 
     def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

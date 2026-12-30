@@ -43,7 +43,7 @@ from sai.knowledge.claim_models import (
     sha,
 )
 from sai.knowledge.claim_questions import mark_questions
-from sai.knowledge.claim_state import ClaimState, apply_op, check_op
+from sai.knowledge.claim_state import ClaimState, apply_op, check_op, shown
 from sai.knowledge.claim_wordings import FILE_NAME as WORDINGS_NAME
 from sai.knowledge.claim_wordings import Wordings
 from sai.knowledge.ingestion.stored import CollectionBusy
@@ -409,7 +409,7 @@ class ClaimStore:
         wanted = status if status is not None else {CANDIDATE, CONFIRMED}
         read = self._read_shelves()
         with self._lock:
-            state = self._load()
+            state = shown(self._load(), self.library)
             views, folds = self._views(state, read)
         with suppress(CollectionBusy):  # no question while a choice of the person cannot be read
             if any(c.counter_count for c in views):
@@ -478,7 +478,7 @@ class ClaimStore:
         """The claim, its versions and the integrity counters, all from one read."""
         read = self._read_shelves()
         with self._lock:
-            state = self._load()
+            state = shown(self._load(), self.library)
             return self._view(claim_id, state, read), list(state.versions.get(claim_id, [])), dict(state.integrity)
 
     def all_wordings(self) -> builtins.list[str]:

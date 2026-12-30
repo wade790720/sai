@@ -416,6 +416,8 @@
       "extract_one": "Make short cross-book notes ({{count}} source)",
       "extract_other": "Make short cross-book notes ({{count}} sources)",
       "staleNote": "The sources in this region changed after these cross-book notes were made, so they may be out of date.",
+      "personalNote": "These cross-book notes were written from a file that is now personal, so they are not shown.",
+      "personalAgain": "These cross-book notes were written from a file that is now personal, so they are not shown. You can make them again from the other sources.",
       "again": "Make them again",
       "noQuote": "No quote.",
       "noBasis": "These cross-book notes have no basis for each sentence. Make them again to get one.",
@@ -951,7 +953,8 @@
     },
     "stale": {
       "source_removed": "A source was removed. Make the long version again.",
-      "source_changed": "A source changed. You can make the long version again."
+      "source_changed": "A source changed. You can make the long version again.",
+      "source_personal": "The long version was written from a file that is now personal, so it is not shown. You can make it again from the other sources."
     },
     "tab": {
       "body": "Text",
@@ -992,7 +995,7 @@
       "waiting": "Some answers are not in the long version yet. Make it again to add them.",
       "sent": "This version was made with this answer.",
       "notSent": "Not in the long version yet.",
-      "questionRemoved": "This question names a removed source, so it is not shown.",
+      "questionRemoved": "This question comes from a removed source or from a file that is now personal, so it is not shown.",
       "answerTo": "Answer: {{question}}",
       "save": "Save answers",
       "failed": "The answers were not saved. Try again."

@@ -39,6 +39,7 @@ from typing import Any
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
+from sai.knowledge.claim_state import shown
 from sai.knowledge.claim_wordings import NAME_SYSTEM, TOO_MANY, name_prompt, name_same, to_compare
 from sai.knowledge.claims import Askable, ClaimError, ClaimStore
 from sai.models.egress import egress_host, stays_here
@@ -458,6 +459,14 @@ def last(store: ClaimStore, region_id: str, kind: str = "support") -> dict[str, 
                 _key(row.get("tenant_id"), row.get("kind"), row.get("region_id")) == key:
             return row
     return None
+
+
+def as_shown(store: ClaimStore, check: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A finished check without the lines that repeat a claim or a quote that a Personal file gave (ADR-156)."""
+    if not check or not check.get("results"):
+        return check
+    out = {text[:200] for text in shown(store._load(), store.library).left_out}
+    return {**check, "results": [r for r in check["results"] if out.isdisjoint((r["text"][:200], r["quote"][:200]))]}
 
 
 def _no_label_from(row: dict[str, Any] | None) -> list[str]:

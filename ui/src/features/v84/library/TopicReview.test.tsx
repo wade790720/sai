@@ -130,6 +130,18 @@ describe('summary versions', () => {
     expect(el.querySelector('[data-testid="v85-version-diff"]')).toBeNull()
   })
 
+  it('a version that is not shown leaves a gap, and the next one is compared with the one before it', async () => {
+    const version = (n: number, text: string) => ({ id: `v${n}`, n, text, why: 'regenerated', source_ids: [], at: `2026-11-0${n}T00:00:00Z` })
+    stub([], { versions: [version(2, '甲乙'), version(4, '甲丙')] })
+    const el = await draw(<SummaryVersions regionId="dom_edge" language="zh-TW" />)
+    expect(el.querySelector('[data-testid="v85-version"][aria-pressed="true"]')?.textContent).toContain('第 4 版')
+    expect(el.textContent).toContain('第 2 → 4 版')
+    expect(el.querySelector('[data-testid="v85-version-diff"] del')?.textContent).toBe('乙')
+    await click(el.querySelectorAll('[data-testid="v85-version"]')[0])
+    expect(el.querySelector('[data-testid="v85-version-diff"]')).toBeNull()
+    expect(el.querySelector('.why')?.textContent).toBe('你再做了一次。')
+  })
+
   it('asks for the region key and the screen language', async () => {
     const calls: Call[] = []
     stub(calls)

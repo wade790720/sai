@@ -13,6 +13,7 @@ import { OpenAnswerProvider } from '../sai-home/chat/OpenAnswerProvider'
 import { useOpenAnswer } from '../sai-home/chat/openAnswer'
 import { buildKnowledgeIndex, sourceNames, UNPLACED, type KnowledgeIndex, type KSource } from '../sai-home/knowledge/model'
 import { SettingsView } from '../sai-home/settings/SettingsView'
+import { localDate } from '../sai-home/self/model'
 import { FirstRun } from '../sai-home/onboarding/FirstRun'
 import { useFirstRun } from '../sai-home/onboarding/useFirstRun'
 import { Button } from '../../components/Button'
@@ -351,6 +352,17 @@ function Frame() {
     void fetchLetter(retry)
   }, [fetchLetter])
   useEffect(() => { void fetchLetter(false) }, [fetchLetter])
+  // A file called Personal, or Knowledge again, changes what the letter may show. Only the letter that is stored for
+  // today is read again: without one, reading would write it.
+  const storedOn = useRef('')
+  useEffect(() => { if (typeof letter !== 'string' && letter.status !== 'empty') storedOn.current = letter.date }, [letter])
+  useEffect(() => {
+    const reread = () => {
+      if (storedOn.current === localDate(new Date().toISOString())) void runtimeLetter().then(setLetter, () => undefined)
+    }
+    window.addEventListener('sai:library', reread)
+    return () => window.removeEventListener('sai:library', reread)
+  }, [])
   const topicsRef = useRef(new Set<string>())
   useEffect(() => {
     const parts = renderLetter(letter, letterDrafts.current)

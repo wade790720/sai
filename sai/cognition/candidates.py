@@ -47,6 +47,9 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+#: The origin of a concept the person made with 新增概念 or in the file-under picker.
+PROPOSED_BY_PERSON = "EXPLICIT_USER_PROPOSAL"
+
 #: Link types that say the same thing with the ends swapped.
 EITHER_WAY = frozenset({"CONTRADICTS", "ANALOGOUS_TO", "RELATED_TO"})
 
@@ -382,6 +385,17 @@ class KnowledgeCandidateStore:
             if merged is not current:
                 self._write_row(merged)
             return merged
+
+    def proposed_again(self, candidate_id: str, name: str) -> None:
+        """The person proposed a concept that is stored already. One row, once, with the name they typed; nothing when
+        the concept is their own proposal."""
+        with self._write:
+            row = self.resolve(candidate_id)
+            if row is None or (row.provenance or {}).get("origin") == PROPOSED_BY_PERSON:
+                return
+            if "user_proposed" not in row.metadata:
+                said = {"v": 1, "name": name, "at": _utcnow()}
+                self._write_row(row.model_copy(update={"metadata": {**row.metadata, "user_proposed": said}}))
 
     def _reinforced(self, keep: KnowledgeCandidate, incoming: KnowledgeCandidate) -> KnowledgeCandidate:
         keep = _with_sources(keep, incoming.source_refs, (incoming.provenance or {}).get("source_snapshot"))

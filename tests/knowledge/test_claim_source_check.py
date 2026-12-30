@@ -204,7 +204,9 @@ def test_a_missing_source_needs_review_and_an_empty_revision_is_unknown(tmp_path
     assert empty.support[0].source_check.reason is None
 
 
-def test_one_listing_reads_the_shelves_once_and_checks_each_evidence_as_before(tmp_path: Path, monkeypatch):
+def test_one_listing_reads_the_shelves_as_often_for_any_number_of_quotes_and_checks_each_as_before(
+    tmp_path: Path, monkeypatch
+):
     from sai.knowledge import library as library_module
     from sai.knowledge.claims import derive_source_check
 
@@ -235,7 +237,11 @@ def test_one_listing_reads_the_shelves_once_and_checks_each_evidence_as_before(t
 
     monkeypatch.setattr(library_module, "read_jsonl_safe", counted)
     listed = store.list(scope="library")
-    assert [p for p in reads if p == library.file] == [library.file]
+    # Once for the list, and three times to ask which files are Personal (ADR-156).
+    assert reads.count(library.file) == 4
+    store.propose("第二條也寫了預算。", refs, [{"label": "SUPPORTED"}] * len(refs))
+    reads.clear()
+    assert len(store.list(scope="library")) == 2 and reads.count(library.file) == 4
     monkeypatch.setattr(library_module, "read_jsonl_safe", real)
     views = listed[0].support
     assert [v.source_check for v in views] == [

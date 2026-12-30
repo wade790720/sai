@@ -319,6 +319,7 @@ def wire(
     core.domain_formation.key_resolver = core.key_resolver
     core.world_graph.key_resolver = core.key_resolver
     core.world_graph.region_index = core.library.region_index
+    core.library.notes = lambda ws: core.personal_context.list_all(workspace_id=ws)
     core.world_graph.shown = lambda rows: personal_only(core.library).candidates(rows)
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sai.knowledge.claim_models import ClaimSupport, ClaimVersion, claim_keys
 
@@ -23,6 +23,8 @@ class ClaimState:
         self.integrity = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         self.count = 0
         self._fresh: dict[str, tuple[str, str]] = {}
+        #: The wordings and quotes that `shown` left out.
+        self.left_out: set[str] = set()
 
     def keys_of(self, v: ClaimVersion) -> set[tuple[str, str]]:
         fresh = self._fresh.get(v.text)
@@ -43,6 +45,39 @@ class ClaimState:
         """The op in which the evidence got its present label, or came in."""
         rows = self.support.get(evidence_id)
         return rows[-1][0] if rows else self.evidence_op[evidence_id]
+
+
+def _written_from(state: ClaimState, rows: list[ClaimVersion], at: int) -> set[str]:
+    """The sources that came with the wording of version `at`. The person's own wording comes with none."""
+    first = at
+    while first and rows[first - 1].text == rows[at].text:
+        first -= 1
+    claim_id, op = rows[at].id, state.version_op[(rows[at].id, rows[first].version)]
+    return {ev.ref.source_id for ev in state.evidence_of.get(claim_id, []) if state.evidence_op[ev.id] == op}
+
+
+def shown(state: ClaimState, library: Any) -> ClaimState:
+    """`state`, which was read for this one answer, without what a Personal file gave (ADR-156): the quotes from it, and
+    each wording that Sai wrote with it among the sources. The person's own wording of a claim stays."""
+    if getattr(library, "choices", None) is None:
+        return state
+    from sai.knowledge.personal_only import personal_only
+
+    personal = personal_only(library).among({ev.ref.source_id for ev in state.evidence.values()})
+    if not personal:
+        return state
+    for claim_id, rows in list(state.versions.items()):
+        kept = [row for at, row in enumerate(rows) if personal.isdisjoint(_written_from(state, rows, at))]
+        state.left_out |= {row.text for row in rows} - {row.text for row in kept}
+        state.versions[claim_id] = kept
+        if rows[-1] not in kept:
+            del state.versions[claim_id]
+    for claim_id, found in state.evidence_of.items():
+        state.left_out |= {ev.ref.quote for ev in found if ev.ref.source_id in personal}
+        state.evidence_of[claim_id] = [ev for ev in found if ev.ref.source_id not in personal]
+    said = {ev.ref.quote for found in state.evidence_of.values() for ev in found}
+    state.left_out -= said | {row.text for rows in state.versions.values() for row in rows}
+    return state
 
 
 def check_op(op: ClaimOp, state: ClaimState, tenant_id: str) -> str | None:

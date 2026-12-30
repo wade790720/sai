@@ -161,6 +161,19 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
 
   if (busy) return <section ref={section} className="sec" data-n="less"><h3>{t('library.ess.heading')}</h3><p className="lnone" role="status">{t('library.essenceRunning')}</p></section>
   if (essence === undefined) return null
+  if (essence?.stale_reason === 'source_personal') return (
+    <section ref={section} className="sec" data-n="less" data-testid="v85-essence">
+      <h3>{t('library.ess.heading')}</h3>
+      {!asking && (
+        <div className="lstale" data-testid="v85-essence-personal">
+          <p>{t(count > 0 ? 'library.ess.personalAgain' : 'library.ess.personalNote')}</p>
+          {count > 0 && <Button onClick={() => void ask()}>{t('library.ess.again')}</Button>}
+        </div>
+      )}
+      {err}
+      {asking && consent}
+    </section>
+  )
   if (!has) return (
     <section ref={section} className="lone" data-n="less" data-testid="v85-essence">
       {!asking && count > 0 && <Button data-testid="v85-essence-ask" onClick={() => void ask()}>{t('library.ess.extract', { count })}</Button>}

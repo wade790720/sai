@@ -34,13 +34,15 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
     if (!regionId) return
     let live = true
     runtimeSummaryVersions(`region:${regionId}`, language).then(
-      (rows) => { if (live) { setVersions(rows); setSel(rows.length) } },
+      (rows) => { if (live) { setVersions(rows); setSel(rows.at(-1)?.n ?? 0) } },
       () => { if (live) setVersions(null) })
     return () => { live = false }
   }, [regionId, language, stamp])
 
-  const cur = versions ? versions[sel - 1] ?? versions[versions.length - 1] : undefined
-  const prev = cur && versions ? versions[cur.n - 2] : undefined
+  // A version that is not shown now leaves a gap in the numbers.
+  const place = versions?.findIndex((v) => v.n === sel) ?? -1
+  const cur = versions?.at(place)
+  const prev = place > 0 ? versions?.[place - 1] : undefined
   const before = prev && plainEssence(prev.text)
   const after = cur && plainEssence(cur.text)
   const changed = useMemo(() => (before !== undefined && after !== undefined ? diff(before, after) : ''), [before, after])
@@ -56,7 +58,7 @@ export function SummaryVersions({ regionId, language, stamp }: { regionId: strin
       {prev
         ? <p className="ess" data-testid="v85-version-diff" dangerouslySetInnerHTML={{ __html: changed }} />
         : <EssenceProse text={cur.text} />}
-      <p className="why">{prev ? <><b>{t('library.versionRange', { from: prev.n, to: cur.n })}</b>{t('library.ver.whyChanged')}</> : <b>{t('library.ver.first')}</b>}{t(`library.ver.why.${cur.why}`, { defaultValue: cur.why })}</p>
+      <p className="why">{prev ? <><b>{t('library.versionRange', { from: prev.n, to: cur.n })}</b>{t('library.ver.whyChanged')}</> : cur.n === 1 && <b>{t('library.ver.first')}</b>}{t(`library.ver.why.${cur.why}`, { defaultValue: cur.why })}</p>
     </>
   }
   return <section className="sec" data-n="lvers" data-testid="v85-versions"><h3>{t('library.ver.heading')}</h3>{body()}</section>

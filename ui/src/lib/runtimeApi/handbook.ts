@@ -25,7 +25,7 @@ interface HandbookBrief { id: string; version: number; status: 'COMPLETE' | 'PAR
 type Shown = 'whole' | 'parts' | 'opening'
 
 export interface HandbookDocument extends HandbookBrief {
-  stale_reason: 'source_removed' | 'source_changed' | null
+  stale_reason: 'source_removed' | 'source_changed' | 'source_personal' | null
   provider: string | null
   /** Written on this computer. Missing in a version stored before the runtime kept it. */
   local?: boolean

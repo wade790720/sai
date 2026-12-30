@@ -390,11 +390,24 @@ describe('what stands above the text', () => {
   it.each([
     ['source_removed', '有來源已移除，請再做一次。'],
     ['source_changed', '來源有變動，可以再做一次。'],
+    ['source_personal', '長版是從一份現在屬於個人的檔案寫成的，所以不顯示。可以用其他來源再做一次。'],
   ] as const)('stale: %s', async (stale_reason, line) => {
     over = { handbook: book({ stale_reason }) }
     await show()
     expect(text('-stale')).toContain(line)
     expect(at('-stale')!.contains(at('-make'))).toBe(true)
+  })
+
+  it('a handbook written from a file that is now personal offers no text, and keeps what the person answered', async () => {
+    const replies = [{ question_id: 'q1', question: null, text: '我們談到一個月。', in_handbook: true }]
+    over = { handbook: book({ stale_reason: 'source_personal', status: 'PARTIAL', passages: [], questions: [], answers: [], replies }) }
+    await show()
+    expect([at('-read'), at('-partial'), at('-sources'), host!.querySelector('[role="tab"]')]).toEqual([null, null, null, null])
+    expect(at('-questions')!.querySelector('textarea')!.value).toBe('我們談到一個月。')
+    leave()
+    over = { handbook: book({ stale_reason: 'source_personal', passages: [], questions: [], answers: [], replies: [] }) }
+    await show()
+    expect(at('-questions')).toBeNull()
   })
 })
 

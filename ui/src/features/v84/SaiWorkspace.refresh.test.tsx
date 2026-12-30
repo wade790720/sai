@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
+import { localDate } from '../sai-home/self/model'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -22,7 +23,7 @@ const WEEK = {
 }
 
 function serve() {
-  const state = { down: false, universe: 0, library: 0, writes: [] as string[] }
+  const state = { down: false, universe: 0, library: 0, writes: [] as string[], letters: 0, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } as object }
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input), 'http://sai.test')
     const at = (path: string) => pathname.endsWith(path)
@@ -39,7 +40,7 @@ function serve() {
     if (at('/v1/world/graph')) return json({ ok: true, graph: { domains: [{ id: SAI.id, label: SAI.name, lifecycle: 'CANDIDATE' }], placements: [{ id: 'p1', knowledge_ref: 'c1', domain_ref: SAI.id, lifecycle: 'CANDIDATE' }], links: [] } })
     if (at('/v1/world/districts')) return json({ ok: true, districts: { [SAI.id]: DISTRICT } })
     if (at('/v1/reviews/weekly')) return json({ ok: true, ...WEEK })
-    if (at('/v1/letter/today')) return json({ ok: true, letter: { date: '2026-11-08', since: '', total: 0, counts: {}, status: 'empty', paragraphs: [], insight: null, questions: [], evidence: {} } })
+    if (at('/v1/letter/today')) { state.letters++; return json({ ok: true, letter: state.letter }) }
     if (at('/v1/workspace/together')) return json({ ok: true, since: null, today: '2026-11-09', conversations: 0 })
     return json({})
   }))
@@ -117,3 +118,41 @@ it('rejecting a region on the star map refreshes the Library', async () => {
   expect(state.writes).toEqual(['POST /v1/world/domains/dom_sai/reject'])
   await unmount()
 }, 60_000)
+
+describe('the letter of today, when the Library changes', () => {
+  const letter = (texts: string[], date = localDate(new Date().toISOString())) => ({
+    date, since: '', total: 1, counts: {}, status: texts.length ? 'written' : 'empty',
+    paragraphs: texts.map((text) => [{ text, refs: [] }]), insight: null, questions: [], evidence: {},
+  })
+  const changed = () => act(async () => { window.dispatchEvent(new Event('sai:library')) })
+
+  it('is read again, and comes back when the file is Knowledge again', async () => {
+    const state = serve()
+    state.letter = letter(['讀了一份筆記。'])
+    const { host, until, unmount } = await mount('#/letter')
+    const text = () => host.querySelector('#v84r-letter')?.textContent ?? ''
+    await until(() => text().includes('讀了一份筆記。'))
+    state.letter = letter([])
+    await changed()
+    await until(() => !text().includes('讀了一份筆記。'))
+    state.letter = letter(['讀了一份筆記。'])
+    await changed()
+    await until(() => text().includes('讀了一份筆記。'))
+    await unmount()
+  }, 60_000)
+
+  it.each<[string, string[], string | undefined]>([
+    ['no letter is stored for today', [], undefined],
+    ['the letter is of another day', ['昨天的信。'], '2026-11-08'],
+  ])('is not asked for when %s', async (_name, texts, date) => {
+    const state = serve()
+    state.letter = letter(texts, date)
+    const { until, unmount } = await mount('#/letter')
+    await until(() => state.letters > 0)
+    const [read, before] = [state.letters, state.library]
+    await changed()
+    await until(() => state.library > before)
+    expect(state.letters).toBe(read)
+    await unmount()
+  }, 60_000)
+})

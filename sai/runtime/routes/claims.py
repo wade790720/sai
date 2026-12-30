@@ -109,12 +109,14 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
                 claim = personal.personal_context_act(
                     core.personal_context, core.workspace_id, parts[2], parts[3], version, body.get("text"), shown
                 )
-            elif parts[3] == "split":
-                claim = claim_mod.ClaimStore.for_library(core.library).split(parts[2], version)
             else:
-                claim = claim_mod.ClaimStore.for_library(core.library).act(
-                    parts[2], parts[3], version, body.get("text")
-                )
+                store = claim_mod.ClaimStore.for_library(core.library)
+                store.get(parts[2])  # not_found for a claim that is not shown
+                if parts[3] == "split":
+                    store.split(parts[2], version)
+                else:
+                    store.act(parts[2], parts[3], version, body.get("text"))
+                claim = store.get(parts[2])[0]
             h._json(200, {"ok": True, "claim": claim.model_dump(mode="json")})
             return
         h._json(404, {"ok": False, "error": "not_found"})
@@ -147,7 +149,7 @@ def _claims_support_check(
         if found is None or found["kind"] != kind:
             h._json(404, {"ok": False, "error": "not_found"})
         else:
-            h._json(200, {"ok": True, "job": found})
+            h._json(200, {"ok": True, "job": {**found, "check": claim_check.as_shown(store, found["check"])}})
     elif len(rest) == 3 and rest[0] == "jobs" and rest[2] == "cancel" and method == "POST":
         found = claim_check.job(store, rest[1])
         if found is None or found["kind"] != kind:
@@ -162,7 +164,7 @@ def _claims_support_check(
             {
                 "ok": True,
                 "preview": claim_check.preview(store, router, route, region_id, kind),
-                "last": claim_check.last(store, region_id, kind) if region_id else None,
+                "last": claim_check.as_shown(store, claim_check.last(store, region_id, kind)) if region_id else None,
                 "job": claim_check.running(store, region_id, kind),
             },
         )
@@ -178,6 +180,7 @@ def _claims_integrity(integrity: dict[str, int]) -> None:
 def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body) -> None:
     if method == "GET":
         if path == "/v1/essence":
+            from sai.knowledge.personal_only import personal_only
             from sai.runtime.essence import saved
 
             qs = parse_qs(urlparse(h.path).query)
@@ -190,6 +193,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                     "language": (qs.get("language") or [""])[0],
                 },
             )
+            found = found and personal_only(core.library).summary(found)
             h._json(200, {"ok": True, "essence": found, "reach": core.router.answer_reach(LIBRARY_ROUTE)})
             return
 

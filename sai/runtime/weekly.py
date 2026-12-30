@@ -157,7 +157,8 @@ def _learned(core: Any, monday: date, offset_minutes: int, personal: PersonalOnl
     owner = UniverseRef.for_workspace(ws)
     rows: list[dict[str, Any]] = []
     titles: dict[str, str] = {}
-    for concept in core.growth.candidates.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000):
+    concepts = core.growth.candidates.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000)
+    for concept in personal.candidates(concepts):
         titles[concept.id] = concept.title
         payload_id = str((concept.payload or {}).get("id") or "")
         if payload_id:

@@ -23,6 +23,9 @@ export function HandbookReading({ handbook, onAnswered }: { handbook: HandbookDo
     await onAnswered(next)
   }
   const asked = questionsOf(handbook)
+  const questions = <Questions handbook={handbook} asked={asked} drafts={drafts} onDraft={draft} onSaved={saved} />
+  // Without its text, what is left of a handbook is what the person answered.
+  if (handbook.stale_reason === 'source_personal') return questions
   return (
     <Tabs className="hb" label={t('handbook.heading')} value={tab} onChange={setTab} tabs={[
       { id: 'body', label: t('handbook.tab.body') },
@@ -31,7 +34,7 @@ export function HandbookReading({ handbook, onAnswered }: { handbook: HandbookDo
     ]}>
       {tab === 'body' && <HandbookBody key={handbook.id} handbook={handbook} />}
       {tab === 'sources' && <Coverage handbook={handbook} />}
-      {tab === 'questions' && <Questions handbook={handbook} asked={asked} drafts={drafts} onDraft={draft} onSaved={saved} />}
+      {tab === 'questions' && questions}
     </Tabs>
   )
 }

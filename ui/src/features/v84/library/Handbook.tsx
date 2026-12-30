@@ -127,6 +127,7 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
     setData((prev) => prev?.handbook?.id === next.id ? { ...prev, handbook: next } : prev)
     await load()
   }
+  const withheld = handbook?.stale_reason === 'source_personal'
   const again = (label: string) => idle && !job?.resumable && <Button data-testid="v85-handbook-make" disabled={busy} onClick={() => void press('new')}>{label}</Button>
   return (
     <section className="sec" data-n="lbook" data-testid="v85-handbook">
@@ -145,11 +146,11 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
       {plan && ready && <Plan preview={preview} standing={standing} busy={busy} onCancel={() => setPlan(null)} onSend={(covered) => void start(plan, covered, preview)} />}
       {handbook ? <>
         <Condition handbook={handbook} newer={data.newer_partial} title={(id) => titleOf(t, handbook, id)}>{handbook.stale_reason && again(t('handbook.again'))}</Condition>
-        <div className="libacts">
+        {!withheld && <div className="libacts">
           <Button variant="primary" data-testid="v85-handbook-read" aria-expanded={reading} onClick={() => setReading(!reading)}>{t(reading ? 'handbook.close' : 'handbook.read')}</Button>
           {!handbook.stale_reason && again(t('handbook.again'))}
-        </div>
-        {reading && <HandbookReading handbook={handbook} onAnswered={answered} />}
+        </div>}
+        {(withheld ? handbook.replies.length > 0 : reading) && <HandbookReading handbook={handbook} onAnswered={answered} />}
       </> : <div className="libacts">{again(t('handbook.make'))}</div>}
     </section>
   )
@@ -164,7 +165,7 @@ function Condition({ handbook, newer, title, children }: { handbook: HandbookDoc
     <div className="meta" data-testid="v85-handbook-meta">
       {[t('handbook.version', { version: handbook.version }), monthDay(handbook.at), engineName(handbook.provider, handbook.models.join(t('library.listSep')), handbook.local)].filter(Boolean).join(' · ')}
     </div>
-    {handbook.status === 'PARTIAL' && (
+    {handbook.status === 'PARTIAL' && handbook.stale_reason !== 'source_personal' && (
       <div data-testid="v85-handbook-partial" role="status">
         <p className="lerr">{t('handbook.partial')}</p>
         <Reasons reasons={handbook.reasons} title={title} />
