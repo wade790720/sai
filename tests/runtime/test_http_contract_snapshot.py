@@ -50,6 +50,8 @@ FALLS_THROUGH = {
     "POST /v1/library/jobs/j-missing/retry": "a library job needs a grant",
     "GET /v1/claims/contradiction-check/jobs/j-missing": "a check job calls the model under a consent",
     "POST /v1/claims/contradiction-check/jobs/j-missing/cancel": "a check job calls the model under a consent",
+    "GET /v1/context/limit-marks/r-missing": "a marking run calls the model under a consent",
+    "POST /v1/context/limit-marks/r-missing/cancel": "a marking run calls the model under a consent",
     "POST /v1/runtime/shutdown": "without the process token it answers like an unknown path on purpose",
 }
 
@@ -124,6 +126,10 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("DELETE", "/v1/attachments/a-missing", None),
     ("PATCH", "/v1/context/{context}", {"title": "contract"}),
     ("POST", "/v1/context", {"metadata": "x"}),
+    ("GET", "/v1/context/limit-marks", None),
+    ("POST", "/v1/context/limit-marks", {}),
+    ("GET", "/v1/context/limit-marks/r-missing", None),
+    ("POST", "/v1/context/limit-marks/r-missing/cancel", {}),
     ("GET", "/v1/about-you", None),
     ("PUT", "/v1/about-you/note", {"markdown": "contract"}),
     ("PUT", "/v1/about-you/settings", {}),

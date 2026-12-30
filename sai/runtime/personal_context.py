@@ -24,7 +24,7 @@ from uuid import uuid4
 
 from sai.changes import PERSONAL_CONTEXT_CHANGED, record_change
 from sai.errors import PersistenceError
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
+from sai.jsonl_store import append_jsonl_lines, read_jsonl_safe
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.lexical_bridge import content_tokens, detect_category_hints, expand_tokens, fold_script
@@ -77,6 +77,17 @@ def _default_lifecycle(origin: str) -> str:
     select_relevant_context until a person confirms it."""
     return CONFIRMED_STATUS if origin == PersonalContextOrigin.DECLARED.value else CANDIDATE_STATUS
 
+
+#: What a model is told about the mark, for a new entry (world_router) and for an old one (limit_marks).
+BODY_LIMIT_RULE = (
+    "true, false or null. It is true when the item states a limit on the user's own body that an answer about food, "
+    "medicine or physical activity must respect: an allergy or an intolerance, an illness, an injury, a pregnancy, a "
+    "disability, a medicine they take, a food they never eat. It is null, never false, when the item states such a "
+    "limit of another person: a child, a partner, a parent, a guest. It is false for a taste, a goal, a budget or a "
+    "schedule, for a figure of speech, and for an animal. When you are not sure, it is true."
+)
+#: The metadata key that says a model was asked about this wording of an unmarked entry.
+LIMIT_ASKED = "body_limit_asked"
 
 #: Who set the mark "a limit on the body". The person's settles it. Sai's comes from the model that proposed the entry.
 MARKED_BY_SAI, MARKED_BY_PERSON = "sai", "person"
@@ -160,7 +171,7 @@ class PersonalContextItem:
 _CONFIRMATION_KEYS = ("confirmed_by", "confirmed_at", "confirmed_claim")
 
 
-def _claim_key(item: PersonalContextItem) -> str:
+def claim_key(item: PersonalContextItem) -> str:
     """F-B1: what a person confirms is this assertion. Runs of whitespace and
     the category's letter case are not part of it; any other change to
     category, title or content is (no Unicode folding: 10⁶ is not 106)."""
@@ -174,7 +185,7 @@ def _confirmation_holds(item: PersonalContextItem) -> bool:
     if "confirmed_by" not in meta:
         return False
     if "confirmed_claim" in meta:
-        return meta["confirmed_claim"] == _claim_key(item)
+        return meta["confirmed_claim"] == claim_key(item)
     # F-B1: older rows carry no claim, and an edit then copied the confirmation onto
     # its new row. Only edits set `supersedes`, and second-resolution times cannot tell
     # a copy from a real confirm(), so an old confirmation holds only on a row no edit made.
@@ -292,15 +303,16 @@ class PersonalContextStore:
                 "skipped_lines": stats["skipped_lines"] + parse_skipped,
             }
 
-    def _append_and_index(self, item: PersonalContextItem) -> PersonalContextItem:
+    def _append_and_index(self, *items: PersonalContextItem) -> PersonalContextItem:
+        """One write for all of `items`. Returns the last one."""
         with self._write:
             # AUDIT-CORR-001-B F04: write to disk before the in-memory index, so a failed
             # write never leaves a record that is readable until restart and then gone.
             if self._persist:
                 try:
                     # RC2 review D3: store the row without read-time labels such as legacy_auto_admitted.
-                    line = json.dumps(scrub_secrets(asdict(item)), ensure_ascii=False, default=str)
-                    append_jsonl_line(self._file(), line)
+                    lines = [json.dumps(scrub_secrets(asdict(i)), ensure_ascii=False, default=str) for i in items]
+                    append_jsonl_lines(self._file(), [*lines])
                 except Exception as exc:
                     raise PersistenceError(
                         subsystem="personal_context_store",
@@ -309,10 +321,11 @@ class PersonalContextStore:
                         cause=exc,
                     ) from exc
             with self._lock:
-                if item.id not in self._current:
-                    self._order.append(item.id)
-                self._current[item.id] = item
-            return item
+                for item in items:
+                    if item.id not in self._current:
+                        self._order.append(item.id)
+                    self._current[item.id] = item
+            return items[-1]
 
     def create(
         self,
@@ -427,10 +440,10 @@ class PersonalContextStore:
                           content=content if content is not None else old.content)
             lifecycle = old.lifecycle
             kept = {k: old.metadata[k] for k in _CONFIRMATION_KEYS if k in old.metadata}
-            if old.origin == PersonalContextOrigin.INFERRED.value and _claim_key(new) != _claim_key(old):
+            if old.origin == PersonalContextOrigin.INFERRED.value and claim_key(new) != claim_key(old):
                 # F-B1 (ADR-063): the person confirmed the old claim, not this one.
                 lifecycle, kept = (CANDIDATE_STATUS if old.lifecycle == CONFIRMED_STATUS else old.lifecycle), {}
-            elif old.lifecycle == ADMITTED_STATUS and _claim_key(new) != _claim_key(old):
+            elif old.lifecycle == ADMITTED_STATUS and claim_key(new) != claim_key(old):
                 lifecycle = CANDIDATE_STATUS
             archived = replace(old, status="archived", updated_at=_utcnow())
             created = self.create(
@@ -452,7 +465,7 @@ class PersonalContextStore:
                     **kept,
                 },
                 lifecycle=lifecycle,
-                body_limit=old.body_limit if _claim_key(new) == _claim_key(old) else _mark_after_edit(old),
+                body_limit=old.body_limit if claim_key(new) == claim_key(old) else _mark_after_edit(old),
             )
             self._append_and_index(archived)
             return created
@@ -531,7 +544,7 @@ class PersonalContextStore:
             meta = dict(old.metadata)
             meta["confirmed_by"] = by
             meta["confirmed_at"] = _utcnow()
-            meta["confirmed_claim"] = _claim_key(old)  # F-B1: the confirmation is of this claim
+            meta["confirmed_claim"] = claim_key(old)  # F-B1: the confirmation is of this claim
             # The confirmation covers the mark that was on the person's screen. Another turn can have changed it since.
             mark = old.body_limit
             if mark and limit_shown is not None and limit_shown == shown_limit(old):
@@ -552,6 +565,20 @@ class PersonalContextStore:
             if settled or mark == body_limit_mark(limit, by):
                 return old
             return self._append_and_index(replace(old, body_limit=body_limit_mark(limit, by)))
+
+    def take_limit_answers(self, answers: dict[str, tuple[str, bool | None]]) -> list[PersonalContextItem]:
+        """Write Sai's answers about unmarked entries, by id with the claim_key asked about, in one write. An entry
+        changed, marked or removed since is left out. None, a limit of another person, is no mark."""
+        with self._write:
+            rows = []
+            for item_id, (key, limit) in answers.items():
+                old = self.get(item_id)
+                if old and old.status == "active" and old.body_limit is None and claim_key(old) == key:
+                    mark = None if limit is None else body_limit_mark(limit, MARKED_BY_SAI)
+                    rows.append(replace(old, body_limit=mark, metadata={**old.metadata, LIMIT_ASKED: key}))
+            if rows:
+                self._append_and_index(*rows)
+            return rows
 
     def reject(self, item_id: str, *, reason: str = "") -> PersonalContextItem | None:
         """WORLD-001A: a person said this Self item is wrong, which differs

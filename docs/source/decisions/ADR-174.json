@@ -1,0 +1,41 @@
+{
+  "id": "ADR-174",
+  "title": "An entry with no mark is known as a limit on the body by examples of such entries; the person can have a chat model mark the older entries, under a consent for each press",
+  "status": "accepted",
+  "date": "2026-12-30",
+  "spec_version": "0.78",
+  "area": "self",
+  "context": "SAI-787. An entry that was stored before ADR-145 has no mark. Then a list of words decides, or, for a CONSTRAINT only, how close its text is to a description of eating or of using the body. \"Nuts make my throat swell\" is known by neither. Of 30 unseen limits in such words, 10 came with the service and none by words. The Owner decided on 2026-12-30: a button in 關於你 sends the older entries to the chat model once, after it has said how many entries go and where; the model marks and the person confirms.",
+  "decision": "(1) sai/runtime/body_examples.py also holds 66 short example entries in three groups: a limit on what a person takes in, a limit on using the body, and everything else. An entry of any category with no mark is a limit when it is not farther from one of the first two groups than from the third, by the closeness of ADR-154 point 2. It comes with questions about the nearer group, and about the other one when that is at most 0.04 behind. (2) A marked limit whose text is not near either group comes with both parts, as in ADR-145 point 6. A limit that comes only through a yes of Sai keeps its place behind the known ones. (3) 關於你 has a button 找出身體的限制 while an entry in use has no mark, is not named by the words and no model was asked about it. GET /v1/context/limit-marks says how many entries would go, to which service and host, whether the text leaves this computer, the models and the number of calls. It sends nothing. (4) POST takes the consent of that preview {purpose personal_limit_marks, provider, egress_host, models, scope}, one for each press, and refuses when anything differs (ADR-085 point 2). The provider comes from the Settings order (ADR-087), and after an unusable answer from ADR-153. (5) Title and text of each entry go, 20 entries in a call, and nothing else about the person. This is the only way in which an entry goes to a chat model to be marked outside the turn that made it. (6) The answers are written in one write after the last call. A run that failed or was stopped changes nothing. An entry that was changed, marked or deleted meanwhile is left as it is. (7) The marks are Sai's, with the rule text of the call after a turn. The person confirms each yes on the same screen; an entry without a tick is stored as the person's no. Until then a mark only adds an entry to a prompt. (8) The model answers null for a limit of another person. That entry gets no mark, as ADR-145 point 9 has it. The answer is remembered for this text, so the entry is not sent again until it is edited.",
+  "consequences": [
+    "Measured on 2026-12-30 with Qwen3-Embedding-0.6B on tests/fixtures/body_limits_other_words.yaml, labelled and frozen before the code. The numbers and the examples were chosen on its tuning half. Held-out half, run once: limits that come with every common question 10 of 30 before and 29 of 30 after; other entries taken for a limit 3 of 25 before and 5 of 25 after (a budget, a disliked food, a stomach that hurts at the boss's messages, a cat with diabetes); limits of another person known 0 of 5 before and 5 of 5 after",
+    "Without the service nothing of point 1 works: 0 of the 30 limits come until they are marked",
+    "The button through the ChatGPT subscription, on the held-out half, two runs: 30 of 30 limits marked, 0 of 24 others marked as a limit, no mark on the 5 limits of another person. The executor wrote the entries, so ordinary use can do worse",
+    "An entry with no clear part no longer comes with both. On tests/fixtures/body_questions.yaml, limits of the other part fall from 54 to 12, and questions with all their limits from 35 to 32 of 38 on the held-out questions of ADR-154, below its target of 90%. On 44 newer ones 25 of 28 come with all (22 before SAI-788), and 4 of 16 unrelated ones bring a limit (4 before). No number was changed on those results",
+    "The four sets of SAI-254 and SAI-735: hits 70 of 72, 33 of 36, 59 of 64 and 89 of 95 (before SAI-788: 70, 33, 58 and 90), extra entries 4, 5, 8 and 22 (6, 4, 8 and 38)",
+    "At a start the example entries are embedded as well, so the first question can be decided by words a moment longer",
+    "SPEC about_you, answer_then_relate and hybrid_retrieval updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-029",
+    "ADR-085",
+    "ADR-087",
+    "ADR-107",
+    "ADR-108",
+    "ADR-110",
+    "ADR-118",
+    "ADR-134",
+    "ADR-139",
+    "ADR-140",
+    "ADR-145",
+    "ADR-153",
+    "ADR-154"
+  ],
+  "replaces": [
+    "ADR-139 point 4, the closeness of a CONSTRAINT to a described part of life (0.075) as the way to know a limit that no word names",
+    "ADR-145 point 2, that no other request reads an entry for its mark: a press of the button is the one exception",
+    "ADR-145 point 6, the number 0.075",
+    "ADR-154 point 5, how an entry says which part it is about"
+  ],
+  "acceptance_note": "Owner decision 2026-12-30: the person presses once and the cloud model marks. The executor chose, for Owner review: the examples and the numbers of point 1, that entries the words name are not sent, that the answers are written all or none, and that an entry without a tick becomes the person's no."
+}

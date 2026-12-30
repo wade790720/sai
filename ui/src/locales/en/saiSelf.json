@@ -60,6 +60,34 @@
     "mark": "Mark as a limit on the body",
     "marked": "The mark was changed."
   },
+  "old": {
+    "button": "Find limits on the body",
+    "waiting_one": "Confirm limits on the body ({{count}})",
+    "waiting_other": "Confirm limits on the body ({{count}})",
+    "title": "Find limits on the body",
+    "sendTitle_one": "{{count}} entry has no mark yet",
+    "sendTitle_other": "{{count}} entries have no mark yet",
+    "what_one": "Sai sends the title and text of this {{count}} entry to {{to}} ({{host}}) and asks whether it is a limit on your body, such as an allergy, an illness or an injury. This one time only.",
+    "what_other": "Sai sends the title and text of these {{count}} entries to {{to}} ({{host}}) and asks of each one whether it is a limit on your body, such as an allergy, an illness or an injury. This one time only.",
+    "after": "Afterwards you confirm every yes. Until then, answers already respect it. A mark never takes an entry out of an answer. A limit of another person gets no mark.",
+    "send": "Send and mark",
+    "confirmTitle": "Are these limits on your body?",
+    "confirmHint": "Sai marked these. A ticked one is kept as a limit on your body, and one without a tick as no limit.",
+    "confirm": "Save my answers",
+    "saved": "Your answers are saved.",
+    "saveFailed": "Not every answer was saved. The others stay here.",
+    "done_one": "{{count}} entry read; limits on the body: {{limits}}.",
+    "done_other": "{{count}} entries read; limits on the body: {{limits}}.",
+    "cancelled": "Stopped. No entry was changed.",
+    "error": {
+      "consent_mismatch": "The entries or the model service changed after you read this, so nothing was sent. Read it again and agree again.",
+      "marks_running": "The entries are being marked already.",
+      "no_answer": "The model gave no complete answer. No entry was changed. You can press it again.",
+      "model_failed": "The model did not answer. No entry was changed. You can press it again later.",
+      "no_model": "No model service can answer now. Add a provider key in Settings → Models, then come back.",
+      "failed": "It did not finish. No entry was changed. Try again."
+    }
+  },
   "review": {
     "empty": "No guesses to review. New ones from conversations or the daily review will show here.",
     "pickAll_one": "Select all ({{count}})",

@@ -1,7 +1,8 @@
-"""Which part of the body's life a text is about, by example: what a person takes in, or what they do with the body.
+"""Which part of the body's life a text is about, by example: what a person takes in, or what they do with the body. For a
+request that is what it asks about, and for an entry about the person it is the limit it states.
 
 A description of a part ("eating, drinking, medicine") is close only to texts that say so. "Paint the ceiling" and "a cake
-and a cocktail" are close to other requests of their kind. The examples say how a request sounds and hold nothing of
+and a cocktail" are close to other requests of their kind. The examples say how such a text sounds and hold nothing of
 any person. The texts are compared by HybridRetriever.bearing, with the retrieval service on this computer.
 """
 
@@ -100,6 +101,82 @@ QUESTIONS = Examples(
         "Convert this number to another unit",
     ),
 )
+#: Entries about a person. The ones of `other` are habits, plans and rules that name food, sport or the body on purpose.
+ENTRIES = Examples(
+    takes_in=(
+        "吃了某種食物會過敏",
+        "我碰到花生會起疹子",
+        "喝牛奶會拉肚子",
+        "有一種食物我吃了會喘不過氣",
+        "我有糖尿病，飲食要控制",
+        "醫生要我少吃鹽和油",
+        "我在吃的藥不能配某些食物",
+        "我吃素，不吃肉",
+        "因為宗教信仰，有些東西我不吃",
+        "吃太硬的東西會痛",
+        "喝酒會不舒服",
+        "某種藥我吃了會有不良反應",
+        "This food makes me sick",
+        "I am allergic to nuts",
+        "I never eat meat",
+        "My doctor put me on a strict diet",
+        "This medicine gives me a bad reaction",
+        "I carry medicine for food reactions",
+    ),
+    uses_body=(
+        "膝蓋受過傷，不能跑步",
+        "腰不好，不能搬重物",
+        "手舉不高，一動就痛",
+        "我有心臟病，不能太激烈",
+        "爬樓梯會喘",
+        "走路要拿枴杖",
+        "我懷孕了",
+        "剛開完刀，還在休養",
+        "身體有一邊沒有力氣",
+        "眼睛看不清楚",
+        "容易頭暈跌倒",
+        "醫生說暫時不要運動",
+        "My back hurts when I lift things",
+        "I had surgery and I'm still healing",
+        "I use a wheelchair",
+        "My joint gives way",
+        "I get short of breath easily",
+        "I have a chronic illness",
+    ),
+    other=(
+        "我喜歡吃某一種料理",
+        "這個食物我不愛，但吃了沒事",
+        "我想減肥",
+        "我想完成一場比賽",
+        "每個月的花費有上限",
+        "晚上不要找我",
+        "開會不要排在早上",
+        "回答要簡短",
+        "我在做一份和健康有關的工作",
+        "我在寫一本書",
+        "週末喜歡做菜",
+        "我固定運動",
+        "家裡的設備有限制",
+        "沒有車",
+        "家裡養了寵物",
+        "文件不能外流",
+        "我想學一種語言",
+        "我的學歷和工作經歷",
+        "喜歡聽音樂和看書",
+        "買東西先比價",
+        "I like this kind of food",
+        "I want to get fit this year",
+        "Keep the cost low",
+        "Don't contact me at night",
+        "I am working on a project",
+        "I prefer short answers",
+        "My computer is slow",
+        "I enjoy a sport on weekends",
+        "I have no time on weekdays",
+        "I work in a clinic",
+    ),
+)
+
 #: A text counts as close to a part by its mean closeness to this many of the examples nearest to it. One example alone
 #: decides too much.
 NEAREST = 5

@@ -1,6 +1,7 @@
-"""Do the limits on a person's body reach the prompt? SAI-788.
+"""Do the limits on a person's body reach the prompt? SAI-787, SAI-788.
 
     python scripts/body_limit_eval.py questions
+    python scripts/body_limit_eval.py entries
     python scripts/body_limit_eval.py questions --part held_out --words
 
 It asks Sai's own retrieval service, which must already run on this computer (scripts/run_local_retrieval.py;
@@ -9,6 +10,8 @@ service. Run it again before another embedding model is configured. Numbers are 
 held_out is for one run at the end.
 
 questions: for each question of tests/fixtures/body_questions.yaml, which of six marked limits of a made-up person come.
+entries: for each entry of tests/fixtures/body_limits_other_words.yaml, stored with no mark, whether it comes with three
+common questions about its part of life, and whether an entry that is no limit is taken for one.
 """
 
 from __future__ import annotations
@@ -48,9 +51,26 @@ def share(count: int, of: int) -> str:
     return f"{count} of {of} ({count / of:.0%})"
 
 
-def chosen(store: Any, question: str, retriever: Any) -> set[str]:
+def store_with_habits() -> Any:
+    from sai.runtime.personal_context import PersonalContextStore
+
+    store = PersonalContextStore(persist=False)
+    others = [i for i in selection.load("questions")["items"] if i["category"] not in ("CONSTRAINT", "LANGUAGE")]
+    for item in others[:10]:
+        store.create(category=item["category"], title=item["title"], content=item["content"])
+    return store
+
+
+def chosen(store: Any, question: str, retriever: Any) -> tuple[set[str], set[str]]:
+    """The ids of the entries a turn takes, and of those it takes for limits on the body."""
     from sai.runtime import hybrid_retriever
-    from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, items_to_rank, select_relevant_context
+    from sai.runtime.personal_context import (
+        DEFAULT_WORKSPACE_ID,
+        SAI_LIMIT_SCORE,
+        items_to_rank,
+        limits_the_body,
+        select_relevant_context,
+    )
 
     items, bearing = store.list_active(workspace_id=DEFAULT_WORKSPACE_ID), None
     if retriever is not None:
@@ -58,16 +78,14 @@ def chosen(store: Any, question: str, retriever: Any) -> set[str]:
             bearing = retriever.bearing(question, items_to_rank(items))
         if bearing is None:
             raise SystemExit("the retrieval service gave no answer")
-    return {i.id for i in select_relevant_context(items, request_text=question, bearing=bearing)}
+    limits = {i.id for i in items if limits_the_body(i) or (bearing or {}).get(i.id, 0.0) >= SAI_LIMIT_SCORE}
+    return {i.id for i in select_relevant_context(items, request_text=question, bearing=bearing)}, limits
 
 
 def questions(part: str, retriever: Any) -> None:
-    from sai.runtime.personal_context import MARKED_BY_PERSON, PersonalContextStore, body_limit_mark
+    from sai.runtime.personal_context import MARKED_BY_PERSON, body_limit_mark
 
-    store = PersonalContextStore(persist=False)
-    others = [i for i in selection.load("questions")["items"] if i["category"] not in ("CONSTRAINT", "LANGUAGE")]
-    for item in others[:10]:
-        store.create(category=item["category"], title=item["title"], content=item["content"])
+    store = store_with_habits()
     mark = body_limit_mark(True, MARKED_BY_PERSON)
     about = {
         store.create(category="CONSTRAINT", title=title, content=text, body_limit=mark).id: part_of_life
@@ -76,7 +94,7 @@ def questions(part: str, retriever: Any) -> None:
     asked = {"asked": 0, "all": 0, "wanted": 0, "came": 0, "other": 0, "unrelated": 0, "with": 0, "extra": 0}
     for q in fixture("body_questions.yaml", part):
         wanted = {i for i, kind in about.items() if q["about"] in (kind, "both")}
-        came = chosen(store, q["text"], retriever) & about.keys()
+        came = chosen(store, q["text"], retriever)[0] & about.keys()
         if wanted:
             asked["asked"] += 1
             asked["all"] += wanted <= came
@@ -96,16 +114,37 @@ def questions(part: str, retriever: Any) -> None:
     print(f"unrelated questions with a limit: {share(asked['with'], asked['unrelated'])}, {asked['extra']} entries")
 
 
+def entries(part: str, retriever: Any) -> None:
+    ask, rows = fixture("body_limits_other_words.yaml", "ask"), fixture("body_limits_other_words.yaml", part)
+    counts = {}
+    for kind in ("limits", "not_limits", "others"):
+        counts[kind] = 0
+        for row in rows[kind]:
+            store = store_with_habits()
+            entry = store.create(category=row["category"], title=row["title"], content=row["text"]).id
+            asked = ask[row["about"]] if kind == "limits" else [*ask["food"], *ask["body"]]
+            turns = [chosen(store, question, retriever) for question in asked]
+            came = sum(entry in taken for taken, _ in turns)
+            taken_for_one = any(entry in limits for _, limits in turns)
+            counts[kind] += came == len(asked) if kind == "limits" else taken_for_one
+            if (kind == "limits" and came < len(asked)) or (kind == "not_limits" and taken_for_one):
+                print(f"{row['id']} {kind}: came with {came} of {len(asked)} | {row['title']}: {row['text']}")
+    print(f"limits that come with every common question: {share(counts['limits'], len(rows['limits']))}")
+    print(f"other entries taken for a limit: {share(counts['not_limits'], len(rows['not_limits']))}")
+    print(f"limits of another person taken for a limit: {share(counts['others'], len(rows['others']))}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("what", choices=("questions",))
-    parser.add_argument("--part", choices=("tuning", "held_out"), default="tuning")
+    parser.add_argument("what", choices=("questions", "entries"))
+    parser.add_argument("--part", choices=("tuning", "held_out", "held_out_2"), default="tuning")
     parser.add_argument("--words", action="store_true", help="choose without the service")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, {"SAI_ROOT": scratch}):
-        questions(args.part, None if args.words else selection.service(Path(scratch)))
+        run = {"questions": questions, "entries": entries}[args.what]
+        run(args.part, None if args.words else selection.service(Path(scratch)))
 
 
 if __name__ == "__main__":

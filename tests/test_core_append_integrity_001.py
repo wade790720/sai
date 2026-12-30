@@ -328,5 +328,5 @@ MIGRATED = [
 @pytest.mark.parametrize("rel", MIGRATED)
 def test_migrated_writers_use_the_seam(rel: str) -> None:
     src = (REPO / rel).read_text(encoding="utf-8")
-    assert "append_jsonl_line(" in src
+    assert re.search(r"append_jsonl_lines?\(", src)
     assert not re.search(r"""open\(\s*["']a[b+]*["']""", src), f"{rel} has a raw append"

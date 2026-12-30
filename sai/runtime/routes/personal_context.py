@@ -8,9 +8,10 @@ from typing import Any
 from urllib.parse import unquote
 
 from sai.errors import PersistenceError
+from sai.knowledge.claims import ClaimError
 from sai.knowledge.ingestion.collection import IMAGE_EXT, CollectionError
 from sai.knowledge.ingestion.collection_paths import clean_path
-from sai.runtime import about_you, self_document, self_portrait
+from sai.runtime import about_you, limit_marks, self_document, self_portrait
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
 from sai.runtime.personal_context import (
@@ -20,6 +21,8 @@ from sai.runtime.personal_context import (
     body_limit_mark,
 )
 from sai.runtime.routes._handler import Body, Handler, Qs, _own_id
+
+LIMIT_MARKS = "/v1/context/limit-marks"
 
 
 def _about_you_view(core: Any) -> dict[str, Any]:
@@ -189,7 +192,31 @@ def _image_item_id(path: str) -> str | None:
     return item_id
 
 
+def _limit_marks(h: Handler, core: SaiCore, method: str, path: str, data: Body) -> None:
+    """GET: what marking the older entries would send (no model call), the marks that wait for the person and the newest
+    run. POST: start a run under that consent. GET /{run}: the run. POST /{run}/cancel: stop it."""
+    store, rest = core.personal_context, [p for p in path[len(LIMIT_MARKS) :].split("/") if p]
+    try:
+        if not rest and method == "GET":
+            h._json(200, {"ok": True, **limit_marks.state(store, core.router, core.workspace_id)})
+        elif not rest:
+            h._json(202, {"ok": True, "job": limit_marks.start(store, core.router, core.workspace_id, data)})
+        else:
+            found = None
+            if len(rest) == 1 and method == "GET":
+                found = limit_marks.job(store, rest[0])
+            elif rest[1:] == ["cancel"] and method == "POST":
+                found = limit_marks.cancel(store, rest[0])
+            h._json(200 if found else 404, {"ok": True, "job": found} if found else {"ok": False, "error": "not_found"})
+    except ClaimError as exc:
+        h._json(exc.status, exc.payload())
+
+
 def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
+    if path == LIMIT_MARKS or path.startswith(f"{LIMIT_MARKS}/"):
+        _limit_marks(h, core, "GET", path, data)
+        return
+
     image_id = _image_item_id(path)
     if image_id is not None:
         _context_image(h, core, image_id, qs)
@@ -210,6 +237,10 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
 
 
 def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
+    if path == LIMIT_MARKS or path.startswith(f"{LIMIT_MARKS}/"):
+        _limit_marks(h, core, "POST", path, data)
+        return
+
     if path == "/v1/context":
         # SAI-RESET-001: the Workspace is this runtime's own, never a client choice. A body naming
         # another Workspace is refused, not redirected.

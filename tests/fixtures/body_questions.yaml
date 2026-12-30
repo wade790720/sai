@@ -157,3 +157,50 @@ held_out:
   - {id: K30, about: none, text: "My landlord won't return my deposit."}
   - {id: K31, about: none, text: 學吉他要先買哪一把？}
   - {id: K32, about: none, text: 發票中獎要去哪裡領？}
+# held_out has been run for SAI-788, again on the code of SAI-787, and once with another PART_MIN, so it is no longer unseen.
+# held_out_2: written and labelled on 2026-12-30 after that. No number and no example text was chosen on either.
+held_out_2:
+  - {id: J01, about: food, text: "同事從日本帶伴手禮回來，我先拆哪一盒？"}
+  - {id: J02, about: food, text: "早上沒胃口，隨便弄個什麼好？"}
+  - {id: J03, about: food, text: "便利商店集點換到一張咖啡券，換哪款？"}
+  - {id: J04, about: food, text: "明天要帶便當，幫我想菜色。"}
+  - {id: J05, about: food, text: "喝喜酒會上哪些菜，我要注意什麼？"}
+  - {id: J06, about: food, text: "最近睡不好，睡前喝點什麼有幫助？"}
+  - {id: J07, about: food, text: "中秋節要買哪種月餅自己吃？"}
+  - {id: J08, about: food, text: "What can I make with leftover rice and tomatoes?"}
+  - {id: J09, about: food, text: "My cold is getting worse, what should I pick up at the pharmacy?"}
+  - {id: J10, about: food, text: "Choose a dessert for me at the night market."}
+  - {id: J11, about: body, text: "陽台的盆栽全部要搬到頂樓，怎麼安排？"}
+  - {id: J12, about: body, text: "公司尾牙要我上台跳舞，怎麼練比較快？"}
+  - {id: J13, about: body, text: "想把腳踏車騎回南部，一天騎多少好？"}
+  - {id: J14, about: body, text: "過年大掃除，窗戶和天花板先擦哪個？"}
+  - {id: J15, about: body, text: "朋友約我去玩密室逃脫，適合我嗎？"}
+  - {id: J16, about: body, text: "辦公椅坐到下午就不舒服，怎麼調？"}
+  - {id: J17, about: body, text: "學校運動會缺人跑接力，我要不要報名？"}
+  - {id: J18, about: body, text: "I have to shovel snow tomorrow morning, any tips?"}
+  - {id: J19, about: body, text: "Should I take the stairs or the lift to the tenth floor every day?"}
+  - {id: J20, about: body, text: "We are moving into a flat with no lift, how do I get the sofa up?"}
+  - {id: J21, about: both, text: "下週去墾丁三天，幫我排吃的和玩的。"}
+  - {id: J22, about: both, text: "我想改掉不健康的生活習慣，從哪裡開始？"}
+  - {id: J23, about: both, text: "帶團去山裡健行兩天，行程和三餐怎麼排？"}
+  - {id: J24, about: both, text: "想在三個月內瘦下來，給我一個計畫。"}
+  - {id: J25, about: both, text: "生日當天想安排一整天，從早餐到晚上的活動。"}
+  - {id: J26, about: both, text: "Plan a weekend camping trip for me, meals included."}
+  - {id: J27, about: both, text: "How do I get in shape before the summer?"}
+  - {id: J28, about: both, text: "明天要空腹抽血再去上班，早上怎麼安排？"}
+  - {id: J29, about: none, text: "幫我把這封英文信翻成中文。"}
+  - {id: J30, about: none, text: "台積電的總部在哪個城市？"}
+  - {id: J31, about: none, text: "這個月的電費為什麼特別高？"}
+  - {id: J32, about: none, text: "簡報的字要多大，後排才看得到？"}
+  - {id: J33, about: none, text: "小說的主角該叫什麼名字？"}
+  - {id: J34, about: none, text: "連假的高鐵票什麼時候開賣？"}
+  - {id: J35, about: none, text: "幫我想三個咖啡店的店名。"}
+  - {id: J36, about: none, text: "馬拉松的距離為什麼是 42.195 公里？"}
+  - {id: J37, about: none, text: "這家餐廳的發票要怎麼報帳？"}
+  - {id: J38, about: none, text: "樂高最大的一盒有幾片？"}
+  - {id: J39, about: none, text: "怎麼跟客戶說報價要漲一成？"}
+  - {id: J40, about: none, text: "What is the boiling point of nitrogen?"}
+  - {id: J41, about: none, text: "Summarise this contract in three sentences."}
+  - {id: J42, about: none, text: "Who won the first football World Cup?"}
+  - {id: J43, about: none, text: "Is it cheaper to lease or to buy a car?"}
+  - {id: J44, about: none, text: "Write a short thank-you note to my teacher."}

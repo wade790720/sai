@@ -19,6 +19,7 @@ import { ItemOrigin } from './ItemOrigin'
 import { PortraitArticle } from './PortraitArticle'
 import { usePortrait } from './usePortrait'
 import { AddLimit } from './AddLimit'
+import { MarkOldLimits } from './MarkOldLimits'
 import { ChangeList, type Act } from './changes'
 import '../growth/growth.css'
 import './selfDocument.css'
@@ -107,6 +108,7 @@ export function SelfModelView({ onStart, onOpenNote, onOpenSettings }: { onStart
                 {t('model.pendingOnly')}
               </label>
             )}
+            <MarkOldLimits act={act} changed={model} />
             <AddLimit act={act} />
             <Button aria-expanded={showChanges} onClick={() => setShowChanges((s) => !s)}>{t('model.changes')}</Button>
           </div>

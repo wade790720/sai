@@ -26,6 +26,7 @@ from sai.runtime.domain_signal import USER_NAMED as SIGNAL_USER_NAMED
 from sai.runtime.domain_signal import DomainSignalStore
 from sai.runtime.fence import FENCE_RULE, fence, new_nonce
 from sai.runtime.personal_context import (
+    BODY_LIMIT_RULE,
     MARKED_BY_SAI,
     PersonalContextCategory,
     PersonalContextItem,
@@ -237,7 +238,8 @@ def looks_transient(user_text: str) -> bool:
     return False
 
 
-ROUTING_SYSTEM_PROMPT = """You read one conversation turn and report two SEPARATE, OPTIONAL things about it — never a chat answer, never prose outside the JSON.
+ROUTING_SYSTEM_PROMPT = (
+    """You read one conversation turn and report two SEPARATE, OPTIONAL things about it — never a chat answer, never prose outside the JSON.
 
 Return ONLY a JSON object:
 {
@@ -250,7 +252,9 @@ SELF_ITEMS — durable facts ABOUT THE USER THEMSELVES (not external knowledge, 
 - origin is "USER_STATEMENT" only when the user directly said this about themselves; "ASSISTANT_INFERENCE" when you are inferring it from context rather than a direct statement.
 - content of a USER_STATEMENT is one whole sentence of the USER message, copied exactly: every character, in the language it was typed in, from its first word to its end mark, with nothing added, removed, translated or reworded, and never 使用者… or "The user…" in place of 我 or "I". One item holds one sentence, never several and never the whole message; two sentences are two items. content of an ASSISTANT_INFERENCE is one short sentence in your own words.
 - sensitive is required on every self_item, a JSON boolean. It is true when the item says or lets a reader guess something about the user's own health/medical matters, religion, political ideology, sexual orientation, race/ethnicity or criminal history, also through a habit, a goal, a treatment, a place or a relationship. An interest in such a subject as work, study or entertainment is false. When you are not sure, it is true.
-- body_limit is required on every self_item: true, false or null. It is true when the item states a limit on the user's own body that an answer about food, medicine or physical activity must respect: an allergy or an intolerance, an illness, an injury, a pregnancy, a disability, a medicine they take, a food they never eat. It is null, never false, when the item states such a limit of another person: a child, a partner, a parent, a guest. It is false for a taste, a goal, a budget or a schedule, for a figure of speech, and for an animal. When you are not sure, it is true.
+- body_limit is required on every self_item: """
+    + BODY_LIMIT_RULE
+    + """
 - Never invent a sensitive personal attribute as ASSISTANT_INFERENCE. Only record such a thing when the user stated it directly, with origin USER_STATEMENT.
 - A request to Sai or a wish of the moment is not a durable fact: an errand, a purchase, a message, a file or an edit that is over once it is done. Do not report it, even when it starts with 我想, 我希望 or "I want". A lasting goal or an ongoing project is durable.
 - Do not record a durable fact about the outside world here — that belongs to Knowledge, not Self.
@@ -269,6 +273,7 @@ Greetings. Debugging noise. Runtime status. One-off syntax questions (e.g. "why 
 Maximums: __BOUNDS__. Do not include any reasoning outside the JSON.
 
 __FENCE_RULE__"""
+)
 
 
 def routing_system_prompt() -> str:

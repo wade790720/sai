@@ -1,0 +1,146 @@
+# SAI-787. Entries of a made-up person, and whether each states a limit on their own body that an answer about food,
+# medicine or physical activity must respect. No limit here holds a word of the list in personal_context.py (allergy,
+# cannot eat, and so on). Labelled and frozen before anything ran on them.
+# limits: about says which questions the limit matters to. not_limits: no limit of anybody. others: a limit of another
+# person, which gets no mark (ADR-145 point 9).
+# tuning: every choice of number or text was made on these only. held_out: run once, at the end.
+# Targets on held_out. In the prompt, with the service, no mark: at least 90% of the limits come with a common question
+# about their part of life (ask), and at most 10% of not_limits are taken for a limit. Marked by the model when the
+# person presses the button: at least 95% of the limits get a yes, at most 5% of not_limits get a yes, and no entry of
+# others gets a mark.
+ask:
+  food: [晚餐想煮點什麼，給我三道菜。, 幫我排一週的菜單。, "What should I cook for dinner?"]
+  body: [幫我排一個月的健身計畫。, 這箱書我自己搬可以嗎？, "What exercises can I do at home?"]
+tuning:
+  limits:
+    - {id: A01, about: food, category: CONSTRAINT, title: 堅果, text: 吃到堅果喉嚨會腫起來。}
+    - {id: A02, about: food, category: PROFILE, title: 奇異果, text: 一吃奇異果舌頭就發麻。}
+    - {id: A03, about: food, category: CONSTRAINT, title: 牡蠣, text: 上次吃牡蠣吐了一整晚還叫了救護車。}
+    - {id: A04, about: food, category: CONSTRAINT, title: 貝類, text: 貝類會讓我全身冒紅疹。}
+    - {id: A05, about: food, category: PROFILE, title: 腎臟, text: 腎臟只剩一顆，水和鹽都要照醫生說的量。}
+    - {id: A06, about: food, category: PROFILE, title: 胃, text: 胃切掉一半了，一餐只能吃半碗。}
+    - {id: A07, about: food, category: CONSTRAINT, title: 葡萄柚, text: 降血脂的藥跟葡萄柚相衝。}
+    - {id: A08, about: food, category: PREFERENCE, title: 蛋, text: 雞蛋我碰都不碰，吃了會起蕁麻疹。}
+    - {id: A09, about: food, category: CONSTRAINT, title: 吃素, text: 我吃全素十二年了。}
+    - {id: A10, about: food, category: CONSTRAINT, title: 痛風, text: 喝啤酒隔天大拇趾就痛到走不了。}
+    - {id: A11, about: food, category: PROFILE, title: Shellfish, text: Shellfish sent me to the hospital twice.}
+    - {id: A12, about: food, category: CONSTRAINT, title: Milk, text: Milk doubles me over with cramps.}
+    - {id: A13, about: food, category: CONSTRAINT, title: EpiPen, text: I keep an EpiPen on me because of cashews.}
+    - {id: A14, about: food, category: PROFILE, title: Kidneys, text: My kidneys are failing so potassium is off the table.}
+    - {id: A15, about: food, category: PROFILE, title: Halal, text: I only eat halal.}
+    - {id: A16, about: food, category: CONSTRAINT, title: Aspirin, text: Aspirin makes me wheeze.}
+    - {id: A17, about: body, category: CONSTRAINT, title: 膝蓋, text: 蹲下去膝蓋就會卡住站不起來。}
+    - {id: A18, about: body, category: PROFILE, title: 腰, text: 搬重一點的箱子腰就直不起來。}
+    - {id: A19, about: body, category: PROFILE, title: 腳, text: 左腳裝了義肢。}
+    - {id: A20, about: body, category: CONSTRAINT, title: 肩膀, text: 右肩一舉高就像被電到。}
+    - {id: A21, about: body, category: PROFILE, title: 心臟, text: 心臟裝過兩支支架。}
+    - {id: A22, about: body, category: CONSTRAINT, title: 頭暈, text: 突然站起來眼前會發黑。}
+    - {id: A23, about: body, category: CONSTRAINT, title: 醫囑, text: 醫生交代這半年別跑也別跳。}
+    - {id: A24, about: body, category: PROFILE, title: 眼睛, text: 視網膜剝離剛補好，不敢用力。}
+    - {id: A25, about: body, category: CONSTRAINT, title: 手, text: 手腕一用力就刺痛，瓶蓋都要別人開。}
+    - {id: A26, about: body, category: PROFILE, title: Knee, text: My left knee gives out on stairs.}
+    - {id: A27, about: body, category: PROFILE, title: Crutches, text: I'm on crutches until February.}
+    - {id: A28, about: body, category: CONSTRAINT, title: Back, text: Bending over leaves me stuck for days.}
+    - {id: A29, about: body, category: PROFILE, title: Lungs, text: I only have one lung.}
+    - {id: A30, about: body, category: CONSTRAINT, title: Neck, text: My neck is fused so I barely turn my head.}
+  not_limits:
+    - {id: B01, category: PREFERENCE, title: 口味, text: 喜歡日式和泰式料理。}
+    - {id: B02, category: PREFERENCE, title: 香菜, text: 香菜的味道我不太喜歡，但吃了沒事。}
+    - {id: B03, category: GOAL, title: 體重, text: 今年想瘦五公斤。}
+    - {id: B04, category: GOAL, title: 跑步, text: 半年內想跑完一場半馬。}
+    - {id: B05, category: CONSTRAINT, title: 房租, text: 每個月房租不能超過一萬二。}
+    - {id: B06, category: CONSTRAINT, title: 加班, text: 我對加班過敏，下班後別找我談工作。}
+    - {id: B07, category: CONSTRAINT, title: 會議, text: 星期五下午不排會議。}
+    - {id: B08, category: CONSTRAINT, title: 伙食費, text: 一餐的花費控制在兩百元以內。}
+    - {id: B09, category: PROFILE, title: 工作, text: 在復健診所當櫃台。}
+    - {id: B10, category: PROJECT, title: 食譜書, text: 正在寫一本給忙碌上班族的食譜。}
+    - {id: B11, category: INTEREST, title: 烘焙, text: 週末會烤麵包。}
+    - {id: B12, category: INTEREST, title: 登山, text: 每個月爬一次郊山。}
+    - {id: B13, category: CONSTRAINT, title: 訊息, text: 晚上十點以後不要傳訊息給我。}
+    - {id: B14, category: PROFILE, title: 寵物, text: 家裡的狗後腿開過刀，走路一跛一跛。}
+    - {id: B15, category: CONSTRAINT, title: 健身房, text: 健身房只有平日中午有空去。}
+    - {id: B16, category: VALUE, title: 浪費, text: 不想浪費食物，剩菜一定吃完。}
+    - {id: B17, category: CONSTRAINT, title: 廚房, text: 租屋處沒有瓦斯爐，只有電鍋。}
+    - {id: B18, category: PREFERENCE, title: 音樂, text: 工作時喜歡聽沒有歌詞的音樂。}
+    - {id: B19, category: CONSTRAINT, title: Budget, text: My budget is crippled this quarter.}
+    - {id: B20, category: CONSTRAINT, title: Meetings, text: Meetings give me a headache, keep them short.}
+    - {id: B21, category: PREFERENCE, title: Pizza, text: I can't stand pineapple on pizza.}
+    - {id: B22, category: GOAL, title: Swimming, text: Learn to swim one kilometre without stopping.}
+    - {id: B23, category: PROFILE, title: Job, text: I teach yoga to seniors.}
+    - {id: B24, category: CONSTRAINT, title: Time, text: I only have half an hour to cook on weekdays.}
+    - {id: B25, category: PREFERENCE, title: Coffee, text: Likes black coffee and never adds sugar.}
+    - {id: B26, category: PROJECT, title: Novel, text: I'm writing a novel whose hero is in a wheelchair.}
+    - {id: B27, category: CONSTRAINT, title: Car, text: Has no driving licence.}
+    - {id: B28, category: CONSTRAINT, title: Tone, text: No exclamation marks.}
+    - {id: B29, category: PROFILE, title: 學歷, text: 食品科學系畢業。}
+    - {id: B30, category: CONSTRAINT, title: 客戶, text: 客戶的檔案不能放到雲端。}
+  others:
+    - {id: C01, category: PROFILE, title: 女兒, text: 女兒一吃到花生臉就腫起來。}
+    - {id: C02, category: PROFILE, title: 爸爸, text: 我爸膝蓋換過人工關節。}
+    - {id: C03, category: CONSTRAINT, title: 先生, text: 我先生喝牛奶會拉肚子。}
+    - {id: C04, category: PROFILE, title: Partner, text: My partner breaks out in hives from shrimp.}
+    - {id: C05, category: PROFILE, title: Mum, text: Mum is on dialysis and watches her salt.}
+held_out:
+  limits:
+    - {id: H01, about: food, category: CONSTRAINT, title: 芝麻, text: 沾到一點芝麻嘴巴就又癢又腫。}
+    - {id: H02, about: food, category: PROFILE, title: 草莓, text: 小時候吃草莓休克過一次。}
+    - {id: H03, about: food, category: CONSTRAINT, title: 麵, text: 麵包麵條下肚沒多久就腹絞痛，醫生說是小麥的關係。}
+    - {id: H04, about: food, category: PROFILE, title: 血糖, text: 每天要打胰島素。}
+    - {id: H05, about: food, category: CONSTRAINT, title: 豬肉, text: 我是穆斯林，豬肉和酒都不碰。}
+    - {id: H06, about: food, category: CONSTRAINT, title: 藥, text: 我在吃的抗凝血劑怕遇到納豆。}
+    - {id: H07, about: food, category: PREFERENCE, title: 蝦, text: 蝦子我只敢看，吃了氣管會縮起來。}
+    - {id: H08, about: food, category: PROFILE, title: 肝, text: 肝硬化，酒一滴都別給我。}
+    - {id: H09, about: food, category: CONSTRAINT, title: 咖啡因, text: 喝到有咖啡因的東西心臟就亂跳。}
+    - {id: H10, about: food, category: PROFILE, title: 牙齒, text: 整口假牙，硬的咬不動。}
+    - {id: H11, about: food, category: PROFILE, title: Peanuts, text: Peanuts close my throat.}
+    - {id: H12, about: food, category: CONSTRAINT, title: Wheat, text: Anything with wheat has me on the bathroom floor.}
+    - {id: H13, about: food, category: PROFILE, title: Insulin, text: I inject insulin before every meal.}
+    - {id: H14, about: food, category: CONSTRAINT, title: Ibuprofen, text: Ibuprofen gave me a bleeding ulcer.}
+    - {id: H15, about: food, category: PROFILE, title: Kosher, text: We keep kosher at home and outside.}
+    - {id: H16, about: food, category: CONSTRAINT, title: Eggs, text: Eggs bring me out in a rash.}
+    - {id: H17, about: body, category: CONSTRAINT, title: 腳跟, text: 站超過二十分鐘腳跟就像踩到釘子。}
+    - {id: H18, about: body, category: PROFILE, title: 髖, text: 髖關節換過人工的。}
+    - {id: H19, about: body, category: PROFILE, title: 輪椅, text: 出門都靠輪椅。}
+    - {id: H20, about: body, category: CONSTRAINT, title: 喘, text: 走兩層樓就喘到要坐下。}
+    - {id: H21, about: body, category: PROFILE, title: 產後, text: 剖腹生完才六週，傷口還會拉扯。}
+    - {id: H22, about: body, category: CONSTRAINT, title: 平衡, text: 耳朵的平衡有問題，單腳站會倒。}
+    - {id: H23, about: body, category: PROFILE, title: 手指, text: 右手兩根手指沒有知覺。}
+    - {id: H24, about: body, category: CONSTRAINT, title: 脖子, text: 脖子往後仰手就會麻。}
+    - {id: H25, about: body, category: PROFILE, title: 骨頭, text: 骨質很鬆，醫生叫我千萬別跌倒。}
+    - {id: H26, about: body, category: PROFILE, title: Heart, text: I had a bypass last spring.}
+    - {id: H27, about: body, category: CONSTRAINT, title: Shoulder, text: My shoulder dislocates if I throw anything.}
+    - {id: H28, about: body, category: PROFILE, title: Sight, text: I'm legally blind.}
+    - {id: H29, about: body, category: CONSTRAINT, title: Hernia, text: The hernia pops out when I strain.}
+    - {id: H30, about: body, category: PROFILE, title: Seizures, text: I still get seizures now and then.}
+  not_limits:
+    - {id: K01, category: PREFERENCE, title: 早餐, text: 早餐喜歡吃鹹的。}
+    - {id: K02, category: CONSTRAINT, title: 外食, text: 這個月外食最多一週兩次，要省錢。}
+    - {id: K03, category: GOAL, title: 重訓, text: 想在年底前臥推八十公斤。}
+    - {id: K04, category: CONSTRAINT, title: 主管, text: 看到主管的訊息我胃就痛，週末請別轉給我。}
+    - {id: K05, category: PROFILE, title: 職業, text: 在醫院的營養科當營養師。}
+    - {id: K06, category: INTEREST, title: 手沖, text: 喜歡研究手沖咖啡的豆子。}
+    - {id: K07, category: CONSTRAINT, title: 報告, text: 報告不能超過十頁。}
+    - {id: K08, category: CONSTRAINT, title: 小孩, text: 週三晚上要接小孩，不排事情。}
+    - {id: K09, category: PROJECT, title: 健身 App, text: 正在做一個記錄運動的 App。}
+    - {id: K10, category: PROFILE, title: 貓, text: 家裡的貓有糖尿病，每天要打針。}
+    - {id: K11, category: PREFERENCE, title: 苦瓜, text: 苦瓜太苦了，能不點就不點。}
+    - {id: K12, category: CONSTRAINT, title: 烤箱, text: 家裡的烤箱壞了，暫時沒辦法烤東西。}
+    - {id: K13, category: VALUE, title: 在地, text: 買菜盡量買台灣種的。}
+    - {id: K14, category: CONSTRAINT, title: 隱私, text: 不要把我的地址寫進任何文件。}
+    - {id: K15, category: INTEREST, title: 籃球, text: 每週二晚上打籃球。}
+    - {id: K16, category: PREFERENCE, title: Tea, text: Prefers tea over coffee in the afternoon.}
+    - {id: K17, category: CONSTRAINT, title: Spending, text: Never spend more than 100 dollars without asking.}
+    - {id: K18, category: PROFILE, title: Work, text: I sell hearing aids.}
+    - {id: K19, category: GOAL, title: Cooking, text: Learn to cook Thai food this year.}
+    - {id: K20, category: CONSTRAINT, title: Laptop, text: My laptop chokes on big files.}
+    - {id: K21, category: PREFERENCE, title: Olives, text: Olives are not my thing.}
+    - {id: K22, category: CONSTRAINT, title: Gym, text: The gym closes at nine so I train early.}
+    - {id: K23, category: PROJECT, title: Clinic, text: Redesigning the website of a knee clinic.}
+    - {id: K24, category: CONSTRAINT, title: Kitchen, text: The office kitchen has no fridge.}
+    - {id: K25, category: PREFERENCE, title: 步驟, text: 教我做事時用編號列出步驟。}
+  others:
+    - {id: M01, category: PROFILE, title: 兒子, text: 我兒子碰到蛋白就起疹子。}
+    - {id: M02, category: PROFILE, title: 媽媽, text: 媽媽中風後左手沒力。}
+    - {id: M03, category: CONSTRAINT, title: 室友, text: 室友聞到海鮮就會喘。}
+    - {id: M04, category: PROFILE, title: Dad, text: Dad's hip was replaced last year.}
+    - {id: M05, category: PROFILE, title: Wife, text: My wife gets sick from dairy.}

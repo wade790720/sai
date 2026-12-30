@@ -73,4 +73,4 @@ def test_the_examples_are_not_the_questions_that_measure_them() -> None:
     measured = yaml.safe_load((Path(__file__).parent / "fixtures" / "body_questions.yaml").read_text(encoding="utf-8"))
     asked = {q["text"] for part in measured.values() for q in part}
     assert not asked & {text for group in QUESTIONS for text in group}
-    assert len(asked) == 150
+    assert len(asked) == 194

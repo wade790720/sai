@@ -40,5 +40,12 @@
     "ADR-139 point 4, the list of words and the closeness to a part of life as the only way to know a limit on the body: they decide only where no mark does",
     "ADR-139 consequence 'The first turn after a start embeds every item and can be over the 1.5 seconds, so words decide it'"
   ],
-  "acceptance_note": "Owner decision 2026-12-28 on who sets the mark: 模型先標；你確認條目時一起確認標記. The executor chose, for Owner review: a 'no' of Sai settles nothing, a confirmation covers only a mark that was shown, a 'yes' survives an edit, and point 6. The coordinator chose point 9 as the safest default. The Owner can change it: a limit of another person could be marked as no limit, or get a mark of its own kind."
+  "acceptance_note": "Owner decision 2026-12-28 on who sets the mark: 模型先標；你確認條目時一起確認標記. The executor chose, for Owner review: a 'no' of Sai settles nothing, a confirmation covers only a mark that was shown, a 'yes' survives an edit, and point 6. The coordinator chose point 9 as the safest default. The Owner can change it: a limit of another person could be marked as no limit, or get a mark of its own kind.",
+  "amended": [
+    {
+      "on": "2026-12-30",
+      "by": "SAI-787 (ADR-174)",
+      "change": "Point (2): the person can press a button that sends the entries without a mark to a chat model, under a consent for each press. Points (4) and (6): the closeness is the one to example entries, not 0.075 to a description."
+    }
+  ]
 }

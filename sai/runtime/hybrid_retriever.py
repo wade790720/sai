@@ -26,7 +26,7 @@ from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
 from sai.models.embedding import Embedded, EmbeddingError
 from sai.runtime import retrieval_service
-from sai.runtime.body_examples import QUESTIONS, closeness
+from sai.runtime.body_examples import ENTRIES, QUESTIONS, Examples, closeness
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_OBJECTS,
@@ -85,34 +85,20 @@ _FACT_FOR = (
     "Instruct: Given a question a person asks, retrieve the facts about that person that a good answer must take into "
     "account\nQuery: {}"
 )
-#: What a request can be about. A limit on the body matters through the first two: what a person takes in and what the
-#: body does. "Dinner" and "allergic to peanuts" are far apart, and both are close to the first.
-_PARTS_OF_LIFE = (
-    "想吃什麼、喝什麼或吃什麼藥",
-    "想做運動、搬東西或其他要用身體的事",
-    "想處理錢的事",
-    "想安排時間或行程",
-    "想寫東西或改文字",
-    "想學一門知識，或問一件事實",
-    "想處理工作或生意上的事",
-    "想跟別人溝通或處理關係",
-    "想買東西或挑選物品",
-    "想修理東西或使用電腦",
-    "想決定名字、顏色或設計",
-)
 #: How much closer to the examples of a part than to the rest a question must be (body_examples), and how far the weaker
 #: of the two parts may be behind the other. Chosen on `tuning` of tests/fixtures/body_questions.yaml (2026-12-30): it
-#: misses 1 of 44 questions and takes 2 of 36 unrelated ones; 0.02 misses 3 and takes the same 2, 0.0 misses none and
+#: misses 3 of 44 questions and takes 2 of 36 unrelated ones, as every step from 0.004 on does; 0.0 misses none and
 #: takes 3.
 PART_MIN = 0.01
 PART_BELOW_OTHER = 0.06
 #: Examples in one embedding call: the texts are short, and a computer without a graphics card must answer in time.
 EXAMPLES_BATCH = 16
-#: How much closer than to the average part a CONSTRAINT must be to one of those two, when no health word names it ("my
-#: knee gives way"), before it counts as a limit on the body. The lowest step of 0.005 at which at most 1 in 10 of the
-#: unrelated `limits` of personal_context_tuning.yaml count. There it knows 44 of 52 limits; 0.06 knows 46 and counts 6
-#: of 36 unrelated ones, 0.09 knows 37 and counts none.
-BODY_LIMIT_MIN = 0.075
+#: How much closer to the examples of a limit than to the rest an entry must be before it counts as one with no mark, and
+#: how far the weaker part may be behind the other for the limit to come with both. Chosen on `tuning` of
+#: body_limits_other_words.yaml and on personal_context_tuning.yaml `limits` (2026-12-30): 0.0 knows 81 of 82 limits and
+#: counts 2 of 66 other entries, and nothing changes up to 0.03; -0.01 knows all and counts 3.
+LIMIT_MIN = 0.0
+LIMIT_PART_BELOW = 0.04
 
 log = logging.getLogger(__name__)
 
@@ -173,7 +159,7 @@ def _fact(item: PersonalContextItem) -> str:
 
 
 def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalContextItem], list[PersonalContextItem]]:
-    """All items in the order to embed them, and those of them that can be a limit on the body. The newest block of
+    """All items in the order to embed them, and those of them most likely to be a limit on the body. The newest block of
     limits goes first, then the newest block of the rest (a model picks the category, so a limit can be filed anywhere),
     the older limits, and the older rest. Words miss some limits, so in a block those that neither a word nor the
     person names go first, then confirmed before unconfirmed, then newest first."""
@@ -192,7 +178,8 @@ def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalCont
 
 
 #: What every text is compared with, embedded once.
-_KNOWN_TEXTS = (*_PARTS_OF_LIFE, *(text for group in QUESTIONS for text in group))
+_KNOWN_TEXTS = tuple(text for examples in (QUESTIONS, ENTRIES) for group in examples for text in group)
+_ENTRIES_FROM = sum(map(len, QUESTIONS))
 
 
 class HybridRetriever:
@@ -593,11 +580,10 @@ class HybridRetriever:
             takes_in, uses_body = leanings[_fact(item)]
             own = cosine >= max(BEARS_MIN, best - BEARS_BELOW_BEST)
             bears[item.id] = cosine if own else 0.0
-            clear = max(takes_in, uses_body) >= BODY_LIMIT_MIN
-            sure = known_limit(item) or (
-                item.persons_mark is None and item.category == PersonalContextCategory.CONSTRAINT.value and clear
-            )
-            own = own or about[uses_body > takes_in]
+            clear = max(takes_in, uses_body) >= LIMIT_MIN
+            sure = known_limit(item) or (item.persons_mark is None and clear)
+            floor = max(takes_in, uses_body) - (LIMIT_PART_BELOW if clear else 0.0)
+            own = own or (about[0] and takes_in >= floor) or (about[1] and uses_body >= floor)
             # A marked limit whose text does not say which of the two it is about comes with both.
             marked = item.marked_a_limit and (own or (not clear and any(about)))
             if sure and (own or (marked and item.persons_mark)):
@@ -608,15 +594,16 @@ class HybridRetriever:
 
     def _asks_about(self, vector: list[float]) -> tuple[bool, bool]:
         """Whether a question is about taking something in, and whether it is about using the body."""
-        near = closeness(lambda n: _dot(vector, self._known[len(_PARTS_OF_LIFE) + n]), QUESTIONS)
+        near = self._closeness(vector, QUESTIONS, 0)
         needed = max(PART_MIN, max(near) - PART_BELOW_OTHER)
         return near[0] >= needed, near[1] >= needed
 
     def _leaning(self, vector: list[float]) -> tuple[float, float]:
-        """How much closer an entry is to taking something in, and to using the body, than to the average part of life."""
-        parts = [_dot(vector, part) for part in self._known[: len(_PARTS_OF_LIFE)]]
-        average = sum(parts) / len(parts)
-        return parts[0] - average, parts[1] - average
+        """How much closer an entry is to a limit on what the person takes in, and on using the body, than to neither."""
+        return self._closeness(vector, ENTRIES, _ENTRIES_FROM)
+
+    def _closeness(self, vector: list[float], examples: Examples, first: int) -> tuple[float, float]:
+        return closeness(lambda n: _dot(vector, self._known[first + n]), examples)
 
     def _embed(self, texts: list[str]) -> Embedded:
         self._pay(sum(len(t) for t in texts))

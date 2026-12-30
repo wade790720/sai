@@ -18,6 +18,41 @@ export async function runtimeMarkBodyLimit(id: string, limit: boolean): Promise<
   return data.item
 }
 
+/** What marking the older entries would send, and to whom. `entries` have no mark and no model was asked about them. */
+export type LimitMarksPreview = {
+  ok: boolean; error: 'no_model' | 'nothing_to_mark' | null; purpose: string
+  provider: string | null; egress_host: string | null; local: boolean; models: string[]
+  entries: number; calls: number; tokens_est: number; scope: string
+}
+export type LimitMarksJob = {
+  id: string; state: 'running' | 'done' | 'failed' | 'cancelled'; done: number; total: number; error: string | null
+  answered: number; limits: number; elapsed_s: number
+}
+/** `to_confirm`: the entries that only Sai calls a limit on the body. */
+export type LimitMarks = { preview: LimitMarksPreview; to_confirm: { id: string; title: string; content: string }[]; job: LimitMarksJob | null }
+
+const LIMIT_MARKS = '/v1/context/limit-marks'
+
+/** Calls no model. */
+export async function runtimeLimitMarks(): Promise<LimitMarks> {
+  return fetchJson<LimitMarks>(LIMIT_MARKS)
+}
+
+/** Starts the run under the consent built from the preview the person saw. */
+export async function runtimeStartLimitMarks(shown: LimitMarksPreview): Promise<LimitMarksJob> {
+  const { purpose, provider, egress_host, models, scope } = shown
+  return (await fetchJson<{ job: LimitMarksJob }>(LIMIT_MARKS, { method: 'POST', body: JSON.stringify({ consent: { purpose, provider, egress_host, models, scope } }) })).job
+}
+
+export async function runtimeLimitMarksJob(id: string): Promise<LimitMarksJob> {
+  return (await fetchJson<{ job: LimitMarksJob }>(`${LIMIT_MARKS}/${encodeURIComponent(id)}`)).job
+}
+
+/** Stops the run. No entry is changed. */
+export async function runtimeCancelLimitMarks(id: string): Promise<LimitMarksJob> {
+  return (await fetchJson<{ job: LimitMarksJob }>(`${LIMIT_MARKS}/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' })).job
+}
+
 /** An edit supersedes: the answer is a new item with a new id. */
 export async function runtimeEditContext(id: string, content: string, title?: string): Promise<ContextItem> {
   const data = await fetchJson<{ ok: boolean; item: ContextItem }>(`/v1/context/${encodeURIComponent(id)}`, {

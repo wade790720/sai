@@ -34,5 +34,12 @@
   "replaces": [
     "ADR-139 point 4, how a question is known to be about taking something in or using the body (eleven descriptions, 0.025)"
   ],
-  "acceptance_note": "The Owner asked for no longer word lists and for no text beyond the service on this computer. The executor chose, for Owner review: examples instead of descriptions, the examples themselves, and the numbers in point 2."
+  "acceptance_note": "The Owner asked for no longer word lists and for no text beyond the service on this computer. The executor chose, for Owner review: examples instead of descriptions, the examples themselves, and the numbers in point 2.",
+  "amended": [
+    {
+      "on": "2026-12-30",
+      "by": "SAI-787 (ADR-174)",
+      "change": "Point (5): an entry says which part it is about by its closeness to 66 example entries."
+    }
+  ]
 }
