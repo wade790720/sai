@@ -114,15 +114,19 @@ class _Parser(HTMLParser):
         self.skipping[tag] += 1
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        """In HTML the slash of <script /> means nothing: up to </script> is code. Only a drawing closes it at once."""
+        """In HTML the slash of <script /> means nothing: up to </script> is code. Only a drawing closes it at once.
+        The same goes for <noscript />."""
         self.handle_starttag(tag, attrs)
-        if tag == "script" and not (self.drawings or self.skipping["svg"]):
+        if self._in_drawing() or tag not in ("script", "noscript"):
+            self.handle_endtag(tag)
+        elif tag == "script":
             self.set_cdata_mode(tag)
             if "src" in dict(attrs):
                 # A browser runs the file src names and never the code between the tags.
                 self.scripts[-1] = ("src", [])
-        else:
-            self.handle_endtag(tag)
+
+    def _in_drawing(self) -> bool:
+        return bool(self.drawings or self.skipping["svg"])
 
     def _open_container(self, tag: str) -> None:
         start = len(self.blocks)
@@ -203,6 +207,9 @@ class _Parser(HTMLParser):
         self.table_rows += 1
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "noscript" and not self._in_drawing():
+            # A browser that runs scripts reads no tags in here: the first </noscript> ends it, whatever is open.
+            self.set_cdata_mode(tag)
         a = {k.lower(): (v or "") for k, v in attrs}
         if tag == "html" and a.get("lang"):
             self.lang = a["lang"].strip()[:16]

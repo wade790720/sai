@@ -41,9 +41,12 @@ describe('GlobalSearchDialog keyboard', () => {
     const options = () => [...document.querySelectorAll('#sai-search-results [role=option]')]
     const selected = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true')
 
+    const shown = vi.spyOn(Element.prototype, 'scrollIntoView')
     expect(selected()).toBe(0)
     await key(input, 'ArrowDown')
     expect(selected()).toBe(1)
+    expect(shown.mock.contexts, 'a long list follows the arrow keys').toEqual([options()[1]])
+    shown.mockRestore()
     expect(input.getAttribute('aria-activedescendant')).toBe('sai-search-hit-1')
     await key(input, 'ArrowUp')
     expect(selected()).toBe(0)

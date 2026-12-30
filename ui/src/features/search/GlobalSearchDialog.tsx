@@ -140,6 +140,11 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
+  const moveTo = (index: number) => {
+    setActiveKey(hits[index]?.key ?? null)
+    document.getElementById(`sai-search-hit-${index}`)?.scrollIntoView({ block: 'nearest' })
+  }
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -147,10 +152,10 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       onClose()
     } else if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActiveKey(hits[Math.min(activeIndex + 1, hits.length - 1)]?.key ?? null)
+      moveTo(Math.min(activeIndex + 1, hits.length - 1))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveKey(hits[Math.max(activeIndex - 1, 0)]?.key ?? null)
+      moveTo(Math.max(activeIndex - 1, 0))
     } else if (event.key === 'Enter' && event.target === inputRef.current && hits[activeIndex]) {
       event.preventDefault()
       const hit = hits[activeIndex]

@@ -55,6 +55,11 @@
   text-align: left;
 }
 
+.sai-search__hit > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sai-search__results .sai-search__hit.is-active {
   background: var(--sai-surface-1);
   outline: 2px solid var(--sai-sem-cognition);

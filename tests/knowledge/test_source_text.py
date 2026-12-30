@@ -412,6 +412,29 @@ def test_a_drawing_left_open_in_a_noscript_does_not_end_the_drawing_around_it():
     assert whole_page(page)[1] == "圖說\n\n後面"
 
 
+def test_a_drawing_closed_in_a_noscript_does_not_close_the_drawing_around_it():
+    page = "<svg><noscript><svg></svg></noscript><script href=x /><text>圖說</text></svg><p>後面</p>"
+    assert whole_page(page)[1] == "圖說\n\n後面"
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "<noscript><script src=x /></noscript>",
+        "<noscript><noscript>不</noscript>",
+        "<noscript><script>不</noscript>",
+        "<noscript><!-- 不</noscript>",
+        "<noscript><textarea>不</noscript>",
+        "<noscript/>不</noscript>",
+        "<div hidden><noscript><script src=x /></noscript></div>",
+    ],
+)
+def test_the_text_after_a_noscript_is_kept_whatever_the_noscript_leaves_open(hidden: str):
+    page = f"<p>前面的一段。</p>{hidden}<p>後面的一段。</p>"
+    for text in (extract_page(page, document=True).text, extract_page(page).text, whole_page(page)[1]):
+        assert text == "前面的一段。\n\n後面的一段。"
+
+
 @pytest.mark.parametrize("before", ["\x01", " \x01\t", "\x1f \x0b", "&#9;\x02"])
 def test_a_link_to_code_behind_control_characters_shows_no_address(before: str):
     page = f'<p><a href="{before}javascript:go()">鈕</a><a href="{before}https://example.com/">站</a></p>'
