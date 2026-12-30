@@ -24,7 +24,7 @@ from sai.runtime import research as R
 from sai.runtime import search as S
 from sai.runtime.core import SaiCore
 from sai.runtime.read_now import ReadNowService, ReadNowStore
-from sai.runtime.research import ResearchStore
+from sai.runtime.research import ResearchStore, new_run
 from sai.runtime.routes import research as research_routes
 from sai.runtime.search import SEARCH_REFUSALS, SearchBudget
 from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
@@ -601,6 +601,19 @@ def test_9o_the_rest_of_a_long_request_is_kept_as_words_only_and_the_page_does_n
     assert _runs(core)[0]["request_terms"] == row["request_terms"]
 
 
+def test_9r_a_new_run_keeps_the_later_words_whoever_makes_it() -> None:
+    run = new_run(
+        workspace_id=WS,
+        thread_id=None,
+        client_turn_id=None,
+        sai_run_id="r",
+        trigger_origin="t",
+        ui_mode=False,
+        request_text="x " * 2000 + "Zqoldest",
+    )
+    assert (len(run["request"]), run["request_schema"], run["request_terms"]) == (4000, 2, ["zqoldest"])
+
+
 def test_9p_a_row_from_before_the_words_were_kept_still_loads(tmp_path: Path) -> None:
     old = {"research_run_id": "rr_old", "workspace_id": WS, "state": "COMPLETED", "client_turn_id": "k-old"}
     folder = tmp_path / "runs"
@@ -614,7 +627,7 @@ def test_9p_a_row_from_before_the_words_were_kept_still_loads(tmp_path: Path) ->
     assert brave.queries == [Q1["query"]]
 
 
-@pytest.mark.parametrize("words", [7, None])
+@pytest.mark.parametrize("words", [7, None, ["zqoldest", "about"], ["about", 7]])
 def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, words: object) -> None:
     core, brave = _asks_for_an_old_word(tmp_path)
     row = _asks_a_long_question(core, " about Zqoldest", "k-long")

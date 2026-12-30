@@ -42,7 +42,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.model_json import first_object
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.publisher import publisher_domain
-from sai.runtime.search import PrivateText
+from sai.runtime.search import PrivateText, no_search_yet, stored_request
 
 #: SafeFetcher's own limits (timeout, bytes, redirects, addresses, content types)
 #: still apply to every link.
@@ -55,6 +55,7 @@ BUDGET: dict[str, int] = {
 }
 MAX_LEDGER_ENTRIES = 12
 TERMINAL = frozenset({"COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED"})
+NO_USAGE = {"model_calls": 0, "repairs": 0, "search_calls": 0, "seconds": 0.0, "input_tokens": 0, "output_tokens": 0}
 HARD_STOPS = frozenset({"CANCELLED", "TIME_BUDGET", "MODEL_CALL_LIMIT"})
 
 # LIVING-004B.1: the UI translates every code a person can see (ui/src/locales/*/home.json research.*).
@@ -297,8 +298,8 @@ class ResearchStore:
             rows = [r for r in self._by_id.values() if r.get("workspace_id") == workspace_id]
         rows = [r for r in rows if r.get("client_turn_id") != except_turn]
         terms = [r["request_terms"] for r in rows if r.get("request_schema")]
-        if not all(isinstance(t, list) for t in terms):
-            raise TypeError("request_terms is not a list")
+        if not all(isinstance(t, list) and t == sorted(t) for t in terms):  # a word out of place would not be found
+            raise TypeError("request_terms is not a sorted list")
         return [*{str(r.get("request") or "") for r in rows}, *terms]
 
     def by_turn(self, *, workspace_id: str, client_turn_id: str) -> dict[str, Any] | None:
@@ -807,15 +808,14 @@ def new_run(
         "sai_run_id": sai_run_id,
         "trigger_origin": trigger_origin,
         "ui_mode": ui_mode,
-        "request": request_text[:4000],
+        **stored_request(request_text),
         "created_at": now,
         "updated_at": now,
         "terminal_at": None,
         "state": "CREATED",
         "plan": None,
         "budget": dict(BUDGET),
-        "usage": {"model_calls": 0, "repairs": 0, "search_calls": 0, "seconds": 0.0,
-                  "input_tokens": 0, "output_tokens": 0},
+        "usage": dict(NO_USAGE),
         "model_usage_refs": [],
         "sources": [],
         "historical_references": [],
@@ -830,11 +830,9 @@ def new_run(
         "limitations": [],
         # LIVING-004B.1: one deadline over every stage. A call still running at it is
         # abandoned, not terminated: no adapter here can be interrupted mid-call.
-        "deadline": {"max_seconds": BUDGET["max_seconds"], "preemption": "ABANDONED_NOT_TERMINATED",
-                     "abandoned": []},
+        "deadline": {"max_seconds": BUDGET["max_seconds"], "preemption": "ABANDONED_NOT_TERMINATED", "abandoned": []},
         "planned_sources": 0,
-        "search": {"requested": False, "consent": None, "refused": None, "calls": 0, "cost": 0.0, "unit": None,
-                   "audit": [], "unfetched_leads": 0, "skipped_leads": 0},
+        "search": no_search_yet(),
     }
 
 

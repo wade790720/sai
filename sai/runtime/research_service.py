@@ -53,7 +53,6 @@ class ResearchService:
             client_turn_id=md.get("_client_turn_id"), sai_run_id=run.run_id,
             trigger_origin=origin, ui_mode=ui, request_text=request.input or "",
         )
-        rec.update(search_mod.stored_request(request.input or ""))
         coord = research_mod.ResearchCoordinator(
             self.core.research.store, rec, router=self.core.router, provider_hint=hint,
             allow_fallback=self.core.allow_fallback, emit=lambda ev, **kw: self._research_emit(run, ev, **kw),

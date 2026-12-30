@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -159,7 +160,7 @@ def _terms(text: str) -> set[str]:
     return {t for t in scoring_tokens(text or "") if (len(t) >= 4 if t.isascii() else len(t) >= 2)}
 
 
-#: Text that no query may quote: as text, or as words that were split before.
+#: Text that no query may quote: as text, or as words that were split before, sorted.
 PrivateText = str | list[str]
 
 #: How much of a request a research run keeps as text.
@@ -171,6 +172,26 @@ def stored_request(text: str) -> dict[str, Any]:
     that a later search may not carry. A row without `request_schema` is older and has no such words."""
     start = text[:REQUEST_CHARS]
     return {"request_schema": 2, "request": start, "request_terms": sorted(_terms(text) - _terms(start))}
+
+
+def no_search_yet() -> dict[str, Any]:
+    """What a new research run keeps about its web search."""
+    return {
+        "requested": False,
+        "consent": None,
+        "refused": None,
+        "calls": 0,
+        "cost": 0.0,
+        "unit": None,
+        "audit": [],
+        "unfetched_leads": 0,
+        "skipped_leads": 0,
+    }
+
+
+def _holds(words: list[str], term: str) -> bool:
+    at = bisect_left(words, term)
+    return at < len(words) and words[at] == term
 
 
 def private_terms(private_texts: Iterable[PrivateText], question: str, queries: Iterable[str]) -> set[str]:
@@ -188,8 +209,9 @@ def private_terms(private_texts: Iterable[PrivateText], question: str, queries: 
             folded = fold_script(text).casefold()
             if not any(letters in folded for letters in open_terms.values()):
                 continue
-            text = list(_terms(text))
-        found = open_terms.keys() & text
+            found = open_terms.keys() & _terms(text)
+        else:
+            found = {term for term in open_terms if _holds(text, term)}
         denied |= found
         for term in found:
             del open_terms[term]
