@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from sai.models.base import CertificateFileError
 from sai.models.schema import ModelResponse, ProviderErrorCode
 from sai.models.secrets import redact
 
@@ -126,6 +127,11 @@ def classify(status: int, native_code: str = "", message: str = "") -> ProviderE
     if status in (400, 413, 422):
         return E.INVALID_REQUEST
     return E.PROVIDER_ERROR
+
+
+def transport_code(exc: httpx.HTTPError) -> ProviderErrorCode:
+    """The code of a request that got no answer for another reason than time."""
+    return E.CERTIFICATE_FILE if isinstance(exc, CertificateFileError) else E.NETWORK
 
 
 def _native(r: httpx.Response) -> tuple[str, str]:

@@ -17,7 +17,7 @@ const UNREAD: ReadonlySet<ImportOutcome> = new Set(['image', 'scanned', 'read_fa
 
 const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files')
 
-type Note = 'busy' | 'dropUnreadable' | 'driveFailed' | 'driveGone' | null
+type Note = 'busy' | 'dropUnreadable' | 'driveFailed' | 'driveGone' | 'driveCertificate' | null
 
 interface ImportState {
   imp: CollectionImport
@@ -92,7 +92,8 @@ export function DriveButton() {
       const [ns, session] = await Promise.all([loadPicker(), runtimeDrivePicker()])
       openPicker(ns, session, (files) => imp.startDrive(files, session.consent))
     } catch (err) {
-      setNote(err instanceof RuntimeHttpError && err.code === 'not_connected' ? 'driveGone' : 'driveFailed')
+      const code = err instanceof RuntimeHttpError ? err.code : null
+      setNote(code === 'not_connected' ? 'driveGone' : code === 'certificate_file' ? 'driveCertificate' : 'driveFailed')
       await read()
     } finally { setOpening(false) }
   }

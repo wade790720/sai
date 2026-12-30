@@ -25,6 +25,8 @@ class ProviderErrorCode(str, Enum):
     INVALID_MODEL = "INVALID_MODEL"
     TIMEOUT = "TIMEOUT"
     NETWORK = "NETWORK"
+    # SSL_CERT_FILE names a file that cannot be read; no request left.
+    CERTIFICATE_FILE = "CERTIFICATE_FILE"
     RATE_LIMITED = "RATE_LIMITED"
     PROVIDER_ERROR = "PROVIDER_ERROR"
     MALFORMED = "MALFORMED"

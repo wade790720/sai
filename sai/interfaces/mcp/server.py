@@ -21,6 +21,7 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from sai.jsonl_store import append_jsonl_line
+from sai.models.base import tls_context
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir
 from sai.runtime.safe_source import outward, safe_title
@@ -169,7 +170,12 @@ def _object(value: Json) -> dict[str, Json]:
 def _get(path: str, query: dict[str, str]) -> tuple[int, dict[str, Json]]:
     try:
         response = httpx.get(
-            runtime_url() + path, params=query or None, timeout=5.0, follow_redirects=False, trust_env=False
+            runtime_url() + path,
+            params=query or None,
+            timeout=5.0,
+            follow_redirects=False,
+            trust_env=False,
+            verify=tls_context(False),
         )
     except httpx.HTTPError as exc:
         raise ConnectionError(str(exc)) from exc

@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
+from sai.models.base import http_client
 from sai.models.secrets import get_api_key, redact
 
 OEMBED_URL = "https://www.youtube.com/oembed"
@@ -198,7 +199,7 @@ class YouTubeClient:
             )
 
     def _from_oembed(self, video_id: str) -> VideoMetadata:
-        with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
+        with http_client(OEMBED_URL, timeout=self.timeout, transport=self._transport) as client:
             response = client.get(
                 OEMBED_URL, params={"url": canonical_url(video_id), "format": "json"}
             )
@@ -218,7 +219,7 @@ class YouTubeClient:
         )
 
     def _from_data_api(self, video_id: str) -> VideoMetadata:
-        with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
+        with http_client(DATA_API_URL, timeout=self.timeout, transport=self._transport) as client:
             response = client.get(
                 DATA_API_URL,
                 params={

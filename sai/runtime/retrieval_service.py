@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-from sai.models.base import LOOPBACK
+from sai.models.base import LOOPBACK, tls_context
 from sai.models.embedding import OpenAICompatibleEmbedding
 from sai.models.secrets import load_dotenv_once
 from sai.paths import get_data_dir
@@ -86,7 +86,7 @@ def probe(engine: OpenAICompatibleEmbedding) -> str:
     url = httpx.URL(engine.base_url).copy_with(path="/health", query=None)
     try:
         resp = httpx.get(
-            url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False
+            url, timeout=httpx.Timeout(3, connect=0.5), trust_env=False, verify=tls_context(False)
         )  # loopback never goes through a proxy; a refused port costs ~2 s on Windows
         body = resp.json() if resp.status_code == 200 else {}
         models, state = body.get("models"), body.get("state")

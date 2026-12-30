@@ -89,6 +89,7 @@
     "RATE_LIMITED": "too many requests",
     "AUTH_FAILED": "key refused",
     "EMPTY_ANSWER": "empty reply",
+    "CERTIFICATE_FILE": "certificate file unreadable",
     "other": "not answering now",
     "fewerSources": ". Sai read less of the Archive than usual this time",
     "subscription": "ChatGPT subscription"
@@ -100,6 +101,7 @@
     "NOT_CONFIGURED": "No model answered this question. No model is available right now. Turn on a model or add a key in Settings.",
     "RATE_LIMITED": "No model answered this question. The model service is getting too many requests. Wait a moment and ask again. If it keeps happening, switch to another model in Settings.",
     "EMPTY_ANSWER": "No model answered this question. The model replied, but the reply was empty. Ask again. If it keeps happening, switch to another model in Settings.",
+    "CERTIFICATE_FILE": "No model answered this question. Sai cannot read the certificate file set on this computer, so it did not connect to the model service. Check that the file exists and is valid, then ask again. If you changed the certificate setting, restart Sai first.",
     "other": "No model answered this question. The model service is not responding right now. Ask again later. If it keeps happening, check the model status in Settings.",
     "settings": "Open Settings",
     "detail": "The provider's own message"

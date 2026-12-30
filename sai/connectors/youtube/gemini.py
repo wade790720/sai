@@ -27,6 +27,7 @@ from sai.connectors.youtube.transcript import (
     cues_to_text,
     parse_plain,
 )
+from sai.models.base import http_client
 from sai.models.schema import is_truncated_finish
 from sai.models.secrets import get_api_key, redact
 
@@ -113,7 +114,7 @@ class GeminiTranscriptProvider:
         }
 
         try:
-            with httpx.Client(timeout=self.timeout, transport=self._transport) as client:
+            with http_client(GEMINI_API_URL, timeout=self.timeout, transport=self._transport) as client:
                 response = client.post(
                     GEMINI_API_URL,
                     headers={

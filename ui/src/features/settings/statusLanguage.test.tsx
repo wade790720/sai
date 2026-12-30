@@ -47,6 +47,16 @@ describe('route status sentence', () => {
     await i18n.changeLanguage('zh-TW')
   })
 
+  it('says that the certificate file cannot be read, in both languages', async () => {
+    const unread = route({ health: 'DEGRADED', last_error_code: 'CERTIFICATE_FILE' })
+    expect(routeSentence(unread)).toBe(`上次 ${clockHm(checked)} 檢查：憑證檔讀不到`)
+    expect(humanStatus('DEGRADED', unread as RouteState)).toBe('憑證檔讀不到')
+    expect(checkReport({ ok: false, reason: 'certificate_file', cooldown_until: null, error_code: 'CERTIFICATE_FILE' })).toContain('憑證檔讀不到')
+    await i18n.changeLanguage('en')
+    expect(renderToStaticMarkup(<Translated text="憑證檔讀不到" />)).toContain('Certificate file unreadable')
+    await i18n.changeLanguage('zh-TW')
+  })
+
   it('renders a blocked auth failure', () => {
     const html = renderToStaticMarkup(
       <Line route={route({ health: 'BLOCKED', last_error_code: 'AUTH_FAILED', cooldown_until: until })} />,

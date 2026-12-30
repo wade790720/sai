@@ -24,7 +24,7 @@ from sai.runtime import search as S
 from sai.runtime.core import SaiCore
 from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore
-from sai.runtime.search import SearchBudget
+from sai.runtime.search import SEARCH_REFUSALS, SearchBudget
 from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
 from tests.test_living_004b import Scripted as _Scripted
 from tests.timing import research_time_ends_in
@@ -633,7 +633,7 @@ def test_http_consent_sanitizing_and_settings(monkeypatch, tmp_path: Path) -> No
 def test_ui_offers_a_separate_per_run_search_choice_in_both_languages() -> None:
     root = Path(__file__).resolve().parents[1] / "ui" / "src"
     zh, en = (json.loads((root / "locales" / loc / "home.json").read_text("utf-8"))["research"] for loc in ("zh-TW", "en"))
-    for code in R.SEARCH_REFUSALS:
+    for code in SEARCH_REFUSALS:
         assert code in zh["search"]["refused"] and code in en["search"]["refused"], code
     for block in ("consent", "status"):
         assert set(zh["search"][block]) == set(en["search"][block])

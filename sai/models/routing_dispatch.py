@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from typing import Any, cast
 
 from sai.model_json import AnswerStart, has_answer
-from sai.models.base import configured_now
+from sai.models.base import CertificateFileError, client_options, configured_now
 from sai.models.egress import egress_host, stays_here
 from sai.models.model_sweep import LOCAL
 from sai.models.route_health import PASSING_FAILURES
@@ -78,16 +78,31 @@ class _AnswerChunks:
 
 
 class RouterDispatch(RouterState):
-    def _no_eligible_provider(self, privacy_requirement: str, allow: set[str] | None) -> ModelResponse:
+    def _certificate_error(self, names: list[str]) -> str | None:
+        """Why the certificates cannot be loaded, when one of these providers is set up and only lacks them."""
+        for name in names:
+            p = self.providers.get(name)
+            url = getattr(p, "base_url", None)
+            if p is None or not url or self.route_disabled(name) or not configured_now(p):
+                continue
+            try:
+                client_options(url)
+            except CertificateFileError as exc:
+                return str(exc)
+        return None
+
+    def _no_eligible_provider(
+        self, privacy_requirement: str, allow: set[str] | None, asked: list[str] | None = None
+    ) -> ModelResponse:
+        certificate = self._certificate_error(asked or [])
         return ModelResponse(
             text="",
             provider=cast(str, None),
             model=cast(str, None),
             status="error",
-            error=(
-                f"no provider is both permitted by privacy_requirement={privacy_requirement!r} and currently available"
-            ),
-            error_code=ProviderErrorCode.NOT_CONFIGURED.value,
+            error=certificate
+            or f"no provider is both permitted by privacy_requirement={privacy_requirement!r} and currently available",
+            error_code=(ProviderErrorCode.CERTIFICATE_FILE if certificate else ProviderErrorCode.NOT_CONFIGURED).value,
             metadata={
                 "degraded": True,
                 "privacy_requirement": privacy_requirement,
@@ -494,7 +509,7 @@ class RouterDispatch(RouterState):
             return ModelResponse(text="", provider="", model="", status="ok", metadata={"stopped": True})
         if last is not None:
             return finish(last, ok=False)
-        return self._no_eligible_provider(privacy_requirement, allow)
+        return self._no_eligible_provider(privacy_requirement, allow, [*chain, *([LOCAL] if may_wait else [])])
 
     def _log_call(
         self,

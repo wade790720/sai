@@ -30,6 +30,7 @@ const BY_CODE: Record<string, string> = {
   INVALID_REQUEST: '請求無效',
   MALFORMED: '回應異常',
   EMPTY_ANSWER: '回覆是空的',
+  CERTIFICATE_FILE: '憑證檔讀不到',
 }
 
 export function humanStatus(
@@ -83,12 +84,14 @@ const SENTENCE_REASON: Record<string, string> = {
   AUTH_FAILED: '金鑰無效',
   NOT_CONFIGURED: '未設定金鑰',
   EMPTY_ANSWER: '回覆是空的',
+  CERTIFICATE_FILE: '憑證檔讀不到',
 }
 
 const CHECK_BUCKET: Record<string, string> = {
   rate_limit: '限速',
   quota: '額度用完',
   auth: '金鑰無效',
+  certificate_file: '憑證檔讀不到',
   provider_error: '服務異常',
 }
 

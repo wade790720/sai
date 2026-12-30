@@ -97,16 +97,15 @@ def test_the_shared_context_still_checks_the_server(trust_env: bool) -> None:
 
 
 @pytest.fixture(params=["missing", "invalid"])
-def bad_file(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> type[OSError]:
-    """SSL_CERT_FILE names a file that is gone or holds no certificate. Returns the error that loading it raises."""
+def bad_file(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """SSL_CERT_FILE names a file that is gone or holds no certificate."""
     path = tmp_path / "company.pem"
     if request.param == "invalid":
         path.write_text("no certificate", encoding="utf-8")
     monkeypatch.setenv("SSL_CERT_FILE", str(path))
-    return ssl.SSLError if request.param == "invalid" else FileNotFoundError
 
 
-def test_sai_starts_with_a_bad_certificate_file(bad_file: type[OSError]) -> None:
+def test_sai_starts_with_a_bad_certificate_file(bad_file: None) -> None:
     retriever = SaiCore(prefer_mock=True, development_mode=True).assembler.hybrid_retriever
     assert retriever is not None
     assert isinstance(retriever.embedder, embedding.OpenAICompatibleEmbedding)
@@ -120,12 +119,12 @@ def test_building_the_embedding_engine_loads_no_certificates(loads: list[int], u
 
 @pytest.mark.parametrize("request_name", REQUESTS)
 def test_a_bad_certificate_file_fails_the_request_and_is_read_again_once_repaired(
-    bad_file: type[OSError], request_name: str, monkeypatch: pytest.MonkeyPatch
+    bad_file: None, request_name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    raised = request_name in ("available", "model list", "embedding")
+    neither_way = {"available": False, "model list": "UNREACHABLE"}
     # An engine on this computer does not read the environment, so the file does not matter to it.
-    unaffected = request_name == "embedding on this computer"
-    assert _kind(request_name) == ("NETWORK" if unaffected else bad_file if raised else "UNKNOWN")
+    refused = {**neither_way, "embedding": "PROVIDER_ERROR", "embedding on this computer": "NETWORK"}
+    assert _kind(request_name) == refused.get(request_name, "CERTIFICATE_FILE")
 
     monkeypatch.setenv("SSL_CERT_FILE", certifi.where())
-    assert _kind(request_name) == {"available": False, "model list": "UNREACHABLE"}.get(request_name, "NETWORK")
+    assert _kind(request_name) == neither_way.get(request_name, "NETWORK")

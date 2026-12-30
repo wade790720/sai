@@ -14,14 +14,21 @@ from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderS
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
+class CertificateFileError(httpx.TransportError):
+    """The certificate file that SSL_CERT_FILE names cannot be read, so nothing was sent."""
+
+
 @cache
 def tls_context(trust_env: bool) -> ssl.SSLContext:
-    """The TLS context that model requests share. httpx loads the certificates again for each client and each proxy
+    """The TLS context that requests share. httpx loads the certificates again for each client and each proxy
     in the environment, and with OpenSSL 3 on Windows (Python 3.11 and up) one load takes over half a second.
 
-    Call it where the request handles its errors: an SSL_CERT_FILE that cannot be read raises here. A failed load
-    is not kept, so the next request tries again."""
-    return httpx.create_ssl_context(trust_env=trust_env)
+    Call it where the request handles its errors: an SSL_CERT_FILE that cannot be read raises CertificateFileError
+    here. A failed load is not kept, so the next request tries again."""
+    try:
+        return httpx.create_ssl_context(trust_env=trust_env)
+    except OSError as exc:
+        raise CertificateFileError(f"the certificate file in SSL_CERT_FILE cannot be read: {exc}") from exc
 
 
 def host_of(url: object) -> str:

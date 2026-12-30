@@ -242,6 +242,7 @@
         "INVALID_MODEL": "模型名稱不存在或不能用",
         "TIMEOUT": "太久沒有回答",
         "NETWORK": "連不上這個服務",
+        "CERTIFICATE_FILE": "憑證檔讀不到，沒有連線",
         "PROVIDER_ERROR": "服務那邊發生錯誤",
         "MALFORMED": "回覆的格式不對",
         "NOT_CONFIGURED": "沒有設定金鑰",
@@ -708,6 +709,7 @@
       "dropUnreadable": "讀不到拖進來的檔案。請改按「匯入檔案」選擇檔案。",
       "driveFailed": "Google Drive 沒有打開。請再試一次。",
       "driveGone": "Google Drive 已經斷線。按「連線 Google Drive」重新連線。",
+      "driveCertificate": "Google Drive 沒有打開，因為 Sai 讀不到這台電腦設定的憑證檔。請修好那個檔案，再試一次；如果改了憑證檔的設定，請先重新啟動 Sai。",
       "drive": {
         "pick": "從 Google Drive 挑選",
         "connect": "連線 Google Drive"
@@ -734,6 +736,7 @@
         "drive_no_access": "Google Drive 沒有讓 Sai 讀這份檔案。請確認檔案還在，而且你有下載權限，再挑選一次。",
         "drive_unsupported": "格式不支援。從 Google Drive 可以匯入 Google 文件、PDF、Markdown 和純文字檔。",
         "drive_failed": "沒有匯入。請確認網路，等一下再從 Google Drive 挑選一次。",
+        "drive_certificate": "沒有匯入，因為 Sai 讀不到這台電腦設定的憑證檔。請修好那個檔案，再挑選一次；如果改了憑證檔的設定，請先重新啟動 Sai。",
         "too_large": "檔案太大，一份最多 {{mb}} MB，請分成較小的檔案再匯入。",
         "unsupported": "格式不支援，可以匯入的是 PDF、Markdown、HTML、純文字檔和 zip。",
         "figure": "圖片，和引用它的頁面一起存進檔案庫。",
@@ -823,6 +826,7 @@
       "queue_busy": "另一個 Sai 程式正在使用這個佇列。",
       "TIMEOUT": "模型服務沒有在時間內回應。",
       "NETWORK": "連不到模型服務。",
+      "CERTIFICATE_FILE": "Sai 讀不到這台電腦設定的憑證檔，所以連不到模型服務。",
       "already_running": "這份來源正在整理成筆記。",
       "before_switch": "開啟時選了只處理之後加入的來源。",
       "source_deleted": "來源已刪除。",

@@ -61,6 +61,9 @@ class ModelRouter(RouterConfig, RouterSelect, RouterDispatch, RouterStatus):
             result = False
         if not result and self.health.answered_within(name, self.RECENT_ANSWER_S):
             result = all(getattr(provider, check, bool)() for check in ("enabled", "configured"))
+        now = time.monotonic()
+        if not result and self._certificate_error([name]):
+            now -= self.AVAILABILITY_TTL_S  # out of date at once: the next turn sees a repaired file
         # The provider itself, not its id: a freed provider's id can be given to the next one.
-        self._availability_cache[name] = (time.monotonic(), provider, result)
+        self._availability_cache[name] = (now, provider, result)
         return result

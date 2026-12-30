@@ -48,6 +48,17 @@ from sai.vocabulary import DEFAULT_WORKSPACE_ID, WorkspaceScope
 
 MAX_QUERY_CHARS = 200
 ORIGINS = frozenset({"USER_ORIGIN", "NORMALIZED", "RESEARCH_DERIVED"})
+#: LIVING-004C: why a requested web search did not run (shown to the person).
+SEARCH_REFUSALS = (
+    "SEARCH_DISABLED",
+    "WORKSPACE_NOT_PERMITTED",
+    "READING_DISABLED",
+    "NOT_CONFIGURED",
+    "CONSENT_INVALID",
+    "MONTHLY_BUDGET",
+    "PRIVATE_TERMS_UNAVAILABLE",
+    "CERTIFICATE_FILE",
+)
 DEFAULTS: dict[str, Any] = {
     "enabled": False,
     "provider": "tavily",
@@ -342,14 +353,20 @@ class BraveSearchAdapter:
     def search(self, query: str) -> SearchResponse:
         import httpx
 
+        from sai.models.base import CertificateFileError, http_client
+
         key = self._key()
         if key is None:
             return SearchResponse("ERROR", billed=False, error_code="NOT_CONFIGURED")
         headers = {"Accept": "application/json", "X-Subscription-Token": key}
         params: dict[str, str | int] = {"q": query, "count": self.count, "safesearch": "moderate"}
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False) as client:
+            with http_client(
+                self.URL, timeout=self.timeout, transport=self.transport, follow_redirects=False
+            ) as client:
                 r = client.get(self.URL, params=params, headers=headers)
+        except CertificateFileError:
+            return SearchResponse("ERROR", billed=False, error_code="CERTIFICATE_FILE")
         except httpx.HTTPError as exc:
             return SearchResponse("ERROR", billed=None, error_code=type(exc).__name__)
         if r.status_code != 200:
@@ -397,13 +414,19 @@ class TavilySearchAdapter:
     def search(self, query: str) -> SearchResponse:
         import httpx
 
+        from sai.models.base import CertificateFileError, http_client
+
         key = self._key()
         if key is None:
             return SearchResponse("ERROR", billed=False, error_code="NOT_CONFIGURED")
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         try:
-            with httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=False) as client:
+            with http_client(
+                self.URL, timeout=self.timeout, transport=self.transport, follow_redirects=False
+            ) as client:
                 r = client.post(self.URL, json=self.body(query), headers=headers)
+        except CertificateFileError:
+            return SearchResponse("ERROR", billed=False, error_code="CERTIFICATE_FILE")
         except httpx.HTTPError as exc:
             return SearchResponse("ERROR", billed=None, error_code=type(exc).__name__)
         if r.status_code != 200:
@@ -509,6 +532,9 @@ class SearchSession:
             return [], "PROVIDER_FAILURE"
         outcome = "BILLED" if resp.billed else ("NOT_BILLED" if resp.billed is False else "UNKNOWN")
         counted = self.budget.settle(reservation, outcome, resp.cost)
+        if resp.error_code == "CERTIFICATE_FILE":
+            self.calls -= 1  # nothing left Sai
+            return [], resp.error_code
         row = self._row(outbound, origin, resp.status, reservation, outcome, resp.error_code, counted)
         row["lead_count"] = len(resp.leads)
         self.audit.append(row)

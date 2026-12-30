@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 import httpx
 
 from sai.models.base import ModelProvider, http_client
-from sai.models.errors import http_error_response, stream_error_response
+from sai.models.errors import http_error_response, stream_error_response, transport_code
 from sai.models.schema import Capability, ModelRequest, ModelResponse, ProviderErrorCode, is_truncated_finish
 from sai.models.secrets import redact
 
@@ -262,7 +262,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 model=model,
                 status="error",
                 error=redact(str(exc)),
-                error_code=ProviderErrorCode.NETWORK.value,
+                error_code=transport_code(exc).value,
                 latency_ms=(time.perf_counter() - started) * 1000,
             )
         except Exception as exc:
@@ -348,7 +348,7 @@ class OpenAICompatibleProvider(ModelProvider):
         except httpx.TimeoutException:
             return fail("request timed out", ProviderErrorCode.TIMEOUT)
         except httpx.HTTPError as exc:
-            return fail(redact(str(exc)), ProviderErrorCode.NETWORK)
+            return fail(redact(str(exc)), transport_code(exc))
         except Exception as exc:
             return fail(redact(str(exc)), ProviderErrorCode.UNKNOWN)
 

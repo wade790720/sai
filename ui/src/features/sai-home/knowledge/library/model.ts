@@ -271,7 +271,7 @@ export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reas
 }
 
 const PROVIDER_ERRORS = ['BILLING_REQUIRED', 'AUTH_FAILED', 'QUOTA_EXHAUSTED', 'RATE_LIMITED', 'INVALID_MODEL',
-  'TIMEOUT', 'NETWORK', 'PROVIDER_ERROR', 'MALFORMED', 'NOT_CONFIGURED']
+  'TIMEOUT', 'NETWORK', 'CERTIFICATE_FILE', 'PROVIDER_ERROR', 'MALFORMED', 'NOT_CONFIGURED']
 
 export function providerErrorKey(code: string | null | undefined): string {
   return code && PROVIDER_ERRORS.includes(code) ? code : 'UNKNOWN'

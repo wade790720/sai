@@ -242,6 +242,7 @@
         "INVALID_MODEL": "the model name does not exist or cannot be used",
         "TIMEOUT": "no answer in time",
         "NETWORK": "cannot reach the service",
+        "CERTIFICATE_FILE": "the certificate file cannot be read, so nothing was sent",
         "PROVIDER_ERROR": "an error on the service side",
         "MALFORMED": "the reply was malformed",
         "NOT_CONFIGURED": "no key is set",
@@ -708,6 +709,7 @@
       "dropUnreadable": "Sai could not read the dropped files. Use Import files to pick them.",
       "driveFailed": "Google Drive did not open. Try again.",
       "driveGone": "Google Drive is disconnected. Press Connect Google Drive to connect it again.",
+      "driveCertificate": "Google Drive did not open, because Sai cannot read the certificate file set on this computer. Fix that file, then try again. If you changed the certificate setting, restart Sai first.",
       "drive": {
         "pick": "Pick from Google Drive",
         "connect": "Connect Google Drive"
@@ -734,6 +736,7 @@
         "drive_no_access": "Google Drive did not let Sai read this file. Check that it still exists and that you may download it, then pick it again.",
         "drive_unsupported": "This format is not supported. From Google Drive you can import Google Docs, PDF, Markdown and plain text files.",
         "drive_failed": "Not imported. Check the network, wait a moment, then pick it from Google Drive again.",
+        "drive_certificate": "Not imported, because Sai cannot read the certificate file set on this computer. Fix that file, then pick again. If you changed the certificate setting, restart Sai first.",
         "too_large": "The file is over the {{mb}} MB limit, so split it into smaller files and import again.",
         "unsupported": "This format is not supported; you can import PDF, Markdown, HTML, plain text and zip files.",
         "figure": "An image, saved in the archive with the page that uses it.",
@@ -823,6 +826,7 @@
       "queue_busy": "Another Sai process is using this queue.",
       "TIMEOUT": "The model service did not answer in time.",
       "NETWORK": "Couldn't reach the model service.",
+      "CERTIFICATE_FILE": "Sai cannot read the certificate file set on this computer, so it cannot reach the model service.",
       "already_running": "Sai is making notes on this source.",
       "before_switch": "You chose only sources added from then on.",
       "source_deleted": "The source was deleted.",

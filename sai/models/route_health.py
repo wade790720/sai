@@ -41,6 +41,7 @@ _BLOCKING = {
 _TRANSIENT = {
     E.RATE_LIMITED.value: (20, 300),
     E.NETWORK.value: (15, 120),
+    E.CERTIFICATE_FILE.value: (15, 120),
     E.PROVIDER_ERROR.value: (15, 120),
     E.UNKNOWN.value: (15, 120),
 }
@@ -59,11 +60,12 @@ _CHECK_REASON = {
     E.QUOTA_EXHAUSTED.value: "quota",
     E.BILLING_REQUIRED.value: "quota",
     E.AUTH_FAILED.value: "auth",
+    E.CERTIFICATE_FILE.value: "certificate_file",
 }
 
 
 def check_reason(code: str | None) -> str | None:
-    """rate_limit / quota / auth / provider_error. None when nothing failed."""
+    """rate_limit / quota / auth / certificate_file / provider_error. None when nothing failed."""
     if not code or code == E.NOT_CONFIGURED.value:
         return None
     return _CHECK_REASON.get(code, "provider_error")

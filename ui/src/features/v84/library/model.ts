@@ -340,7 +340,7 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
 
 const RETRY_RENDER: ReadonlySet<string> = new Set(['pdf_render_timeout', 'pdf_render_failed'])
 
-export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'off' | 'off_older' | 'off_revised' | 'off_same' | 'deleted' | 'drive_gone' | 'drive_trashed' | 'drive_no_access' | 'drive_unsupported' | 'drive_failed' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
+export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'off' | 'off_older' | 'off_revised' | 'off_same' | 'deleted' | 'drive_gone' | 'drive_trashed' | 'drive_no_access' | 'drive_unsupported' | 'drive_failed' | 'drive_certificate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
   | 'scanned' | 'scan_no_text' | 'scan_over_cap' | 'read_failed' | 'renderer_missing' | 'too_large' | 'unsupported'
   | 'unreadable' | 'offline' | 'busy' | 'failed'
 
@@ -405,7 +405,7 @@ const DRIVE_REFUSED: Readonly<Record<string, ImportOutcome>> = {
   too_large: 'too_large', network: 'offline', not_connected: 'drive_gone', unauthorized: 'drive_gone', collection_busy: 'busy',
   pdf_encrypted: 'unreadable', pdf_unreadable: 'unreadable', pdf_no_text: 'unreadable', empty: 'unreadable',
   trashed: 'drive_trashed', not_found: 'drive_no_access', forbidden: 'drive_no_access', bad_file_id: 'drive_no_access',
-  unsupported_type: 'drive_unsupported',
+  unsupported_type: 'drive_unsupported', certificate_file: 'drive_certificate',
 }
 
 /** The same rows for files picked in Google Drive. One the person turned off, deleted or called Personal stays that way;

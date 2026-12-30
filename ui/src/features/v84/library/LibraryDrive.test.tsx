@@ -126,6 +126,7 @@ it('says what to do about a file Google Drive did not hand over, never a code', 
     forbidden: [403, 'Google Drive 沒有讓 Sai 讀這份檔案。請確認檔案還在，而且你有下載權限，再挑選一次。'],
     unsupported_type: [400, '格式不支援。從 Google Drive 可以匯入 Google 文件、PDF、Markdown 和純文字檔。'],
     collection_busy: [409, '沒有匯入，因為匯入紀錄檔正被另一個程式使用。'],
+    certificate_file: [502, '沒有匯入，因為 Sai 讀不到這台電腦設定的憑證檔。請修好那個檔案，再挑選一次；如果改了憑證檔的設定，請先重新啟動 Sai。'],
     rate_limited: [429, again], transport: [502, again], drive_error: [502, again], ingestion_failed: [400, again], anything_new: [500, again],
   }
   const host = await draw({}, {
@@ -136,6 +137,13 @@ it('says what to do about a file Google Drive did not hand over, never a code', 
   expect([...host.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
     ...Object.entries(said).map(([name, [, text]]) => `${name}.pdf ${text}`), `waiting.pdf ${again}`,
   ])
+})
+
+it('says that the certificate file cannot be read when the picker does not open', async () => {
+  const host = await draw({}, {}, [502, { ok: false, error: 'certificate_file' }])
+  await act(async () => { button(host)!.click() })
+  await settle()
+  expect(host.textContent).toContain('Google Drive 沒有打開，因為 Sai 讀不到這台電腦設定的憑證檔。')
 })
 
 it('leads to the Google Drive part of Settings while Google Drive is not connected', async () => {

@@ -11,7 +11,7 @@ import { copyText } from './copyText'
 import type { AttachmentRead, Citation } from '../../lib/runtimeApi'
 import type { StreamMessage } from './types'
 
-const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED', 'EMPTY_ANSWER'])
+const FAILURE_CODES = new Set(['QUOTA_EXHAUSTED', 'BILLING_REQUIRED', 'AUTH_FAILED', 'NOT_CONFIGURED', 'RATE_LIMITED', 'EMPTY_ANSWER', 'CERTIFICATE_FILE'])
 
 function TurnFailure({ code, errors }: { code: unknown; errors: unknown }) {
   const { t } = useTranslation('saiChat')

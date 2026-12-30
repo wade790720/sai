@@ -21,6 +21,7 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import cache
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import httpcore
@@ -145,6 +146,14 @@ def resolve_public(host: str, port: int) -> str:
     return addresses[0]
 
 
+@cache
+def _tls_context(_paths: ssl.DefaultVerifyPaths) -> ssl.SSLContext:
+    """This computer's own certificates, not those of httpx: a page may need a certificate that a company installed.
+    Loading them can take over half a second. `_paths` names the files that are there now, so a missing
+    SSL_CERT_FILE that is put back is read by the next request."""
+    return ssl.create_default_context()
+
+
 class _GuardedBackend(httpcore.SyncBackend):
     def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         return super().connect_tcp(
@@ -179,7 +188,7 @@ class SafeFetcher:
         current = requested
         redirects: list[str] = []
         pool = httpcore.ConnectionPool(
-            ssl_context=ssl.create_default_context(),
+            ssl_context=_tls_context(ssl.get_default_verify_paths()),
             max_connections=2,
             retries=0,
             network_backend=self._backend or _GuardedBackend(),

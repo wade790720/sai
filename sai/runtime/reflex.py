@@ -107,12 +107,19 @@ class JevProvider:
     def ask(self, state: Any, questions: dict[str, Any]) -> dict[str, Any]:
         import httpx
 
+        from sai.models.base import client_options
+
         self.last_usage = None
         key = os.environ.get(KEY_ENV, "").strip()
         if not key:
             raise RuntimeError("no key")
-        r = httpx.post(self.URL, timeout=self.timeout, headers={"Authorization": f"Bearer {key}"},
-                       json={"model": self.model, "state": state, "questions": questions})
+        r = httpx.post(
+            self.URL,
+            timeout=self.timeout,
+            headers={"Authorization": f"Bearer {key}"},
+            json={"model": self.model, "state": state, "questions": questions},
+            **client_options(self.URL),
+        )
         r.raise_for_status()
         out = r.json()
         self.model = out.get("model", self.model)

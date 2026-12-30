@@ -25,6 +25,7 @@ describe('a turn no model could answer', () => {
     ['NOT_CONFIGURED', '沒有可用的模型'],
     ['RATE_LIMITED', '太多請求'],
     ['EMPTY_ANSWER', '內容是空的'],
+    ['CERTIFICATE_FILE', '憑證檔'],
   ])('%s says in Chinese what happened and links to Settings', async (code, words) => {
     await i18n.changeLanguage('zh-TW')
     const page = failed(code)

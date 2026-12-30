@@ -29,6 +29,7 @@ from urllib.parse import urlencode
 
 import httpx
 
+from sai.models.base import CertificateFileError, http_client
 from sai.models.secrets import get_api_key, redact, remove_env_local, upsert_env_local
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -58,6 +59,13 @@ class DriveError(RuntimeError):
 
     def to_dict(self) -> dict[str, Any]:
         return {"ok": False, "error": self.code, "message": str(self), "hint": self.hint}
+
+
+def no_answer(what: str, exc: httpx.HTTPError) -> DriveError:
+    """The error for a request to Google that got no answer."""
+    if isinstance(exc, CertificateFileError):
+        return DriveError("certificate_file", f"{what} failed: {exc}", hint="check SSL_CERT_FILE", status=502)
+    return DriveError("transport", f"{what} failed: {exc}", hint="check the network", status=502)
 
 
 def _pkce_pair() -> tuple[str, str]:
@@ -194,7 +202,7 @@ class DriveOAuth:
         revoked = False
         if refresh:
             try:
-                with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                with http_client(REVOKE_URL, timeout=self._timeout, transport=self._transport) as client:
                     revoked = client.post(REVOKE_URL, data={"token": refresh}).status_code == 200
             except httpx.HTTPError:
                 revoked = False
@@ -214,10 +222,10 @@ class DriveOAuth:
             "client_secret": str(get_api_key(CLIENT_SECRET_ENV) or ""),
         }
         try:
-            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+            with http_client(TOKEN_URL, timeout=self._timeout, transport=self._transport) as client:
                 response = client.post(TOKEN_URL, data=body)
         except httpx.HTTPError as exc:
-            raise DriveError("transport", f"Google token request failed: {exc}", hint="check the network", status=502) from exc
+            raise no_answer("Google token request", exc) from exc
         try:
             data = response.json()
         except ValueError:

@@ -496,7 +496,7 @@ class ResearchService:
                                     provider=consent.provider, reason="PROVIDER_ERROR")
             else:
                 self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid, reason=why)
-                if why == "MONTHLY_BUDGET":
+                if why in ("MONTHLY_BUDGET", "CERTIFICATE_FILE"):
                     s["refused"] = why
                 if not why.startswith("GATEWAY_"):
                     break

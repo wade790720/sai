@@ -14,7 +14,8 @@ from typing import Any
 
 import httpx
 
-from sai.connectors.gdrive.oauth import DriveError
+from sai.connectors.gdrive.oauth import DriveError, no_answer
+from sai.models.base import http_client
 
 DRIVE_API = "https://www.googleapis.com/drive/v3"
 FILE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
@@ -61,7 +62,7 @@ class DriveClient:
             raise DriveError("write_forbidden", f"GET {path} is not an allowed Drive read", status=400)
         headers = {"Authorization": f"Bearer {self._token()}"}
         try:
-            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+            with http_client(DRIVE_API, timeout=self._timeout, transport=self._transport) as client:
                 with client.stream("GET", DRIVE_API + path, params=params, headers=headers) as response:
                     if response.status_code != 200:
                         response.read()
@@ -78,7 +79,7 @@ class DriveClient:
                             )
                     return bytes(body)
         except httpx.HTTPError as exc:
-            raise DriveError("transport", f"Drive request failed: {exc}", hint="check the network", status=502) from exc
+            raise no_answer("Drive request", exc) from exc
 
 
 def _error_for(status: int) -> DriveError:
