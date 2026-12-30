@@ -304,10 +304,10 @@ def test_what_the_person_took_away_is_not_sent_or_shown_when_the_lock_ends(
     assert model.calls == []
 
 
-def test_a_shown_copy_without_a_link_is_a_document_of_its_own_while_another_file_is_held(
+def test_a_withdrawn_copy_without_a_link_stays_out_of_the_document_while_another_file_is_held(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Whether a document that comes in stays off is asked of its own versions and copies only."""
+    """A copy in use belongs to the document, also while a file is held. One that is withdrawn does not come back in."""
     core = _start()
     first, run = _active(core, NOTE)
     twin = _unlinked_twin(core, monkeypatch, first)[1]
@@ -316,9 +316,10 @@ def test_a_shown_copy_without_a_link_is_a_document_of_its_own_while_another_file
     with monkeypatch.context() as held:
         _held_by_another_program(held, _path(core, held_id))
         assert set(core.library.hidden_rows()) == {_sid(hidden)}
-        assert core.library._linked_ids(_sid(run), same_bytes=False) == [_sid(run)]
-        assert core.library._linked_ids(_sid(twin), same_bytes=False) == [_sid(twin)]
+        assert core.library._linked_ids(_sid(run)) == [_sid(run), _sid(twin)]
         assert set(core.library.whole_document(_sid(run))) == {_sid(run), _sid(twin)}
+        core.library.withdraw(_sid(twin), reason="deleted")
+        assert core.library._linked_ids(_sid(run)) == [_sid(run)]
 
 
 def test_the_document_under_a_lock_is_the_document_with_nothing_locked(monkeypatch: pytest.MonkeyPatch) -> None:
