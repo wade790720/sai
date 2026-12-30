@@ -251,6 +251,17 @@ def test_a_source_the_standing_run_asked_about_later_goes_behind_the_ones_a_pres
     assert _press(core, server[1], sent) and reorg.in_line() == ([new, a, b] if older_row else [a, b, new])
 
 
+def test_a_source_the_person_asked_for_again_goes_behind_the_ones_never_asked(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, _router, [a, b] = _imported(server, monkeypatch, "甲乙")
+    reorg = core.library_reorg
+    reorg._append({"id": "p1", "source_id": a, "status": "REJECTED", "v": library_reorg.PROPOSAL_VERSION})
+    assert reorg.in_line() == [b]
+    reorg.ask_again(a)
+    assert reorg.in_line() == [b, a]
+
+
 def test_a_source_that_a_standing_request_has_out_takes_no_place_in_the_run(
     server: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

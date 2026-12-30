@@ -412,6 +412,11 @@ def test_a_drawing_left_open_in_a_noscript_does_not_end_the_drawing_around_it():
     assert whole_page(page)[1] == "圖說\n\n後面"
 
 
+def test_a_noscript_left_open_in_a_drawing_ends_with_the_drawing():
+    page = "<svg><noscript><text>圖說</text></svg><p>後面的一段。</p>"
+    assert extract_page(page, document=True).text == extract_page(page).text == "後面的一段。"
+
+
 def test_a_drawing_closed_in_a_noscript_does_not_close_the_drawing_around_it():
     page = "<svg><noscript><svg></svg></noscript><script href=x /><text>圖說</text></svg><p>後面</p>"
     assert whole_page(page)[1] == "圖說\n\n後面"
