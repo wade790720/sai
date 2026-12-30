@@ -38,6 +38,10 @@ ORDERS = {
         "put P C, put Q C, off P C, personal P C, knowledge P C",
         "C",
     ),
+    "the content called Knowledge comes back when the newer version of its file stays off": (
+        "put P A, put P B, personal R A, put P B, deleted P B, put R B, put P B, off R B, knowledge R A",
+        "A",
+    ),
     "重新啟用 on a later version, and the file gets the content back": (
         "put P A, off P A, put P B, on P B, put P A",
         "A",
@@ -94,6 +98,7 @@ def activated(world: World, cid: str) -> tuple[list[str], dict[str, Any]]:
 @pytest.mark.parametrize(
     ("before", "newest", "after"),
     [
+        ("put P C, put P B, off P B, on P B", "B", "BC"),
         ("put P A, personal P C, put P B", "B", "BC"),
         ("put P C, put P C, personal P A, knowledge Q A", "A", "AC"),  # a random order of the review
     ],
@@ -120,7 +125,7 @@ def test_an_older_version_under_a_path_of_its_own_says_so_and_its_press_works(
     page = http("GET", f"{world.base}/v1/library/sources/{old}")[1]["source"]
     assert (page["active"], page["off"], page["newer"], page["beside"]) == (True, False, None, False)
     paths.put("Q", "D")  # the next version of that file, which keeps each version when nobody ever took it away
-    assert (old in paths.live(), new in paths.live()) == (newest == "A", True)
+    assert (old in paths.live(), new in paths.live()) == ("personal P C" not in before, True)
 
 
 def test_an_older_version_at_its_own_path_has_no_press_of_its_own(world: World) -> None:
