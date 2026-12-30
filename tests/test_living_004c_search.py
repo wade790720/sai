@@ -628,13 +628,16 @@ def test_9p_a_row_from_before_the_words_were_kept_still_loads(tmp_path: Path) ->
 
 
 DAMAGED = [{"request_terms": t} for t in (7, None, ["zqoldest", "about"], ["about", 7], [1, 2], [None])]
+NO_SCHEMA = [{"request_schema": s, "request_terms": None} for s in (None, 0)]
+BOTH_LOST = {"request_schema": 0, "drop": 1}
 
 
-@pytest.mark.parametrize("damage", [*DAMAGED, *({"request_schema": s, "request_terms": None} for s in (None, 0))])
+@pytest.mark.parametrize("damage", [*DAMAGED, *NO_SCHEMA, BOTH_LOST])
 def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, damage: dict) -> None:
     core, brave = _asks_for_an_old_word(tmp_path)
     row = _asks_a_long_question(core, " about Zqoldest", "k-long")
-    core.research.store.save({**row, **damage})
+    kept = {k: v for k, v in row.items() if not (damage.get("drop") and k == "request_terms")}
+    core.research.store.save({**kept, **damage})
     run = _turn(core, "k-srch-broken-words")
     assert brave.queries == []
     assert run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
