@@ -99,7 +99,7 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
         elif method == "POST" and sub == "connect":
             port = cast("tuple[str, int]", h.server.server_address)[1]
             url = oauth.begin(f"http://127.0.0.1:{port}/v1/connectors/gdrive/callback")
-            h._json(200, {"ok": True, "auth_url": url})
+            h._json(200, {"ok": True, "auth_url": url}, scrub=False)  # it holds random codes and no secret
         elif method == "POST" and sub == "picker":
             if not h._ui_request_allowed():
                 h._json(403, {"ok": False, "error": "forbidden_origin"})

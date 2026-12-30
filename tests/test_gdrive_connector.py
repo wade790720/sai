@@ -377,6 +377,15 @@ def _signed_in(base, auth):
     _req("GET", f"{base}/v1/connectors/gdrive/callback?state={q['state']}&code=abc", origin=None)
 
 
+def test_a_random_code_that_looks_like_a_key_reaches_google_whole(served, monkeypatch):
+    """The code of a sign-in is random, so a few in many thousand hold "sk-" and enough characters after it."""
+    base, _auth, _oauth, _core = served
+    state = "vfg9j-jOsk-BK_bbp4xIWuiipB-B1rQE"
+    monkeypatch.setattr("sai.connectors.gdrive.oauth.pysecrets.token_urlsafe", lambda _n: state)
+    url = _req("POST", f"{base}/v1/connectors/gdrive/connect", {})[1]["auth_url"]
+    assert parse_qs(urlparse(url).query)["state"] == [state]
+
+
 def test_http_picker_gets_its_token_unscrubbed(served, monkeypatch):
     base, auth, oauth, _core = served
     monkeypatch.setenv("GOOGLE_DRIVE_API_KEY", "AIza-test")
