@@ -13,6 +13,7 @@ network backend and ignores proxy environment variables.
 from __future__ import annotations
 
 import codecs
+import contextlib
 import ipaddress
 import re
 import socket
@@ -149,11 +150,15 @@ def resolve_public(host: str, port: int) -> str:
 
 
 @lru_cache(maxsize=1)
-def _tls_context(_file: FileState | None) -> ssl.SSLContext:
+def _tls_context(file: FileState | None) -> ssl.SSLContext:
     """This computer's own certificates, not those of httpx: a page may need a certificate that a company installed.
-    Loading them can take over half a second. `_file` is the state of the certificate file, so the next request
+    Loading them can take over half a second. `file` is the state of the certificate file, so the next request
     loads a repaired one."""
-    return ssl.create_default_context()
+    context = ssl.create_default_context()
+    if file and file.content:  # OpenSSL skips a file that another program took just now, and says nothing
+        with contextlib.suppress(ssl.SSLError):
+            context.load_verify_locations(cadata=file.content.decode("ascii", "ignore"))
+    return context
 
 
 class _GuardedBackend(httpcore.SyncBackend):
