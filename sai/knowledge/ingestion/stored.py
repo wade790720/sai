@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import secrets
+import time
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
@@ -117,6 +118,16 @@ def read_state(path: Path) -> dict[str, Any]:
             if all(isinstance(entry, dict) for entry in files.values()):
                 return dict(state)
     raise ValueError("not a collection")
+
+
+def read_when_free(path: Path) -> dict[str, Any]:
+    """`read_state`. On Windows a read is refused for the moment in which a save replaces the file."""
+    for wait in (0.02, 0.05, 0.1):
+        try:
+            return read_state(path)
+        except PermissionError:
+            time.sleep(wait)
+    return read_state(path)
 
 
 def stored_collections(root: Path, workspace_id: str) -> Iterator[dict[str, Any]]:

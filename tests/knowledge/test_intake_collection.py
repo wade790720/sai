@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import sys
+import threading
+import time
 import urllib.parse
 import zipfile
 from pathlib import Path
@@ -12,6 +16,7 @@ from sai.cognition.candidates import CandidateKind, KnowledgeCandidate
 from sai.cognition.growth import GrowthDelta
 from sai.cognition.growth_engine import GrowthOutcome
 from sai.cognition.universe import UniverseRef
+from sai.erase import is_link
 from sai.knowledge.ingestion.collection import (
     CollectionError,
     CollectionService,
@@ -381,8 +386,6 @@ def test_a_deleted_collection_keeps_no_parsed_state(tmp_path: Path):
 
 
 def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    import os
-
     svc = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
     cid = svc.create("ws", "locked")["id"]
     real = os.replace
@@ -402,6 +405,91 @@ def test_save_retries_when_the_state_file_is_briefly_locked(tmp_path: Path, monk
     assert len(refused) == 2
     assert not list((tmp_path / "col").rglob("*.tmp"))
     assert CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging").inventory(cid, "ws")["items"]
+
+
+def _tree(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("place", ["beside it", "outside", "gone"])
+def test_a_staging_folder_that_is_a_link_is_staged_again_and_what_it_points_to_is_kept(tmp_path: Path, place: str):
+    svc, cid = build(tmp_path, {"drop/a.md": b"# A\n\nfirst text", "drop/b.md": b"# B\n\nsecond text"})
+    target = tmp_path / "elsewhere" if place == "outside" else svc.staging_root / "another-folder"
+    (target / "deep").mkdir(parents=True)
+    (target / "manifest.json").write_text('{"mine": true}', encoding="utf-8")
+    (target / "deep" / "note.txt").write_text("mine", encoding="utf-8")
+    kept = _tree(target)
+    link = svc.staging_root / f"{cid}-0000"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+    if place == "gone":
+        target.rename(tmp_path / "moved")
+        target = tmp_path / "moved"
+
+    items = by_path(svc.inventory(cid, WS))
+
+    assert {path: item["status"] for path, item in items.items()} == {"a.md": "STAGED", "b.md": "STAGED"}
+    assert not is_link(link)
+    assert "first text" in (link / "normalized.txt").read_text(encoding="utf-8")
+    assert len(kept) == 2
+    assert _tree(target) == kept
+
+
+def test_a_save_that_was_killed_leaves_no_file_after_the_next_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    class Killed(BaseException):
+        pass
+
+    def killed(_src, _dst):
+        raise Killed
+
+    svc, cid = build(tmp_path, {"a.md": b"# A"})
+    other = svc.create(WS, "another import")["id"]
+    for one in (cid, other):
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "replace", killed)
+            with pytest.raises(Killed):
+                svc.add_file(one, WS, "b.xyz", feed(b"b"))
+    state = svc.root / "state"
+    assert len(list(state.glob("*.tmp"))) == 2
+
+    svc.add_file(cid, WS, "c.xyz", feed(b"c"))
+
+    assert [p.name.split(".")[0] for p in state.glob("*.tmp")] == [other], "only the leftovers of this collection go"
+    assert svc.get(cid, WS)["file_count"] == 2
+
+
+def test_a_collection_can_be_read_while_it_is_saved(tmp_path: Path):
+    """On Windows a read is refused while the file is being replaced. On Linux this passes without a wait."""
+    svc, cid = build(tmp_path, {f"{n}.xyz": b"x" for n in range(300)})
+    state = svc._load(cid, WS)
+    refused: list[CollectionError] = []
+    reads: list[int] = []
+    done = threading.Event()
+
+    def read() -> None:
+        while not done.is_set():
+            try:
+                reads.append(svc.get(cid, WS)["file_count"])
+            except CollectionError as exc:
+                refused.append(exc)
+            time.sleep(0.0005)
+
+    reader = threading.Thread(target=read)
+    reader.start()
+    try:
+        for _ in range(600):
+            with svc._lock:
+                svc._save(state)
+    finally:
+        done.set()
+        reader.join()
+    assert set(reads) == {300}
+    assert refused == []
 
 
 def test_a_library_import_is_active_on_arrival_personal_files_too(server):

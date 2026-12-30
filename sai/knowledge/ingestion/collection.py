@@ -24,10 +24,12 @@ the document root's key; two documents in one folder are two groups.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import json
 import logging
+import os
 import posixpath
 import re
 import secrets
@@ -42,6 +44,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from sai.attachments.store import AttachmentStore, replace_when_free
+from sai.erase import is_link
 from sai.knowledge.ingestion import instagram
 from sai.knowledge.ingestion.collection_paths import (
     _ext,
@@ -89,7 +92,7 @@ from sai.knowledge.ingestion.stored import (
     new_collection,
     personal_among,
     read_leaving,
-    read_state,
+    read_when_free,
     sha_of,
     staged_metadata,
     stored_collections,
@@ -168,7 +171,7 @@ class CollectionService:
     def _load(self, collection_id: str, workspace_id: str) -> dict[str, Any]:
         path = self._state_path(collection_id)
         try:
-            state = read_state(path)
+            state = read_when_free(path)
         except FileNotFoundError:
             state = None
         except (OSError, ValueError) as exc:
@@ -254,6 +257,9 @@ class CollectionService:
     def _save(self, state: dict[str, Any]) -> None:
         path = self._state_path(state["id"])
         path.parent.mkdir(parents=True, exist_ok=True)
+        for left in path.parent.glob(f"{path.stem}.*.tmp"):  # by a save that was killed
+            with contextlib.suppress(OSError):
+                left.unlink()
         tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
         tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
         replace_when_free(tmp, path)
@@ -655,7 +661,9 @@ class CollectionService:
             run = IngestionRun.model_validate({k: v for k, v in done.items() if k in IngestionRun.model_fields})
             run.artifact_dir = str(art)
         else:
-            if art.exists():
+            if os.path.lexists(art) and is_link(art):
+                art.unlink()  # only the link: what it points to is not Sai's to delete
+            elif art.exists():
                 if art.resolve().parent != self.staging_root.resolve():
                     raise CollectionError(500, "staging_path_invalid", "a staging folder is outside the staging root")
                 shutil.rmtree(art)

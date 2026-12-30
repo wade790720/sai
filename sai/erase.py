@@ -87,7 +87,7 @@ def cancel(data_dir: Path) -> None:
     marker(data_dir).unlink(missing_ok=True)
 
 
-def _is_link(path: Path) -> bool:
+def is_link(path: Path) -> bool:
     """A symlink or a Windows junction. Path.is_symlink() is False for a junction."""
     info = os.lstat(path)
     return stat.S_ISLNK(info.st_mode) or (
@@ -98,7 +98,7 @@ def _unlock_and_retry(remove: Callable[[], None], path: Path) -> None:
     try:
         remove()
     except PermissionError:
-        if os.name != "nt" or _is_link(path):
+        if os.name != "nt" or is_link(path):
             raise
         os.chmod(path, stat.S_IWRITE)  # Windows refuses to delete a read-only file or folder
         remove()
@@ -107,7 +107,7 @@ def _unlock_and_retry(remove: Callable[[], None], path: Path) -> None:
 def _remove(path: Path, keep: Callable[[Path], bool]) -> None:
     if keep(path):
         return
-    if path.is_dir() and not _is_link(path):
+    if path.is_dir() and not is_link(path):
         for child in list(path.iterdir()):
             _remove(child, keep)
         if not any(path.iterdir()):
