@@ -213,6 +213,9 @@ export interface LibraryJob {
   provider_call?: { status: string; provider: string; model: string }
   v?: number
   batches?: ReorgBatch[]
+  inputs?: { sources?: { id: string }[] }
+  /** The titles Sai knows of its sources, also of those the Library does not list now. */
+  titles?: Record<string, string>
   /** A retry can still be paid by the job's own grant; without it only a new consent goes on with the job. */
   retryable?: boolean
   /** Batches a retry sends again although their request may already be charged. */
@@ -252,12 +255,19 @@ export function jobReasonKey(reason: string | null | undefined): string {
   return JOB_REASONS.find((key) => text === key || text.startsWith(`${key}:`)) ?? 'other'
 }
 
-export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason'>): { id: string; reason: string; code?: string }[] {
+export function sourcesWithoutSuggestion(job: Pick<LibraryJob, 'batches' | 'reason' | 'inputs'>): { id: string; reason: string; code?: string }[] {
   const out: { id: string; reason: string; code?: string }[] = []
-  for (const b of job.batches ?? []) {
+  const batches = job.batches ?? []
+  const named = job.inputs?.sources?.map((s) => s.id)
+  // A later press can send a source that an earlier batch left out.
+  const last = new Map(batches.flatMap((b) => b.source_ids.map((id) => [id, b] as const)))
+  const ended = (b: ReorgBatch, ids: string[] = []) => ids.filter((id) => (last.get(id) ?? b) === b)
+  for (const b of batches) {
     if (b.status === 'done') {
-      for (const id of b.missing ?? []) out.push({ id, reason: 'no_answer' })
-      for (const id of b.skipped ?? []) out.push({ id, reason: b.unread?.includes(id) ? 'file_lost' : 'source_changed' })
+      for (const id of ended(b, b.missing)) out.push({ id, reason: 'no_answer' })
+      for (const id of ended(b, b.skipped)) {
+        out.push({ id, reason: b.unread?.includes(id) ? 'file_lost' : named && !named.includes(id) ? 'not_in_run' : 'source_changed' })
+      }
     } else {
       const why = b.status === 'failed' || b.status === 'ambiguous' ? b.reason : job.reason
       const key = why ? jobReasonKey(why) : 'not_run'

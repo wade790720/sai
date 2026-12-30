@@ -61,7 +61,7 @@ it('names the sources another job holds, and the counts above cover only this ru
   expect(box?.textContent).toContain('另外 2 份來源在別的整理工作裡，這次不送')
   const rows = Array.from(box?.querySelectorAll('li') ?? [])
   expect(rows.map((li) => li.getAttribute('data-job-id'))).toEqual(['ljob_old', 'ljob_run'])
-  expect(rows[0].textContent).toBe('h1：由整理工作 ljob_old 處理（等你決定）')
+  expect(rows[0].textContent).toBe('標題讀不到的來源（可能已經刪除，或檔案暫時讀不到）：由整理工作 ljob_old 處理（等你決定）')
   expect(box?.textContent).toContain('停下的工作會在這次的來源都問過一次之後，下一次按整理時接著跑')
 })
 
@@ -225,9 +225,50 @@ it.each([
 
 it('does not say a source changed when its file could not be read', async () => {
   const done = { status: 'done', reason: null, proposals: 0, missing: [], source_ids: ['lost', 'edited'], skipped: ['lost', 'edited'], unread: ['lost'] }
-  const el = await draw(0, {}, [{ ...stopped, state: 'SUCCEEDED', reason: null, batches: [done] }])
+  const el = await draw(0, {}, [{ ...stopped, state: 'SUCCEEDED', reason: null, batches: [done], titles: { lost: '甲', edited: '乙' } }])
   expect([...el.querySelectorAll('[data-testid="v85-reorg-without"] li')].map((li) => li.textContent)).toEqual([
-    'lost：途中讀不到檔案，所以沒有建議。讀得到之後，要再按一次整理', 'edited：來源在你同意之後變了，沒有送出'])
+    '甲：途中讀不到檔案，所以沒有建議。讀得到之後，要再按一次整理', '乙：來源在你同意之後變了，沒有送出'])
+})
+
+it('names each source of a job by its title, and never by its id', async () => {
+  const known = 'source.ingest.col_w1-0000', unknown = 'source.ingest.col_w2-0000'
+  const job = { ...stopped, batches: [{ source_ids: [known, unknown], status: 'pending' }], titles: { [known]: '產後飲食筆記' } }
+  const el = await draw(0, { excluded_ids: [unknown] }, [job])
+  expect([...el.querySelectorAll('[data-testid="v85-reorg-without"] li')].map((li) => li.textContent?.split('：')[0])).toEqual([
+    '產後飲食筆記', '標題讀不到的來源（可能已經刪除，或檔案暫時讀不到）'])
+  expect(el.textContent).not.toContain('source.ingest')
+  await act(async () => { await setAppLocale('en') })
+  expect(el.textContent).toContain('Source whose title cannot be read')
+  expect(el.textContent).not.toContain('source.ingest')
+})
+
+it('does not say that a source changed when this run did not take it', async () => {
+  const done = { status: 'done', reason: null, proposals: 0, missing: [] }
+  const job = { ...stopped, state: 'SUCCEEDED', reason: null, inputs: { sources: [{ id: 'edited' }, { id: 'sent' }] }, titles: { edited: '甲', behind: '乙', sent: '丙' }, batches: [
+    { ...done, source_ids: ['edited', 'behind', 'sent'], skipped: ['edited', 'behind', 'sent'] },
+    { ...done, source_ids: ['sent'], skipped: [] }] }
+  const el = await draw(0, {}, [job])
+  expect([...el.querySelectorAll('[data-testid="v85-reorg-without"] li')].map((li) => li.textContent)).toEqual([
+    '甲：來源在你同意之後變了，沒有送出', '乙：沒有列入這次整理，所以沒有送出'])
+})
+
+it('says how many sources this run sends and how many are left for a later press', async () => {
+  const over = () => document.querySelector('[data-testid="v85-reorg-over"]')
+  await draw(0, { count: 120, over: 7 })
+  expect(over()?.textContent).toBe('這次處理 120 份。另外還有 7 份沒有列入，要之後再按一次整理。')
+  await act(async () => { await setAppLocale('en') })
+  expect(over()?.textContent).toBe('Sources in this run: 120. Left for later: 7. Organize again after this run to send them.')
+  act(() => root?.unmount())
+  root = null
+  await draw(0, { over: 0 })
+  expect(over()).toBeNull()
+})
+
+it.each([
+  [1, '這個次數包含開始時的 1 次呼叫'],
+  [2, '這個次數包含每個工作開始時的 1 次呼叫，共 2 次'],
+])('says that the run asks %s time(s) for region names', async (naming_calls, text) => {
+  expect((await draw(0, { naming_calls })).querySelector('[data-testid="v85-reorg-plan"]')?.textContent).toContain(text)
 })
 
 it('a job that waits for a model takes a press with the service chosen now', async () => {

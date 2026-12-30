@@ -257,8 +257,8 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             )
             max_tokens = (plan_calls - preview["naming_calls"]) * per_call
             if preview["naming_calls"]:
-                max_tokens += PROMPT_SLACK + estimate_tokens(
-                    self.reorg.naming_request(self.reorg.catalogue(preview["source_ids"])))
+                names = self.reorg.naming_request(self.reorg.catalogue(preview["source_ids"]))
+                max_tokens += preview["naming_calls"] * (PROMPT_SLACK + estimate_tokens(names))
         row = {
             "id": f"grant_{uuid4().hex[:12]}",
             "purpose": PURPOSE,

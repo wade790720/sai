@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED 2026-12-30 (SAI-786)",
+  "what": "整理檔案庫 names a source by its title also when its file cannot be read, and says so in a sentence when Sai has no title. The calls it states count one naming call for each waiting job of the press. Over 120 sources it says how many this run sends and how many are left, and lists a waiting job whose sources all stand behind the 120. A source that was not part of a run is no longer called changed after the consent.",
+  "evidence": ".audit/sai-721-792/evidence/sai-786/ (new tests failing on e5e1f2ad and passing after; pictures at 768, 1024 and 1440 wide in both languages)."
+}

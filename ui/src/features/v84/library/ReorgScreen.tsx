@@ -143,6 +143,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const held = preview?.held ?? []
   const heldRetryable = [...new Map(held.filter((h) => h.retryable && h.job_id !== job?.id).map((h) => [h.job_id, h])).values()]
   const callsValid = Number.isInteger(Number(calls)) && Number(calls) >= 1 && Number(calls) <= (preview?.max_calls ?? 0)
+  const titleOf = (id: string) => lib.source(id)?.title ?? job?.titles?.[id] ?? t('library.reorgNoTitle')
   const waits = job !== null && held.some((h) => h.job_id === job.id)
   const retryOffer = (id: string, { resend_batches: resend, asked_before: asked }: { resend_batches?: number; asked_before?: number }, testId: string, label: string) => (
     <div key={id} className="opts opts--before">
@@ -161,13 +162,13 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {preview === null && note !== 'failed' && <p>{t('library.rp.checking')}</p>}
       {preview && preview.count === 0 && <p data-testid="v85-reorg-none">{t(preview.busy ? 'library.reorgBusy' : 'library.reorgNone')}</p>}
       {disclosure && <p data-testid="v85-reorg-disclosure" data-provider={preview?.provider ?? ''} data-count={preview?.count ?? 0}>{disclosure}</p>}
-      {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}{preview?.naming_calls ? ` ${t('library.reorgNaming')}` : ''}</p>}
+      {plan && <p data-testid="v85-reorg-plan" data-max-calls={preview?.max_calls ?? 0}>{plan}{preview?.naming_calls ? ` ${t(preview.naming_calls > 1 ? 'library.reorgNamingEach' : 'library.reorgNaming', { calls: preview.naming_calls })}` : ''}</p>}
       {plan && held.length > 0 && (
         <div data-testid="v85-reorg-held" data-count={held.length}>
           <p>{t('library.reorgHeld', { count: held.length })}</p>
           <ul>
             {held.map(({ source_id, job_id, job_state }) => (
-              <li key={source_id} data-source-id={source_id} data-job-id={job_id}>{lib.source(source_id)?.title ?? source_id}：{t('library.reorgHeldBy', { job: job_id, state: t(`library.job.state.${job_state}`) })}</li>
+              <li key={source_id} data-source-id={source_id} data-job-id={job_id}>{titleOf(source_id)}：{t('library.reorgHeldBy', { job: job_id, state: t(`library.job.state.${job_state}`) })}</li>
             ))}
           </ul>
           {held.some((h) => !jobActive({ state: h.job_state })) && <p>{t('library.reorgHeldLater')}</p>}
@@ -177,6 +178,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {plan && (preview?.resend_batches ?? 0) > 0 && <p data-testid="v85-reorg-resend" data-count={preview?.resend_batches}>{t('library.reorgResend', { count: preview?.resend_batches })}</p>}
       {plan && (preview?.asked_before ?? 0) > 0 && <p data-testid="v85-reorg-asked" data-count={preview?.asked_before}>{t('library.reorgAskedBefore', { count: preview?.asked_before })}</p>}
       {plan && (preview?.unread ?? 0) > 0 && <p data-testid="v85-reorg-unread" data-count={preview?.unread}>{t('library.reorgUnread', { count: preview?.unread })}</p>}
+      {plan && (preview?.over ?? 0) > 0 && <p data-testid="v85-reorg-over" data-count={preview?.over}>{t('library.reorgOver', { sent: preview?.count, count: preview?.over })}</p>}
       {plan && (preview?.later ?? 0) > 0 && <p data-testid="v85-reorg-later" data-count={preview?.later}>{t('library.reorgLater', { count: preview?.later })}</p>}
       {plan && !active && (preview?.busy ?? 0) > 0 && <p data-testid="v85-reorg-busy" data-count={preview?.busy}>{t('library.reorgBusyMore', { count: preview?.busy })}</p>}
       {covered && standing?.paused && <StandingPaused problem={standing.problem} />}
@@ -215,7 +217,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           <p>{t(saved === job?.id ? 'library.job.saved' : waits ? 'library.job.withoutHeld' : 'library.job.without', { count: without.length })}</p>
           <ul>
             {without.map(({ id, reason, code }) => (
-              <li key={id} data-source-id={id} data-reason={reason} data-code={code ?? ''}>{lib.source(id)?.title ?? id}：{reason === 'provider_error'
+              <li key={id} data-source-id={id} data-reason={reason} data-code={code ?? ''}>{titleOf(id)}：{reason === 'provider_error'
                 ? t('library.job.why.provider_error', { detail: t(`library.job.errorCode.${providerErrorKey(code)}`), code: code || '—' })
                 : t(`library.job.why.${reason}`, { defaultValue: t('library.job.why.other') })}</li>
             ))}
@@ -239,7 +241,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
           <summary>{t('library.rp.excluded', { count: excluded.length })}</summary>
           <ul>
             {excluded.map((id) => (
-              <li key={id} data-source-id={id}>{lib.source(id)?.title ?? id}{' '}
+              <li key={id} data-source-id={id}>{titleOf(id)}{' '}
                 <Button variant="text" data-testid="v85-reorg-ask-again" disabled={active}
                   onClick={() => void askAgain(id)}>{t('library.rp.askAgain')}</Button></li>
             ))}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from sai.knowledge.job_rows import sources_of
 from sai.knowledge.standing_grant import public as public_grant
 from sai.runtime import retrieval_service
 from sai.runtime.routes._handler import Handler
@@ -18,8 +19,16 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
         h._json(404, {"ok": False, "error": "not_found"})
         return
 
-    def public(job: dict[str, Any]) -> dict[str, Any]:
-        return {**{k: v for k, v in jobs.as_shown(job).items() if k != "checkpoint"}, **jobs.retry_offer(job)}
+    def public(*rows: dict[str, Any]) -> list[dict[str, Any]]:
+        titles = core.library_reorg.titles({sid for job in rows for sid in sources_of(job)})
+        return [
+            {
+                **{k: v for k, v in jobs.as_shown(job).items() if k != "checkpoint"},
+                **jobs.retry_offer(job),
+                "titles": {sid: titles[sid] for sid in sorted(sources_of(job)) if sid in titles},
+            }
+            for job in rows
+        ]
 
     if kind == "retrieval":
         if method == "GET" and not ident:
@@ -94,25 +103,25 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
     if method == "POST" and not ident:
         job = jobs.create(str(data.get("grant_id") or ""))
         jobs.wake()
-        h._json(201, {"ok": True, "job": public(job)})
+        h._json(201, {"ok": True, "job": public(job)[0]})
     elif method == "GET" and not ident and not h._ui_request_allowed():
         h._json(403, {"ok": False, "error": "forbidden_origin"})
     elif method == "GET" and not ident:
         jobs.wake()
-        h._json(200, {"ok": True, "jobs": [public(j) for j in jobs.list()]})
+        h._json(200, {"ok": True, "jobs": public(*jobs.list())})
     elif method == "GET" and ident and not action:
         job = jobs.get(ident)
         if job is None:
             h._json(404, {"ok": False, "error": "not_found"})
         else:
-            h._json(200, {"ok": True, "job": public(job)})
+            h._json(200, {"ok": True, "job": public(job)[0]})
     elif method == "POST" and ident and action == "cancel":
-        h._json(200, {"ok": True, "job": public(jobs.cancel(ident))})
+        h._json(200, {"ok": True, "job": public(jobs.cancel(ident))[0]})
     elif method == "POST" and ident and action == "retry":
         grant_id = data.get("grant_id")
         job = jobs.retry(ident, grant_id=str(grant_id) if grant_id else None)
         jobs.wake()
-        h._json(200, {"ok": True, "job": public(job)})
+        h._json(200, {"ok": True, "job": public(job)[0]})
     else:
         h._json(404, {"ok": False, "error": "not_found"})
 

@@ -189,24 +189,35 @@ class LibraryReorg:
         """The active regions shown to the model: id -> display name, in creation order."""
         return dict(self.library.region_index().names)
 
+    def _unplaced(self) -> list[dict[str, Any]]:
+        excluded = self.excluded()
+        return [item for item in self._listed() if item["primary_region"] is None and item["id"] not in excluded]
+
+    def _in_line(self) -> list[dict[str, Any]]:
+        """Every source an organise run may still take, in the order the runs take them."""
+        waiting, asked = {row["source_id"] for row in self.pending()}, self.asked()
+        # stable: arrival order within each group
+        return sorted((i for i in self._unplaced() if i["id"] not in waiting), key=lambda item: item["id"] in asked)
+
+    def in_line(self) -> list[str]:
+        return [item["id"] for item in self._in_line()]
+
+    @staticmethod
+    def one_run(source_ids: list[str]) -> list[str]:
+        return source_ids[:MAX_CATALOGUE]
+
     def catalogue(self, ids: list[str] | None = None, *, unasked: bool = False) -> list[dict[str, Any]]:
         """One organise run: at most MAX_CATALOGUE sources with no primary region (未歸屬). A source with a
         pending suggestion never enters, nor one whose suggestion the Owner rejected (excluded), so pressing
         organise again covers only the rest; sources already asked go last, so they never hold back sources that
         were not sent yet. `unasked`: leave asked sources out (the run after the refine queue drains).
         With `ids`: today's rows for those sources (a batch of a run), placed and excluded ones left out."""
-        excluded = self.excluded()
-        unplaced = [item for item in self._listed() if item["primary_region"] is None and item["id"] not in excluded]
         if ids is None:
-            waiting = {row["source_id"] for row in self.pending()}
-            asked = self.asked()
-            items = [item for item in unplaced if item["id"] not in waiting and not (unasked and item["id"] in asked)]
-            # stable: arrival order within each group
-            items.sort(key=lambda item: item["id"] in asked)
-            items = items[:MAX_CATALOGUE]
+            asked = self.asked() if unasked else set()
+            items = [item for item in self._in_line() if item["id"] not in asked][:MAX_CATALOGUE]
         else:
             wanted = set(ids)
-            items = [item for item in unplaced if item["id"] in wanted]
+            items = [item for item in self._unplaced() if item["id"] in wanted]
         return [{
             "id": item["id"],
             "title": item["title"][:200],
@@ -274,15 +285,30 @@ class LibraryReorg:
                         left.setdefault(request, set()).update(ids)
         return out.union(*left.values())
 
+    def _only_unread(self, hidden: dict[str, Any]) -> set[str]:
+        """Those of the `hidden_rows` that the person did not turn off or call Personal. `taken_away` calls every hidden
+        source deleted, so the two choices it can still hold are asked one by one."""
+        personal = {sid for sid, choice in left_out(self.library, hidden).items() if choice == PERSONAL}
+        off: set[str] = self.library.off_ids(self.library._stored_rows())
+        return hidden.keys() - off - personal
+
+    def titles(self, source_ids: set[str]) -> dict[str, str]:
+        """The titles Sai knows of these sources, also of an older version and of one whose collection file cannot be
+        read now. None of a source the person took away."""
+        hidden = {sid: row for sid, row in self.library.hidden_rows().items() if sid in source_ids}
+        known = source_ids - self.library.taken_away(source_ids)
+        known |= self._only_unread(hidden) if hidden else set()
+        titles = self.library._owner_titles()
+        found = {sid: self.library.display_title(sid, titles=titles) for sid in known}
+        return {sid: title for sid, title in found.items() if title != sid}
+
     def unreadable(self) -> list[str]:
         """未歸屬 sources that no run can take now, because the file of their collection cannot be read."""
         hidden = self.library.hidden_rows()
         if not hidden:
             return []
         left = self.excluded() | {row["source_id"] for row in self.pending()}
-        # `taken_away` calls every hidden source deleted, so the two choices it can still hold are asked one by one.
-        left |= self.library.off_ids(self.library._stored_rows())
-        left |= {sid for sid, choice in left_out(self.library, hidden).items() if choice == PERSONAL}
+        left |= hidden.keys() - self._only_unread(hidden)
         rows = self.library._current_map() | hidden
         left |= build_lineage_index(rows, self.library._find_source)["hidden"]  # older versions and second copies
         left |= self.library.region_index(hidden).primary.keys()
@@ -410,18 +436,20 @@ class LibraryReorg:
         groups: list[list[str]] | None = None,
         *,
         split: int = 0,
+        jobs: int = 1,
         route: tuple[str | None, str | None] | None = None,
     ) -> dict[str, Any]:
         """What one organize call would send, and to which provider. Sends nothing (ADR-081).
         `groups`: the sources of each batch, else one run over the whole catalogue. `split`: how many batches leave in
-        two requests, as the file of some of their sources cannot be read now. `route`: the answer of route(), from a
+        two requests, as the file of some of their sources cannot be read now. `jobs`: how many jobs send them, and
+        each asks for its region names itself. `route`: the answer of route(), from a
         caller that holds a lock now: route() can wait."""
         if groups is None:
             groups = self.batches([row["id"] for row in self.catalogue()])
         ids = [sid for group in groups for sid in group]
         provider, model = route or self.route()
         batches = len(groups) + split
-        naming_calls = 1 if len(groups) > 1 and self.free_slots() else 0
+        naming_calls = jobs if len(groups) > 1 and self.free_slots() else 0
         excluded = self.excluded()
         return {
             "ok": provider is not None or not ids,

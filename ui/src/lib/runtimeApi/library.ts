@@ -336,7 +336,7 @@ export interface ReorgPreview {
   batch_size: number
   batches: number
   retries_per_batch: number
-  /** 1 when the run starts with one call that names its new regions, else 0. */
+  /** How many calls name the new regions: one for each job of this run, or 0. */
   naming_calls?: number
   /** The most model calls this run may make: naming_calls + batches x (1 + retries_per_batch). The grant is for this many, or fewer when the person says so. */
   max_calls: number
@@ -350,6 +350,8 @@ export interface ReorgPreview {
   unread?: number
   /** Sources asked before that wait until every other source was asked once. */
   later?: number
+  /** Sources behind the limit of one run that no job of `held` has. A later press takes them. */
+  over?: number
   /** The stopped job whose saved answers only have to be written: a press or its retry sends nothing. */
   saved_job?: string | null
   /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */

@@ -50,8 +50,9 @@ class _Offers:
         `resend_batches` (the route) the batches that may be paid for and have no result. `unread` counts those whose
         file cannot be read now: the same job sends them later. `later` counts the sources asked before that this press
         leaves for a press after everything else was asked once. `busy` counts the other 未歸屬 sources no press can
-        send now: a standing request has them out, or their file cannot be read. `saved_job` is the stopped job a press
-        goes on with when nothing of it is left to send: only its saved answers are written."""
+        send now: a standing request has them out, or their file cannot be read. `over` counts the other sources
+        behind the limit of one run that no job of `held` has: a later press takes them. `saved_job` is the
+        stopped job a press goes on with when nothing of it is left to send: only its saved answers are written."""
         return self._offer()[0]
 
     def _offer(self) -> tuple[dict[str, Any], list[list[str]]]:
@@ -59,29 +60,33 @@ class _Offers:
         route = self.reorg.route()  # it can wait for the model check, so not under the lock
         with self._lock:
             out = self._standing_out()
-            rows = [row["id"] for row in self.reorg.catalogue()]
+            rows = self.reorg.in_line()
             ids, hidden = [sid for sid in rows if sid not in out], set(self.reorg.unreadable())
+            run = self.reorg.one_run(ids)
             held, holders = self._held(set(ids))
             again = self.reorg.unanswered().difference(held)
-            jobs, groups = self._run_of([sid for sid in ids if sid not in again], hidden)
-            joins = bool(holders) and not groups
+            jobs, groups, senders = self._run_of([sid for sid in run if sid not in again], hidden)
+            joins = not groups and any(sid in held for sid in run)
             if not groups:
-                groups = self.reorg.batches(list(held) if joins else ids)
+                groups = self.reorg.batches([sid for sid in run if sid in held] if joins else run)
             parts = [p for g in groups for p in ([s for s in g if s not in hidden], [s for s in g if s in hidden]) if p]
             taken = {sid for part in parts for sid in part}
             by_id = {job["id"]: job for job in holders}
             waiting = [sid for sid in ids if sid in held and sid not in taken and by_id[held[sid]] not in jobs]
+            left = set(ids).difference(taken, waiting)
+            later = left & again if taken.isdisjoint(again) else set()
             offers = {
                 job_id: {"job_state": self.as_shown(by_id[job_id])["state"], **self.retry_offer(by_id[job_id])}
                 for job_id in {held[sid] for sid in waiting}
             }
             view = {
-                **self.reorg.preview(groups, split=len(parts) - len(groups), route=route),
+                **self.reorg.preview(groups, split=len(parts) - len(groups), jobs=senders, route=route),
                 "saved_job": next((job["id"] for job in jobs if joins and not self._unfinished(job)), None),
                 "held": [{"source_id": sid, "job_id": held[sid], **offers[held[sid]]} for sid in waiting],
                 "asked_before": 0 if joins else len(self._asked_before(taken)),
                 "unread": len(taken & hidden),
-                "later": len(again.intersection(ids) - taken),
+                "later": len(later),
+                "over": len(left - later),
                 "busy": len(rows) - len(ids) + len(hidden - taken),
             }
             return view, parts
@@ -98,14 +103,16 @@ class _Offers:
 
     def _run_of(
         self, source_ids: list[str], hidden: Collection[str] = ()
-    ) -> tuple[list[dict[str, Any]], list[list[str]]]:
-        """The jobs a press over these sources goes on with, and the sources of each batch it sends: first what is left
-        of those jobs, with their sources of `hidden`, then the ones no job holds."""
+    ) -> tuple[list[dict[str, Any]], list[list[str]], int]:
+        """The jobs a press over these sources goes on with, the sources of each batch it sends (first what is left
+        of those jobs, with their sources of `hidden`, then the ones no job holds), and how many jobs send them."""
         held, holders = self._held(set(source_ids))
         fresh = [sid for sid in source_ids if sid not in held]
         jobs, reach = self._resumed(holders, fresh), {*source_ids, *hidden}
-        left = [[sid for sid in b["source_ids"] if sid in reach] for job in jobs for b in self._unfinished(job)]
-        return jobs, [ids for ids in left if ids] + self.reorg.batches(fresh)
+        left = [[[sid for sid in b["source_ids"] if sid in reach] for b in self._unfinished(job)] for job in jobs]
+        # The first job also takes the sources that no job holds.
+        senders = sum(1 for n, batches in enumerate(left) if any(batches) or (fresh and n == 0))
+        return jobs, [ids for batches in left for ids in batches if ids] + self.reorg.batches(fresh), max(senders, 1)
 
     def _unfinished(self, job: dict[str, Any]) -> list[dict[str, Any]]:
         return [b for b in self._with_saved_answers(job)["batches"] if b["status"] not in (BATCH_DONE, ANSWERED)]
