@@ -87,4 +87,6 @@ it('a deleted source with two reasons has its title once', () => {
     .toEqual(['燈塔筆記「先看燈號。」 · 講燈號', '「出港要排隊。」 · 講順序'])
   expect(lines([old('1', '講燈號'), old('2', '講順序')])).toEqual(['燈塔筆記講燈號', '講順序'])
   expect(lines([old('1', '講燈號', '甲', '光'), old('2', '講順序', '乙', '港')])).toEqual(['來源光 · 講燈號', '港 · 講順序'])
+  // A line with neither words nor a reason still says what it opens.
+  expect(lines([old('1', '講燈號'), old('2', '')])).toEqual(['燈塔筆記講燈號', '燈塔筆記'])
 })

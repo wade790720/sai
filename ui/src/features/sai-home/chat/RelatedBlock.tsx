@@ -59,12 +59,13 @@ export function RelatedBlock({
   )
 }
 
-/** Passages that share one reason. The reason opens the passage when nothing else names it. */
+/** Passages that share one reason. The reason opens the passage when nothing else names it, and the title without one. */
 function Line({ passages, face }: { passages: RelatedItem[]; face: string }) {
+  const titleOf = useCitationTitle()
   const { why } = passages[0]
   return (
     <>
-      <CitationMark n="" citation={passages[0]} face={face || why} />
+      <CitationMark n="" citation={passages[0]} face={face || why || titleOf(...passages)} />
       {face && why && <span className="sn-chat-related-why"> · {why}</span>}
     </>
   )

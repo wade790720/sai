@@ -33,10 +33,11 @@ _PLACE = re.compile(
     r"|(?:chapter|ch|part)\.?\s?(?:\d+|[ivx]+)\b[^。！？!?；;]{0,60}",
     re.IGNORECASE,
 )
-#: A line that starts with one of these points at another place and does not say where the record comes from.
+#: A line that starts with one of these points at another place and does not say where the record comes from. A word that
+#: can also begin a title (參照組, 參考價格, 見習) needs an end, a colon or an opening bracket after it.
 _ELSEWHERE = re.compile(
-    r"(?:- )?(?:參[見閱照]|[另詳]見|延伸閱讀|see also\b|further reading"
-    r"|(?:參考(?:資料|書目|文獻)?|見|see|cf\.?|references?)\s*(?:$|[:：《「]))",
+    r"\W*請?(?:參[見閱]|[另詳]見|see also\b"
+    r"|(?:參照|參考(?:資料|書目|文獻)?|見|延伸閱讀|see|cf\.?|references?|further reading)\s*(?:$|[:：《「]))",
     re.IGNORECASE,
 )
 #: Script text read per page. Hostile code takes up to 9 s per million characters and an import reads a page

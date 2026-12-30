@@ -109,6 +109,18 @@ def test_an_item_without_a_known_source_still_has_a_title():
         ("燈塔的光\n參考：港口／第 5 章\n第 6 章", ["第 6 章"]),
         ("燈塔的光\n見習船員／第 5 章", ["第 5 章"]),
         ("燈塔的光\n參考價格／第 5 章", ["第 5 章"]),
+        ("燈塔的光\n* 參考／第 5 章", []),
+        ("燈塔的光\n（參考／第 5 章）", []),
+        ("燈塔的光\n請參考／第 5 章", []),
+        ("燈塔的光\n※ 參見／第 5 章", []),
+        ("燈塔的光\n延伸閱讀／第 5 章", []),
+        ("The light\nFurther reading: harbours／p.30", []),
+        # Titles that only begin with the words of a cross reference.
+        ("參照組設計／第 3 章", ["第 3 章"]),
+        ("參照點偏誤／第 3 章", ["第 3 章"]),
+        ("延伸閱讀的力量／第 2 章", ["第 2 章"]),
+        ("Further Reading Skills／Chapter 4", ["Chapter 4"]),
+        ("「參考價格」的用法／第 5 章", ["第 5 章"]),
         # The passage was cut here, so the chapter's name may be cut as well.
         ("燈塔的光\n第 6 章 燈塔的[truncated]", []),
     ],
