@@ -304,7 +304,7 @@ class KnowledgeGrowthEngine:
             outcome.known_ids = {c.id for c in outcome.created} - self.plane.added_ids
             # A retry that finds every row already counted still records its event:
             # the partial one alone would make each later pass call the model again.
-            if not outcome.delta.is_empty() or (outcome.ok and outcome.created):
+            if not outcome.delta.is_empty() or (outcome.ok and self.plane.met_any):
                 # TRACK-A A3: a pass that wrote rows and then raised is marked
                 # partial, so GrowthService lets a retry re-run it.
                 if not outcome.ok:

@@ -32,18 +32,14 @@ def root_key(
     return str(first_meta.get("lineage") or first)
 
 
-def _drive_chains(versions: list[list[str]]) -> dict[str, tuple[str, int]]:
-    """The first version and the number of each version of a Drive file that the person once took away."""
-    return {sid: (ids[0], n) for ids in versions if len(ids) > 1 for n, sid in enumerate(ids, 1)}
-
-
 def build_lineage_index(
     current: dict[str, dict[str, Any]],
     find: Callable[[str], Any],
     versions: Callable[[Iterable[Any]], list[list[str]]] = lambda _sources: [],
 ) -> dict[str, Any]:
     """`current` is the current shelf row of each source id, withdrawn ones included. `find` reads a source.
-    `versions` gives the versions of each Drive file among these sources that the person once took away."""
+    `versions` gives the chains that the links of the sources do not tell (`listed_apart`). A source alone in one is a
+    row of its own in the list, and still belongs to its document."""
     chains: dict[str, list[dict[str, Any]]] = {}
     copies: dict[str, list[tuple[bool, int, str]]] = {}
     firsts: dict[str, str] = {}
@@ -52,7 +48,9 @@ def build_lineage_index(
     shelves = {sid: row for sid, row in current.items() if not row.get("withdrawn")}
     metas: dict[str, dict[str, Any]] = {}
     sources = {sid: source for sid in shelves if (source := find(sid)) is not None}
-    drive = _drive_chains(versions(sources.values()))
+    told = versions(sources.values())
+    drive = {sid: (ids[0], n) for ids in told if len(ids) > 1 for n, sid in enumerate(ids, 1)}
+    apart = {ids[0]: ids[0] for ids in told if len(ids) == 1}
     for order, (sid, source) in enumerate(sources.items()):
         meta = metas[sid] = getattr(source, "metadata", None) or {}
         first = str(meta.get("same_bytes_as") or sid)
@@ -62,7 +60,7 @@ def build_lineage_index(
             int(meta.get("revision") or 1),
         )
         copies.setdefault(first, []).append((first != sid, order, sid))
-        chains.setdefault(lineage_of[sid], []).append(
+        chains.setdefault(apart.get(sid, lineage_of[sid]), []).append(
             {
                 "id": sid,
                 "revision": revision_of[sid],
@@ -88,7 +86,7 @@ def build_lineage_index(
             copies_of.setdefault(first, []).append(sid)
     return {
         "chains": chains,
-        "lineage_of": lineage_of,
+        "lineage_of": lineage_of | apart,
         "hidden": hidden,
         "superseded": superseded,
         "roots": roots,

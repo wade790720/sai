@@ -337,6 +337,8 @@ class KeptFiles:
         self._folder, self._staging_root, self._on_readable = root / "state", staging_root, on_readable
         #: Where each mark stands in the shelf log of a Workspace (`ShelfMarks.places`).
         self.places: Callable[[str], dict[str, int]] = lambda _workspace_id: {}
+        #: The shelf row of each run that left the Library of a Workspace as Personal (`called_personal`).
+        self.left_as_personal: Callable[[str], dict[str, dict[str, Any]]] = lambda _workspace_id: {}
         self._ids: set[str] | None = None
         self._kept: dict[str, Kept] = {}
         self._saves = 0
@@ -481,7 +483,19 @@ class KeptFiles:
         kept = self.of(workspace_id)[0]
         choices = choices_in(kept)
         told = dict.fromkeys((sha for one in kept for sha in one.told), PERSONAL)
-        return choices._replace(routes=told | choices.routes)
+        return self._with_lost(workspace_id, choices._replace(routes=told | choices.routes))
+
+    def _with_lost(self, workspace_id: str, choices: Choices) -> Choices:
+        """A Personal whose collection file is broken or gone is still told by the shelf row that took the file out."""
+        left = self.left_as_personal(workspace_id)
+        lost = {run: row for run, row in left.items() if run.startswith("col_") and run not in choices.held}
+        held = self.held(workspace_id) if lost else {}
+        routes, places, times = dict(choices.routes), dict(choices.place), dict(choices.at)
+        for run, row in lost.items():
+            sha, place, at = held.get(run), float(row["place"]), instant(row.get("at"))
+            if sha and (places.get(sha, 0) or place, times.get(sha, at)) <= (place, at):
+                routes[sha], places[sha], times[sha] = PERSONAL, place, at
+        return choices._replace(routes=routes, place=places, at=times)
 
     def on_disk(self, workspace_id: str) -> tuple[list[Kept], dict[str, OSError]]:
         """What the files say now, and the error of each file that stops an import, by file name. A file that cannot
@@ -510,7 +524,7 @@ class KeptFiles:
         found, busy = self.on_disk(workspace_id)
         if busy:
             raise CollectionBusy(*busy) from next(iter(busy.values()))
-        return choices_in(found)
+        return self._with_lost(workspace_id, choices_in(found))
 
     def elsewhere(self, collection_id: str, workspace_id: str) -> bool:
         """Whether this collection is known to belong to another Workspace: from its file, else from its id, else

@@ -352,7 +352,8 @@ export type ImportRow = { path: string; outcome: ImportOutcome; code?: string; m
  * before with other bytes is 'revised': a new version of that original, not another original.
  * An image a page uses is saved with that page. One confirmed as a personal reference is 'personal', and
  * so is a file whose bytes the person had moved to Personal before. A file the person turned off is 'off', or 'off_revised' when this import saved
- * a new version of it, or 'off_older' when it holds an older version of a Google Drive file whose newest version is in use. Any other
+ * a new version of it, 'off_same' when only another file with its content keeps that version out, or 'off_older' when it holds an older
+ * version of a file whose newest version is in use. Any other
  * image is an original once a vision route read its text; until then it is 'image', and one with no text is
  * 'image_no_text'. A PDF with no text layer is 'scanned' until its pages are read the same way, and 'scan_no_text'
  * when no page had text. More text than one reading returns is 'image_over_cap' or 'scan_over_cap'. A failed reading,
@@ -362,7 +363,7 @@ export type ImportRow = { path: string; outcome: ImportOutcome; code?: string; m
 export function importOutcomes(
   items: readonly Pick<
     CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'revision_of' | 'reason' | 'run_id' | 'personal_context_id'
-    | 'kept_personal' | 'off' | 'newest'
+    | 'kept_personal' | 'off' | 'newest' | 'same_as_off'
   >[],
   failedUploads: readonly { path: string; code: string }[],
 ): ImportRow[] {
@@ -374,7 +375,7 @@ export function importOutcomes(
   const outcome = (i: (typeof items)[number]): ImportOutcome => {
     if (i.kept_personal) return 'personal'
     if (i.off && i.newest) return 'off_older'
-    if (i.off) return i.revision_of && !i.same_bytes_as ? 'off_revised' : 'off'
+    if (i.off) return !i.revision_of || i.same_bytes_as ? 'off' : i.same_as_off ? 'off_same' : 'off_revised'
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : i.revision_of ? 'revised' : 'added'
     if (i.status === 'FIGURE') return 'figure'
     if (i.personal_context_id) return 'personal'
@@ -393,7 +394,7 @@ export function importOutcomes(
     return {
       path: i.original_path || i.path, outcome: o,
       ...(o === 'read_failed' ? { code: i.reason } : {}),
-      ...((o === 'added' || o === 'revised' || o === 'off_revised') && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
+      ...((o === 'added' || o === 'revised' || o === 'off_revised' || o === 'off_same') && i.run_id ? { sourceId: `source.ingest.${i.run_id}` } : {}),
       ...(o === 'duplicate' ? { sourceId: i.same_bytes_as } : {}),
       ...(o === 'off_older' && i.newest ? { sourceId: i.newest } : {}),
       ...(o === 'off' ? { sourceId: i.same_bytes_as ?? `source.ingest.${i.run_id}` } : {}),

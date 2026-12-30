@@ -393,6 +393,12 @@ def test_shelf_failure_does_not_fail_stage_or_activate(tmp_path: Path, monkeypat
         def on_promoted(self, _bundle):
             raise RuntimeError("shelf disk")
 
+        def _stored_rows(self):
+            return []
+
+        def _current_map(self, _rows):
+            return {}
+
     service = CollectionService(root=tmp_path / "col", staging_root=tmp_path / "staging")
     monkeypatch.setattr(service, "library", Boom())
     collection_id = service.create(WS, "庫")["id"]

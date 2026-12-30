@@ -15,6 +15,7 @@ from sai.knowledge.standing_grant import consent_id
 from sai.knowledge.taken_away import (
     RECLASSIFIED,
     document_is_off,
+    file_is_off,
     list_drive_withdrawals,
     off_in_document,
     replace_older,
@@ -114,7 +115,7 @@ def stays_off(core: Any, source_id: str) -> bool:
     重新啟用 puts the document back in use."""
     off = document_is_off(core.library, source_id)
     if off and source_id not in core.library.off_ids(core.library._stored_rows()):
-        core.library.set_off([source_id], True)
+        core.library.set_off([source_id], True, arrived=True)
     return off
 
 
@@ -149,6 +150,8 @@ def _activate_collection(
                 core.library.restore(f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason="knowledge_chosen")
         _shelve_activated(core, *(bundle for _run, bundle in bundles))
         collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
+    if bundles and getattr(core, "library", None) is not None:
+        archive_off(core)  # a new version takes the place of the older one
     return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed}
 
 
@@ -285,12 +288,17 @@ def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str
 
 def _shown(core: Any, view: dict[str, Any]) -> dict[str, Any]:
     """The collection, with `off` on each file whose source is turned off (`newest`: the version in use of the file
-    whose older version it is), and every route its images could be sent to for reading, shown before anything is
-    sent."""
+    whose older version it is, `same_as_off`: a new version that only another file with its content keeps out), and
+    every route its images could be sent to for reading, shown before anything is sent."""
     vision = getattr(core.attachments, "vision", None)
     off = core.library.off_ids() if getattr(core, "library", None) is not None else set()
     items = [
-        {**i, "off": True, "newest": replaced_by(core.library, sid)}
+        {
+            **i,
+            "off": True,
+            "newest": replaced_by(core.library, sid),
+            "same_as_off": bool(i.get("revision_of")) and not file_is_off(core.library, sid),
+        }
         if (sid := f"source.ingest.{i.get('run_id')}") in off
         else i
         for i in view["items"]

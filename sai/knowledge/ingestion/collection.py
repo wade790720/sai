@@ -102,7 +102,7 @@ from sai.knowledge.ingestion.stored import (
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.standing_grant import IMPORT_CONSENT
-from sai.knowledge.taken_away import left_out, personal_shas
+from sai.knowledge.taken_away import called_personal, left_out, personal_shas
 
 if TYPE_CHECKING:
     from sai.knowledge.library import Library
@@ -155,6 +155,7 @@ class CollectionService:
         self.unread, self.held, self.known = self._kept.unread, self._kept.held, self._kept.known
         self.unplaced = self._kept.unplaced
         self._kept.places = lambda ws: marks.places() if (marks := self._shelf_marks(ws)) else {}
+        self._kept.left_as_personal = lambda ws: called_personal(self.library, ws)
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
 
     def _readable(self) -> None:

@@ -120,6 +120,8 @@ class GrowthService:
         # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
         self.key_resolver: Callable[[], KeyResolver] | None = None
         self.withdrawn: Callable[[str], set[str]] = lambda _workspace_id: set()
+        #: The ids of the sources the person took away (Library.all_taken_away), set by SaiCore.
+        self.taken_away: Callable[[], set[str]] = set
         self.model = model
         self.domain_formation = domain_formation
         # KNOWLEDGE-TRUST-002: maps a content_hash to the text a turn read (Read-Now store).
@@ -398,15 +400,15 @@ class GrowthService:
         """What the extractor is shown so it can say "already have this": the concepts this document grew before,
         then candidates that match the text, then activated concepts. Not one that only sources the person took away
         gave: its name is about their content."""
-        only_gone, resolver = self._only_gone(), self._resolver()
-        found = self._grown_from(source_ref) if source_ref else []
+        only_gone, resolver, left_out = self._only_gone(), self._resolver(), self.only_taken_away()
+        found = [c for c in self._grown_from(source_ref) if not left_out(c)] if source_ref else []
         for hit in retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
             limit=MAX_EXISTING_CONTEXT,
             min_score=DEDUP_MIN_SCORE,
-            leave_out=lambda candidate: only_gone(resolver.candidate_refs(candidate)),
+            leave_out=left_out,
         ):
             stored = self.candidates.get(hit.id)
             if stored is not None and stored.id not in {c.id for c in found}:
@@ -437,14 +439,38 @@ class GrowthService:
         gone = self.withdrawn(self.ref.workspace_id)
         return lambda refs: bool(refs) and gone.issuperset(refs)
 
+    def only_taken_away(self) -> Callable[[Any], bool]:
+        """Whether only sources the person took away gave this concept. It names its document, so a document that is in
+        use counts only when a version in use gave the concept: the growth events tell which versions did."""
+        gone, out, resolver = self.withdrawn(self.ref.workspace_id), self.taken_away(), self._resolver()
+        runs: dict[str, set[str]] = {}
+        for event in self.growth.list(owner=self.ref, limit=100_000) if out else ():
+            for cid in event.candidate_ids if event.run_id else ():
+                runs.setdefault(cid, set()).add(str(event.run_id))
+
+        def left_out(candidate: Any) -> bool:
+            versions: dict[str | None, set[str]] = {}
+            for run in runs.get(candidate.id, set()) | {str(candidate.run_id or "")} if out else ():
+                sid = f"source.ingest.{run}"
+                versions.setdefault(resolver.source_key(sid), set()).add(sid)
+            refs = resolver.candidate_refs(candidate)
+            return bool(refs) and all(ref in gone or (ref in versions and versions[ref] <= out) for ref in refs)
+
+        return left_out
+
+    def concepts_taken_away(self) -> set[str]:
+        """The ids of the concepts that only sources the person took away gave (`only_taken_away`)."""
+        left_out = self.only_taken_away()
+        concepts = self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000)
+        return {concept.id for concept in concepts if left_out(concept)}
+
     def recall(self, request_text: str) -> list[RecalledCandidate]:
         """What the chat prompt gets. A candidate grown only from withdrawn sources stays out, as in retrieval."""
-        only_gone, resolver = self._only_gone(), self._resolver()
         return retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
-            leave_out=lambda candidate: only_gone(resolver.candidate_refs(candidate)),
+            leave_out=self.only_taken_away(),
         )
 
     def universe(self) -> PersonalUniverse:

@@ -254,7 +254,10 @@ def propose(
             continue
         found = next((by_key[key] for key in wanted if key in by_key), None)
         own = found is not None and found.id in of_document
-        if found is None and known.intersection(wanted) or found is not None and own and found.run_id != run_id:
+        if found is not None and own and found.run_id != run_id:
+            plane.met(found)
+            continue
+        if found is None and known.intersection(wanted):
             continue
         if not own:
             if room <= 0:

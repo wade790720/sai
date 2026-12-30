@@ -321,6 +321,8 @@ def wire(
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver
         core.growth.withdrawn = core.library.withdrawn_refs
+        core.growth.taken_away = core.library.all_taken_away
+        core.library.gone_concepts = core.growth.concepts_taken_away
     from sai.knowledge.library_reorg import LibraryReorg
 
     # LIBRARY-REORG-001 (ADR-126 point 12): placement suggestions only; the Owner accepts.

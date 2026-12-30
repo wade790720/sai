@@ -132,6 +132,14 @@ it('says that a new version of a turned-off file was saved and is still turned o
   expect(row?.className).toBe('')
 })
 
+it('says that a new version is out because of another file with its content, not that the file is still turned off', () => {
+  const page: Item = { path: 'page.md', folder: '', kind: 'md', status: 'STAGED', run_id: 'col_1-0001', revision_of: 'source.ingest.v1', off: true, same_as_off: true }
+  const { el } = draw([], [page])
+  const row = el.querySelector('li[data-outcome="off_same"]')
+  expect(row?.textContent).toBe('page.md 已存新版本，但沒有使用，因為內容和你停用的另一份檔案相同。要使用，請打開它，按「重新啟用」。 打開')
+  expect(row?.querySelector('[data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.col_1-0001')
+})
+
 it.each([
   ['zh-TW', 'old.md 已經在檔案庫，目前是停用的。這是較舊版本的內容，Sai 現在用的是最新版本。 打開'],
   ['en', 'old.md Already in the archive, and turned off. This is the content of an older version. Sai uses the newest one. Open'],

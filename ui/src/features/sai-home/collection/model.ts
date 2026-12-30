@@ -37,8 +37,10 @@ export type CollectionItem = {
   kept_personal?: boolean
   /** Set while the person has this file turned off: importing it again leaves it off. */
   off?: boolean
-  /** The version in use of a Google Drive file, when `off` and this file has the content of an older version of it. */
+  /** The version in use of another file, when `off` and this file has the content of an older version of it. */
   newest?: string | null
+  /** Set with `off` on a new version that is out only because another file with its content is off. */
+  same_as_off?: boolean
 }
 
 export type CollectionFolder = {

@@ -8,3 +8,4 @@ growth_delta:
     model. A failed write cannot appear in it. Counts only, no score, no
     percentage. Growth UI is NOT built in LIVING-001.
 
+  event: "candidate_ids of a GrowthEvent names each concept that the run added or met again, also one it reused with use_existing or that an earlier version of the document gave. A concept names its document and not the version, so GrowthService.only_taken_away reads the versions here (ADR-155)."

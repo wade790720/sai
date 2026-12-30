@@ -297,8 +297,19 @@ class CognitivePlane:
         ref = str(target_ref)
         for cand in self._candidates.list(owner=self._ref, kind=CandidateKind.CONCEPT, limit=10_000):
             if cand.status != REJECTED_STATUS and ref in (cand.id, str((cand.payload or {}).get("id") or "")):
-                return self._candidates.add_sources(cand.id, list(prov.source_refs), prov.source_snapshot)
+                stored = self._candidates.add_sources(cand.id, list(prov.source_refs), prov.source_snapshot)
+                return self.met(stored) if stored is not None else None
         return None
+
+    def met(self, stored: KnowledgeCandidate) -> KnowledgeCandidate:
+        """This run gives a known concept too. Its event says so: `source_refs` name the document, not the version."""
+        if stored.id not in self._created_ids:
+            self._created_ids.append(stored.id)
+        return stored
+
+    @property
+    def met_any(self) -> bool:
+        return bool(self._created_ids)
 
     def _require_known(self, label: str, ref: str, known: set[str]) -> None:
         if str(ref) not in known:
@@ -354,9 +365,7 @@ class CognitivePlane:
         if added:
             self.added_ids.add(stored.id)
             self._delta = self._delta + delta
-        if stored.id not in self._created_ids:
-            self._created_ids.append(stored.id)
-        return stored
+        return self.met(stored)
 
     def propose_concept(
         self,

@@ -1,0 +1,37 @@
+{
+  "id": "ADR-155",
+  "title": "A file from the computer follows the rule of a Google Drive file: once the person took it away, 重新啟用 uses the newest version only, and an edit to content that is off stays off",
+  "status": "accepted",
+  "date": "2026-12-30",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-790. ADR-149 gave this rule to Google Drive files only. A file from the computer that comes in again under one path has versions too. After 停用 and 重新啟用 all of them were in use, while the Library listed only the newest, so an answer could quote the old text. An edit that gave such a file the content of another file that was off was used at once, because an earlier version was in use. When the collection file that held a choice of Personal broke, the same content came into use again with the next import. A concept that growth took only from an old version came back with 重新啟用.",
+  "decision": "(1) The rule of ADR-149 holds for every file that has versions. The versions of a file from the computer are the sources of one lineage: the same path in a folder or a zip, with other content. A copy under another path is a file of its own. Once the person turned off, deleted or called Personal one of its versions, only the newest version may be in use: 重新啟用 takes that one, a later version puts the older ones off (reason replaced), and each start does the same for a library from before this. A version that is deleted or Personal takes the place of none, because a choice of Personal leaves a version in use that the person called Knowledge. A file that was never taken away keeps every version in use, as before. (2) A copy of an old version, under any path, stays off when the file is turned on again. 重新啟用 on the copy itself puts it in use. (3) A new version whose content is off in another file stays out of use, and says nothing about its own file: the earlier version stays in use and the next version with other content is used. When the other file came from the computer, the new one is a copy of it: the import report says that it is in the archive already, turned off, and opens that file. When it came from Google Drive, the Library lists the new version as 已停用 beside the earlier one, and the report says that another file with the same content is off. When a file in use has the same content, the new version is used. (4) A choice of Personal is also read from the shelf row that took the file out of the Library, when no collection file tells it. The content of that file stays out of use until a later choice of Knowledge. (5) A concept belongs to the versions that gave it. The growth events name the runs, and a run that meets a known concept is in its event too. When every version that gave it is taken away, the concept is in no chat prompt, no growth request and no change that a model reads, although the file is in use. When Sai does not know that a newer version gave it as well, it is left out.",
+  "consequences": [
+    "The rule is in sai/knowledge/taken_away.py and has no path of its own for each kind of file",
+    "A concept that a newer version gave before this ADR through use_existing, or in a long document, has no event of that version. After 停用 and 重新啟用 it stays out until the newest version is read again",
+    "An image or an unread scan that the person called Personal had no source in the Library, so no shelf row tells the choice when its collection file breaks",
+    "A copy of an old version that stays off is not a row in the Library list, because the list shows one row for each document; a search for its name finds it, and the page of the old version names it",
+    "The star map keeps a concept whose source left (SAI-399)",
+    "SPEC knowledge_library and growth_delta updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-064",
+    "ADR-072",
+    "ADR-085",
+    "ADR-086",
+    "ADR-089",
+    "ADR-116",
+    "ADR-126",
+    "ADR-134",
+    "ADR-138",
+    "ADR-141",
+    "ADR-142",
+    "ADR-149",
+    "ADR-150"
+  ],
+  "replaces": [
+    "ADR-138 point 6, narrowed for files from the computer: 重新啟用 puts the newest version in use, not every version, and a new version with content that is off stays off also while an earlier version is in use",
+    "ADR-149 consequence, only 'A concept that growth took only from the old version ... can come back with 重新啟用. Files from the computer behave the same way': it does not come back"
+  ]
+}

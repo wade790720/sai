@@ -32,8 +32,8 @@ from sai.knowledge.taken_away import (
     ARRIVED_OFF,
     TURNED_OFF,
     left_out,
+    listed_apart,
     newer_version,
-    taken_versions,
     the_same_file,
     with_drive_copies,
 )
@@ -129,6 +129,7 @@ class Library:
         self.drive_original: Callable[[Any, Iterable[str]], set[str] | None] = lambda _source, _shas: None
         #: Those of these SHA-256 whose file has the size of this PDF from Drive (HeldOriginals.same_size).
         self.same_size: Callable[[Any, Iterable[str]], set[str]] = lambda _source, _shas: set()
+        self.gone_concepts: Callable[[], set[str]] = set  # GrowthService.concepts_taken_away
         self.picked: dict[str, frozenset[str]] = {}  # what `keep_original` was told since the start
         self.archive_export: Any = None
 
@@ -208,12 +209,12 @@ class Library:
         last = {str(row["source_id"]): bool(row.get("off")) for row in rows}
         return {sid for sid, off in last.items() if off}
 
-    def set_off(self, source_ids: list[str], off: bool) -> None:
-        """停用 gives each source a row first, so one without a row comes in now and its mark is Sai's."""
+    def set_off(self, source_ids: list[str], off: bool, arrived: bool = False) -> None:
+        """`arrived`: the sources come in now, so the mark is Sai's. 停用 gives a source without a row one first."""
         with self._lock:
             known = self._current_map(self._stored_rows())
             for sid in source_ids:
-                reason = "turned_on" if not off else TURNED_OFF if sid in known else ARRIVED_OFF
+                reason = "turned_on" if not off else TURNED_OFF if sid in known and not arrived else ARRIVED_OFF
                 self._append(sid, by="owner", reason=reason, off=off, copies=source_ids if off else ())
 
     def _unshelved(self, rows: dict[str, dict[str, Any]]) -> list[Source]:
@@ -260,12 +261,11 @@ class Library:
         in of the same original or the same Drive file."""
         return with_drive_copies(self, self._linked_ids(source_id), self._linked_ids)
 
-    def _linked_ids(self, source_id: str, *, same_bytes: bool = True) -> list[str]:
+    def _linked_ids(self, source_id: str) -> list[str]:
         """`document_ids` as it is with every collection file there and readable: also the versions and same-bytes
         copies in `hidden_rows`, a visible copy that only a hidden version links, and a visible copy that a later import
         of the same bytes could not know, because its collection file was gone. Of such a copy only itself: its other
-        versions have other bytes. What the person takes away asks this, so nothing of it stays or comes back. Without
-        `same_bytes` that last copy is left out: it can be another document, which says nothing about this one."""
+        versions have other bytes. What the person takes away asks this, so nothing of it stays or comes back."""
         hidden = self.hidden_rows()  # first: a lock that ends after this only adds to document_ids
         document = self.document_ids(source_id)
         held = self.held(self.workspace_id)
@@ -273,10 +273,7 @@ class Library:
         ids = document + [
             sid
             for sid, row in self._current_map().items()
-            if same_bytes
-            and sid not in document
-            and not row.get("withdrawn")
-            and held.get(sid.removeprefix("source.ingest.")) in shas
+            if sid not in document and not row.get("withdrawn") and held.get(sid.removeprefix("source.ingest.")) in shas
         ]
         if not hidden:
             return ids
@@ -688,7 +685,7 @@ class Library:
         cached = getattr(self, "_lineage_cache", None)
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
-        index = build_lineage_index(self._current_map(), self._find_source, lambda some: taken_versions(self, some))
+        index = build_lineage_index(self._current_map(), self._find_source, lambda some: listed_apart(self, some))
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 

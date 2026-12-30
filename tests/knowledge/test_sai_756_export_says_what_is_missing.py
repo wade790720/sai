@@ -331,7 +331,8 @@ def test_taking_a_stale_copy_away_leaves_the_newer_version_in_use(
             assert core.library._active_ids().intersection(ids) == {ids[2]}
             run = ids[0].removeprefix("source.ingest.")
             assert post(base, f"/v1/knowledge/{run}/activate", {"confirm": True})[0] == 200
-            assert core.library.taken_away(ids) == set() and set(ids) <= core.library._active_ids()
+            assert core.library.taken_away(ids) == {ids[1]}, "the newer version took the place of the older one"
+            assert core.library._active_ids().intersection(ids) == {ids[0], ids[2]}
         else:
             assert NOTE not in _files(root).values()
     finally:
