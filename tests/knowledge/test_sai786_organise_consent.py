@@ -6,15 +6,21 @@ Synthetic providers on the real router. No network, no keys, no paid calls.
 
 from __future__ import annotations
 
+import json
+from datetime import timedelta
 from typing import Any
 
 import pytest
 
-from sai.knowledge import library_reorg
-from sai.knowledge.job_rows import NO_MODEL_YET, PENDING, SUCCEEDED
+from sai.knowledge import library_jobs, library_reorg
+from sai.knowledge.job_requests import estimate_tokens
+from sai.knowledge.job_rows import ANSWERED, NO_MODEL_YET, PENDING, SUCCEEDED
+from sai.knowledge.library_jobs import PROMPT_SLACK, LibraryJobs
+from sai.knowledge.library_reorg import LibraryReorg
 from sai.knowledge.taken_away import RECLASSIFIED
 from tests.knowledge import test_auto_growth as ag
 from tests.knowledge.test_sai229_chain_refusals import _new_job
+from tests.knowledge.test_sai736_paid_batch_once import NOTHING_FITS, _record
 from tests.knowledge.test_sai738_missed_pickup import _refined, _unreadable
 from tests.knowledge.test_sai758_organise_tail import LOCAL, _job_view, _offer, _wait_for_a_model
 from tests.knowledge.test_sai758_press_and_consent import _limited, _prompts
@@ -68,8 +74,9 @@ def test_a_job_does_not_name_a_source_the_person_took_away(
 def test_the_consent_names_the_naming_call_of_each_job_it_goes_on_with(
     server: Any, monkeypatch: pytest.MonkeyPatch, batches_each: int
 ) -> None:
-    core, router, _ids = _imported(server, monkeypatch, "甲乙丙丁"[: 2 * batches_each])
+    core, router, ids = _imported(server, monkeypatch, "甲乙丙丁"[: 2 * batches_each])
     _two_waiting_jobs(core, router, batches_each)
+    one_job = core.library_jobs.get_grant(core.library_jobs.list()[0]["grant_id"])
     prompts = _prompts(router, LOCAL)
     jobs, view = core.library_jobs, _offer(server[1])
 
@@ -83,6 +90,34 @@ def test_the_consent_names_the_naming_call_of_each_job_it_goes_on_with(
     grant = jobs.get_grant(pressed["grant_id"])
     assert grant["max_calls"] == view["max_calls"] and grant["used_calls"] == len(prompts) == 2 + batches
     assert grant["used_tokens_est"] <= grant["max_tokens"]
+    names = core.library_reorg.naming_request(core.library_reorg.catalogue(ids))
+    assert grant["max_tokens"] - one_job["max_tokens"] == PROMPT_SLACK + estimate_tokens(names)
+
+
+def test_a_waiting_job_with_nothing_left_to_send_adds_no_naming_call(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, router, ids = _imported(server, monkeypatch, "甲乙丙")
+    _two_waiting_jobs(core, router, 2)
+    jobs = core.library_jobs
+    job = next(j for j in jobs.list() if j["id"] != "ljob_second")
+    # An answer this computer could not write yet, and a source the person turned off since.
+    answered = {**job["batches"][0], "status": ANSWERED, "calls": 1}
+    jobs._append(
+        jobs.jobs_file,
+        {**job, "batches": [answered, job["batches"][1]], "checkpoint": {"answers": {"0": NOTHING_FITS}}},
+    )
+    core.library.set_off([ids[1]], True)
+    [new] = ag.import_files(server[1], {"new.html": "丁"})
+    prompts = _prompts(router, LOCAL)
+
+    view = _offer(server[1])
+    _new_job(core)
+    for j in jobs.list():
+        jobs.process(j["id"])
+
+    naming = [p for p in prompts if "CATALOGUE:" not in p]
+    assert (sorted(view["source_ids"]), view["naming_calls"], len(naming)) == (sorted([ids[2], new]), 1, 1)
 
 
 def test_the_screen_says_how_many_sources_are_left_for_a_later_press(
@@ -146,3 +181,81 @@ def test_a_source_behind_the_limit_is_not_among_those_the_consent_names(
     assert [b["skipped"] for b in shown["batches"]] == [[behind]] and all(behind not in p for p in prompts)
     assert [s["id"] for s in shown["inputs"]["sources"]] == [first], "the screen tells it from a changed source by this"
     assert _offer(server[1])["source_ids"] == [behind]
+
+
+def _press(core: Any, base: str, sent: list[list[str]]) -> list[str]:
+    """What one press sends. The preview, the consent and the requests have the same sources in the same order."""
+    before, view = len(sent), _offer(base)
+    job = _new_job(core)
+    assert core.library_jobs.process(job["id"])["state"] == SUCCEEDED
+    out = [sid for request in sent[before:] for sid in request]
+    named = [s["id"] for s in core.library_jobs.get_grant(job["grant_id"])["sources"]]
+    assert view["source_ids"] == named == out
+    return out
+
+
+def _nothing_fits(server: Any, monkeypatch: pytest.MonkeyPatch, titles: str) -> tuple[Any, list[str], list[list[str]]]:
+    core, router, region, ids = _refined(server, monkeypatch, titles)
+    ag.turn_off(server[1], core.auto_growth.grant())
+    return core, ids, _record(router, region, *[NOTHING_FITS] * 40)
+
+
+def test_each_press_sends_the_sources_the_press_before_it_left_over(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, ids, sent = _nothing_fits(server, monkeypatch, "甲乙丙丁戊")
+    monkeypatch.setattr(library_reorg, "MAX_CATALOGUE", 3)
+    pressed = [[ids.index(sid) for sid in _press(core, server[1], sent)] for _ in range(6)]
+    assert pressed == [[0, 1, 2], [3, 4], [0, 1, 2], [3, 4, 0], [1, 2, 3], [4, 0, 1]]
+
+
+def test_the_order_holds_over_new_deleted_and_changed_sources_a_restart_and_a_clock_that_goes_back(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, [a, b, c, d, e], sent = _nothing_fits(server, monkeypatch, "甲乙丙丁戊")
+    monkeypatch.setattr(library_reorg, "MAX_CATALOGUE", 3)
+    real, pressed = library_jobs._now, 0
+
+    def press() -> list[str]:
+        nonlocal pressed
+        pressed += 1
+        monkeypatch.setattr(library_jobs, "_now", lambda: real() - timedelta(days=pressed))
+        return _press(core, server[1], sent)
+
+    assert [press(), press()] == [[a, b, c], [d, e]]
+    core.library.withdraw(a, reason="owner")
+    [new] = ag.import_files(server[1], {"new.html": "己"})
+    [changed] = ag.import_files(server[1], {"1.html": "乙"}, body="換了一個原則")
+    assert b not in core.library_reorg.in_line(), "the older version is out"
+    assert press() == [new, changed]
+
+    core.library_reorg = LibraryReorg(core.library, router=core.library_reorg.router)
+    core.library_jobs = LibraryJobs(core.library_reorg)
+    assert [press(), press(), press()] == [[c, d, e], [new, changed, c], [d, e, new]]
+
+
+@pytest.mark.parametrize("older_row", [False, True])
+def test_a_source_the_standing_run_asked_about_later_goes_behind_the_ones_a_press_sent(
+    server: Any, monkeypatch: pytest.MonkeyPatch, older_row: bool
+) -> None:
+    core, [a, b], sent = _nothing_fits(server, monkeypatch, "甲乙")
+    _press(core, server[1], sent)
+    [new] = ag.import_files(server[1], {"new.html": "丙"})
+    reorg = core.library_reorg
+    reorg.mark_asked([new])
+    if older_row:  # from before `after` was written: it still counts as asked, once before the sources of the jobs
+        rows = [json.loads(line) for line in reorg.file.read_text(encoding="utf-8").splitlines()]
+        assert rows[-1].pop("after")
+        reorg.file.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    assert reorg.in_line() == ([new, a, b] if older_row else [a, b, new])
+    assert _press(core, server[1], sent) and reorg.in_line() == ([new, a, b] if older_row else [a, b, new])
+
+
+def test_a_source_that_a_standing_request_has_out_takes_no_place_in_the_run(
+    server: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core, _router, ids = _imported(server, monkeypatch, "甲乙丙丁")
+    monkeypatch.setattr(library_reorg, "MAX_CATALOGUE", 2)
+    monkeypatch.setattr(core.library_jobs, "_standing_out", lambda: {ids[0]})
+    view = _offer(server[1])
+    assert (view["source_ids"], view["over"], view["busy"]) == (ids[1:3], 1, 1)

@@ -110,8 +110,7 @@ class _Offers:
         fresh = [sid for sid in source_ids if sid not in held]
         jobs, reach = self._resumed(holders, fresh), {*source_ids, *hidden}
         left = [[[sid for sid in b["source_ids"] if sid in reach] for b in self._unfinished(job)] for job in jobs]
-        # The first job also takes the sources that no job holds.
-        senders = sum(1 for n, batches in enumerate(left) if any(batches) or (fresh and n == 0))
+        senders = sum(1 for batches in left if any(batches))
         return jobs, [ids for batches in left for ids in batches if ids] + self.reorg.batches(fresh), max(senders, 1)
 
     def _unfinished(self, job: dict[str, Any]) -> list[dict[str, Any]]:

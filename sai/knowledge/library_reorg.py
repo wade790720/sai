@@ -19,9 +19,10 @@ reason, by: sai, status, request_id, pipeline_version, model, provider, consent_
 status is PENDING, ACCEPTED, REJECTED or SUPERSEDED. An ACCEPTED row that Sai applied carries `applied_by: sai` and
 `placement_id`. A REJECTED row (written before ADR-134) may carry `asked_again: true`: the Owner asked again for
 that source, so the rejection no longer keeps it out of organise runs. An ASKED row {v: 2, id, status: ASKED,
-source_ids, at[, answered: true]} names the sources of a standing request that was answered or lost; they are never
-sent again by themselves. A later row with `answered` says that a usable answer gave them no suggestion. A version-1
-row (a shelf domain and topic) still loads; it is never listed and never accepted.
+source_ids, at[, answered: true][, after]} names the sources of a standing request that was answered or lost; they are
+never sent again by themselves. `after` is the request_id of the last request of an organise job that left before it.
+A later row with `answered` says that a usable answer gave them no suggestion. A version-1 row (a shelf domain and
+topic) still loads; it is never listed and never accepted.
 
 Nothing here edits an original. The catalogue sent to the model is data, never instructions.
 """
@@ -194,10 +195,12 @@ class LibraryReorg:
         return [item for item in self._listed() if item["primary_region"] is None and item["id"] not in excluded]
 
     def _in_line(self) -> list[dict[str, Any]]:
-        """Every source an organise run may still take, in the order the runs take them."""
-        waiting, asked = {row["source_id"] for row in self.pending()}, self.asked()
-        # stable: arrival order within each group
-        return sorted((i for i in self._unplaced() if i["id"] not in waiting), key=lambda item: item["id"] in asked)
+        """Every source an organise run may still take, in the order the runs take them: the ones never asked, then the
+        one whose last request is oldest, so each press reaches the ones the press before it left over."""
+        waiting = {row["source_id"] for row in self.pending()}
+        asked = dict.fromkeys(self._suggested(), 0) | {sid: n for n, sid in enumerate(self._sent(), 1)}
+        # stable: arrival order among the ones never asked
+        return sorted((i for i in self._unplaced() if i["id"] not in waiting), key=lambda i: asked.get(i["id"], -1))
 
     def in_line(self) -> list[str]:
         return [item["id"] for item in self._in_line()]
@@ -209,8 +212,8 @@ class LibraryReorg:
     def catalogue(self, ids: list[str] | None = None, *, unasked: bool = False) -> list[dict[str, Any]]:
         """One organise run: at most MAX_CATALOGUE sources with no primary region (未歸屬). A source with a
         pending suggestion never enters, nor one whose suggestion the Owner rejected (excluded), so pressing
-        organise again covers only the rest; sources already asked go last, so they never hold back sources that
-        were not sent yet. `unasked`: leave asked sources out (the run after the refine queue drains).
+        organise again covers only the rest, in the order of `_in_line`. `unasked`: leave asked sources out (the run
+        after the refine queue drains).
         With `ids`: today's rows for those sources (a batch of a run), placed and excluded ones left out."""
         if ids is None:
             asked = self.asked() if unasked else set()
@@ -233,11 +236,11 @@ class LibraryReorg:
 
     def asked(self) -> set[str]:
         """Sources a model was already asked about: any suggestion row, or `_sent`."""
-        return self._suggested() | self._sent()
+        return self._suggested().union(self._sent())
 
     def unanswered(self) -> set[str]:
         """Sources a model was asked about that never got a suggestion. One the person asked for again has a row."""
-        return self._sent() - self._suggested()
+        return set(self._sent()) - self._suggested()
 
     def without_result(self) -> set[str]:
         """Sources a standing request asked about that got no usable answer. A row from before `answered` was written
@@ -252,18 +255,30 @@ class LibraryReorg:
     def _suggested(self) -> set[str]:
         return {str(row["source_id"]) for row in self._current().values() if row.get("source_id")}
 
-    def _sent(self) -> set[str]:
-        """Sources of an ASKED row or of a batch of an organise job that left, whatever came back (jobs.jsonl, written
-        by LibraryJobs next to proposals.jsonl). A patch row names only its job's id. A batch that failed without a
-        call did not leave, nor did a request that a later row names in `unsent`, and `skipped` names the sources left
-        out of one that did. A request that every model `refused` was not billed, so it does not count."""
-        out: set[str] = set()
+    def _sent(self) -> list[str]:
+        """Sources of an ASKED row or of a batch of an organise job that left, whatever came back. The oldest request
+        comes first, by the order of the rows and never by a clock. A source asked twice is there twice."""
+        requests = self._requests()
+        ids_of = {request_id for _job, _n, request_id in requests}
+        standing: dict[Any, list[str]] = {None: []}
         for row in self._current().values():
             if row.get("status") == ASKED:
-                out.update(str(sid) for sid in row.get("source_ids") or [])
+                after = row.get("after") if row.get("after") in ids_of else None
+                standing.setdefault(after, []).extend(str(sid) for sid in row.get("source_ids") or [])
+        out = standing.pop(None)
+        for (_job, _n, request_id), ids in requests.items():
+            out += [*ids, *standing.get(request_id, [])]
+        return out
+
+    def _requests(self) -> dict[tuple[Any, ...], dict[str, None]]:
+        """The sources of each batch of an organise job that left, by (job id, batch, request_id), in the order they
+        left (jobs.jsonl, written by LibraryJobs next to proposals.jsonl). A patch row names only its job's id. A batch
+        that failed without a call did not leave, nor did a request that a later row names in `unsent`, and `skipped`
+        names the sources left out of one that did. A request that every model `refused` was not billed, so it does not
+        count."""
         rows, _stats = read_jsonl_safe(self.file.parent / "jobs.jsonl")
         mine: set[Any] = set()
-        left: dict[tuple[Any, ...], set[str]] = {}
+        left: dict[tuple[Any, ...], dict[str, None]] = {}
         for job in rows:
             if not isinstance(job, dict):
                 continue
@@ -281,9 +296,10 @@ class LibraryReorg:
                     if batch.get("refused"):
                         left.pop(request, None)
                     elif status != "pending" and (status != "failed" or batch.get("calls")):
-                        ids = set(batch.get("source_ids") or []).difference(batch.get("skipped") or [])
-                        left.setdefault(request, set()).update(ids)
-        return out.union(*left.values())
+                        skipped = batch.get("skipped") or []
+                        ids = [sid for sid in batch.get("source_ids") or [] if sid not in skipped]
+                        left.setdefault(request, {}).update(dict.fromkeys(ids))
+        return left
 
     def _only_unread(self, hidden: dict[str, Any]) -> set[str]:
         """Those of the `hidden_rows` that the person did not turn off or call Personal. `taken_away` calls every hidden
@@ -728,6 +744,7 @@ class LibraryReorg:
         `answered`: the answer could be read and gave them no suggestion."""
         if source_ids:
             digest = hashlib.sha256("\n".join(sorted(source_ids)).encode("utf-8")).hexdigest()[:12]
+            after = next((request_id for _job, _n, request_id in reversed(self._requests())), None)
             self._append(
                 {
                     "v": PROPOSAL_VERSION,
@@ -735,6 +752,7 @@ class LibraryReorg:
                     "status": ASKED,
                     "source_ids": list(source_ids),
                     **({"answered": True} if answered else {}),
+                    **({"after": after} if after else {}),
                     "at": _now(),
                 }
             )
