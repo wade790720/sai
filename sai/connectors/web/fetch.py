@@ -13,7 +13,6 @@ network backend and ignores proxy environment variables.
 from __future__ import annotations
 
 import codecs
-import contextlib
 import ipaddress
 import re
 import socket
@@ -155,9 +154,13 @@ def _tls_context(file: FileState | None) -> ssl.SSLContext:
     Loading them can take over half a second. `file` is the state of the certificate file, so the next request
     loads a repaired one."""
     context = ssl.create_default_context()
-    if file and file.content:  # OpenSSL skips a file that another program took just now, and says nothing
-        with contextlib.suppress(ssl.SSLError):
-            context.load_verify_locations(cadata=file.content.decode("ascii", "ignore"))
+    if file and file.content:  # The line above skips a file that another program took just now, and says nothing
+        try:
+            context.load_verify_locations(cafile=file.path)
+        except ssl.SSLError:
+            pass  # what the file holds is wrong, and the certificates of this computer still count
+        except OSError as exc:
+            raise FetchError("TLS_FAILED", "the certificate file cannot be opened") from exc
     return context
 
 

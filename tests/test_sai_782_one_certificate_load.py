@@ -393,26 +393,6 @@ def _nobody_can_open(path: Path) -> Iterator[None]:
             path.chmod(0o600)
 
 
-def test_a_page_is_read_when_the_file_was_taken_only_during_the_load(
-    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    path = tmp_path / "company.pem"
-    path.write_bytes(servers.ca.read_bytes())
-    load = ssl.create_default_context
-
-    def load_while_taken() -> ssl.SSLContext:
-        with pytest.MonkeyPatch.context() as taken:
-            taken.setenv("SSL_CERT_FILE", str(tmp_path / "taken.pem"))
-            return load()
-
-    monkeypatch.setenv("SSL_CERT_FILE", str(path))
-    monkeypatch.setattr(ssl, "create_default_context", load_while_taken)
-    _send_to(monkeypatch, servers.ports["good"])
-    before = len(servers.read)
-    _ask("read a page")
-    assert len(servers.read) == before + 1
-
-
 @pytest.mark.parametrize("name", AWAY)
 def test_a_file_that_could_not_be_opened_works_as_soon_as_it_can(
     servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
@@ -429,6 +409,44 @@ def test_a_file_that_could_not_be_opened_works_as_soon_as_it_can(
         assert len(servers.read) == before
     _ask(name)
     assert len(servers.read) == before + 1
+
+
+def test_a_page_is_read_after_the_file_was_taken_only_during_the_load(
+    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "company.pem"
+    path.write_bytes(servers.ca.read_bytes())
+    monkeypatch.setenv("SSL_CERT_FILE", str(path))
+    _send_to(monkeypatch, servers.ports["good"])
+    before = len(servers.read)
+    load = ssl.create_default_context
+    with contextlib.ExitStack() as taken:
+
+        def load_while_taken() -> ssl.SSLContext:
+            taken.enter_context(_nobody_can_open(path))
+            return load()
+
+        monkeypatch.setattr(ssl, "create_default_context", load_while_taken)
+        _ask("read a page")
+    monkeypatch.setattr(ssl, "create_default_context", load)
+    if os.name != "nt" and len(servers.read) > before:
+        pytest.skip("this account can read every file")
+    _ask("read a page")
+    assert len(servers.read) == before + 1
+
+
+@pytest.mark.parametrize("damage", ["cut off", "not a letter"])
+def test_a_page_trusts_no_certificate_that_openssl_refuses_from_the_file(
+    servers: Servers, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
+    good = servers.ca.read_bytes()
+    path = tmp_path / "company.pem"
+    path.write_bytes(good + good[:200] if damage == "cut off" else good[:100] + b"\xff" + good[100:])
+    monkeypatch.setenv("SSL_CERT_FILE", str(path))
+    _send_to(monkeypatch, servers.ports["good"])
+    before = len(servers.read)
+    _ask("read a page")
+    assert len(servers.read) == before
 
 
 @pytest.mark.parametrize("api_key", ["", "test"], ids=["oembed", "data api"])
