@@ -596,7 +596,8 @@
       "headingN": "Claims ({{count}})",
       "libraryHeadingN": "Archive claims ({{count}})",
       "says": " says: \"{{text}}\"",
-      "hidden": "Sai cannot read an import record, so it cannot tell which of the sources in it may be sent. The claims from those sources are not listed now and cannot be checked. If another program is using the file, close that program.",
+      "hidden_one": "{{count}} claim of this region is not listed now and cannot be checked. Sai cannot read an import record, so it cannot tell whether its source may be sent. If another program is using the file, close that program.",
+      "hidden_other": "{{count}} claims of this region are not listed now and cannot be checked. Sai cannot read an import record, so it cannot tell whether their sources may be sent. If another program is using the file, close that program.",
       "asks": "Sai now keeps this wording: \"{{text}}\" Is it right?",
       "right": "Right",
       "later": "Not now, show the next pair"
@@ -638,6 +639,8 @@
       },
       "preparing": "Preparing the preview…",
       "previewFailed": "Could not load the preview. Check that Sai is running.",
+      "heldBack_one": "{{count}} claim is not sent to be checked. A source of it was turned off, deleted or marked as Personal, or Sai cannot read its import record. Sai cannot tell that the wording took nothing from that source.",
+      "heldBack_other": "{{count}} claims are not sent to be checked. A source of each was turned off, deleted or marked as Personal, or Sai cannot read its import record. Sai cannot tell that the wording took nothing from that source.",
       "noModel": "No model service can answer now, so nothing can be checked. Add a provider key in Settings → Models, then come back.",
       "again_one": "{{count}} of these is already marked as support and is asked again, because the model could not see the text around the quote then. The label stays until the new answer arrives.",
       "again_other": "{{count}} of these are already marked as support and are asked again, because the model could not see the text around the quotes then. The labels stay until the new answers arrive.",

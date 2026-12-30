@@ -111,13 +111,19 @@ def _pair_id(claim: Claim, evidence_id: str) -> str:
     return hashlib.sha256(f"{claim.id}|{text_key}|{guard_key}|{evidence_id}".encode("utf-8")).hexdigest()[:16]
 
 
-def to_ask(store: ClaimStore, region_id: str, again: Iterable[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+def to_ask(
+    store: ClaimStore,
+    region_id: str,
+    again: Iterable[dict[str, Any]] | None = None,
+    claims: Sequence[Claim] | None = None,
+) -> list[dict[str, Any]]:
     """The pairs touching this region that a consented model may judge, in support.model_check's shape. No cap: claim_check
-    sends them in batches, as it does the support check. `again` are rows of an earlier call: only their pairs are read."""
+    sends them in batches, as it does the support check. `again` are rows of an earlier call: only their pairs are read.
+    `claims` are the askable ones of just now."""
     rows = []
     around: dict[str, str | None] = {}
     read = support.source_texts(store.library)
-    for _near, a, b, ev in _pairs(store.askable(), region_id, again):
+    for _near, a, b, ev in _pairs(store.askable() if claims is None else claims, region_id, again):
         if differs(a.text, b.text):
             continue
         if ev.id not in around:

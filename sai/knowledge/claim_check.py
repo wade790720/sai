@@ -4,8 +4,8 @@
 never calls a model. `run` checks the consent against a fresh preview (ADR-085 point 2: purpose, the exact
 evidence set, one provider and its model chain), then sends what ClaimStore.to_check selects in batches of
 BATCH, one support.model_check call per batch, and writes its labels with ClaimStore.set_supports. Each batch is
-read again right before its call and before the next model of the chain (`_still_asked`), so a source the person took
-away meanwhile (taken_away.py) is left out.
+read again right before its call and before the next model of the chain (`_unless_changed`), so it goes out as the data
+stands then, without a source the person took away meanwhile (taken_away.py).
 
 A call that brought no label failed. Its rows stay unchecked and are not sent again in this run. After an empty or
 unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest.
@@ -39,9 +39,8 @@ from typing import Any
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
-from sai.knowledge.claim_meaning import fold_order
 from sai.knowledge.claim_wordings import NAME_SYSTEM, TOO_MANY, name_prompt, name_same, to_compare
-from sai.knowledge.claims import ClaimError, ClaimStore
+from sai.knowledge.claims import Askable, ClaimError, ClaimStore
 from sai.models.egress import egress_host, stays_here
 from sai.models.provider_chain import NOT_JSON
 from sai.models.schema import ProviderErrorCode
@@ -66,32 +65,37 @@ def _batches(asked: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return [asked[i:i + BATCH] for i in range(0, len(asked), BATCH)]
 
 
-def _to_ask(store: ClaimStore, region_id: str, kind: str) -> list[dict[str, Any]]:
+def _to_ask(store: ClaimStore, region_id: str, kind: str, asking: Askable | None = None) -> list[dict[str, Any]]:
+    asking = asking or store.read_askable()
     if kind == "contradictions":
-        return contradictions.to_ask(store, region_id)
-    asking = store.read_askable()
-    return [*store.to_check(region_id, None, asking), *store.wordings().to_ask(asking[1], region_id)]
+        return contradictions.to_ask(store, region_id, None, asking.claims)
+    return [*store.to_check(region_id, None, asking), *store.wordings().to_ask(asking.claims, region_id)]
 
 
 def _still_asked(
     store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]], named: Collection[str] = ()
 ) -> list[dict[str, Any]]:
-    """The rows a model may still be asked about now, and those of the pairs `named`: read again, so what left the
-    Library since is gone. The claims and their sources are read whole, the rest of the region is not compared again."""
+    """The rows a model may still be asked about now, and those that the pairs `named` give to ask: read again, so what
+    left the Library since is gone. The claims and their sources are read whole, the rest of the region is not compared
+    again."""
     ids = {r["id"] for r in rows}
     if kind == "contradictions":
         return [r for r in contradictions.to_ask(store, region_id, rows) if r["id"] in ids]
     asking = store.read_askable()
-    among = {*named, *(r["wording"] for r in rows if "wording" in r)}
-    pairs = store.wordings().to_ask(asking[1], region_id, among)
+    among = {r["wording"] for r in rows if "wording" in r}
+    pairs = store.wordings().to_ask(asking.claims, region_id, among, named)
     return [*store.to_check(region_id, ids, asking), *(r for r in pairs if r["id"] in ids or r["wording"] in named)]
 
 
 def _unless_changed(
     store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]]
 ) -> Callable[[str | None], str | None]:
-    """Stops the walk before a model when one of these rows may not be asked any more."""
-    return lambda _model: None if len(_still_asked(store, region_id, kind, rows)) == len(rows) else CHANGED
+    """Stops the walk before a model when one of these rows may not be asked any more, or would say something else."""
+
+    def sent(some: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+        return [(r["id"], r["text"], r["citations"]) for r in some]
+
+    return lambda _model: None if sent(_still_asked(store, region_id, kind, rows)) == sent(rows) else CHANGED
 
 
 def _split(asked: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
@@ -106,11 +110,11 @@ def _name(
     the call record, None when too few of the claims are left to compare."""
 
     def left() -> dict[str, str]:
-        now = to_compare(sorted(store.askable(), key=fold_order), shown["region_id"])
+        now = to_compare(store.askable(), shown["region_id"])
         return {key: text for key, text in now.items() if key in own}
 
-    def unless_changed(count: int) -> Callable[[str | None], str | None]:
-        return lambda _model: None if len(left()) == count else CHANGED
+    def unless_changed(named: dict[str, str]) -> Callable[[str | None], str | None]:
+        return lambda _model: None if left() == named else CHANGED
 
     while len(own := left()) > 1:
         texts = list(own.values())
@@ -121,7 +125,7 @@ def _name(
             models=shown["models"],
             purpose=PURPOSE,
             metadata=metadata,
-            before=unless_changed(len(own)),
+            before=unless_changed(own),
         )
         if record.get("error") == CHANGED:
             continue
@@ -145,8 +149,9 @@ def _plan(
     if not region_id:
         raise ClaimError("scope_required", 400)
     provider, model = route
-    asked = _to_ask(store, region_id, kind)
-    lists = store.wordings().to_name(store.askable(), region_id) if kind == "support" else []
+    asking = store.read_askable()
+    asked = _to_ask(store, region_id, kind, asking)
+    lists = store.wordings().to_name(asking.claims, region_id) if kind == "support" else []
     models = ([model] if model else understand.support_models(router, provider)) if provider else []
     error = "no_model" if not provider else ("nothing_to_check" if not asked and not lists else None)
     shown_together = {key: text for own in lists for key, text in own.items()}
@@ -169,6 +174,7 @@ def _plan(
         "models": models,
         "evidence": _items(asked, lists),
         "asked_again": sum(1 for r in asked if r.get("again")),
+        "held_back": len({c.fold_into or c.id for c in asking.held if region_id in c.region_ids}),
         "calls": len(lists) + len(batches),
         "tokens_est": tokens,
         "price": None,
@@ -241,8 +247,9 @@ def _execute(
     results: list[dict[str, Any]] = []
     pairs: dict[frozenset[str], dict[str, Any]] = {}
     answered, error, unread, calls, cancelled = "", None, None, 0, False
-    named: set[str] = set()
     lists, asked = _split(asked)
+    named = store.wordings().big_groups_of(asked)
+    sent_ids: set[str] = set()
     unnamed = list(lists)
     for own in lists:
         if stop and stop():
@@ -287,6 +294,7 @@ def _execute(
         if not batch:
             continue
         calls += 1
+        sent_ids |= {r["id"] for r in batch}
         if record.get("error") in NO_LABEL:
             unread = unread or record["error"]
         elif record.get("error"):
@@ -321,9 +329,10 @@ def _execute(
             if label and write:
                 write(row, label, f"{provider}/{name}")
             results.append(_result(row, label, kind))
-        # `before` reads every batch again, so the whole rest is read only when an answer can settle other pairs.
+        # `before` reads every batch again, so the whole rest is read only when an answer can settle other pairs, or
+        # give the next one to ask.
         if any(r.get("wording") for r in batch):
-            waiting = _still_asked(store, region_id, kind, waiting)
+            waiting = [r for r in _still_asked(store, region_id, kind, waiting, named) if r["id"] not in sent_ids]
     results.extend(pairs.values())
     if progress:
         progress(calls)

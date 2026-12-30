@@ -22,7 +22,7 @@ const claim = (over: Partial<TopicClaim>): TopicClaim => ({
   support_count: 0, quote_only_count: 1, mismatch_count: 0, counter_count: 0, at: '2026-11-08T00:00:00Z', ...over,
 })
 const preview = (over: Partial<SupportCheckPreview> = {}): SupportCheckPreview => ({
-  ok: true, error: null, purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], evidence: 1, asked_again: 0, calls: 1,
+  ok: true, error: null, purpose: 'library_understand', provider: 'qwen', models: ['qwen-a', 'qwen-b'], evidence: 1, asked_again: 0, held_back: 0, calls: 1,
   tokens_est: 2100, price: null, scope: 'sc1', ...over,
 })
 
@@ -47,6 +47,8 @@ interface StubOpts {
   statusCode?: number
   /** Another program holds the import record: no check can be planned. */
   held?: boolean
+  /** Claims of the region that an import record Sai cannot read hides. */
+  hidden?: number
 }
 
 function stub(calls: Call[], opts: StubOpts = {}) {
@@ -67,7 +69,7 @@ function stub(calls: Call[], opts: StubOpts = {}) {
       const last = opts.last?.[kind] ?? (ran ? record({ kind: kind === 'support' ? 'support' : 'contradictions' }) : null)
       return json({ ok: true, preview: opts.preview ?? preview(), last, job: kind === 'support' && !ran ? opts.running ?? null : null })
     }
-    if (url.includes('/v1/claims?')) return json({ claims: [...(opts.claims ?? [])], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 } })
+    if (url.includes('/v1/claims?')) return json({ claims: [...(opts.claims ?? [])], count: 0, integrity: { skipped_lines: 0, duplicate_ops: 0, invalid_ops: 0 }, hidden: opts.hidden ?? 0 })
     if (url.includes('/v1/claims/') && opts.act) return opts.act(url)
     return json({ ok: false, error: 'not_found' }, 404)
   }))
@@ -575,14 +577,49 @@ it.each([
   }
 })
 
-it('says why claims are missing and cannot be checked while Sai cannot read an import record', async () => {
-  for (const hidden of [true, false]) {
-    stub([])
-    const el = await draw(<TopicClaims regionId="dom_1" title={title} hidden={hidden} />)
-    const alert = el.querySelector('[data-testid="v85-claims"] [role="alert"]')
-    if (hidden) expect(alert?.textContent).toContain('也不能檢查')
-    else expect(alert).toBeNull()
-    expect(el.textContent?.includes('這裡還沒有主張')).toBe(!hidden)
+it('says how many claims an import record Sai cannot read hides, and lists them when it can be read again', async () => {
+  const opts: StubOpts = { hidden: 2 }
+  const calls: Call[] = []
+  stub(calls, opts)
+  const el = await draw(<TopicClaims regionId="dom_1" title={title} stamp="|col_1.json" />)
+  const alert = () => el.querySelector('[data-testid="v85-claims"] [role="alert"]')?.textContent
+  expect(alert()).toContain('這一區有 2 條主張現在沒有列出，也不能檢查')
+  expect(el.textContent).not.toContain('這裡還沒有主張')
+  Object.assign(opts, { hidden: 0, claims: [claim({})] })
+  const said: string[] = []
+  const watch = new MutationObserver(() => said.push(el.textContent ?? ''))
+  watch.observe(el, { childList: true, subtree: true, characterData: true })
+  await act(async () => { root?.render(<TopicClaims regionId="dom_1" title={title} stamp="|" />) })
+  await tick()
+  watch.disconnect()
+  expect(alert()).toBeUndefined()
+  expect(el.querySelector('[data-claim-id="clm_1"]')).not.toBeNull()
+  expect(said.length).toBeGreaterThan(0)
+  expect(said.join()).not.toContain('這裡還沒有主張')
+})
+
+it('says nothing about hidden claims in a region that lost none', async () => {
+  stub([])
+  const el = await draw(<TopicClaims regionId="dom_1" title={title} stamp="|col_1.json" />)
+  expect(el.querySelector('[data-testid="v85-claims"] [role="alert"]')).toBeNull()
+  expect(el.textContent).toContain('這裡還沒有主張')
+})
+
+it.each([
+  ['zh-TW', '有 2 條主張不會送去檢查。', '都檢查過了'],
+  ['en', '2 claims are not sent to be checked.', 'All checked'],
+] as const)('says how many claims a source taken away keeps from the check, and why (%s)', async (locale, why, done) => {
+  await setAppLocale(locale)
+  try {
+    for (const left of [true, false]) {
+      stub([], { claims: [claim({})], preview: preview({ held_back: 2, ...(left ? {} : { ok: false, error: 'nothing_to_check', evidence: 0 }) }) })
+      const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+      expect(el.querySelector('[data-testid="v85-support-held"]')?.textContent).toContain(why)
+      expect(el.querySelector('[data-testid="v85-support-ask"]')?.textContent).not.toBe(done)
+      act(() => root?.unmount())
+    }
+  } finally {
+    await setAppLocale('zh-TW')
   }
 })
 

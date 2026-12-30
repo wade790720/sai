@@ -29,7 +29,7 @@ from pydantic import Field
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.claim_meaning import fold_claims, fold_order, holds_words, proposal_sources, same_claim_meaning
+from sai.knowledge.claim_meaning import fold_claims, fold_order, proposal_sources, same_claim_meaning, stands_in
 from sai.knowledge.claim_models import (
     ClaimModel,
     ClaimStatus,
@@ -228,6 +228,14 @@ def awaits_model(checks: list[dict[str, Any]], model_label: str | None) -> bool:
 class _Shelves(NamedTuple):
     regions: RegionIndex
     shelves: dict[str, dict[str, Any]] | None
+
+
+class Askable(NamedTuple):
+    """One read of the store for a model: the live claims it may read, and those a source taken away keeps from it."""
+
+    state: ClaimState
+    claims: Sequence[Claim]
+    held: Sequence[Claim]
 
 
 class ClaimStore:
@@ -435,13 +443,36 @@ class ClaimStore:
     def wordings(self) -> Wordings:
         return Wordings(self.file.with_name(WORDINGS_NAME), self.tenant_id)
 
-    def _readable(self, claims: Iterable[Claim], read: _Shelves) -> Callable[[EvidenceView], bool]:
-        """False for evidence whose source is gone or was taken away (taken_away.py). Research names a web page."""
+    def _gone(self, ids: Collection[str], read: _Shelves) -> set[str]:
+        """Those of these sources that are not in the Library or were taken away (taken_away.py)."""
         if getattr(self.library, "_visible", None) is None:
-            return lambda _ev: True
-        ids = {e.ref.source_id for c in claims for e in (*c.support, *c.counter) if e.ref.origin != "research"}
-        out = {sid for sid in ids if not self.library._visible(sid, read.shelves)} | self.library.taken_away(ids)
+            return set()
+        away: set[str] = self.library.taken_away(ids)
+        return away | {sid for sid in ids if not self.library._visible(sid, read.shelves)}
+
+    def _readable(self, claims: Iterable[Claim], read: _Shelves) -> Callable[[EvidenceView], bool]:
+        """False for evidence whose source is gone. Research names a web page."""
+        out = self._gone(
+            {e.ref.source_id for c in claims for e in (*c.support, *c.counter) if e.ref.origin != "research"}, read
+        )
         return lambda ev: ev.ref.origin == "research" or ev.ref.source_id not in out
+
+    def hidden(self, region_id: str) -> int:
+        """How many claims this region does not list because Sai cannot read the import record of their source."""
+        rows = self.library.hidden_rows()
+        if not rows:
+            return 0
+        there = {sid for sid, own in self.library.region_index(rows).primary.items() if own == region_id}
+        with self._lock:
+            state = self._load()
+            views, folds = self._views(state, self._read_shelves())
+        listed = {folds.get(c.id, c.id) for c in views if region_id in c.region_ids}
+        named = {
+            folds.get(c.id, c.id)
+            for c in views
+            if c.status in (CANDIDATE, CONFIRMED) and any(e.ref.source_id in there for e in (*c.support, *c.counter))
+        }
+        return len(named - listed)
 
     def get(self, claim_id: str) -> tuple[Claim, builtins.list[ClaimVersion], dict[str, int]]:
         """The claim, its versions and the integrity counters, all from one read."""
@@ -454,46 +485,58 @@ class ClaimStore:
         with self._lock:
             return [v.text for rows in self._load().versions.values() for v in rows]
 
-    def _askable(self, state: ClaimState) -> Sequence[Claim]:
-        read = self._read_shelves()
-        views = self._views(state, read)[0]
-        readable = self._readable(views, read)
-        out = []
-        for c in views:
-            if c.status not in (CANDIDATE, CONFIRMED):
-                continue
-            left = [e for e in c.support if readable(e)]
-            gone = [e.ref.quote for e in c.support if not readable(e)]
-            if gone:
-                said = [e.ref.quote for e in left if e.current]
-                if not said or (holds_words(c.text, gone) and not holds_words(c.text, said)):
-                    continue
-                c.support = left
-            out.append(c)
-        return out
+    @staticmethod
+    def _by_the_person(claim: Claim, state: ClaimState) -> bool:
+        """Whether the person wrote this wording: they gave it first, in an edit or a correction. New punctuation is no new
+        wording."""
+        now = state.versions[claim.id][-1]
+        first = next(v for v in state.versions[claim.id] if (v.text_key, v.guard_key) == (now.text_key, now.guard_key))
+        return first.by == "owner" and first.event in ("corrected", "edited")
 
-    def read_askable(self) -> tuple[ClaimState, Sequence[Claim]]:
-        """The live claims a model may read, and the state they were read from. Their support holds only the evidence of
-        sources that can still be read. When a source of a claim was taken away, the claim stays only if a source that is
-        left holds up its current wording, and if that wording is not the words of the source that is gone (ADR-157)."""
+    def read_askable(self) -> Askable:
+        """The support of an askable claim holds only the evidence of sources that can still be read. When a source of a
+        claim was taken away, the claim is askable only if another one is left and its wording is known not to come from
+        the one that is gone (ADR-157): the person wrote it, it stands whole in a quote that is left, or the call that
+        wrote it read only sources that are left."""
         with self._lock:
             state = self._load()
-            return state, self._askable(state)
+            read = self._read_shelves()
+            views = self._views(state, read)[0]
+        readable = self._readable(views, read)
+        live = [c for c in views if c.status in (CANDIDATE, CONFIRMED)]
+        short = {c.id for c in live if not all(readable(e) for e in c.support)}
+        wordings = self.wordings() if short else None
+        gone = self._gone(wordings.read_by_calls(), read) if wordings else set[str]()
+        held = []
+        for c in live:
+            if c.id not in short:
+                continue
+            c.support = [e for e in c.support if readable(e)]
+            quotes = [e.ref.quote for e in c.support if e.quote_check.get("label") == SUPPORTED]
+            known = (
+                self._by_the_person(c, state)
+                or stands_in(c.text, quotes)
+                or (wordings is not None and wordings.written_without(c.text, gone))
+            )
+            if not c.support or not known:
+                held.append(c)
+        kept = {c.id for c in held}
+        return Askable(state, [c for c in live if c.id not in kept], held)
 
     def askable(self) -> Sequence[Claim]:
-        return self.read_askable()[1]
+        return self.read_askable().claims
 
     def to_check(
         self,
         region_id: str,
         only: Collection[str] | None = None,
-        asking: tuple[ClaimState, Sequence[Claim]] | None = None,
+        asking: Askable | None = None,
     ) -> builtins.list[dict[str, Any]]:
         """What the support check asks about: quote_only (awaits_model), current wording, an askable claim of the region.
         A full support that `support.ask_again` names goes along (`again`) and counts until its new answer is written.
         `only` keeps the rows with these ids. `asking` is a read_askable of just now."""
         with self._lock:
-            state, claims = asking or self.read_askable()
+            state, claims, _held = asking or self.read_askable()
             rows: Any = []
             read = support.source_texts(self.library)
             for c in claims:

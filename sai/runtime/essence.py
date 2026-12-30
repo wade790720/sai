@@ -820,7 +820,7 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
     from sai.runtime.support import sentence_around
 
     store = ClaimStore.for_library(library)
-    made = 0
+    made = list[str]()
     for item, label in zip(result.get("logic") or [], result.get("evidence") or []):
         if label.get("label") != SUPPORTED or label.get("kind") != "stated":
             continue
@@ -842,10 +842,12 @@ def write_claims(library: Any, result: dict[str, Any]) -> int:
             continue
         try:
             if store.propose(str(item.get("text") or ""), refs, checks) is not None:
-                made += 1
+                made.append(str(item.get("text") or ""))
         except Exception:
             _log.warning("claim proposal failed; the next sentence is still proposed", exc_info=True)
-    return made
+    if made and result.get("used"):
+        _quietly(store.wordings().wrote, made, result["used"])
+    return len(made)
 
 
 def _quietly(fn: Any, *args: Any) -> Any:

@@ -393,6 +393,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const nothing = shown?.error === 'nothing_to_check'
   const last = state?.last ?? null
   const noPreview = <p className="lerr" role="alert">{t(unread === 'collection_busy' ? 'library.check.error.collection_busy' : 'library.check.previewFailed')}</p>
+  const held = shown && shown.held_back > 0 && (kind === 'support' || nothing) && <p className="why" data-testid={`${id}-held`}>{t('library.check.heldBack', { count: shown.held_back })}</p>
   // The line in place of the preview already gives this reason.
   const problem = error && !(state === null && error === unread) && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>
   if (!asking) return (
@@ -400,10 +401,11 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       <div className="opts">
         <Button data-testid={`${id}-ask`} disabled={nothing || Boolean(running) || state === undefined}
           onClick={() => { setAsking(true); setError(null); load() }}>
-          {nothing ? t('library.check.allDone') : shown ? t(`library.check.${kind}.askN`, { count: shown.evidence }) : t(`library.check.${kind}.ask`)}
+          {nothing && !held ? t('library.check.allDone') : shown && !nothing ? t(`library.check.${kind}.askN`, { count: shown.evidence }) : t(`library.check.${kind}.ask`)}
         </Button>
       </div>
       <p className="why" data-testid={`${id}-explain`}>{t(`library.check.${kind}.explain`)}</p>
+      {held}
       {state === null && noPreview}
       {running && <div className="lprog" data-testid={`${id}-progress`} role="status">
         <progress max={Math.max(running.total, 1)} value={running.done} />
@@ -422,10 +424,11 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     if (state === undefined) return <p className="lnone" role="status">{t('library.check.preparing')}</p>
     if (!shown) return noPreview
     if (shown.error === 'no_model') return <p className="why" data-testid={`${id}-nomodel`}>{t('library.check.noModel')}</p>
-    if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
+    if (nothing) return held || <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
       <p>{t(`library.check.${kind}.what`, { count: shown.evidence, to })}</p>
       {shown.asked_again > 0 && <p className="why" data-testid={`${id}-again`}>{t('library.check.again', { count: shown.asked_again })}</p>}
+      {held}
       <p className="why">{t('library.check.plan', { count: shown.calls, models: shown.models.map(modelName).filter(Boolean).join(' → ') || t('library.check.defaultModel', { provider: to }), tokens: shown.tokens_est.toLocaleString() })}</p>
       <label className="tg"><Checkbox data-testid={`${id}-agree`} checked={agree} onChange={setAgree} /> {t('library.check.agree', { provider: to })}</label>
     </>
@@ -493,8 +496,9 @@ function OpenQuestion({ open, claims, title, onDone, onStale }: { open: TopicCla
   </>
 }
 
-function Contradictions({ regionId, claims, title, onStale }: {
+function Contradictions({ regionId, stamp, claims, title, onStale }: {
   regionId: string
+  stamp?: string
   claims: TopicClaim[]
   title: (id: string) => string
   onStale: () => void
@@ -510,12 +514,12 @@ function Contradictions({ regionId, claims, title, onStale }: {
       {open.length
         ? <OpenQuestion open={open} claims={claims} title={title} onDone={done} onStale={onStale} />
         : <p className="lnone">{t('library.claim.contraNone')}</p>}
-      <SupportCheck key={regionId} regionId={regionId} onChecked={onStale} kind="contradiction" />
+      <SupportCheck key={`${regionId}|${stamp}`} regionId={regionId} onChecked={onStale} kind="contradiction" />
     </section>
   )
 }
 
-type ClaimRows = { claims: TopicClaim[]; integrity: ClaimIntegrity }
+type ClaimRows = { claims: TopicClaim[]; integrity: ClaimIntegrity; hidden?: number }
 
 function useClaimList(fetch: ((all: boolean) => Promise<ClaimRows>) | null, list: string, stamp?: string) {
   const [all, setAll] = useKeptFlag(`all:${list}`)
@@ -545,7 +549,7 @@ function groupClaims(claims: TopicClaim[]): { head: TopicClaim; rest: TopicClaim
   return claims.filter((claim) => !hidden.has(claim.id)).map((claim) => ({ head: claim, rest: restOf.get(claim.id) ?? [] }))
 }
 
-function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, hidden, children }: {
+function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, children }: {
   list: ReturnType<typeof useClaimList>
   n: string
   testId: string
@@ -554,7 +558,6 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, hi
   allTestId: string
   title: (id: string) => string
   limit?: number
-  hidden?: boolean
   children?: ReactNode
 }) {
   const { t } = useTranslation('saiShell')
@@ -594,7 +597,7 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, hi
         ? groups.slice(0, shown).map((group, at) => (
           <ClaimCard key={`${group.head.id}:${group.head.version}`} c={group.head} wordings={group.rest} title={title} onDone={(now, action) => done(now, at, action)} onStale={load} />
         ))
-        : !hidden && <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
+        : !data.hidden && <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
         {groups.length > (limit ?? Infinity) && <Button variant="text" data-testid={`${testId}-more`} aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? t('library.claim.showFewer') : t('library.claim.showMore', { count: groups.length })}
@@ -608,18 +611,18 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, hi
   )
 }
 
-/** `hidden`: Sai cannot read an import record, so the sources it names, and their claims, are not listed. */
-export function TopicClaims({ regionId, title, stamp, hidden }: { regionId: string | null; title: (id: string) => string; stamp?: string; hidden?: boolean }) {
+/** Another `stamp` reads the claims and what a check would send again. */
+export function TopicClaims({ regionId, title, stamp }: { regionId: string | null; title: (id: string) => string; stamp?: string }) {
   const { t } = useTranslation('saiShell')
   const fetch = useMemo(() => (regionId ? (all: boolean) => runtimeRegionClaims(regionId, all) : null), [regionId])
   const list = useClaimList(fetch, regionId ?? '', stamp)
   const { data, load } = list
   if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims"><h3>{t('library.claim.heading')}</h3><p className="lnone">{t('library.claim.noneYet')}</p></section>
   return (<KeptScope value={regionId}>
-    {data && <KeptScope value={`${regionId}/contradictions`}><Contradictions regionId={regionId} claims={data.claims} title={title} onStale={load} /></KeptScope>}
-    <ClaimList list={list} n="lclaims" testId="v85-claims" heading="library.claim.heading" note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title} hidden={hidden}>
-      {hidden && <p className="lerr" role="alert">{t('library.claim.hidden')}</p>}
-      {data && data.claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={load} />}
+    {data && <KeptScope value={`${regionId}/contradictions`}><Contradictions regionId={regionId} stamp={stamp} claims={data.claims} title={title} onStale={load} /></KeptScope>}
+    <ClaimList list={list} n="lclaims" testId="v85-claims" heading="library.claim.heading" note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
+      {Boolean(data?.hidden) && <p className="lerr" role="alert">{t('library.claim.hidden', { count: data?.hidden })}</p>}
+      {data && data.claims.length > 0 && <SupportCheck key={`${regionId}|${stamp}`} regionId={regionId} onChecked={load} />}
     </ClaimList>
   </KeptScope>)
 }

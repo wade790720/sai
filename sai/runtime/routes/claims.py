@@ -62,13 +62,13 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
                     raise claim_mod.ClaimError("bad_scope", 400)
                 rows = personal.personal_context_claims(core.personal_context, core.workspace_id, category or None)
                 rows = [c for c in rows if c.status in statuses and (review is None or c.review == review)]
-                integrity = zero
+                integrity, hidden = zero, 0
             elif scope and scope != "library":
                 raise claim_mod.ClaimError("bad_scope", 400)
             else:
-                rows, integrity = claim_mod.ClaimStore.for_library(core.library).read(
-                    region_id=region_id or None, status=statuses, review=review
-                )
+                store = claim_mod.ClaimStore.for_library(core.library)
+                rows, integrity = store.read(region_id=region_id or None, status=statuses, review=review)
+                hidden = store.hidden(region_id) if region_id else 0
             _claims_integrity(integrity)
             h._json(
                 200,
@@ -77,6 +77,7 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
                     "claims": [claim.model_dump(mode="json") for claim in rows],
                     "count": sum(1 for claim in rows if not claim.fold_into),
                     "integrity": integrity,
+                    "hidden": hidden,
                 },
             )
             return

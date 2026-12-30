@@ -126,8 +126,9 @@ export interface TopicClaim {
 
 export interface ClaimIntegrity { skipped_lines: number; duplicate_ops: number; invalid_ops: number }
 
-/** The claims with evidence in this region. A claim with evidence in two regions is in both lists. */
-export async function runtimeRegionClaims(regionId: string, all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity }> {
+/** The claims with evidence in this region. A claim with evidence in two regions is in both lists. `hidden` counts the
+ *  claims left out because Sai cannot read the import record of their source. */
+export async function runtimeRegionClaims(regionId: string, all = false): Promise<{ claims: TopicClaim[]; integrity: ClaimIntegrity; hidden: number }> {
   return fetchJson(`/v1/claims?region_id=${encodeURIComponent(regionId)}${all ? '&status=all' : ''}`)
 }
 
@@ -164,6 +165,8 @@ export interface SupportCheckPreview {
   evidence: number
   /** Of `evidence`: full supports from before the model saw the text around a quote. */
   asked_again: number
+  /** Claims of the region that are not sent: a source was taken away, and Sai cannot tell that the wording owes it nothing. */
+  held_back: number
   calls: number
   /** Upper bound, one token per character. Sai has no price table, so `price` stays null. */
   tokens_est: number

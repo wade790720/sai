@@ -65,7 +65,7 @@ function RegionRecord({ regionId, ctx, made }: { regionId: string; ctx: LibraryC
   const stamp = made ? `${at ?? ''}#${made}` : at
   return <>
     <SummaryVersions regionId={regionId} language={i18n.language} stamp={stamp} />
-    <TopicClaims regionId={regionId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={stamp} hidden={!!ctx.lib.tree?.unreadFiles} />
+    <TopicClaims regionId={regionId} title={(id) => ctx.lib.source(id)?.title ?? id} stamp={`${stamp ?? ''}|${ctx.lib.tree?.unreadFiles?.join() ?? ''}`} />
   </>
 }
 

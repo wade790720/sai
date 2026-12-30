@@ -47,7 +47,7 @@
     {
       "on": "2026-12-30",
       "by": "SAI-741",
-      "change": "Point (8): one source taken away used to keep the whole claim from the model. Now the quotes of the sources that are left are still checked, unless the claim is in the words of the source that is gone (ADR-157). Why: a claim must not lose its check because one of two sources was deleted."
+      "change": "Point (8): one source taken away used to keep the whole claim from the model. Now the claim is still checked with the quotes of the sources that are left, but only in a wording that is known to come from them (ADR-157). Why: a claim must not lose its check because one of two sources was deleted."
     }
   ],
   "acceptance_note": "Written by the executor of SAI-729 from the ticket's done conditions. Points 1, 3, 4, 5 and 7 are the ticket's. That a rejection carries the other wordings (6) and that a claim from a deleted source is not sent (8) are the executor's reading, and the Owner may revise them."

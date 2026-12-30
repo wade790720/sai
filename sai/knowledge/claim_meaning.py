@@ -57,12 +57,18 @@ def claim_tokens(text: str) -> set[str]:
     return set(_TOKEN.findall(normalize_claim_text(text)))
 
 
-def holds_words(text: str, quotes: Iterable[str]) -> bool:
-    """Whether `text` and one of these quotes are the same words, or one of the two is inside the other. Punctuation and
-    spaces do not count."""
-    own = " ".join(_TOKEN.findall(normalize_claim_text(text)))
-    others = (" ".join(_TOKEN.findall(normalize_claim_text(quote))) for quote in quotes)
-    return any(other and (other in own or own in other) for other in others)
+#: A number, a word, or one character of Chinese or of a sign. Only spaces and the marks of a sentence are left out.
+_WORD = re.compile(r"""[0-9]+(?:\.[0-9]+)?|[^\W\d_\u4e00-\u9fff]+|[^\s,.;:!?"'()]""")
+
+
+def stands_in(text: str, quotes: Iterable[str]) -> bool:
+    """Whether the whole of `text` stands in one of these quotes, word for word and in that order."""
+
+    def words(said: str) -> str:
+        return f" {' '.join(_WORD.findall(normalize_claim_text(said)))} "
+
+    own = words(text)
+    return bool(own.strip()) and any(own in words(quote) for quote in quotes)
 
 
 def token_jaccard(text_a: str, text_b: str) -> float:

@@ -1,15 +1,19 @@
 {
   "id": "ADR-157",
-  "title": "A claim is still checked when one of its sources is taken away, as long as a source that is left holds it up",
+  "title": "A claim that lost a source is still checked when its wording is known to come from the sources that are left",
   "status": "accepted",
   "date": "2026-12-30",
   "spec_version": "0.78",
   "area": "knowledge",
   "context": "SAI-741. ADR-137 point 8 kept a claim from a model as soon as one of its sources was turned off, deleted, withdrawn or called Personal. A claim with two sources therefore lost its check when one of them was deleted, although the quote of the other one could still be read. The model gets the claim's own sentence with every quote, and Sai may have written that sentence from the words of the source that is gone.",
-  "decision": "(1) The support check and the contradiction check still ask about a claim when at least one readable support source holds a quote on its current wording. Only the quotes of the sources that are left are sent, as support rows and as the other side of a contradiction. (2) The claim is not sent when its wording stands in the words of a source that was taken away and in no quote that is left. The comparison ignores spaces and punctuation, reads both ways and calls no model. (3) A claim with no readable support source is not sent, as before. (4) What may be sent is read again from the store and the Library before each call and before the next model of the chain, for the items of that call. The other items of the region are not compared again at that moment, because each is read before its own call.",
+  "decision": "(1) The support check and the contradiction check still ask about a claim that lost a source when another support source of it can be read and its wording is known not to come from the one that is gone. Only the quotes of the sources that are left are sent, as support rows and as the other side of a contradiction. (2) A wording is known in three cases. The person wrote it: they gave it first, in an edit or a correction, and new punctuation makes no new wording. Or the whole of it stands word for word in a quote that is left and that the quote check found in its source; only spaces and the punctuation of a sentence may differ. Or claim_wordings.jsonl says that a call which read only sources that are all left wrote it. Each essence and each handbook chapter that writes claims adds one such row, with the keys of the wordings and the ids of every source the call read, and no text. (3) In every other case the claim is not sent. A wording made from two sources is not sent when one of them is gone. The page says how many claims of the region are left out and why, in both languages. Sai does not compare the wording with the text that is gone, because no such comparison finds a paraphrase. (4) A claim with no readable support source is not sent, as before, also when the person wrote it. (5) What may be sent is read again from the store and the Library before each call and before the next model of the chain, for the items of that call, and a call goes out with the wordings and quotes of that moment. The other items of the region are not compared again at that moment, because each is read before its own call.",
   "consequences": [
-    "A claim keeps its check after one of its sources is deleted",
-    "A sentence that Sai worded freely from two sources can still hold a thought of the deleted one. The person can take the claim away with 不對",
+    "A claim whose wording is known keeps its check after one of its sources is deleted",
+    "A claim written before this has no row about its call. When it loses a source, it is left out unless its wording stands in a quote that is left or the person wrote it, until an essence or a handbook chapter writes the same wording again",
+    "Risk: a claim is looked at only when a source it cites is gone. A call can read a source and not cite it, so a claim whose cited sources are all left can still hold a thought of a source that is gone, and it is sent",
+    "Risk: a call also reads the name of its region, and that name may once have come from a source that is gone. Its row does not hold the name, so a wording it wrote is still sent",
+    "Risk: a wording that the person typed or pasted from the deleted source is sent, because it counts as the person's own",
+    "Risk: words that stand in a quote that is left are sent, also when the deleted source held the same words",
     "On a region with 1,200 claims Sai spends less time between two calls of a check, because it reads the batch again and not the whole region",
     "Counts do not change: evidence of a source that was taken away counts as it did"
   ],
@@ -27,7 +31,7 @@
     "ADR-153"
   ],
   "replaces": [
-    "ADR-137 point 8, only for a claim with more than one support source: one source taken away no longer keeps the claim from the model when a source that is left holds it up"
+    "ADR-137 point 8, only for a claim with more than one support source: one source taken away no longer keeps the claim from the model when its wording is known to come from the sources that are left"
   ],
-  "acceptance_note": "Written by the executor of SAI-741. Point 1 is the ticket's done condition. Point 2 is the executor's reading of the ticket's goal that deleted text is never sent, and the Owner may revise it."
+  "acceptance_note": "Written by the executor of SAI-741. Point 1 is the ticket's done condition. Points 2 and 3 are the executor's reading of the ticket's goal that deleted text is never sent, and the Owner may revise them."
 }

@@ -3443,6 +3443,7 @@
      }
     ],
     "count": "number",
+    "hidden": "number",
     "integrity": {
      "duplicate_ops": "number",
      "invalid_ops": "number",
