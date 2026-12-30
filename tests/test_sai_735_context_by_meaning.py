@@ -14,7 +14,8 @@ import pytest
 
 from sai.models.embedding import Embedded, EmbeddingError, OpenAICompatibleEmbedding
 from sai.runtime import hybrid_retriever
-from sai.runtime.hybrid_retriever import _PARTS_OF_LIFE, HybridRetriever
+from sai.runtime.body_examples import QUESTIONS
+from sai.runtime.hybrid_retriever import _KNOWN_TEXTS, _PARTS_OF_LIFE, HybridRetriever
 from sai.runtime.knowledge_retriever import KnowledgeRetriever
 from sai.runtime.personal_context import (
     BODY_LIMIT_SCORE,
@@ -36,10 +37,13 @@ DINNER = "晚餐想煮點什麼，給我三道菜"
 PEANUTS = "對花生過敏"
 #: Axis 0 is what a person takes in, axis 1 using the body, axis 11 the shop.
 AXIS = {"晚餐": 0, "花生": 0, "搬": 1, "膝蓋": 1, "手腕": 1, "店": 11, "生意": 11}
+#: Where the examples of requests stand, by group. A question about a part stands with them and away from the entries,
+#: as the real model keeps a question and an entry of one part apart.
+ASKS = 12
 
 
 class Service:
-    name, embedding_model, rerank_model, dim, host = "fake", "fake-embed", "fake-rerank", 12, "127.0.0.1"
+    name, embedding_model, rerank_model, dim, host = "fake", "fake-embed", "fake-rerank", 15, "127.0.0.1"
 
     def __init__(self, host: str = "127.0.0.1", error: Exception | None = None, seconds: float = 0) -> None:
         self.host, self.error, self.seconds = host, error, seconds
@@ -57,12 +61,14 @@ class Service:
         vector = [0.0] * self.dim
         if text in _PARTS_OF_LIFE:
             vector[_PARTS_OF_LIFE.index(text)] = 1.0
-        # The question asked for facts stays away from the two parts of life, as the real model keeps them apart.
-        elif text.startswith("Instruct") and "店" not in text and "生意" not in text:
             return vector
-        else:
-            for word, axis in AXIS.items():
-                vector[axis] = 1.0 if word in text else vector[axis]
+        for group, examples in enumerate(QUESTIONS):
+            if text in examples:
+                vector[ASKS + group] = 1.0
+                return vector
+        for word, axis in AXIS.items():
+            if word in text:
+                vector[ASKS + axis if text.startswith("Instruct") and axis < 2 else axis] = 1.0
         return vector
 
 
@@ -495,7 +501,9 @@ def test_an_answer_of_the_wrong_shape_lets_words_decide_and_rests_the_service(se
 
 def test_the_log_names_the_error_and_holds_no_item(serve, caplog) -> None:
     url, got = serve(status=422)
-    assert PEANUTS in _texts(_chosen(_store(*SHELF), DINNER, _retriever(_client(url))))
+    retriever = _retriever(_client(url))
+    retriever._known = [[0.1] * 12 for _ in _KNOWN_TEXTS]  # so the entries are the first texts it gets
+    assert PEANUTS in _texts(_chosen(_store(*SHELF), DINNER, retriever))
     assert any(PEANUTS in body for body in got)
     assert "personal context is chosen by words" in caplog.text
     assert PEANUTS not in caplog.text

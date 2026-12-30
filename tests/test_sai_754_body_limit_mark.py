@@ -17,7 +17,7 @@ import pytest
 from sai.knowledge.claims_personal import personal_context_act
 from sai.models.embedding import EmbeddingError
 from sai.runtime import retrieval_service
-from sai.runtime.hybrid_retriever import BEARING_BATCH
+from sai.runtime.hybrid_retriever import _KNOWN_TEXTS, BEARING_BATCH
 from sai.runtime.personal_context import (
     BODY_LIMIT_SCORE,
     MARKED_BY_PERSON,
@@ -334,7 +334,7 @@ def test_entries_embedded_at_a_start_let_meaning_decide_the_first_question(monke
     assert not any(guess.content in sent for sent in service.sent)
     before = len(service.sent)
     assert retriever.bearing(DINNER, items_to_rank(retriever.entries()))
-    assert len(service.sent) == before + 2, "only the question itself is left to embed"
+    assert len(service.sent) == before + 1, "only the question itself is left to embed"
 
 
 @pytest.mark.parametrize("host, permit", [("retrieval.sai.example", None), ("127.0.0.1", "no_grant")])
@@ -415,7 +415,7 @@ def test_the_person_adds_a_marked_limit_and_changes_the_mark_over_http(tmp_path,
 
 def test_a_question_during_the_warm_up_brings_the_limit_and_sends_no_entry_again() -> None:
     items = _entries(*SHELVES, ("CONSTRAINT", NUTS))
-    service = Held(most=60)
+    service = Held(most=len(_KNOWN_TEXTS) + 49)
     retriever = _retriever(service)
     retriever.entries = lambda: items
     warming = threading.Thread(target=retriever.warm)
@@ -433,7 +433,7 @@ def test_a_question_during_the_warm_up_brings_the_limit_and_sends_no_entry_again
 
 def test_an_entry_deleted_during_the_warm_up_is_not_sent_after_the_batch_under_way() -> None:
     items = _entries(*SHELVES[:300])
-    service = Held(most=60)
+    service = Held(most=len(_KNOWN_TEXTS) + 49)
     retriever = _retriever(service)
     retriever.entries = lambda: items
     warming = threading.Thread(target=retriever.warm)
@@ -466,7 +466,7 @@ def test_food_habits_leave_a_place_to_the_limit_that_the_person_marked(judged) -
     assert chosen[0].id == marked.id and len(chosen) == 8
 
 
-def test_after_the_warm_up_a_question_works_out_the_leaning_of_the_question_alone(monkeypatch) -> None:
+def test_after_the_warm_up_a_question_works_out_the_leaning_of_no_entry(monkeypatch) -> None:
     items = _entries(*SHELVES[:300], ("CONSTRAINT", NUTS))
     retriever = _retriever(Service())
     retriever.entries = lambda: items
@@ -480,7 +480,7 @@ def test_after_the_warm_up_a_question_works_out_the_leaning_of_the_question_alon
 
     monkeypatch.setattr(retriever, "_leaning", counted)
     bearing = retriever.bearing(DINNER, items)
-    assert bearing is not None and len(bearing) == len(items) and len(worked_out) == 1
+    assert bearing is not None and len(bearing) == len(items) and not worked_out
 
 
 def test_a_known_limit_in_the_language_place_keeps_it_when_sai_marks_it() -> None:

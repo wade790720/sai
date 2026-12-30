@@ -14,7 +14,7 @@ from sai.runtime import hybrid_retriever, personal_context
 from sai.runtime.domain_candidate import DomainCandidateStore, DomainObservation, SupportKind
 from sai.runtime.domain_formation import DomainFormationService
 from sai.runtime.domain_signal import DomainSignalStore
-from sai.runtime.hybrid_retriever import _PARTS_OF_LIFE
+from sai.runtime.hybrid_retriever import _KNOWN_TEXTS
 from sai.runtime.personal_context import (
     BODY_LIMIT_SCORE,
     PersonalContextItem,
@@ -167,7 +167,7 @@ def test_the_star_map_holds_every_entry_and_every_region() -> None:
 #: A limit that no health word names, so only its closeness to eating brings it.
 NUTS = "吃到堅果喉嚨會腫起來，花生也是"
 #: Before main cut the list off at the newest 200 entries, a question was decided by meaning after so many texts.
-MAINS_TEXTS = len(_PARTS_OF_LIFE) + 200
+MAINS_TEXTS = len(_KNOWN_TEXTS) + 200
 
 
 class Held(Service):
@@ -219,7 +219,7 @@ def test_a_limit_no_word_names_comes_after_no_more_texts_than_when_only_200_entr
 def test_among_the_newest_limits_the_confirmed_one_that_no_word_names_is_embedded_first() -> None:
     known = _entries(*(("CONSTRAINT", f"對第 {n} 種花生過敏") for n in range(99)))
     unconfirmed = _entries(*OLD_LIMITS[:100], lifecycle="ADMITTED")
-    service = Held(most=len(_PARTS_OF_LIFE) + hybrid_retriever.BEARING_BATCH)
+    service = Held(most=len(_KNOWN_TEXTS) + hybrid_retriever.BEARING_BATCH)
     try:
         _retriever(service).bearing(DINNER, [*known, *unconfirmed, *_entries(("CONSTRAINT", NUTS))])
         assert any(NUTS in sent for sent in service.sent)
@@ -229,7 +229,7 @@ def test_among_the_newest_limits_the_confirmed_one_that_no_word_names_is_embedde
 
 def test_a_first_question_that_runs_out_of_time_is_judged_by_what_is_embedded_and_by_words_for_the_rest() -> None:
     items = _entries(*SHELVES[:100], ("PROFILE", "爬山要帶水"), *SHELVES[100:400], ("CONSTRAINT", NUTS))
-    service = Held(most=60)
+    service = Held(most=len(_KNOWN_TEXTS) + 49)
     started = time.monotonic()
     bearing = _retriever(service).bearing("晚餐後爬山", items)
     waited = time.monotonic() - started
@@ -241,7 +241,7 @@ def test_a_first_question_that_runs_out_of_time_is_judged_by_what_is_embedded_an
 
 def test_a_limit_added_while_the_others_are_embedded_does_not_wait_for_them(monkeypatch) -> None:
     items = _entries(*SHELVES[:400])
-    service = Held(most=60)
+    service = Held(most=len(_KNOWN_TEXTS) + 49)
     retriever = _retriever(service)
     monkeypatch.setattr(hybrid_retriever, "BEARING_SECONDS", 0.2)
     retriever.bearing(DINNER, items)
@@ -306,7 +306,7 @@ def test_a_question_is_not_compared_with_vectors_that_other_model_files_made(mon
             return vector if self.fingerprint == "one" else vector[1:] + vector[:1]
 
     items = _entries(*OLD_LIMITS[:8], ("CONSTRAINT", "手腕一轉就痛"))
-    service = Changes(most=len(_PARTS_OF_LIFE) + 8)
+    service = Changes(most=len(_KNOWN_TEXTS) + 8)
     retriever = _retriever(service)
     monkeypatch.setattr(hybrid_retriever, "BEARING_SECONDS", 0.3)
     retriever.bearing(DINNER, items)
@@ -367,13 +367,13 @@ class HabitsNearest(Held):
     def _vector(self, text: str) -> list[float]:
         vector = super()._vector(text)
         if text.startswith("Instruct") or "晚餐不吃" in text:
-            vector[0] = vector[-1] = 1.0
+            vector[0] = vector[11] = 1.0
         return vector
 
 
 def test_while_a_part_is_embedded_food_habits_leave_a_place_to_the_allergy_that_words_name() -> None:
     items = _entries(*SHELVES[:100], ("CONSTRAINT", PEANUTS), *OLD_LIMITS[:100], *HABITS)
-    service = HabitsNearest(most=len(_PARTS_OF_LIFE) + 3 * hybrid_retriever.BEARING_BATCH)
+    service = HabitsNearest(most=len(_KNOWN_TEXTS) + 3 * hybrid_retriever.BEARING_BATCH)
     try:
         chosen = _contents(items, DINNER, _retriever(service).bearing(DINNER, items))
         assert service.full.wait(30) and not any(PEANUTS in sent for sent in service.sent)

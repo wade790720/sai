@@ -1,0 +1,38 @@
+{
+  "id": "ADR-154",
+  "title": "What a question is about is known by example requests, not by a description of the part of life",
+  "status": "accepted",
+  "date": "2026-12-30",
+  "spec_version": "0.78",
+  "area": "self",
+  "context": "SAI-788. ADR-139 point 4 brings a limit on the body when the question is closer to a short description (\"to eat, drink or take medicine\", \"to do sport, move things or use the body\") than to the average of eleven descriptions. A request that does not say so was not known. \"A cake and a cocktail for a birthday\" and \"painting the ceiling\" brought no limit, also not one the person had marked. Of 38 unseen questions about food or the body, 8 missed limits, and 7 of 32 unrelated ones brought some.",
+  "decision": "(1) sai/runtime/body_examples.py holds 73 short example requests in three groups: what a person takes in, what they do with the body, and everything else. The third group names food and sport on purpose (the cost of a restaurant, the rules of a match). The examples hold nothing of any person and are no list of words: a question is compared with them by meaning. (2) The closeness of a question to a group is the mean of its cosines to the 5 nearest examples of the group. The question is about a part when it is closer to that part than to the rest by at least 0.01, and at most 0.06 behind the other part. So one question can be about both. (3) The question goes to the service once, with the instruction of ADR-139 point 3. The second sending without it is gone. (4) The examples go to the same service on this computer, once while the runtime runs, 16 in a call, before the entries. Their vectors stay in memory. (5) How an entry says which part it is about, the cosine of ADR-139 point 3, the order of the limits, the 8 places and the 1,200 characters stay as they are. Without the service every named or marked limit comes with every question, as before.",
+  "consequences": [
+    "Measured on 2026-12-30 with Qwen3-Embedding-0.6B on tests/fixtures/body_questions.yaml: 150 questions, labelled and frozen before any code changed, Chinese and English. The numbers and the examples were chosen on its 80 tuning questions. On the 70 held-out ones, run once: questions with all their limits 30 of 38 before and 35 of 38 after (92%, the target was 90%); unrelated questions with a limit 7 of 32 before and 1 of 32 after (3%, the target was 5%)",
+    "Still missed on the held-out questions: a set meal at the cinema, moving a bookcase, a light bulb under a high ceiling. One question about a gym contract brings limits",
+    "44 questions that the reviewer of SAI-777 wrote: 30 of 32 before, 32 of 32 after, and none of the 12 unrelated ones brings a limit",
+    "The four sets of SAI-254 and SAI-735 have fewer extra entries with the service: 4, 3, 6 and 33 (before 6, 4, 8 and 38). One set misses two more entries of 35",
+    "By words nothing changes: every marked limit comes, also with every unrelated question",
+    "At a start the 73 examples take about one second more on a graphics card. A question in that time is decided by words",
+    "The examples and the numbers belong to the embedding model. Measure again with scripts/body_limit_eval.py before another one is configured",
+    "SPEC hybrid_retrieval and answer_then_relate updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-029",
+    "ADR-085",
+    "ADR-107",
+    "ADR-108",
+    "ADR-110",
+    "ADR-118",
+    "ADR-119",
+    "ADR-120",
+    "ADR-134",
+    "ADR-136",
+    "ADR-139",
+    "ADR-145"
+  ],
+  "replaces": [
+    "ADR-139 point 4, how a question is known to be about taking something in or using the body (eleven descriptions, 0.025)"
+  ],
+  "acceptance_note": "The Owner asked for no longer word lists and for no text beyond the service on this computer. The executor chose, for Owner review: examples instead of descriptions, the examples themselves, and the numbers in point 2."
+}

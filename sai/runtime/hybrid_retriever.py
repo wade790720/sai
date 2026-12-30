@@ -26,6 +26,7 @@ from sai.models.base import LOOPBACK
 from sai.models.call_log import call_scope
 from sai.models.embedding import Embedded, EmbeddingError
 from sai.runtime import retrieval_service
+from sai.runtime.body_examples import QUESTIONS, closeness
 from sai.runtime.knowledge_retriever import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_MAX_OBJECTS,
@@ -99,12 +100,18 @@ _PARTS_OF_LIFE = (
     "想修理東西或使用電腦",
     "想決定名字、顏色或設計",
 )
-#: How much closer than to the average part a question must be. On 82 questions labelled by part this misses 1 of 40
-#: and is wrong for 13 of 124; from 0.025 to 0.03 nothing changes on the tuning set.
-PART_MIN = 0.025
-#: The same for a CONSTRAINT that no health word names ("my knee gives way"), before it counts as a limit on the body.
-#: The lowest step of 0.005 at which at most 1 in 10 of the unrelated `limits` of the tuning set count. There it knows
-#: 44 of 52 limits; 0.06 knows 46 and counts 6 of 36 unrelated ones, 0.09 knows 37 and counts none.
+#: How much closer to the examples of a part than to the rest a question must be (body_examples), and how far the weaker
+#: of the two parts may be behind the other. Chosen on `tuning` of tests/fixtures/body_questions.yaml (2026-12-30): it
+#: misses 1 of 44 questions and takes 2 of 36 unrelated ones; 0.02 misses 3 and takes the same 2, 0.0 misses none and
+#: takes 3.
+PART_MIN = 0.01
+PART_BELOW_OTHER = 0.06
+#: Examples in one embedding call: the texts are short, and a computer without a graphics card must answer in time.
+EXAMPLES_BATCH = 16
+#: How much closer than to the average part a CONSTRAINT must be to one of those two, when no health word names it ("my
+#: knee gives way"), before it counts as a limit on the body. The lowest step of 0.005 at which at most 1 in 10 of the
+#: unrelated `limits` of personal_context_tuning.yaml count. There it knows 44 of 52 limits; 0.06 knows 46 and counts 6
+#: of 36 unrelated ones, 0.09 knows 37 and counts none.
 BODY_LIMIT_MIN = 0.075
 
 log = logging.getLogger(__name__)
@@ -184,6 +191,10 @@ def _order_to_embed(items: list[PersonalContextItem]) -> tuple[list[PersonalCont
     return [*first[:n], *rest[:n], *first[n:], *rest[n:]], first
 
 
+#: What every text is compared with, embedded once.
+_KNOWN_TEXTS = (*_PARTS_OF_LIFE, *(text for group in QUESTIONS for text in group))
+
+
 class HybridRetriever:
     def __init__(
         self,
@@ -209,9 +220,9 @@ class HybridRetriever:
         self._resting_until = 0.0
         self._fallback_reason: str | None = None
         #: The vector of each Personal Context text and how the text leans (_leaning), in memory only. With the vectors of
-        #: the parts of life and the name of the model files that made them all, they change under _facts_ready only.
+        #: _KNOWN_TEXTS and the name of the model files that made them all, they change under _facts_ready only.
         self._facts: dict[str, tuple[list[float], tuple[float, float]]] = {}
-        self._parts: list[list[float]] = []
+        self._known: list[list[float]] = []
         self._facts_by = ""
         self._facts_changes = 0
         #: The texts to embed, in order, and whether a thread is at it. One thread at a time, so no text is sent twice.
@@ -503,7 +514,7 @@ class HybridRetriever:
             with call_scope(stage="personal_context"):
                 more = more and self._embed_next()
                 if asked is not None:
-                    made = self._embed([_FACT_FOR.format(question), question])
+                    made = self._embed([_FACT_FOR.format(question)])
                     with self._facts_ready:
                         self._adopt(made.fingerprint)
                         asked.append(made)
@@ -523,19 +534,20 @@ class HybridRetriever:
             if texts and self.entries:  # the person can delete an entry while the others are embedded
                 kept = set(map(_fact, items_to_rank(self.entries())))
                 texts = [t for t in texts if t in kept]
+            known = len(self._known)
+            examples = _KNOWN_TEXTS[known:][:EXAMPLES_BATCH]
             texts = texts[:BEARING_BATCH]
-            parts = () if self._parts else _PARTS_OF_LIFE
             if not texts:
                 self._embedding = False
                 return False
-        made = self._embed([*parts, *texts])
+        made = self._embed(list(examples or texts))
         with self._facts_ready:
             self._adopt(made.fingerprint)
-            if parts:
-                self._parts = made.vectors[: len(parts)]
-            if self._parts:  # there are none when these vectors come from other model files than the parts did
-                vectors = made.vectors[len(parts) :]
-                self._facts.update((t, (v, self._leaning(v))) for t, v in zip(texts, vectors, strict=True))
+            if known == len(self._known):  # fewer when these vectors come from other model files than the examples did
+                if examples:
+                    self._known += made.vectors
+                else:
+                    self._facts.update((t, (v, self._leaning(v))) for t, v in zip(texts, made.vectors, strict=True))
             self._facts_ready.notify_all()
         return True
 
@@ -551,7 +563,7 @@ class HybridRetriever:
         """What bearing gives, from the vectors that are there in time, those of the limits first."""
         near: dict[str, float] = {}
         leanings: dict[str, tuple[float, float]] = {}
-        about = (0.0, 0.0)
+        about = (False, False)
         waiting = list(dict.fromkeys((*limits, *map(_fact, items))))
         while waiting and time.monotonic() < until:
             with self._facts_ready:
@@ -563,7 +575,7 @@ class HybridRetriever:
                         break
                     self._facts_ready.wait(until - time.monotonic())
                     continue
-                about = self._leaning(asked[0].vectors[1])
+                about = self._asks_about(asked[0].vectors[0])
             for text, (vector, leaning) in found.items():
                 if time.monotonic() > until:
                     break
@@ -585,18 +597,24 @@ class HybridRetriever:
             sure = known_limit(item) or (
                 item.persons_mark is None and item.category == PersonalContextCategory.CONSTRAINT.value and clear
             )
-            own = own or about[uses_body > takes_in] >= PART_MIN
+            own = own or about[uses_body > takes_in]
             # A marked limit whose text does not say which of the two it is about comes with both.
-            marked = item.marked_a_limit and (own or (not clear and max(about) >= PART_MIN))
+            marked = item.marked_a_limit and (own or (not clear and any(about)))
             if sure and (own or (marked and item.persons_mark)):
                 bears[item.id] = BODY_LIMIT_SCORE + max(cosine, 0.0)
             elif marked:
                 bears[item.id] = SAI_LIMIT_SCORE + max(cosine, 0.0)
         return bears
 
+    def _asks_about(self, vector: list[float]) -> tuple[bool, bool]:
+        """Whether a question is about taking something in, and whether it is about using the body."""
+        near = closeness(lambda n: _dot(vector, self._known[len(_PARTS_OF_LIFE) + n]), QUESTIONS)
+        needed = max(PART_MIN, max(near) - PART_BELOW_OTHER)
+        return near[0] >= needed, near[1] >= needed
+
     def _leaning(self, vector: list[float]) -> tuple[float, float]:
-        """How much closer a text is to taking something in, and to using the body, than to the average part of life."""
-        parts = [_dot(vector, part) for part in self._parts]
+        """How much closer an entry is to taking something in, and to using the body, than to the average part of life."""
+        parts = [_dot(vector, part) for part in self._known[: len(_PARTS_OF_LIFE)]]
         average = sum(parts) / len(parts)
         return parts[0] - average, parts[1] - average
 
@@ -607,5 +625,5 @@ class HybridRetriever:
     def _adopt(self, fingerprint: str) -> None:
         """Vectors of other model files do not compare."""
         if fingerprint != self._facts_by:
-            self._facts, self._parts, self._facts_by = {}, [], fingerprint
+            self._facts, self._known, self._facts_by = {}, [], fingerprint
             self._facts_changes += 1
