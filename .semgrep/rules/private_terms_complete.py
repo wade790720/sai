@@ -43,6 +43,63 @@ def _private_texts_new_error(core: Any) -> list[str]:
         raise RuntimeError("claim store unreadable") from exc
 
 
+def _private_texts_open_unless_strict(core: Any, strict: bool) -> list[str]:
+    texts: list[str] = []
+    # ruleid: private-terms-store-unreadable
+    try:
+        texts += core.claims.all_wordings()
+    except OSError:
+        if strict:
+            raise
+        _log.warning("claim store unreadable")
+    return texts
+
+
+def _private_texts_open_unless_strict_named(core: Any, strict: bool) -> list[str]:
+    texts: list[str] = []
+    # ruleid: private-terms-store-unreadable
+    try:
+        texts += core.claims.all_wordings()
+    except OSError as exc:
+        if strict:
+            raise RuntimeError("claim store unreadable") from exc
+        _log.warning("claim store unreadable: %s", type(exc).__name__)
+    return texts
+
+
+def _private_texts_open_if_the_last_step_is_an_if(core: Any, strict: bool) -> list[str] | None:
+    texts: list[str] = []
+    # ruleid: private-terms-store-unreadable
+    try:
+        texts += core.claims.all_wordings()
+    except OSError:
+        _log.warning("claim store unreadable")
+        if strict:
+            return None
+    return texts
+
+
+def _private_texts_closed_in_both_cases(core: Any, strict: bool) -> list[str] | None:
+    # ok: private-terms-store-unreadable
+    try:
+        return list(core.claims.all_wordings())
+    except OSError:
+        if strict:
+            raise
+        _log.warning("claim store unreadable; no web search this run")
+        return None
+
+
+def _private_texts_closed_after_a_note(core: Any, strict: bool) -> list[str] | None:
+    # ok: private-terms-store-unreadable
+    try:
+        return list(core.claims.all_wordings())
+    except OSError as exc:
+        if strict:
+            _log.warning("claim store unreadable")
+        raise RuntimeError("claim store unreadable") from exc
+
+
 def _private_titles_cut(core: Any) -> list[str]:
     # ruleid: private-terms-cut-short
     active = core.personal_context.list_active(workspace_id=core.workspace_id, strict=True)

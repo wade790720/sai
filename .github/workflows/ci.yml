@@ -18,7 +18,7 @@ concurrency:
 jobs:
   python:
     name: Python - validate_docs and full pytest
-    # Owner-hosted runner in WSL (24 cores); GitHub's private-repo runner has 2.
+    # Owner-hosted runner in WSL (24 cores).
     # Two runner services on that host (sai-wsl, sai-wsl-2; own E2E ports). One branch's python and ui jobs fill both,
     # so a second branch queues.
     runs-on: [self-hosted, Linux, sai-wsl]
@@ -34,6 +34,8 @@ jobs:
       # uv's standalone Python finds libpython by itself. setup-python's build on a
       # self-hosted runner needs LD_LIBRARY_PATH, which the sandbox child's env drops.
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: '0.14.0'
       - name: Install Python 3.13 and dependencies
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"
@@ -130,6 +132,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: '0.14.0'
       - name: Install Python dependencies (the build regenerates the docs bundle)
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"
@@ -170,6 +174,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: '0.14.0'
       - name: Install Python dependencies (the runtime, the docs bundle and the test data)
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"

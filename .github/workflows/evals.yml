@@ -36,6 +36,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: '0.14.0'
       - name: Install Python 3.13
         run: |
           uv venv --python 3.13 "$RUNNER_TEMP/venv"

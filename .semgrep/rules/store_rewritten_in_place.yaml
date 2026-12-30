@@ -19,7 +19,8 @@ rules:
         # pipeline.py writes each file once, into the folder of a new import run.
         - /sai/knowledge/ingestion/pipeline.py
     # Found: a file rewritten from its own text, and YAML written to a path that a store looked up with .get(). A path
-    # that comes in as a parameter or is put together is not found: it can be a new file or a temporary one.
+    # that comes in as a parameter or is put together is not found: it can be a new file or a temporary one. Also not
+    # found: a file that one branch rewrites in place and another branch of the same function moves.
     patterns:
       - pattern-either:
           - patterns:
@@ -32,16 +33,41 @@ rules:
                   $PATH = $STORE.get(...)
                   ...
               - pattern: $PATH.write_text(<... yaml.safe_dump(...) ...>, ...)
-      # The written file is then moved or handed on, so it is the temporary one.
+      # The function also moves this file, so it is the temporary one, or the old text was moved away first. A new
+      # helper that publishes a temporary file is added to this list. Naming the calls is what keeps os.chmod(path) and
+      # reload(path) from passing for one.
       - pattern-not-inside: |
-          $PATH.write_text(...)
-          ...
-          $PATH.replace(...)
+          def $FUNC(...):
+              ...
+              os.replace($PATH, ...)
+              ...
       - pattern-not-inside: |
-          $PATH.write_text(...)
-          ...
-          $PATH.rename(...)
+          def $FUNC(...):
+              ...
+              os.replace(src=$PATH, ...)
+              ...
       - pattern-not-inside: |
-          $PATH.write_text(...)
-          ...
-          $PUBLISH($PATH, ...)
+          def $FUNC(...):
+              ...
+              os.rename($PATH, ...)
+              ...
+      - pattern-not-inside: |
+          def $FUNC(...):
+              ...
+              shutil.move($PATH, ...)
+              ...
+      - pattern-not-inside: |
+          def $FUNC(...):
+              ...
+              replace_when_free($PATH, ...)
+              ...
+      - pattern-not-inside: |
+          def $FUNC(...):
+              ...
+              $PATH.replace(...)
+              ...
+      - pattern-not-inside: |
+          def $FUNC(...):
+              ...
+              $PATH.rename(...)
+              ...
