@@ -179,6 +179,62 @@ def test_two_files_with_one_content_leave_together_after_personal_and_then_knowl
     assert not reachable(world.core)
 
 
+def test_a_file_under_another_path_that_went_off_with_this_one_comes_back_with_it(world: World) -> None:
+    """The person never touched the second file, and the Library has no row for it."""
+    put(world, "夾/一.txt", A)
+    _cid, copy = put(world, "別處/一.txt", A)
+    _cid, newest = put(world, "夾/一.txt", B)
+    press(world, newest, OFF)
+    assert not reachable(world.core)
+    press(world, newest, ON)
+    assert reachable(world.core) == {newest, copy}
+    world.start()
+    assert reachable(world.core) == {newest, copy}
+
+
+@pytest.mark.parametrize("copies", [1, 2])
+def test_the_file_that_the_person_turned_off_itself_does_not_come_back_with_another_one(
+    world: World, copies: int
+) -> None:
+    put(world, "夾/一.txt", A)
+    old = [put(world, f"別處{n}/一.txt", A)[1] for n in range(copies)]
+    _cid, newest = put(world, "夾/一.txt", B)
+    press(world, old[-1], OFF)
+    press(world, newest, ON)
+    assert reachable(world.core) == {newest}
+    press(world, newest, OFF)
+    press(world, newest, ON)
+    assert reachable(world.core) == {newest}, "it was off before"
+    world.start()
+    assert reachable(world.core) == {newest}
+
+
+@pytest.mark.parametrize("pressed", ["file", "copy"])
+def test_a_choice_on_either_of_two_files_and_back_leaves_both_in_use(world: World, pressed: str) -> None:
+    first = put(world, "夾/一.txt", A)[1]
+    _cid, copy = put(world, "別處/一.txt", A)
+    sid = first if pressed == "file" else copy
+    press(world, sid, OFF)
+    press(world, sid, ON)
+    assert reachable(world.core) == {first, copy}
+
+
+def test_a_deleted_drive_file_takes_only_the_version_with_its_bytes_along(world: World) -> None:
+    """The Drive file is off, and an edit gave a file from the computer its content. That edit was never in use."""
+    world.begin()
+    world.do("pick F")
+    press(world, world.versions["F"][0], OFF)
+    _cid, first = put(world, "夾/一.txt", B)
+    _cid, second = put(world, "夾/一.txt", world.text("A"))
+    press(world, world.versions["F"][0], DELETED)
+    assert reachable(world.core) == {first}
+    assert world.core.library.taken_away([first, second]) == {second}
+    world.start()
+    assert reachable(world.core) == {first}
+    _cid, third = put(world, "夾/一.txt", C)
+    assert third in reachable(world.core)
+
+
 PATHS = "PQ"
 
 
@@ -190,6 +246,8 @@ class PathRule(Rule):
         super().__init__()
         self.replaced: set[int] = set()
         self.withdrawn_for: dict[int, str] = {}
+        self.kept: list[Text] = []  # an id is of one Text only while that Text exists
+        self.presses: dict[int, Text] = {}
 
     @staticmethod
     def ours(one: Text) -> bool:
@@ -198,8 +256,24 @@ class PathRule(Rule):
     def paths(self) -> list[File]:
         return [file for name, file in self.files.items() if name not in FILES]
 
+    def document(self, pressed: Text) -> list[Text]:
+        """A version from the computer that is off only for the bytes of another file does not take its file along. One
+        that waits for the next start after Personal and then Knowledge is in the document too."""
+        found = [pressed]
+        for one in found:
+            alone = one is not pressed and one.foreign and one.file and self.ours(one)
+            found += [
+                other
+                for other in self.texts()
+                if (other.listed or (other.state == KEPT_OUT and other.letter not in self.personal))
+                and other not in found
+                and (other.letter == one.letter or (not alone and one.file and other.file == one.file))
+            ]
+        return found
+
     def take(self, pressed: Text, state: str) -> None:
         document = self.document(pressed)
+        self.presses[self.step] = pressed
         stay = [
             one
             for one in document
@@ -212,6 +286,7 @@ class PathRule(Rule):
         for one in document:
             if one not in stay:
                 self.withdrawn_for[id(one)] = state
+                self.kept.append(one)
                 self.replaced.discard(id(one))
                 if state == PERSONAL and one.file and self.ours(one):
                     one.state = PERSONAL
@@ -220,6 +295,7 @@ class PathRule(Rule):
         document = self.document(pressed)
         files = [self.files[name] for name in {one.file for one in document} - {""}]
         back = [one for one in document if one.state == OFF]
+        went: list[tuple[Text, list[Text]]] = []
         for file in (file for file in files if self.taken(file)):
             last = file.newest()
             assert last is not None
@@ -227,9 +303,21 @@ class PathRule(Rule):
             old = {one.letter for one in older} - {last.letter}
             newest = [one for other in files if other.chosen and (one := other.newest()) and not self.ours(one)]
             along = [one for one in newest if one.pressed and one.since[1] and one.since[0] > file.used]
+            if file in self.paths():
+                along = [
+                    one
+                    for one in document
+                    if one.state == OFF and one.pressed and one.since[1] and one.since[0] > file.used
+                    if (first := self.presses.get(one.since[0]))  # none: a newer version took its place
+                    and (first in file.versions or first.letter != one.letter)
+                ]
             copies = [one for one in document if self.ours(one) and one.letter == pressed.letter]
             mine = [pressed, *(copies if self.ours(pressed) else ())]
             back = [one for one in back if one not in older and (one.letter not in old or one in (*mine, last, *along))]
+            went.append((last, [one for one in along if one.letter in old and one not in (*mine, last)]))
+        for last, along in went:
+            if last.state == OFF and last not in back:
+                back = [one for one in back if one not in along]
         for one in back:
             self._use(one)
             self.replaced.discard(id(one))
@@ -271,6 +359,18 @@ class PathRule(Rule):
             for other in self.texts()
         ):
             self.come_in(file, one)
+
+    def add_copy(self, letter: str) -> None:
+        """A copy joins the document of the first file with its content, and stays off when nothing in it is in use."""
+        before = self.copies.get(letter)
+        joined = next((f for f in self.paths() if any(v.listed and v.letter == letter for v in f.versions)), None)
+        super().add_copy(letter)
+        if before and before.state == OFF and not self._bytes_are_off(letter):
+            self.copies[letter] = Text(letter, since=(self.step, 1))
+        if joined and self.copies[letter] is not before:
+            copies = [one for v in joined.versions if v.letter != letter and (one := self.copies.get(v.letter))]
+            if not any(one.state == ON for one in [*joined.versions, *copies]):
+                self.copies[letter].state = OFF
 
     def come_in(self, file: File, text: Text) -> None:
         before = file.versions[: file.versions.index(text)]
@@ -363,8 +463,10 @@ class PathWorld(World):
             assert used == [state == ON for state in states], (done, name, states)
         copies = {letter for letter, sids in self.copies.items() if live.intersection(sids)}
         assert copies == {letter for letter, one in self.rule.copies.items() if one.state == ON}, done
-        for sids in self.copies.values():
-            assert len({sid in live for sid in sids if library._visible(sid)}) < 2, (done, "copies apart")
+        late = {row["source_id"] for row in library._stored_rows() if row.get("reason") == "arrived_off"}
+        for sids in self.copies.values() if done[-1].endswith("restart") else ():  # a start lets the kept ones in
+            together = {sid in live for sid in sids if library._visible(sid) and sid not in late}
+            assert len(together) < 2, (done, "copies apart")
         listed = {row["id"]: row for row in library.list_sources()}
         for sid in live:
             shown = [listed[one] for one in library.document_ids(sid) if one in listed]
@@ -387,6 +489,12 @@ NAMED = {
     "Personal, then Knowledge": "put P A, put P B, add B, personal B, knowledge B, restart, knowledge A, restart, put P C",
     "deleted, then another file at the path": "put P A, put P B, deleted P0.2, put P A, put P C, restart",
     "a copy that left with the file": "put P A, add A, put P B, off P0.2, on P0.2, restart, on A, restart",
+    "a file under another path that nobody touched": "put P A, put Q A, put P B, off P0.2, on P0.2, restart",
+    "a version that came in while the file was off": "put P A, put Q A, put P B, off P0.2, put P C, on P0.3, restart",
+    "old bytes that a Drive file in use has": "pick F, put Q A, off Q0.1, put Q B, put P B, on B, put P A, restart",
+    "a copy whose own file stays off": "pick F, put Q B, put Q A, change F C, pick F, add C, add B, off Q0.2, on C",
+    "a copy joins a file that is off": "put P B, off P0.1, pick F, put P A, restart, put Q A, restart",
+    "a deleted Drive file whose bytes an edit has": "pick F, off F, put P B, put P A, deleted F1, restart, put P C, restart",
     "never taken away": "put P A, put P B, put Q A, put P C, put P A, restart",
 }
 
@@ -403,7 +511,7 @@ def run(world: PathWorld, name: str, steps: list[str]) -> None:
         world.check([name, *steps[:n]])
 
 
-#: The ticket ran 80 more, with two other seeds.
+#: The ticket ran 200 more, each with a seed of its own.
 ROUNDS = 4
 
 

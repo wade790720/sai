@@ -360,6 +360,22 @@ def test_a_part_read_later_finds_no_place_in_a_source_that_gave_40(server) -> No
     assert len(concepts(core)) == 40 and events(core, sid)[0].metadata["over_bound"] == len(LETTERS) - 40
 
 
+def test_the_concepts_of_an_older_version_take_no_place_of_a_part_read_later(server) -> None:
+    core, base, _router = server
+    model = reader(core)
+    turn_on(base)
+    old, new = LETTERS[:36], LETTERS[36:44]
+    for body in (text_of(**many(old)), text_of(**many(old, last=named(new)))):
+        [sid] = import_files(base, {"a.html": "甲"}, body=body)
+        drain(core)
+        model.bad = {f"part {growth(base, sid)['parts']['total']}"}
+    assert set(concepts(core)) == names_of(old)
+    model.bad = set()
+    press(base, sid)
+    drain(core)
+    assert set(concepts(core)) == names_of(old + new)
+
+
 def test_a_concept_another_source_gave_takes_one_of_the_40_places(server) -> None:
     core, base, _router = server
     reader(core)

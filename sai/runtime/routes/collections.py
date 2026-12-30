@@ -67,7 +67,8 @@ def turn_off(core: Any, source_id: str, same: Iterable[str] = ()) -> None:
         ids = core.library.whole_document(source_id)
         for sid in ids:
             core.library.add(sid, reason="late")  # its import failed to: a mark as first row is one set on arrival
-        core.library.set_off(ids, True)
+        # The pressed one first: 重新啟用 asks which one that was (`_taken_along`).
+        core.library.set_off([source_id, *(sid for sid in ids if sid != source_id)], True)
     archive_off(core)
 
 

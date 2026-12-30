@@ -382,12 +382,7 @@ class GrowthService:
                 rows=self.candidates.list(owner=self.ref, kind=CandidateKind.CONCEPT, limit=100_000),
                 refs_of=resolver.candidate_refs,
                 known=known,
-                given={
-                    cid
-                    for e in self.growth.list(owner=self.ref, limit=100_000)
-                    if e.run_id == run_id
-                    for cid in e.candidate_ids
-                },
+                given=growth_parts.places_taken(self.growth.list(owner=self.ref, limit=100_000), run_id),
                 source_ref=key,
                 run_id=run_id,
                 title=title,

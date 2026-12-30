@@ -412,14 +412,15 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
     the same original, whether it came from Drive or from the computer. `linked` names one document's other ids.
 
     A source in `ids` passes on the bytes it certainly holds (`_Originals.sure`). What the choice only reached passes on
-    the bytes it is known to hold, and nothing when equal text alone reached it: another scan can have that text."""
+    the bytes it is known to hold, and nothing when equal text alone reached it. A version of a file from the computer
+    that is off only because another file has its bytes leaves alone: that says nothing about its own file."""
     hidden, rows = library.hidden_rows(), library._current_map()
     left = {sid for sid, row in rows.items() if row.get("withdrawn")}.difference(hidden)
     known = [*ids, *sorted({*rows, *hidden, *library._active_ids()} - left - {*ids})]
     files = {sid: name for sid in known if (name := drive_file(library._find_source(sid)))}
     if not files:
         return ids
-    originals = _Originals(library)
+    originals, arrived = _Originals(library), _marked_on_arrival(library, library._stored_rows())
     shas = {sid: originals.shas(sid) for sid in known}
     passed_on = {sid: originals.sure(sid) for sid in ids}
     while True:
@@ -435,7 +436,8 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
             return list(passed_on)
         for sid in more:
             sure = files.get(sid) in names or originals.shas(sid, exact=True) & mine
-            for one in linked(sid):
+            alone = sid not in files and sid in arrived and not file_is_off(library, sid)
+            for one in [sid] if alone else linked(sid):
                 passed_on.setdefault(one, originals.shas(one, exact=True) if sure else set())
 
 
@@ -574,7 +576,7 @@ def _choice_ended(choices: Choices, originals: _Originals, source_id: str, row: 
 def off_in_document(library: Any, source_id: str) -> set[str]:
     """The turned-off versions and copies of the document this source belongs to, without the older versions of a file
     and their copies: the newest version took their place. A copy the person asks about itself is in, and so is another
-    Drive file that 停用 took along."""
+    file that 停用 took along (`_taken_along`), when the file that it went off with comes back."""
     off: set[str] = library.off_ids(library._stored_rows())
     if not off:
         return off
@@ -585,34 +587,47 @@ def off_in_document(library: Any, source_id: str) -> set[str]:
     asked = originals.shas(source_id)
     mine = {sid for sid in library._linked_ids(source_id) if sid == source_id or originals.shas(sid) & asked}
     files = _listed_versions(library)
-    others = {ids[-1] for ids in files if drive_file(library._find_source(ids[-1]))} & once_taken_away(library)
+    along: dict[str, set[str]] = {}
     for *older, newest in files:
         if whole.isdisjoint(older):
             continue
         off.difference_update(older)
         old = {sha for sid in older for sha in originals.shas(sid)} - originals.shas(newest)
         copies = {sid for sid in off - mine - {newest} if originals.shas(sid) & old}
-        off -= copies - (others & _taken_along(library, [*older, newest], whole))
+        along[newest] = copies & _taken_along(library, originals, [*older, newest], whole)
+        off -= copies - along[newest]
+    for newest in along.keys() & whole - off:
+        off -= along[newest]
     return off
 
 
-def _taken_along(library: Any, versions: list[str], off: frozenset[str]) -> set[str]:
-    """Those of the sources in `off` that went off together with this Drive file: after it was last in use, and not as
-    the first one, which is where the person pressed 停用. The order of the rows tells it. One that came in with the mark
-    was off before."""
-    since: dict[str, int] = {}
-    used = -1
+def _taken_along(library: Any, originals: _Originals, versions: list[str], off: frozenset[str]) -> set[str]:
+    """Those of the sources in `off` that went off together with this file, after it was last in use. The order of the
+    rows tells it. One that came in with the mark was off before. Not the one that the person pressed 停用 on, which the
+    rows of the press name first. For a file from Drive only other Drive files count, and a copy from the computer waits
+    in the Library as 已停用. For a file from the computer each copy counts, because the Library has no row for it, but
+    none with the bytes that the person pressed 停用 on in another file."""
+    since: dict[str, tuple[int, str]] = {}
+    used: dict[str, int] = {}
     known: set[str] = set()
     for n, row in enumerate(library._stored_rows()):
         sid = str(row["source_id"])
         if row.get("off"):
-            since.setdefault(sid, n if sid in known else -1)
+            if row.get("reason") == ARRIVED_OFF and sid not in since:
+                used.pop(sid, None)  # it has an import row, but it was never in use
+            since.setdefault(sid, (n if sid in known else -1, str((row.get("copies") or [sid])[0])))
         elif "off" in row or row.get("withdrawn") or sid not in known:
             since.pop(sid, None)
-            used = n if sid in versions and not row.get("withdrawn") else used
+            if sid in versions and not row.get("withdrawn"):
+                used[sid] = n
         known.add(sid)
-    went = sorted((n, sid) for sid, n in since.items() if n > used and sid in off)
-    return {sid for _n, sid in went[1:]}
+    last = max(used.values(), default=-1)
+    went = {sid: pressed for sid, (n, pressed) in since.items() if n > last and sid in off and sid != pressed}
+    if drive_file(library._find_source(versions[-1])):
+        return {sid for sid in went if drive_file(library._find_source(sid))}
+    return {
+        sid for sid, pressed in went.items() if pressed in versions or not originals.shas(pressed) & originals.shas(sid)
+    }
 
 
 def document_is_off(library: Any, source_id: str) -> bool:
@@ -627,7 +642,7 @@ def document_is_off(library: Any, source_id: str) -> bool:
 
 def _bytes_are_off(library: Any, source_id: str, off: set[str]) -> bool:
     """Not when a source in use has the same bytes, and not for a file the person once took away that has them again after
-    a change: what they said about that file decides. The copies in the document of this source come before others."""
+    a change: what they said about that file decides. The document that this source joins decides first, unless a version or copy in it is in use."""
     originals, name = _Originals(library), _file_name(library._find_source(source_id))
     mine = originals.shas(source_id)
     live = library._active_ids() - library.withdrawn_ids(library.workspace_id)
@@ -635,7 +650,8 @@ def _bytes_are_off(library: Any, source_id: str, off: set[str]) -> bool:
     own = {sid for sid in same if _file_name(library._find_source(sid)) == name}
     if own and any(name == _file_name(library._find_source(ids[0])) for ids in _taken_files(library)):
         return False
-    same = same.intersection(library.document_ids(source_id)) or same
+    document = set(library.document_ids(source_id)) - {source_id}
+    same = same if document & live - off else same & document or same
     return bool(same - own) and same <= off
 
 

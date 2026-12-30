@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -215,6 +215,17 @@ def in_order(concepts: list[dict[str, Any]], parts: int) -> list[dict[str, Any]]
     return sorted(concepts, key=lambda concept: rank[concept["id"]])
 
 
+def places_taken(events: Iterable[Any], run_id: str) -> set[str]:
+    """The concepts that took one of the MAX_SOURCE_CONCEPTS places of this run. One that the document had given before
+    is in the event of the run too (`met`), and takes none."""
+    return {
+        cid
+        for event in events
+        if event.run_id == run_id
+        for cid in {*event.candidate_ids} - {*(event.metadata or {}).get("met", ())}
+    }
+
+
 def propose(
     plane: CognitivePlane,
     reading: Reading,
@@ -230,9 +241,9 @@ def propose(
     """Write the concepts of one reading as candidates and record its growth event.
 
     `rows` are the concept candidates stored now, newest first, and `known` the keys of activated Knowledge concepts.
-    `given` holds the ids in the growth events of this run. A concept this document already gave stays as it is, one the
-    person rejected does not come back, and a concept that another source gave gets this source too. One source, which is
-    one version of a document, gives at most MAX_SOURCE_CONCEPTS, in the order of `in_order`.
+    `given` holds the ids that took a place in this run before (`places_taken`). A concept this document already gave
+    stays as it is, one the person rejected does not come back, and a concept that another source gave gets this source
+    too. One source, which is one version of a document, gives at most MAX_SOURCE_CONCEPTS, in the order of `in_order`.
     """
     outcome = GrowthOutcome(ran=True, quotes_discarded=reading.quotes_discarded)
 
@@ -246,6 +257,7 @@ def propose(
     by_key = {key: row for row in live for key in keys(row)}  # a row of this document wins, then the oldest
     of_document = {row.id for row in mine}
     room, over = MAX_SOURCE_CONCEPTS - sum(row.run_id == run_id or row.id in given for row in rows), 0
+    met: list[str] = []
     for concept in in_order(reading.concepts, reading.parts):
         names = [concept["name"], *(str(m["name"]) for m in concept["merged"] if m.get("name"))]
         wanted = [key for key in map(concept_key, names) if key]
@@ -256,6 +268,7 @@ def propose(
         own = found is not None and found.id in of_document
         if found is not None and own and found.run_id != run_id:
             plane.met(found)
+            met.append(found.id)
             continue
         if found is None and known.intersection(wanted):
             continue
@@ -295,6 +308,7 @@ def propose(
         reading={"v": READING_VERSION, "parts": reading.parts, "read": reading.read, "merged": reading.merged},
         quotes_discarded=reading.quotes_discarded,
         over_bound=over,
+        met=met,
         **({} if reading.whole else {"partial": True, "error": "unusable_answer"}),
     )
     outcome.delta = plane.delta

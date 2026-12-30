@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 
 from sai.knowledge.taken_away import changes_in_use
-from tests.knowledge.test_auto_growth import drain, turn_on
+from tests.knowledge.test_auto_growth import drain, import_files, turn_on
+from tests.knowledge.test_growth_parts import concepts, reader, text_of
 from tests.knowledge.test_intake_collection import post
 from tests.knowledge.test_sai725_sai_uses_it import add, server, sid_of
 from tests.knowledge.test_sai725_taken_away import FILE, NAME, drive, pick
@@ -63,3 +64,15 @@ def test_a_concept_of_the_old_version_only(server: Any, drive: FakeDrive, where:
     assert named(core) == (True, True, True), "a file that was never taken away"
     off_and_on(base, new)
     assert named(core) == ((False, False, False) if again == "no" else (True, True, True))
+
+
+def test_a_concept_that_the_newest_version_of_a_long_document_gives_again_stays(server: Any) -> None:
+    core, base = server
+    reader(core)
+    turn_on(base)
+    for said in ({"p1": "概念開頭：第一段。", "last": "概念舊的：只有舊版本有。"}, {"p1": "概念開頭：第一段。"}):
+        [sid] = import_files(base, {"a.html": "甲"}, body=text_of(**said))
+        drain(core)
+    off_and_on(base, sid)
+    away = {name for name, row in concepts(core).items() if row.id in core.growth.concepts_taken_away()}
+    assert set(concepts(core)) == {"概念開頭", "概念舊的"} and away == {"概念舊的"}
