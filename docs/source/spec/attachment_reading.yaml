@@ -16,10 +16,10 @@ attachment_reading:
     max_pages: 200  # more pages -> PDF_TOO_MANY_PAGES, nothing extracted
     max_chars: 200000  # extracted page text (page separators not counted); beyond it -> truncated, later pages never claimed
     timeout_s: 30  # wall clock; the child is killed, nothing is cached
-    worker_memory_bytes: 805306368  # 768 MiB: Windows Job Object (process memory limit + kill-on-close); elsewhere the child sets RLIMIT_AS on itself before it opens the PDF. When the cap cannot be set (on Windows also: pywin32 is missing), the child is stopped and nothing is read (WORKER_FAILED, isolation.memory_limit false)
+    worker_memory_bytes: 805306368  # 768 MiB: the child caps itself, checks the cap and reports it before it opens the PDF: on Windows it enters the Job Object that the parent made (process memory limit + kill-on-close), elsewhere it sets RLIMIT_AS. Without that report (on Windows also: pywin32 is missing) nothing is read (WORKER_FAILED, isolation.memory_limit false)
     concurrent_workers: 2  # a third waits up to the timeout, then EXTRACTOR_BUSY
     encryption: "only the empty user password is tried (what viewers do for owner-only restrictions); otherwise PDF_ENCRYPTED, nothing is guessed"
-  isolation_not_enforced: "on Windows the child runs a few milliseconds before it is assigned to its Job Object; no CPU-time or file-system sandbox beyond process separation, isolated interpreter (-I) and the argv-only interface (the parent passes only the server-resolved blob path)"
+  isolation_not_enforced: "no CPU-time or file-system sandbox beyond process separation, isolated interpreter (-I) and the argv-only interface (the parent passes only the server-resolved blob path)"
   outcomes:
     READY: "text extracted, the only state that yields excerpts or citations"
     NO_TEXT: "SCANNED_NO_TEXT: under ~4 non-space characters per page on average, a scan or images; never 'read'"

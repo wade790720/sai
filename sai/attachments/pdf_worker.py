@@ -1,12 +1,14 @@
 """PDF text extraction in a child process (RUNTIME-CHAT-003B).
 
 Run by sai.attachments.extract as `python -I pdf_worker.py <blob> <max_pages>
-<max_chars> <memory_bytes>`: isolated mode, stdlib + pypdf only, no Sai imports.
-The parent owns the wall-clock timeout and (on Windows) a Job Object memory
-limit; this side owns the page and character caps and, elsewhere, caps its own
-memory before it opens the PDF, or exits with NO_MEMORY_LIMIT. One JSON object
-on stdout, always ASCII. Nothing here runs scripts, follows links or fetches
-anything: pypdf only decodes content streams into text.
+<max_chars> <memory_bytes> <job_name>`: isolated mode, no Sai imports. The
+parent owns the wall-clock timeout; this side owns the page and character caps
+and caps its own memory before it opens the PDF. On Windows it enters the
+parent's Job Object <job_name>, elsewhere it sets RLIMIT_AS and <job_name> is
+empty. Then it checks the cap and writes MEMORY_LIMITED as the first line on
+stdout, or it exits and reads nothing. The second line is one JSON object, always
+ASCII. Nothing here runs scripts, follows links or fetches anything: pypdf only
+decodes content streams into text.
 
 With `<render_dir> <long_side_px>` after them it renders each page of a scanned
 PDF instead, with pypdfium2, to <render_dir>/0001.png and on, the long side
@@ -19,21 +21,31 @@ import os
 import sys
 import warnings
 
-NO_MEMORY_LIMIT = 4
+MEMORY_LIMITED = b"memory limited"
 
 
-def _emit(obj):
-    sys.stdout.buffer.write(json.dumps(obj, ensure_ascii=True).encode("ascii"))
+def _emit(line):
+    sys.stdout.buffer.write(line)
     sys.stdout.flush()
 
 
-def _limit_memory(size):
-    import resource
+def _memory_limit(size, job_name):
+    """Set the cap on this process and return the one in force. In a venv the parent starts a launcher that starts
+    this process, so only this process can tell that it is the one with the cap."""
+    if os.name != "nt":
+        import resource
 
-    try:
         resource.setrlimit(resource.RLIMIT_AS, (size, size))
-    except (OSError, ValueError, OverflowError):
-        sys.exit(NO_MEMORY_LIMIT)
+        return resource.getrlimit(resource.RLIMIT_AS)[0]
+    import win32api
+    import win32job
+
+    job = win32job.OpenJobObject(win32job.JOB_OBJECT_ASSIGN_PROCESS, False, job_name)
+    win32job.AssignProcessToJobObject(job, win32api.GetCurrentProcess())
+    job.Close()  # the parent's handle is then the last one, so this process ends when Sai does
+    info = win32job.QueryInformationJobObject(None, win32job.JobObjectExtendedLimitInformation)
+    capped = info["BasicLimitInformation"]["LimitFlags"] & win32job.JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    return info["ProcessMemoryLimit"] if capped else None
 
 
 def main(path, max_pages, max_chars):
@@ -99,15 +111,17 @@ def render(path, max_pages, out_dir, long_side):
 
 
 if __name__ == "__main__":
-    if os.name != "nt":
-        _limit_memory(int(sys.argv[4]))
+    memory = int(sys.argv[4])
+    if _memory_limit(memory, sys.argv[5]) != memory:
+        sys.exit(1)
+    _emit(MEMORY_LIMITED + b"\n")
     try:
-        if len(sys.argv) > 5:
-            result = render(sys.argv[1], int(sys.argv[2]), sys.argv[5], int(sys.argv[6]))
+        if len(sys.argv) > 6:
+            result = render(sys.argv[1], int(sys.argv[2]), sys.argv[6], int(sys.argv[7]))
         else:
             result = main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
     except MemoryError:
         result = {"ok": False, "code": "PDF_TOO_COMPLEX"}
     except Exception:
         result = {"ok": False, "code": "PDF_INVALID"}
-    _emit(result)
+    _emit(json.dumps(result, ensure_ascii=True).encode("ascii"))

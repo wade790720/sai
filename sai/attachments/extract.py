@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from sai.attachments.models import LIMITS, AttachmentLimits, now_iso
-from sai.attachments.pdf_worker import NO_MEMORY_LIMIT
+from sai.attachments.pdf_worker import MEMORY_LIMITED
 from sai.attachments.store import replace_when_free
 
 EXTRACTOR = "sai-003b.1"
@@ -216,13 +217,12 @@ def extract_text_file(blob: Path, sha: str, kind: str, limits: AttachmentLimits 
     return _finish(snap, started)
 
 
-def _windows_job(pid: int, memory: int):
+def _windows_job(name: str, memory: int):
+    """The Job Object that the worker enters by itself before it opens the PDF."""
     try:
-        import win32api
-        import win32con
         import win32job
 
-        job = win32job.CreateJobObject(None, "")
+        job = win32job.CreateJobObject(None, name)
         info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
         info["ProcessMemoryLimit"] = memory
         info["BasicLimitInformation"]["LimitFlags"] = (
@@ -231,15 +231,10 @@ def _windows_job(pid: int, memory: int):
             | win32job.JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
         )
         win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, info)
-        handle = win32api.OpenProcess(win32con.PROCESS_SET_QUOTA | win32con.PROCESS_TERMINATE, False, pid)
-        try:
-            win32job.AssignProcessToJobObject(job, handle)
-        finally:
-            win32api.CloseHandle(handle)
         return job
     except Exception as exc:
         logging.getLogger(__name__).warning(
-            "PDF not read: its worker has no Job Object memory cap (%s)", type(exc).__name__
+            "PDF not read: no Job Object can cap the memory of its worker (%s)", type(exc).__name__
         )
         return None
 
@@ -249,6 +244,8 @@ def run_pdf_worker(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """(worker result, what isolation was enforced). One child per document,
     killed on timeout; never raises. `render` (folder, long side px) renders the pages to PNG instead."""
+    posix = os.name != "nt"
+    job_name = "" if posix else f"sai-pdf-{secrets.token_hex(16)}"
     cmd = [
         sys.executable,
         "-I",
@@ -257,13 +254,16 @@ def run_pdf_worker(
         str(limits.pdf_max_pages),
         str(limits.extract_max_chars),
         str(limits.pdf_worker_memory_bytes),
+        job_name,
     ]
     timeout = limits.pdf_timeout_s
     if render is not None:
         cmd += [str(render[0]), str(render[1])]
         timeout = limits.pdf_render_timeout_s
-    posix = os.name != "nt"
     isolation = {"process": True, "timeout_s": timeout, "memory_limit": False}
+    job = None if posix else _windows_job(job_name, limits.pdf_worker_memory_bytes)
+    if not posix and job is None:
+        return {"ok": False, "code": "WORKER_FAILED"}, isolation
     try:
         proc = subprocess.Popen(
             cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -271,18 +271,13 @@ def run_pdf_worker(
         )
     except OSError:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
-    job = None if posix else _windows_job(proc.pid, limits.pdf_worker_memory_bytes)
-    isolation["memory_limit"] = posix or job is not None
-    if not isolation["memory_limit"]:
-        proc.kill()
-        proc.communicate()
-        return {"ok": False, "code": "WORKER_FAILED"}, isolation
+    timed_out = False
     try:
         out, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        timed_out = True
         proc.kill()
-        proc.communicate()
-        return {"ok": False, "code": "PDF_TIMEOUT"}, isolation
+        out, _ = proc.communicate()
     finally:
         if job is not None:
             try:
@@ -293,9 +288,13 @@ def run_pdf_worker(
             except Exception as exc:
                 logging.getLogger(__name__).warning("PDF worker peak memory not read (%s)", type(exc).__name__)
             job.Close()  # KILL_ON_JOB_CLOSE terminates the worker when this handle closes
-    if posix and proc.returncode == NO_MEMORY_LIMIT:
-        isolation["memory_limit"] = False
-    if proc.returncode != 0 or not out:
+    first, _, out = out.partition(b"\n")
+    isolation["memory_limit"] = first == MEMORY_LIMITED
+    if timed_out:
+        return {"ok": False, "code": "PDF_TIMEOUT"}, isolation
+    if not isolation["memory_limit"]:
+        logging.getLogger(__name__).warning("PDF worker ended without a memory cap (exit code %s)", proc.returncode)
+    if proc.returncode != 0 or not isolation["memory_limit"]:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
     try:
         result = json.loads(out)

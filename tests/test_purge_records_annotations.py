@@ -5,12 +5,14 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from sai.attachments.store import replace_when_free
 from sai.runtime.conversation import ConversationStore
 from tests.ports import free_port
 
@@ -169,15 +171,17 @@ def one_good_run(tmp_path: Path) -> dict[str, bytes]:
 
 
 def _refuse_renames(patch: pytest.MonkeyPatch, refused) -> None:
-    """`refused(renames done so far, name of the store)` says which renames another program stops."""
+    """`refused(stores renamed so far, name of the store)` says which renames another program stops."""
     real = os.replace
     done: list[str] = []
 
     def replace(src, dst):
-        if refused(done, Path(dst).name):
+        store = Path(dst).suffix == ".jsonl"
+        if store and refused(done, Path(dst).name):
             raise PermissionError(13, "another program has the file open", str(dst))
         real(src, dst)
-        done.append(Path(dst).name)
+        if store:
+            done.append(Path(dst).name)
 
     patch.setattr(os, "replace", replace)
     patch.setattr(Path, "replace", replace)
@@ -293,6 +297,103 @@ def test_a_purge_killed_between_two_stores_is_finished_by_the_next_run(
                 purge.purge(root, PLAN, apply=True)
         purge.purge(root, PLAN, apply=True)
         assert _contents(root) == one_good_run, f"killed after {renames} renames"
+
+
+def _interrupt(patch: pytest.MonkeyPatch, purge, *, at: int, again: bool) -> list[str]:
+    """Ctrl-C before line `at` of the purge and of the rename it uses, and before every later line if `again`."""
+    sources = {purge.main.__code__.co_filename, replace_when_free.__code__.co_filename}
+    lines: list[str] = []
+
+    def trace(frame, event, _arg):
+        if frame.f_code.co_filename not in sources:
+            return None
+        if event == "line":
+            lines.append(f"{frame.f_code.co_name} line {frame.f_lineno}")
+            if len(lines) == at or (again and len(lines) > at):
+                signal.raise_signal(signal.SIGINT)
+        return trace
+
+    patch.setattr(purge, "require_runtime_stopped", lambda _port: None)
+    sys.settrace(trace)
+    return lines
+
+
+@pytest.mark.parametrize(
+    ("held", "again"),
+    [
+        ("nothing", False),
+        ("the last store, for a moment", False),
+        ("the last store, for a moment", True),
+        ("each store, once two are changed", False),
+    ],
+)
+def test_a_purge_interrupted_at_any_line_tells_what_it_changed_and_the_next_run_ends_like_one_good_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, one_good_run: dict[str, bytes], held: str, again: bool
+) -> None:
+    plan_file = tmp_path / "plan.json"
+    plan_file.write_text(json.dumps(PLAN), encoding="utf-8")
+    purge = _purge_module()
+    before = _contents(_made(tmp_path / "before"))
+    wrong: list[str] = []
+    finished = {tuple(one_good_run.values())}  # contents that a next run was seen to finish, so each is run once
+    at = 0
+    while True:
+        at += 1
+        root = _made(tmp_path / f"at{at}")
+        tries: list[int] = []
+
+        def refused(done: list[str], _name: str, tries: list[int] = tries) -> bool:
+            if held.startswith("each"):
+                return len(done) >= 2
+            if held.startswith("the last") and len(done) == 3 and len(tries) < 6:
+                tries.append(1)
+                return True
+            return False
+
+        said = ""
+        with monkeypatch.context() as patch:
+            _refuse_renames(patch, refused)
+            lines = _interrupt(patch, purge, at=at, again=again)
+            try:
+                purge.main(["--plan", str(plan_file), "--root", str(root), "--confirm"])
+            except (SystemExit, KeyboardInterrupt) as exc:
+                sys.settrace(None)
+                told: BaseException | None = exc
+                while told is not None:  # the traceback on the screen shows every one
+                    said += f"{told}\n"
+                    told = told.__context__
+            finally:
+                sys.settrace(None)
+        said += capsys.readouterr().out
+        after = _contents(root)
+        changed = {name for name in before if after[name] != before[name]}
+        backups = {p.name: p for p in (root / "data").rglob("*.purge-backup")}
+        if "\nremoved 4 row(s)" in said:
+            named = set(before)
+        else:
+            named = {name.split(".jsonl.")[0] + ".jsonl" for name, p in backups.items() if str(p) in said}
+        where = f"{lines[at - 1]}: " if len(lines) >= at else "no interrupt: "
+        if named != changed:
+            wrong.append(f"{where}changed {sorted(changed)}, named {sorted(named)}")
+        if "The purge stopped" in said and ("No store was changed" in said) != (not changed):
+            wrong.append(f"{where}{said}")
+        if any(p.read_bytes() != before[name.split(".jsonl.")[0] + ".jsonl"] for name, p in backups.items()):
+            wrong.append(f"{where}a backup is cut short")
+        if list(root.rglob("*.tmp")):
+            wrong.append(f"{where}a .tmp file is left")
+        if tuple(after.values()) not in finished:
+            purge.purge(root, PLAN, apply=True)
+            capsys.readouterr()
+            if _contents(root) == one_good_run:
+                finished.add(tuple(after.values()))
+            else:
+                wrong.append(f"{where}the next run does not end like one good run")
+        if len(lines) < at:
+            break
+        if held != "nothing":  # up to here the run is the one with nothing held
+            at = max(at, next((n for n, line in enumerate(lines) if line.startswith("_rewrite ")), 0))
+    assert at > 100, "the whole run was tried"
+    assert not wrong, "\n".join(wrong)
 
 
 def test_a_plan_cannot_name_annotations_directly(tmp_path: Path, monkeypatch, capsys) -> None:

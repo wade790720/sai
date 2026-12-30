@@ -16,8 +16,8 @@ A run never overwrites the backup of an earlier run. The rewrite goes through
 a .tmp + rename so an interruption cannot leave a half-written store. Every
 store is checked before the first one is rewritten, so a plan or a record that
 stops the run stops it with no store changed. When a rewrite fails (disk full, a
-store in use), the stores already changed are put back from their backups. If
-that fails too, the run names each changed store and its backup. The same
+store in use, Ctrl-C), the stores already changed are put back from their
+backups. If that fails too, the run names each changed store and its backup. The same
 command can then run again and ends like one good run.
 
 Usage:
@@ -40,8 +40,9 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import signal
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -79,64 +80,80 @@ def read_rows(path: Path) -> list[tuple[str, dict[str, Any] | None]]:
     return out
 
 
+@contextlib.contextmanager
+def _stops_noted(writes: bool) -> Iterator[list[str]]:
+    """While a run writes, Ctrl-C and a stop signal are noted here and not raised, so none lands between a rename and
+    the note that it was done. `_rewrite` looks before each store."""
+    stops: list[str] = []
+    before: dict[int, Any] = {}
+    try:
+        for name in ("SIGINT", "SIGTERM", "SIGBREAK") if writes else ():
+            if number := getattr(signal, name, None):  # SIGBREAK is Windows only
+                before[number] = signal.signal(number, lambda got, _frame: stops.append(signal.Signals(got).name))
+        yield stops
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def _tmp(path: Path) -> Path:
+    return path.with_suffix(path.suffix + ".tmp")
+
+
 def _back_up(path: Path) -> Path:
-    content = path.read_bytes()
     while True:  # the Windows clock can give two runs the same microsecond
         backup = path.with_name(f"{path.name}.{datetime.now():%Y%m%d-%H%M%S-%f}.purge-backup")
-        try:
-            backup.touch(exist_ok=False)
-        except FileExistsError:
-            continue
-        try:
-            backup.write_bytes(content)
-        except (OSError, KeyboardInterrupt):
-            backup.unlink()  # cut short, so it is no backup
-            raise
-        return backup
+        if not backup.exists():
+            break
+    _tmp(path).write_bytes(path.read_bytes())
+    replace_when_free(_tmp(path), backup)  # renamed once it is whole, so no backup is ever cut short
+    return backup
 
 
-def _put_back(path: Path, tmp: Path, backup: Path) -> bool:
+def _put_back(path: Path, backup: Path) -> bool:
     try:
-        tmp.write_bytes(backup.read_bytes())
-        replace_when_free(tmp, path)
+        _tmp(path).write_bytes(backup.read_bytes())
+        replace_when_free(_tmp(path), path)
     except OSError:
         return False
     return True
 
 
-def _rewrite(rewrites: list[tuple[Path, list[str]]]) -> None:
+def _rewrite(rewrites: list[tuple[Path, list[str]]], stops: Sequence[str]) -> None:
     """Every store or none. The new files are all written before the first store changes, because that is where a
     full disk stops."""
-    staged: list[tuple[Path, Path, Path]] = []
-    changed: list[tuple[Path, Path, Path]] = []
+    backups: dict[Path, Path] = {}
+    changed: list[Path] = []
     try:
         for path, keep in rewrites:
-            staged.append((path, path.with_suffix(path.suffix + ".tmp"), _back_up(path)))
-            staged[-1][1].write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
-        for path, tmp, backup in staged:
-            replace_when_free(tmp, path)
-            changed.append((path, tmp, backup))
-    except (OSError, KeyboardInterrupt) as exc:
-        while changed and _put_back(*changed[-1]):  # the last one first: what stays changed is what the next run finds
+            backups[path] = _back_up(path)
+            _tmp(path).write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
+        for path in backups:
+            if stops:
+                raise InterruptedError(stops[0])
+            replace_when_free(_tmp(path), path)
+            changed.append(path)
+    except OSError as exc:
+        # The last one first: what stays changed is what the next run finds.
+        while changed and _put_back(changed[-1], backups[changed[-1]]):
             changed.pop()
-        for _path, tmp, _backup in staged:
+        for path, _keep in rewrites:
             with contextlib.suppress(OSError):
-                tmp.unlink()
+                _tmp(path).unlink()
         why = f"The purge stopped: {type(exc).__name__} {exc}\n"
         if not changed:
             raise Refused(why + "No store was changed. Run the same command again.") from exc
-        done = {path for path, _tmp, _backup in changed}
         raise Refused(
             why
             + "Changed, and not put back. To undo, copy the backup over the store:\n"
-            + "".join(f"  {path}\n    backup: {backup}\n" for path, _tmp, backup in changed)
+            + "".join(f"  {path}\n    backup: {backups[path]}\n" for path in changed)
             + "Not changed:\n"
-            + "".join(f"  {path}\n" for path, _keep in rewrites if path not in done)
+            + "".join(f"  {path}\n" for path, _keep in rewrites if path not in changed)
             + "To finish the purge instead, run the same command again."
         ) from exc
 
 
-def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
+def purge(root: Path, plan: dict[str, list[str]], *, apply: bool, stops: Sequence[str] = ()) -> int:
     plan = dict(plan)
     plan["messages"] = list(plan.get("threads") or [])
     threads = set(plan["messages"])
@@ -193,7 +210,7 @@ def purge(root: Path, plan: dict[str, list[str]], *, apply: bool) -> int:
     if apply:
         # Annotations are found through the messages, so they go first: a run that is killed between two stores
         # leaves the next one everything it needs.
-        _rewrite(rewrites[::-1])
+        _rewrite(rewrites[::-1], stops)
     return total_removed
 
 
@@ -217,10 +234,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.confirm:
         guard_write_root(root, args.allow_real_root)
         require_runtime_stopped(args.port)
-    print(f"root: {root}")
-    print(f"mode: {'APPLY' if args.confirm else 'DRY RUN'}\n")
-    removed = purge(root, plan, apply=args.confirm)
-    print(f"\n{'removed' if args.confirm else 'would remove'} {removed} row(s)")
+    with _stops_noted(args.confirm) as stops:
+        print(f"root: {root}")
+        print(f"mode: {'APPLY' if args.confirm else 'DRY RUN'}\n")
+        removed = purge(root, plan, apply=args.confirm, stops=stops)
+        print(f"\n{'removed' if args.confirm else 'would remove'} {removed} row(s)")
     if not args.confirm:
         print("re-run with --confirm to apply")
     return 0

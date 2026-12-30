@@ -345,5 +345,5 @@ def test_a_job_object_that_cannot_be_made_is_logged(monkeypatch, caplog):
 
     monkeypatch.setattr(win32job, "CreateJobObject", refuse)
     with caplog.at_level(logging.WARNING, logger="sai.attachments.extract"):
-        assert extract._windows_job(0, 1 << 20) is None
+        assert extract._windows_job("sai-pdf-test", 1 << 20) is None
     assert _logged(caplog, "error"), caplog.text

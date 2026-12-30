@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import time
+import venv
 from pathlib import Path
 
 import pytest
@@ -231,7 +232,10 @@ def test_a_pdf_worker_that_cannot_cap_its_memory_reads_nothing(tmp_path: Path, r
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Job Objects are Windows only")
-@pytest.mark.parametrize("cause", ["CreateJobObject", "AssignProcessToJobObject", "pywin32 is not installed"])
+@pytest.mark.parametrize(
+    "cause",
+    ["no job can be made", "the job has no limit", "the worker cannot enter the job", "pywin32 is not installed"],
+)
 @pytest.mark.parametrize("rendered", [False, True])
 def test_a_pdf_worker_without_a_job_object_reads_nothing(
     tmp_path: Path, monkeypatch, cause: str, rendered: bool
@@ -243,17 +247,90 @@ def test_a_pdf_worker_without_a_job_object_reads_nothing(
         monkeypatch.setitem(sys.modules, "win32job", None)
     else:
         import pywintypes
+        import win32job
 
         def refuse(*_a):
             raise pywintypes.error(5, cause, "Access is denied.")
 
-        monkeypatch.setattr(f"win32job.{cause}", refuse)
+        real = win32job.CreateJobObject
+        if cause.startswith("no job"):
+            monkeypatch.setattr(win32job, "CreateJobObject", refuse)
+        elif cause.startswith("the job"):
+            monkeypatch.setattr(win32job, "SetInformationJobObject", lambda *_a: None)
+        else:
+            monkeypatch.setattr(win32job, "CreateJobObject", lambda security, name: real(security, f"{name}-other"))
     result, isolation = ex.run_pdf_worker(blob, render=(out, 400) if rendered else None)
     assert result == {"ok": False, "code": "WORKER_FAILED"}
     assert isolation["memory_limit"] is False
     assert not list(out.iterdir())
     snap = ex.extract_pdf(blob, "0" * 64)
     assert (snap.status, snap.failure_code, snap.text) == (ex.FAILED, "WORKER_FAILED", "")
+
+
+@pytest.fixture(scope="module")
+def venv_python(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """On Windows the python.exe of a venv is a launcher: the process that reads is its child."""
+    if sys.prefix != sys.base_prefix:
+        return sys.executable
+    folder = tmp_path_factory.mktemp("sai-783") / "venv"
+    venv.create(folder, system_site_packages=True)
+    return str(folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
+
+
+@pytest.mark.parametrize("delay_ms", [0, 50, 200, 1000])
+@pytest.mark.parametrize("interpreter", ["venv", "base"])
+def test_a_pdf_worker_is_capped_before_it_reads_however_slow_the_start_is(
+    tmp_path: Path, monkeypatch, request: pytest.FixtureRequest, interpreter: str, delay_ms: int
+) -> None:
+    if interpreter == "venv":
+        monkeypatch.setattr(sys, "executable", request.getfixturevalue("venv_python"))
+    elif sys.prefix != sys.base_prefix:
+        pytest.skip("the base interpreter does not have the PDF reader")
+    cap = 256 * 1024 * 1024
+    limits = dataclasses.replace(LIMITS, pdf_worker_memory_bytes=cap)
+    small, big, out = tmp_path / "small.pdf", tmp_path / "big.pdf", tmp_path / "out"
+    out.mkdir()
+    small.write_bytes(make_pdf(PAGES))
+    big.write_bytes(make_pdf(PAGES))
+    with big.open("r+b") as f:
+        f.truncate(cap + 1024 * 1024)
+    slow_worker = tmp_path / "slow_worker.py"
+    slow_worker.write_text(
+        f"import runpy, time\ntime.sleep({delay_ms / 1000})\nrunpy.run_path({str(ex.WORKER)!r}, run_name='__main__')\n"
+    )
+
+    class SlowSai(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            time.sleep(delay_ms / 1000)
+
+    for slow in ("Sai", "the worker"):
+        with monkeypatch.context() as m:
+            if slow == "Sai":
+                m.setattr(subprocess, "Popen", SlowSai)
+            else:
+                m.setattr(ex, "WORKER", slow_worker)
+            for blob, render in ((small, None), (small, (out, 400)), (big, None)):
+                result, isolation = ex.run_pdf_worker(blob, limits, render=render)
+                assert isolation["memory_limit"] is True, slow
+                assert result.get("code") == ("PDF_TOO_COMPLEX" if blob is big else None), slow
+                assert len(result.get("pages") or []) == (0 if blob is big else len(PAGES)), slow
+                if os.name == "nt":
+                    assert isolation["peak_memory_bytes"] > 5 * 1024 * 1024, "that is the launcher, not the worker"
+
+
+def test_a_pdf_worker_of_a_venv_ends_at_the_timeout(tmp_path: Path, monkeypatch, venv_python: str) -> None:
+    pidfile, hang = tmp_path / "pid", tmp_path / "hang.py"
+    hang.write_text(
+        f"import os, time\nopen({str(pidfile)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(sys, "executable", venv_python)
+    monkeypatch.setattr(ex, "WORKER", hang)
+    limits = dataclasses.replace(LIMITS, pdf_timeout_s=5)
+    result, isolation = ex.run_pdf_worker(tmp_path / "a.pdf", limits)
+    assert result == {"ok": False, "code": "PDF_TIMEOUT"}
+    assert isolation["memory_limit"] is False, "it never said that it has one"
+    assert not _pid_alive(int(pidfile.read_text()))
 
 
 def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: Path) -> None:
