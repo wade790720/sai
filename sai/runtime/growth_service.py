@@ -46,7 +46,7 @@ from sai.knowledge.concept_key import concept_key
 from sai.knowledge.independence import KeyResolver
 from sai.knowledge.job_requests import grant_models
 from sai.knowledge.models import Concept
-from sai.knowledge.taken_away import PromptInUse
+from sai.knowledge.requests_in_use import PromptInUse
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.paths import CONFIG_READ_ERRORS, load_sai_config
 from sai.runtime import growth_parts

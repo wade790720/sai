@@ -13,17 +13,20 @@ from urllib.parse import unquote
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.personal_only import comes_with
+from sai.knowledge.same_file import the_same_file
 from sai.knowledge.standing_grant import consent_id
 from sai.knowledge.taken_away import (
+    KNOWLEDGE_CHOSEN,
     RECLASSIFIED,
-    document_is_off,
+    TURNED_ON_BESIDE,
+    beside,
     file_is_off,
     list_drive_withdrawals,
     off_in_document,
     older_versions,
     replace_older,
     replaced_by,
-    the_same_file,
+    stay_off,
 )
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
 from sai.runtime import http_input
@@ -91,8 +94,9 @@ def archive_off(core: Any) -> None:
 
 def turn_on(core: Any, source_id: str) -> None:
     """Takes back what 停用 took out of this document. The marks go last, so a stop or a copy that cannot be read
-    leaves the document off."""
-    ids = sorted(off_in_document(core.library, source_id))
+    leaves the document off. An older version that has a path of its own (`beside`) comes into use alone."""
+    alone = beside(core.library, source_id)
+    ids = [source_id] if alone else sorted(off_in_document(core.library, source_id))
     if not ids:
         return
     left = core.collections.kept_out(core.workspace_id, [sid.removeprefix("source.ingest.") for sid in ids])
@@ -107,20 +111,11 @@ def turn_on(core: Any, source_id: str) -> None:
             core.knowledge.reload()
         archive_off(core)
         raise
-    core.library.set_off(ids, False)
+    core.library.set_off(ids, False, on=TURNED_ON_BESIDE if alone else "turned_on")
     with _PROMOTE_LOCK:
         bundles = still_wanted(core, bundles)
     archive_off(core)  # a version that was off for the bytes of another file now takes the place of the older one
     _shelve_activated(core, *(bundle for _run, bundle in bundles))
-
-
-def stays_off(core: Any, source_id: str) -> bool:
-    """Whether the document of this newly added source is turned off. The new source then gets the same mark: only
-    重新啟用 puts the document back in use."""
-    off = document_is_off(core.library, source_id)
-    if off and source_id not in core.library.off_ids(core.library._stored_rows()):
-        core.library.set_off([source_id], True, arrived=True)
-    return off
 
 
 def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = None) -> list[tuple[str, Any]]:
@@ -145,8 +140,8 @@ def _bring_back(core: Any, source_ids: list[str]) -> list[dict[str, Any]]:
         return []
     found = [source for sid in [*source_ids, *ids] if (source := library._find_source(sid))]
     replaced = {str(one.metadata.get("revision_of")) for one in found if one.metadata.get("reread")}
-    off = {sid for sid in [*source_ids, *ids] if stays_off(core, sid)}  # another file with its bytes can be off now
-    replaced |= older_versions(library, [*source_ids, *ids]) | off
+    off = stay_off(library, [*source_ids, *ids])  # first: a newer version that stays off replaces nothing
+    replaced |= off | older_versions(library, [*source_ids, *ids])
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     held = library.held(core.workspace_id)
@@ -163,7 +158,7 @@ def _bring_back(core: Any, source_ids: list[str]) -> list[dict[str, Any]]:
         bundles = still_wanted(core, bundles)
         runs = [run_id for run_id, _bundle in bundles]
         for sid in replaced.intersection(ids).union(f"source.ingest.{run_id}" for run_id in runs):
-            library.restore(sid, withdrawn_for=RECLASSIFIED, reason="knowledge_chosen")
+            library.restore(sid, withdrawn_for=RECLASSIFIED, reason=KNOWLEDGE_CHOSEN)
         _mark_in_use(core, runs)
     archive_off(core)
     return failed
@@ -182,30 +177,39 @@ def _mark_in_use(core: Any, run_ids: list[str]) -> None:
 def _activate_collection(
     core: Any, collection_id: str, targets: list[dict[str, Any]], added: str | None = None
 ) -> dict[str, Any]:
-    """`added` as in `left_out`, for a start that finishes their import."""
+    """`added` as in `left_out`, for a start that finishes their import. A file that Sai does not use, because it is off or
+    because a newer version is in use, is not among the `activated`."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     known = getattr(core, "library", None) is not None
     bundles: list[tuple[str, Any]] = []
+    sids = [f"source.ingest.{i['run_id']}" for i in targets]
     try:
-        failed = _bring_back(core, [f"source.ingest.{i['run_id']}" for i in targets]) if known else []
+        failed = _bring_back(core, sids) if known else []
     except OSError as exc:
         waiting = [{"path": item["path"], "error": str(exc)} for item in targets]
         view = core.collections.get(collection_id, core.workspace_id)
         return {"collection": view, "activated": [], "failed": waiting}
+    out = older = set[str]()
+    if known:
+        out = stay_off(core.library, sids)
+        older = older_versions(core.library, sids)
+    read = len(core.library._stored_rows()) if known else 0
     for item in targets:
         try:
-            if stays_off(core, f"source.ingest.{item['run_id']}"):
+            if f"source.ingest.{item['run_id']}" in out | older:
                 continue
             bundles.append((item["run_id"], _promote(core, item["run_id"], scope)))
         except (WorkspaceKnowledgeError, OSError, ValueError) as exc:
             failed.append({"path": item["path"], "error": str(exc)})
     with _PROMOTE_LOCK:
+        if known and len(core.library._stored_rows()) != read:  # a press while the files were read
+            stay_off(core.library, sids)
         bundles = still_wanted(core, bundles, added)
-        if getattr(core, "library", None) is not None:
+        if known:
+            for sid in older:
+                core.library.restore(sid, withdrawn_for=RECLASSIFIED, reason=KNOWLEDGE_CHOSEN)
             for run_id, _bundle in bundles:
-                if core.library.restore(
-                    f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason="knowledge_chosen"
-                ):
+                if core.library.restore(f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason=KNOWLEDGE_CHOSEN):
                     _mark_in_use(core, [run_id])
         _shelve_activated(core, *(bundle for _run, bundle in bundles))
         collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
@@ -357,11 +361,13 @@ def _shown(core: Any, view: dict[str, Any]) -> dict[str, Any]:
     every route its images could be sent to for reading, shown before anything is sent."""
     vision = getattr(core.attachments, "vision", None)
     off = core.library.off_ids() if getattr(core, "library", None) is not None else set()
+    off &= {f"source.ingest.{i.get('run_id')}" for i in view["items"]}
+    newest = replaced_by(core.library, off) if off else {}
     items = [
         {
-            **i,
+            **{key: value for key, value in i.items() if key != "kept_personal"},
             "off": True,
-            "newest": replaced_by(core.library, sid),
+            "newest": newest.get(sid),
             "same_as_off": bool(i.get("revision_of")) and not file_is_off(core.library, sid),
         }
         if (sid := f"source.ingest.{i.get('run_id')}") in off
@@ -444,7 +450,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
             with core.collections.release_lock(parts[0]):
                 targets = core.collections.knowledge_targets(parts[0], core.workspace_id)
                 out = _imported(core, parts[0], targets)
-            h._json(200, {"ok": True, **out})
+            h._json(200, {"ok": True, **out, "collection": _shown(core, out["collection"])})
         elif len(parts) == 2 and parts[1] == "activate":
             folder = data.get("folder")
             with core.collections.release_lock(parts[0]):
@@ -452,7 +458,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                     parts[0], core.workspace_id, None if folder is None else str(folder)
                 )
                 out = _imported(core, parts[0], targets)
-            h._json(200, {"ok": True, **out})
+            h._json(200, {"ok": True, **out, "collection": _shown(core, out["collection"])})
         else:
             h._json(404, {"ok": False, "error": "not_found"})
     except CollectionError as exc:

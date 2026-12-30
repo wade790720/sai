@@ -27,7 +27,7 @@ from typing import Any
 
 from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
-from sai.knowledge.taken_away import StillInUse
+from sai.knowledge.requests_in_use import StillInUse
 from sai.model_json import first_object
 from sai.models.egress import egress_host, stays_here
 from sai.models.schema import Capability, ModelRequest

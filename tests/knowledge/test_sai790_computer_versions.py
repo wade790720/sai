@@ -293,9 +293,13 @@ class PathRule(Rule):
         self.arrived: set[int] = set()  # off since they came in: that says nothing new about their file
         #: The file that a choice of Knowledge brings back under its old id.
         self.returned: Text | None = None
+        #: The step of the last 停用 that took each content out, until something ends it (ADR-155 point 7).
+        self.off: dict[str, int] = {}
+        self.on: dict[str, int] = {}  # and of the last 重新啟用 of each file
 
     def _use(self, text: Text) -> None:
         super()._use(text)
+        self.off.pop(text.letter, None)
         self.arrived.discard(id(text))
         self.was_used.add(id(text))
         self.kept.append(text)
@@ -356,8 +360,25 @@ class PathRule(Rule):
             ]
         return found
 
+    def deleted_with(self, pressed: Text) -> list[Text]:
+        """Not the versions of another file from the computer that only the links between copies tie to this one."""
+        document, file = self.document(pressed), self.files.get(pressed.file)
+        if not self.ours(pressed):
+            return document
+        own = [one for one in document if one is pressed or not self.ours(one) or (file and one in file.versions)]
+        return [one for one in document if one in own or one.letter in {mine.letter for mine in own}]
+
+    def _held_off(self, text: Text) -> bool:
+        """Whether a 停用 holds on this content, with no copy in use and no later 重新啟用 on the file that gets it."""
+        same = [one for one in self.texts() if one.letter == text.letter and one is not text]
+        press = self.off.get(text.letter)
+        return press is not None and self.on.get(text.file, 0) <= press and not any(one.state == ON for one in same)
+
+    def _bytes_are_off(self, letter: str) -> bool:
+        return super()._bytes_are_off(letter) or self._held_off(Text(letter))
+
     def take(self, pressed: Text, state: str) -> None:
-        document = self.document(pressed)
+        document = self.deleted_with(pressed) if state == DELETED else self.document(pressed)
         self.presses[self.step] = pressed
         stay = [
             one
@@ -365,7 +386,9 @@ class PathRule(Rule):
             if state == PERSONAL and self.ours(one) and one.letter in self.knowledge.keys() - {pressed.letter}
         ]
         keep = {id(one): (one.state, one.since, one.pressed, one.foreign) for one in stay}
-        super().take(pressed, state)
+        with pytest.MonkeyPatch.context() as only:
+            only.setattr(self, "document", lambda _pressed: document)
+            super().take(pressed, state)
         for one in stay:
             one.state, one.since, one.pressed, one.foreign = keep[id(one)]
         for one in document:
@@ -378,6 +401,11 @@ class PathRule(Rule):
                 self.replaced.discard(id(one))
                 if state == PERSONAL and self.ours(one):
                     one.state = PERSONAL
+        listed = {one.letter for one in self.texts() if one.listed}
+        if state == OFF:
+            self.off.update({one.letter: self.step for one in document if one.pressed})
+        elif state == DELETED:
+            self.off = {letter: step for letter, step in self.off.items() if letter in listed}
         self._replace_older()
 
     def turn_on(self, pressed: Text) -> None:
@@ -413,6 +441,7 @@ class PathRule(Rule):
             self.replaced.discard(id(one))
             if one.file:
                 self.files[one.file].said = ON
+                self.on[one.file] = self.step
         self._replace_older()
 
     def taken(self, file: File) -> bool:
@@ -435,6 +464,8 @@ class PathRule(Rule):
         """What left as Personal comes back as the file it was, each version to the Library and the newest one to use.
         Bytes that were never in use come in as a new copy."""
         copy, returned = self.copies.get(letter), self.returned
+        if any(one.letter == letter and one.state == PERSONAL for one in self.texts()):
+            self.off.pop(letter, None)
         for file in self.paths():
             file.said = ON  # `Rule` reads this of a Drive file
         super().call_knowledge(letter)
@@ -561,7 +592,7 @@ class PathRule(Rule):
         if not any(one.state == ON for one in document):
             same = [one for one in same if one in document] or same
         off = any(one not in own for one in same) and all(one.state == OFF for one in same)
-        if file_off or (off and not (own and file and self.taken(file))):
+        if file_off or self._held_off(text) or (off and not (own and file and self.taken(file))):
             text.state, text.foreign = OFF, bool(file) and not file_off
             self.arrived.add(id(text))
             self.kept.append(text)

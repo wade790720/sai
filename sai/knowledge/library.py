@@ -23,21 +23,22 @@ from sai.cognition.projection import display_title
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.ingestion.stored import Choices, CollectionBusy, ShelfLogBusy, Unread, record_of
-from sai.knowledge.library_fields import kind_of, quality_of, refs, regions_of
+from sai.knowledge.library_fields import declared_workspace, kind_of, quality_of, refs, regions_of
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source
 from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
+from sai.knowledge.same_file import the_same_file
 from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
 from sai.knowledge.taken_away import (
     ARRIVED_OFF,
     TURNED_OFF,
+    deleted_with,
     left_out,
     listed_apart,
-    newer_version,
+    newer_in_use,
     older_elsewhere,
-    the_same_file,
     with_drive_copies,
 )
 from sai.knowledge.workspace_store import safe_scope_dir
@@ -54,19 +55,6 @@ def _now() -> str:
 
 def _one_label(value: Any) -> str:
     return " ".join(str(value or "").split())
-
-
-def _declared_workspace(source: Any) -> str | None:
-    notes = str(getattr(source, "notes", None) or "")
-    marker = "requested_destination="
-    for part in notes.split(";"):
-        part = part.strip()
-        if not part.startswith(marker):
-            continue
-        kind, sep, workspace_id = part[len(marker):].partition(":")
-        if sep and kind == "workspace" and workspace_id:
-            return workspace_id
-    return None
 
 
 def source_folder(source: Any) -> str:
@@ -216,12 +204,12 @@ class Library:
         last = {str(row["source_id"]): bool(row.get("off")) for row in rows}
         return {sid for sid, off in last.items() if off}
 
-    def set_off(self, source_ids: list[str], off: bool, arrived: bool = False) -> None:
-        """`arrived`: the sources come in now, so the mark is Sai's. 停用 gives a source without a row one first."""
+    def set_off(self, source_ids: list[str], off: bool, on: str = "turned_on") -> None:
+        """停用 gives a source without a row one first. `on`: the reason of 重新啟用 (`TURNED_ON_BESIDE`)."""
         with self._lock:
             known = self._current_map(self._stored_rows())
             for sid in source_ids:
-                reason = "turned_on" if not off else TURNED_OFF if sid in known and not arrived else ARRIVED_OFF
+                reason = on if not off else TURNED_OFF if sid in known else ARRIVED_OFF
                 self._append(sid, by="owner", reason=reason, off=off, copies=source_ids if off else ())
 
     def _unshelved(self, rows: dict[str, dict[str, Any]]) -> list[Source]:
@@ -310,7 +298,7 @@ class Library:
                 return {"source_id": source_id, "already_deleted": True}
             if not self._visible(source_id):
                 return None
-            ids = self.whole_document(source_id)
+            ids = deleted_with(self, source_id)
         from sai.knowledge.claims import ClaimStore
         from sai.runtime import refine as refine_mod
 
@@ -341,7 +329,7 @@ class Library:
                 if impact is None or impact["already_deleted"]:
                     return impact
                 with the_same_file(self, source_id, same):
-                    ids = self.whole_document(source_id)
+                    ids = deleted_with(self, source_id)
                     for sid in ids:
                         self._append(sid, by="owner", reason="deleted", withdrawn=True, copies=ids)
         finally:
@@ -639,7 +627,7 @@ class Library:
             "source_folder": source_folder(source),
             "active": source_id in self._active_ids(),
             "off": source_id in self.off_ids(),
-            "newer": newer_version(self, source_id),
+            **newer_in_use(self, source_id),
             "imported_at": imported_at(source, row),
             "text_quality": quality_of(source, text),
             "unread_chars": int(meta.get("unread_chars") or 0),
@@ -844,7 +832,7 @@ class Library:
         return self._find_source(source_id) is not None
 
     def _belongs(self, source: Any) -> bool:
-        declared = _declared_workspace(source)
+        declared = declared_workspace(source)
         return declared is None or declared == self.workspace_id
 
     def _find_source(self, source_id: str) -> Source | None:

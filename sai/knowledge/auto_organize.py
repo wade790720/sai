@@ -8,7 +8,7 @@ from sai.knowledge.auto_growth_guard import Stopped, _Guard
 from sai.knowledge.auto_growth_queue import DONE, PENDING, UNCERTAIN
 from sai.knowledge.library_reorg import PURPOSE as REORG
 from sai.knowledge.library_reorg import parse
-from sai.knowledge.taken_away import RowsInUse, TakenAway
+from sai.knowledge.requests_in_use import RowsInUse, TakenAway
 from sai.models.provider_chain import walk_json
 
 

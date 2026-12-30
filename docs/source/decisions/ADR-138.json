@@ -136,6 +136,11 @@
       "on": "2026-12-30",
       "by": "SAI-760",
       "change": "Point (7), for an older PDF from Google Drive: ADR-175 asks for an equal size beside the equal text when that text is only a few words, because two scans can have equal text. Equal real text ties as before."
+    },
+    {
+      "on": "2026-12-31",
+      "by": "SAI-790",
+      "change": "Points (6) and (7): ADR-155 points 7 and 9 say what ends a 停用, and that 刪除 leaves the versions of another file from the computer whose content was never in the deleted file. Why: a Personal on other content brought turned-off text back, and a delete took a file the person kept."
     }
   ],
   "acceptance_note": "Written by the executor of SAI-725 from the ticket and the Owner's words: Sai uses what she adds without asking, and she corrects afterwards. The Owner may revise it."

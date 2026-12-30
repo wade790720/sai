@@ -18,7 +18,7 @@ from typing import Any
 
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
-from sai.knowledge.taken_away import StillInUse
+from sai.knowledge.requests_in_use import StillInUse
 from sai.model_json import first_object
 from sai.models.egress import stays_here
 from sai.models.provider_chain import Refusals

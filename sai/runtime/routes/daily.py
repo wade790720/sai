@@ -7,7 +7,7 @@ from typing import Any
 
 from sai.errors import PersistenceError
 from sai.knowledge.personal_only import personal_only
-from sai.knowledge.taken_away import changes_in_use
+from sai.knowledge.requests_in_use import changes_in_use
 from sai.runtime.core import SaiCore
 from sai.runtime.local_dates import LocalDateError, tz_offset
 from sai.runtime.routes._handler import Body, Handler, Qs

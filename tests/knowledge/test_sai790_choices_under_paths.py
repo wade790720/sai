@@ -1,6 +1,6 @@
 """Files from the computer that come in under one path again and again, with choices made at that path (ADR-155, ADR-156).
-No model says which version is used. After each step nothing that is Personal is in use, a file the person once took away
-uses one content only, and a file they kept is there."""
+No model says which version is used. After each step nothing that is Personal and nothing that the person turned off is
+in use, a file the person once took away uses one content only, and a file they kept is there."""
 
 from __future__ import annotations
 
@@ -31,6 +31,14 @@ class Paths:
         self.personal: set[str] = set()
         self.used: set[str] = set()
         self.pressed = False
+        self.step = 0
+        #: The step of the last 停用 that took each content out, and of the last 重新啟用 at each path.
+        self.off: dict[str, int] = {}
+        self.on: dict[str, int] = {}
+        #: The content that the last 刪除 took although it is in no version of the deleted file, and the versions of
+        #: the deleted file that it left.
+        self.lost: set[str] = set()
+        self.left: set[str] = set()
 
     def put(self, path: str, letter: str) -> str:
         self.world.clock.seconds += 2
@@ -42,12 +50,19 @@ class Paths:
 
     def do(self, step: str) -> None:
         what, *names = step.split()
+        self.step += 1
+        self.lost, self.left = set(), set()
         if what == "restart":
             self.world.start()
         elif what == "put":
-            self.put(*names)
+            path, letter = names
+            if self.on.get(path, 0) > self.off.get(letter, self.step):
+                del self.off[letter]  # the file has these bytes again, and the last word on the file was 重新啟用
+            self.put(path, letter)
         elif what in ("personal", "knowledge"):
             path, letter = names
+            if what == "knowledge" and (letter in self.personal or not self.here(letter)):
+                self.off.pop(letter, None)
             cid = self.put(path, letter)
             call(self.world, cid, what)
             (item,) = self.core.collections.get(cid, self.core.workspace_id)["items"]
@@ -55,7 +70,36 @@ class Paths:
             (self.personal.add if what == "personal" else self.personal.discard)(letter)
         else:
             self.pressed = True
-            press(self.world, self.rows()[int(names[0])]["id"], what)
+            sid = self.rows()[int(names[0])]["id"] if len(names) == 1 else self.last(*names)
+            before = self.live()
+            press(self.world, sid, what)
+            self.told(what, sid, before)
+
+    def last(self, path: str, letter: str) -> str:
+        return next(sid for sid in reversed(self.letter) if self.letter[sid] == letter and path in self.at[sid])
+
+    def live(self) -> set[str]:
+        return {sid for sid in self.world.live() if sid in self.letter}
+
+    def here(self, letter: str) -> bool:
+        """Whether the Library has a source with this content."""
+        return any(one == letter and self.core.library._visible(sid) for sid, one in self.letter.items())
+
+    def told(self, what: str, sid: str, before: set[str]) -> None:
+        now = self.live()
+        if what == OFF:
+            kept = {self.letter[one] for one in now}  # another file still has this content
+            out = {self.letter[one] for one in before - now} - kept | {self.letter[sid]}
+            self.off.update(dict.fromkeys(out, self.step))
+        elif what == ON:
+            for one in now - before:
+                self.off.pop(self.letter[one], None)
+                self.on.update(dict.fromkeys(self.at[one], self.step))
+        else:
+            file = {self.letter[one] for one, paths in self.at.items() if paths & self.at[sid]}
+            self.lost = {self.letter[one] for one in before - now} - file
+            self.left = {one for one in now if self.at[one] == self.at[sid] and len(self.at[sid]) == 1}
+            self.off = {letter: step for letter, step in self.off.items() if self.here(letter)}
 
     def rows(self) -> list[dict[str, Any]]:
         return [row for row in self.core.library.list_sources() if row["id"] in self.letter]
@@ -69,11 +113,12 @@ class Paths:
 
     def check(self, done: list[str]) -> None:
         library = self.core.library
-        live = {sid for sid in self.world.live() if sid in self.letter}
+        live = self.live()
         self.used |= live
         said = ", ".join(done)
         assert {sid for sid in reachable(self.core) if sid in self.letter} == live, said
         assert not {self.letter[sid] for sid in live} & self.personal, said
+        assert not {self.letter[sid] for sid in live} & self.off.keys(), (said, "turned off")
         rows = {row["id"]: row for row in library.list_sources()}
         for sid in live:
             assert any(rows[one]["active"] for one in library.document_ids(sid) if one in rows), (
@@ -81,6 +126,8 @@ class Paths:
                 sid,
                 "on no list",
             )
+        assert not self.lost, (said, "deleted with another file")
+        assert not self.left, (said, "still in use after the file was deleted")
         away = once_taken_away(library)
         for path in PATHS:
             here = {sid for sid, paths in self.at.items() if paths == {path} and library._visible(sid)}

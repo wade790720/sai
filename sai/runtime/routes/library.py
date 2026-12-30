@@ -13,7 +13,7 @@ from sai.errors import PersistenceError
 from sai.knowledge.ingestion.intake import PDF_CUT, PDF_EMPTY_PAGES
 from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.knowledge.library_lineage import imported_at
-from sai.knowledge.taken_away import CopiesChanged, possible_copies
+from sai.knowledge.same_file import CopiesChanged, possible_copies
 from sai.models.egress import host_stays_here
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES

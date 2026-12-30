@@ -33,7 +33,7 @@ from sai.cognition.universe import UniverseRef
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.personal_only import PersonalOnly, personal_only
 from sai.knowledge.primary_region import region_one_tap_rejectable
-from sai.knowledge.taken_away import changes_in_use
+from sai.knowledge.requests_in_use import changes_in_use
 from sai.models.call_log import call_scope
 from sai.models.secrets import scrub_secrets
 from sai.paths import get_data_dir

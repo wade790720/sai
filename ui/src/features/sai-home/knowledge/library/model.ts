@@ -131,8 +131,10 @@ export interface LibraryPage extends SourcePlace {
   cited_by?: LibraryCitedBy[]
   active: boolean
   off?: boolean
-  /** The newest version, when this is an older version that is turned off. */
+  /** The newest version, when this is an older version that is off, or a copy of one. */
   newer?: string | null
+  /** Set with `newer` when this one has a path of its own: 重新啟用 puts it in use as the file there. */
+  beside?: boolean
   /** Files with the size or the text of this one, when one of the two came from Google Drive before Sai kept its SHA-256. Sai cannot tell whether they are the same file. */
   maybe_copies?: { id: string; title: string; off: boolean; imported_at: string | null }[]
   text_quality?: { low_quality: boolean } | null

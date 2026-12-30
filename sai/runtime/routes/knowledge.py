@@ -10,7 +10,7 @@ from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import region_one_tap_rejectable
-from sai.knowledge.taken_away import DELETED, newer_version
+from sai.knowledge.taken_away import DELETED, beside, newer_version
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.core import SaiCore
 from sai.runtime.knowledge_retriever import DEFAULT_MAX_OBJECTS, MAX_CHAR_BUDGET
@@ -281,14 +281,15 @@ def _post(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
             # OQ-030: another Workspace's staging run answers exactly like a missing one.
             h._json(400, {"ok": False, "error": f"staging run not found: {run_id}"})
             return
-        if scope.id == core.workspace_id and (newer := newer_version(core.library, f"source.ingest.{run_id}")):
+        sid, mine = f"source.ingest.{run_id}", scope.id == core.workspace_id
+        if mine and not beside(core.library, sid) and (newer := newer_version(core.library, sid)):
             run_id = newer.removeprefix("source.ingest.")
         try:
             left = core.collections.kept_out(core.workspace_id, [run_id]).get(run_id)
             if left in (DELETED, PERSONAL):
                 h._json(409, {"ok": False, "error": "taken_away", "reason": left})
                 return
-            if scope.id == core.workspace_id:  # first: when an old copy cannot be read, nothing is in use yet
+            if mine:  # first: when an old copy cannot be read, nothing is in use yet
                 turn_on(core, f"source.ingest.{run_id}")
             bundle = _promote(core, run_id, scope)
         except CollectionError as exc:

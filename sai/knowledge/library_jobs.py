@@ -97,7 +97,7 @@ from sai.knowledge.library_reorg import (
     consented_models,
     parse,
 )
-from sai.knowledge.taken_away import RowsInUse, TakenAway
+from sai.knowledge.requests_in_use import RowsInUse, TakenAway
 from sai.models.egress import egress_host
 from sai.models.provider_chain import (
     CHAIN_USED_UP,

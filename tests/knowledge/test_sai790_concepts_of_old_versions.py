@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from sai.knowledge.taken_away import changes_in_use
+from sai.knowledge.requests_in_use import changes_in_use
 from tests.knowledge.test_auto_growth import drain, import_files, turn_on
 from tests.knowledge.test_growth_parts import concepts, reader, text_of
 from tests.knowledge.test_intake_collection import http, post
@@ -104,6 +104,6 @@ def test_after_personal_the_screens_show_it_and_no_model_is_told(server: Any, dr
         if route == "knowledge":
             assert post(base, f"/v1/collections/{cid}/activate", {})[0] == 200
     assert core.library._visible(old) and old not in core.library._active_ids() and new in core.library._active_ids()
-    assert shown() and named(core)[:2] == ((False, False) if whose == "the file's" else (True, True))
+    assert shown() and named(core) == ((False, False, False) if whose == "the file's" else (True, True, True))
     assert post(base, f"/v1/library/sources/{new}/deactivate", {})[0] == 200
     assert named(core)[:2] == ((False, False) if whose == "the file's" else (True, True))

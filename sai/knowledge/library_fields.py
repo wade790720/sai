@@ -41,3 +41,16 @@ def kind_of(source: Any) -> str | None:
         return None
     kind = getattr(source, "source_kind", None)
     return kind.value if isinstance(kind, SourceKind) else (str(kind) if kind else None)
+
+
+def declared_workspace(source: Any) -> str | None:
+    notes = str(getattr(source, "notes", None) or "")
+    marker = "requested_destination="
+    for part in notes.split(";"):
+        part = part.strip()
+        if not part.startswith(marker):
+            continue
+        kind, sep, workspace_id = part[len(marker) :].partition(":")
+        if sep and kind == "workspace" and workspace_id:
+            return workspace_id
+    return None

@@ -67,3 +67,9 @@ it('leads from an older version that is off to the newest one, with no button th
   expect(el.querySelector('[data-go]')?.getAttribute('data-go')).toBe('src:source.ingest.r2')
   expect(el.querySelector('button[data-testid="v85-activate-open"]')).toBeNull()
 })
+
+it('also offers 重新啟用 on an older version that came back under a path of its own', () => {
+  const el = draw({ active: false, off: true, newer: 'source.ingest.r2', beside: true })
+  expect(el.querySelector('[data-testid="v85-source-older"]')?.textContent).toBe('這是舊版本，Sai 不會使用它。 打開最新版本')
+  expect(el.querySelector('button[data-testid="v85-activate-open"]')?.textContent).toBe('重新啟用')
+})

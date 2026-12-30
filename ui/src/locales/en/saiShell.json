@@ -738,7 +738,7 @@
         "revised": "The content changed, so it was saved as a new version of this original, and the earlier version is kept.",
         "duplicate": "Already in the archive, so no second copy was saved.",
         "off": "Already in the archive, and turned off. To use it again, open it and press Turn on again.",
-        "off_older": "Already in the archive, and turned off. This is the content of an older version. Sai uses the newest one.",
+        "off_older": "Already in the archive, but not in use. This is the content of an older version. Sai uses the newest one.",
         "off_revised": "Saved as a new version, still turned off. To use it again, open it and press Turn on again.",
         "off_same": "Saved as a new version, but not used, because another file with the same content is turned off. To use it, open it and press Turn on again.",
         "deleted": "Not added, because you deleted this file from the archive before.",

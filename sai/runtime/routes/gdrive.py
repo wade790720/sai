@@ -8,7 +8,16 @@ from typing import Any, cast
 from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.standing_grant import consent_id
-from sai.knowledge.taken_away import DELETED, OFF, file_is_off, keep_choice, keep_original, left_out, version_before
+from sai.knowledge.taken_away import (
+    DELETED,
+    OFF,
+    file_is_off,
+    keep_choice,
+    keep_original,
+    left_out,
+    stay_off,
+    version_before,
+)
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, safe_scope_dir
 from sai.runtime.routes._handler import Handler
 from sai.runtime.routes.collections import (
@@ -17,7 +26,6 @@ from sai.runtime.routes.collections import (
     _shelve_activated,
     archive_off,
     finish_withdrawals,
-    stays_off,
     still_wanted,
 )
 
@@ -48,7 +56,11 @@ def _activate(core: Any, run_id: str, added: str | None = None) -> bool:
     if not run_id or not core.staging_run_visible(run_id):
         return False
     left = core.collections.kept_out(core.workspace_id, [run_id], added).get(run_id)
-    if left in (PERSONAL, DELETED) or _state(core, run_id) != "staged" or stays_off(core, f"source.ingest.{run_id}"):
+    if (
+        left in (PERSONAL, DELETED)
+        or _state(core, run_id) != "staged"
+        or stay_off(core.library, [f"source.ingest.{run_id}"])
+    ):
         archive_off(core)
         return False
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)

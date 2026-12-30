@@ -34,10 +34,11 @@ function NotInUse({ page, onChanged }: { page: LibraryPage; onChanged: () => voi
   const run = stagedRunId(page.id)
   const activate = useSend(() => runtimeActivateStaged(run ?? ''), onChanged)
   if (!run && !page.off) return null
-  if (page.newer) return <p className="why" data-testid="v85-source-older">{t('library.src.olderNote')} <Link data-go={sourceRoute(page.newer)}>{t('library.src.openNewest')}</Link></p>
   return <>
-    <p className="why">{t(page.off ? 'library.src.offNote' : 'library.src.stagedNote')}</p>
-    {run && <div className="opts"><Button variant={page.off ? 'primary' : undefined} data-testid="v85-activate-open" disabled={activate.busy} onClick={() => void activate.run()}>
+    {page.newer
+      ? <p className="why" data-testid="v85-source-older">{t('library.src.olderNote')} <Link data-go={sourceRoute(page.newer)}>{t('library.src.openNewest')}</Link></p>
+      : <p className="why">{t(page.off ? 'library.src.offNote' : 'library.src.stagedNote')}</p>}
+    {run && (!page.newer || page.beside) && <div className="opts"><Button variant={page.off ? 'primary' : undefined} data-testid="v85-activate-open" disabled={activate.busy} onClick={() => void activate.run()}>
       {t(page.off ? 'library.src.turnOn' : 'library.src.activateThis')}</Button></div>}
     {activate.failed && <p className="lerr" role="alert">{t('library.src.activateFailed')}</p>}
   </>

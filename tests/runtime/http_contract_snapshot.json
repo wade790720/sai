@@ -2882,6 +2882,7 @@
        "until": "null"
       }
      },
+     "beside": "bool",
      "candidates": [],
      "citation_count": "number",
      "cited_by": [],
