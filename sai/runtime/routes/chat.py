@@ -96,7 +96,14 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
 
     if path.startswith("/v1/runs/") and path.endswith("/summary"):
         run_id = path[len("/v1/runs/") : -len("/summary")]
-        h._json(200, {"ok": True, "summary": core.run_summary(run_id)})
+        summary = core.run_summary(run_id)
+        used = [core.personal_context.get(item_id) for item_id in summary.get("personal_context_used") or []]
+        # Read now and never stored with the run: one that the person took away since is None.
+        summary["personal_context_titles"] = [
+            (i.title or i.content) if i and i.status == "active" and i.workspace_id == core.workspace_id else None
+            for i in used
+        ]
+        h._json(200, {"ok": True, "summary": summary})
         return
 
     if path.startswith("/v1/runs/") and path.endswith("/hints"):

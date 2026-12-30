@@ -93,3 +93,14 @@ def test_a_concept_that_names_the_label_is_support() -> None:
     result = formation.evaluate_turn(_turn_outcome(signals, label="History of Rome", origin="INFERRED", run_id="run_1"))
 
     assert [c.supporting_knowledge_refs for c in result.formed] == [[concept.id]]
+
+
+def test_a_concept_older_than_many_others_is_support() -> None:
+    _context, signals, _domains, formation = _service()
+    oldest = _add_concept(formation, "烘焙溫度")
+    for n in range(200):
+        _add_concept(formation, f"Topic {n}")
+
+    result = formation.evaluate_turn(_turn_outcome(signals, label="烘焙", origin="INFERRED", run_id="run_1"))
+
+    assert [c.supporting_knowledge_refs for c in result.formed] == [[oldest.id]]

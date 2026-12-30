@@ -36,6 +36,7 @@
   "sai/interfaces/mcp/server.py",
   "sai/jsonl_store.py",
   "sai/knowledge/__init__.py",
+  "sai/knowledge/archive_ledger.py",
   "sai/knowledge/archive_original.py",
   "sai/knowledge/auto_growth_guard.py",
   "sai/knowledge/auto_growth_queue.py",

@@ -145,3 +145,25 @@ describe('ArchiveFolder: a damaged record asks for the folder again', () => {
     expect(toggle.disabled).toBe(false)
   })
 })
+
+describe('ArchiveFolder: a damaged import record', () => {
+  const box = () => document.querySelector('[data-testid="archive-import-again"]')
+
+  it('names the files and says to import them again, in both languages', async () => {
+    await mount(status({ last_error: '讀不到匯入紀錄 col_1.json，它的檔案先不更新。', import_again: ['定價.txt', '合約.pdf'] }))
+    await vi.waitFor(() => expect(box()?.textContent).toContain('先刪掉它，再把檔案重新匯入'))
+    expect([...box()!.querySelectorAll('li')].map((node) => node.textContent)).toEqual(['定價.txt', '合約.pdf'])
+    await act(async () => { await i18n.changeLanguage('en') })
+    expect(box()!.textContent).toContain('delete it, then import the file again')
+  })
+
+  it('shows nothing when no file needs it, or while export is off', async () => {
+    await mount(status({ last_error: '讀不到匯入紀錄 col_1.json，它的檔案先不更新。Sai 會自己再試。' }))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Sai 會自己再試'))
+    expect(box()).toBeNull()
+    act(() => { root?.unmount() })
+    await mount(status({ enabled: false, import_again: ['定價.txt'] }))
+    await vi.waitFor(() => expect(document.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false'))
+    expect(box()).toBeNull()
+  })
+})

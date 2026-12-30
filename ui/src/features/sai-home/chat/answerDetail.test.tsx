@@ -105,3 +105,15 @@ it('a card in 詳細 has no code for the kind of source, and Escape closes only 
   await escape()
   expect(host.querySelector('[data-testid="answer-detail"]')).toBeNull()
 })
+
+it('the steps name each item about the person that the answer used, and its kind once the item is gone', async () => {
+  vi.mocked(runtimeRunSummary).mockResolvedValueOnce({
+    history_integrity: { status: 'COMPLETE' }, knowledge_used: [],
+    personal_context_used: ['ctx_1', 'ctx_2', 'ctx_3', 'ctx_4'],
+    personal_context_categories: ['CONSTRAINT', 'CONSTRAINT', 'GOAL', 'GOAL'],
+    personal_context_titles: ['對花生過敏', null, '年底跑完半馬', null],
+  })
+  await open()
+  const rows = [...host.querySelectorAll('.sai-why__item')].map((li) => li.textContent)
+  expect(rows).toEqual(['對花生過敏限制', '年底跑完半馬目標', '限制1 項', '目標1 項'])
+})

@@ -591,12 +591,13 @@ class AutoGrowth:
         out: dict[str, Any] = {}
         for step in (GROWTH, REFINE):
             item = items.get(f"{step}:{source_id}")
-            if item is None:
-                have = (
-                    grown.of(source_id)[0]
-                    if step == GROWTH
-                    else refine.source_flags(self.library, [source_id])[source_id]
-                )
+            # A step the switch left out can be done by hand since, and that run changes no item of the queue.
+            have: Any = False
+            if item is None or item["reason"] == "before_switch":
+                note = refine.source_flags(self.library, [source_id])[source_id]
+                whole = note and (item is None or note["status"] == "SUCCEEDED")
+                have = grown.of(source_id)[0] if step == GROWTH else whole
+            if item is None or have:
                 off = not have and (problem or {}).get("reason") == "off"
                 out[step] = {"state": DONE if have else None, "reason": "off" if off else None, "until": None}
             elif item["state"] in (PENDING, SENT):

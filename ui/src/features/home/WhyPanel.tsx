@@ -15,14 +15,17 @@ export function WhyPanel({ runId }: { runId: string }) {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const source = use(LibrarySourceContext)
-  /** One row per source or category with how many times it was used: two sources can share a name. What has no name
-   *  left, such as a deleted source, is one last row. */
-  const rowsOf = ({ key, used }: ProvenanceGroup): { id: string; name: string; count: number }[] => {
+  /** One row per item about the person, with its category. Then one per source or category with how many times it was
+   *  used: two sources can share a name. What has no name left, such as a deleted source, is one last row. */
+  const rowsOf = ({ key, used, titles = [] }: ProvenanceGroup): { id: string; name: string; detail: string }[] => {
     const nameOf = (id: string | null) =>
       (id && (key === 'knowledge' ? source(id)?.title : i18n.exists(`saiShell:category.${id}`) && t(`saiShell:category.${id}`))) || ''
-    const unnamed = used.filter((id) => !nameOf(id)).length
-    const rows = [...new Set(used)].flatMap((id) => (id && nameOf(id) ? [{ id, name: nameOf(id), count: used.filter((u) => u === id).length }] : []))
-    return unnamed ? [...rows, { id: '', name: t('why.unnamed'), count: unnamed }] : rows
+    const items = used.flatMap((id, i) => (titles[i] ? [{ id: `item.${i}`, name: titles[i], detail: nameOf(id) }] : []))
+    const rest = used.filter((_, i) => !titles[i])
+    const detail = (count: number) => t(`why.count.${key}`, { count })
+    const unnamed = rest.filter((id) => !nameOf(id)).length
+    const rows = [...new Set(rest)].flatMap((id) => (id && nameOf(id) ? [{ id, name: nameOf(id), detail: detail(rest.filter((u) => u === id).length) }] : []))
+    return [...items, ...rows, ...(unnamed ? [{ id: '', name: t('why.unnamed'), detail: detail(unnamed) }] : [])]
   }
 
   useEffect(() => {
@@ -74,10 +77,10 @@ export function WhyPanel({ runId }: { runId: string }) {
                 </p>
               ) : (
                 <ul className="sai-why__list">
-                  {rowsOf(group).map(({ id, name, count }) => (
+                  {rowsOf(group).map(({ id, name, detail }) => (
                     <li key={id} className="sai-why__item">
                       <span className="sai-why__item-label">{name}</span>
-                      <span className="sai-why__item-detail">{t(`why.count.${group.key}`, { count })}</span>
+                      <span className="sai-why__item-detail">{detail}</span>
                     </li>
                   ))}
                 </ul>

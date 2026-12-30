@@ -166,3 +166,16 @@ describe('OutboundSwitches: external read', () => {
     expect(posts).toEqual([{ allowed: true }])
   })
 })
+
+it.each([
+  ['zh-TW', '雲端服務會讓文字離開這台電腦，只開本機模型時不會離開'],
+  ['en', 'with a cloud service it leaves this computer, with only a local model it stays here'],
+])('the switch of the portrait says whether the text leaves this computer (%s)', async (lang, said) => {
+  await i18n.changeLanguage(lang)
+  vi.stubGlobal('fetch', vi.fn(async () => json(aboutYou(true))))
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () => { root!.render(<ToastProvider><OutboundSwitches /></ToastProvider>) })
+  expect(host.textContent).toContain(said)
+})

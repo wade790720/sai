@@ -864,3 +864,25 @@ def test_growth_that_stops_between_items_is_still_heard(server) -> None:
 
     assert core.auto_growth.run_next() is False
     assert len(grown(core)) == 1
+
+
+@pytest.mark.parametrize("how", ["整理成筆記", "只留原文"])
+def test_a_source_from_before_the_switch_counts_as_organised_once_it_was_done_by_hand(server, how: str) -> None:
+    core, base, _router = server
+    turn_on(base)
+    [sid] = import_files(base, {"a.html": "甲"})
+    turn_on(base, backfill=False)
+    drain(core)
+    assert view(base, sid)["refine"] == {"state": "skipped", "reason": "before_switch", "until": None}
+    if how == "只留原文":
+        assert post(base, "/v1/library/refined/as-is", {"source_ids": [sid]})[0] == 200
+    else:
+        path = f"/v1/library/sources/{sid}/refine"
+        shown_ = http("GET", f"{base}{path}")[1]["preview"]
+        consent = {
+            k: shown_[k]
+            for k in ("purpose", "provider", "egress_host", "model", "chain", "scope", "windows", "calls", "sources")
+        }
+        assert post(base, path, {"consent": consent})[0] in (200, 201)
+    assert view(base, sid)["refine"] == {"state": "done", "reason": None, "until": None}
+    assert view(base, sid)["growth"]["reason"] == "before_switch", "that step was not done"

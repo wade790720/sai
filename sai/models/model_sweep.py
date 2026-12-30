@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from sai.models.base import configured_now
+from sai.models.route_health import LASTING
 
 LOCAL = "local_openai_compatible"
 
@@ -44,6 +45,8 @@ class ModelSweep:
         self.router = router
         self.list_models = list_models
         self.clock = clock
+        #: A failure of the local model from before this start says nothing: the person starts it beside Sai.
+        self._born = clock()
         self._lock = threading.Lock()
         self._running = False
         self._pending: dict[str, list[str]] = {}
@@ -64,6 +67,9 @@ class ModelSweep:
     def _due(self, name: str, model: str) -> bool:
         s = self.router.health.get(name, model)
         if s is not None and s.unverified_since is not None:
+            return True
+        before = s is not None and (s.last_failure_at or 0) < self._born and s.last_error_code not in LASTING
+        if name == LOCAL and s is not None and before and (s.last_failure_at or 0) > (s.last_success_at or 0):
             return True
         if self.router.route_refusal(name, model) is not None:
             return False

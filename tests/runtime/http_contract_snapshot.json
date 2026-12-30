@@ -1663,6 +1663,7 @@
       "tokens": "number"
      },
      "personal_context_categories": [],
+     "personal_context_titles": [],
      "personal_context_used": [],
      "provenance_complete": "bool",
      "provider_attempts": [
@@ -2255,6 +2256,7 @@
     "blocked": [],
     "default_path": "str",
     "enabled": "bool",
+    "import_again": [],
     "kept": [],
     "last_error": "str",
     "modified": [],

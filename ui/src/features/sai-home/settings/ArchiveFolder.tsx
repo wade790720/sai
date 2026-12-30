@@ -66,6 +66,7 @@ export function ArchiveFolder() {
   const modified = status?.modified ?? []
   const kept = status?.kept ?? []
   const blocked = status?.blocked ?? []
+  const importAgain = status?.import_again ?? []
 
   return (
     <section aria-labelledby="sn-set-archive">
@@ -95,6 +96,14 @@ export function ArchiveFolder() {
         <Button type="submit" disabled={!pathDirty || busy}>{busy ? t('archive.saving') : t('archive.save')}</Button>
       </form>
       {status?.last_error && <p className="sn-set-reason">{status.last_error}</p>}
+      {on && importAgain.length > 0 && (
+        <div data-testid="archive-import-again">
+          <p>{t('archive.importAgain')}</p>
+          <ul>
+            {importAgain.map((name, index) => <li key={index}>{name}</li>)}
+          </ul>
+        </div>
+      )}
       {modified.length > 0 && (
         <div>
           <p>{t('archive.modified')}</p>

@@ -544,11 +544,11 @@ class _PlanExport(ArchiveExport):
         self.plan: dict[str, str] = {}
         self.data: dict[str, bytes] = {}
 
-    def _planned(self, *_args: object, **_named: object) -> tuple[list, set[str]]:
+    def _planned(self, *_args: object, **_named: object) -> tuple[list, dict[str, bool]]:
         return [
             (sid, rel, archive_module.Original.of(self.data.get(sid, f"sai {sid}".encode())))
             for sid, rel in sorted(self.plan.items())
-        ], set()
+        ], {}
 
 
 def _start(base: Path, plan: dict[str, str]) -> tuple[_PlanExport, Path]:

@@ -21,7 +21,6 @@ import logging
 import os
 import re
 import secrets
-import shutil
 import stat as stat_module
 import threading
 import time
@@ -30,14 +29,14 @@ from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sai.knowledge.archive_original import Original, http_url, sha, stand_in
+from sai.knowledge.archive_ledger import VERSION, clean_root, damaged_ledger, fresh_ledger, ledger_entries, ledger_row
+from sai.knowledge.archive_original import DamagedOriginal, Original, http_url, sha, stand_in
 from sai.knowledge.ingestion.stored import CollectionBroken, CollectionBusy, CollectionGone, record_of
 from sai.knowledge.library_lineage import build_lineage_index, imported_at
 from sai.knowledge.primary_region import UNPLACED
 
 log = logging.getLogger(__name__)
 
-VERSION = 1
 #: The list in a ZIP that lacks a file. A region is a folder, so no source has a path without one.
 MISSING_LIST = "缺少的檔案.txt"
 #: Seconds until the folder is tried again after a sync that left something out; doubled each time up to the second.
@@ -56,7 +55,6 @@ _MAX_DIR = 247
 _TEMP_NAME = re.compile(r"^\.~sai-[0-9a-f]{8}\.tmp$")
 _TEMP = len(".~sai-01234567.tmp")
 _LEDGER_TMP = re.compile(r"^archive\.\d+\.tmp$")
-_PATH_TEXT = re.compile(r'"path"\s*:\s*("(?:[^"\\]|\\.)*")')
 
 
 class UnsafePath(Exception):
@@ -277,6 +275,7 @@ class ArchiveExport:
             "path_is_default": not stored and not needs_path,
             "needs_path": needs_path,
             "last_error": self._stopped or str(state.get("last_error") or ""),
+            "import_again": list(state["import_again"]),
             "modified": [str(row["rel"]) for row in held if row.get("reason") == "modified"],
             "kept": list(state["kept"]),
             "blocked": [str(row["rel"]) for row in held if row.get("reason") == "occupied"],
@@ -286,7 +285,7 @@ class ArchiveExport:
         with self._lock:
             state = self._load()
             if path is not None:
-                cleaned = _clean_root(path)
+                cleaned = clean_root(path)
                 if cleaned or not state.get("needs_path"):
                     state["path"] = cleaned
                     state["needs_path"] = False
@@ -371,7 +370,7 @@ class ArchiveExport:
         with self._lock:
             state = self._load()
             unread = self._hidden()
-            planned, _gone = self._planned(_root_units(_root_of(state)), state["entries"], unread)
+            planned, _lost = self._planned(_root_units(_root_of(state)), state["entries"], unread)
         buffer = io.BytesIO()
         there = set()
         with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -445,19 +444,23 @@ class ArchiveExport:
         root_units = _root_units(root)
         try:
             unread = self._hidden()
-            found, gone = self._planned(root_units, state["entries"], unread, root)
+            found, lost = self._planned(root_units, state["entries"], unread, root)
             planned = {source_id: (rel, original) for source_id, rel, original in found}
         except (OSError, UnsafePath) as exc:
             self._failed(state, "路徑不能離開檔案庫根目錄" if isinstance(exc, UnsafePath) else str(exc))
             return
         sync = _Sync(root, root_units, state, lambda: self._save(state))
-        doubles = self._doubles(planned, gone) if gone else gone
-        lost = {
-            f"匯入紀錄 {record}" if record else f" Sai 存的原始檔 {self._name(source_id)}"
+        again = self._doubles(planned, lost) if lost else set()
+        doubles = {source_id for source_id in again if lost[source_id]}
+        state["import_again"] = sorted(self._name(source_id) for source_id in lost if source_id not in again)
+        missed = {
+            f"讀不到{f'匯入紀錄 {record}' if record else f' Sai 存的原始檔 {self._name(source_id)}'}，它的檔案"
+            + ("已經重新匯入，舊的副本不動。" if source_id in again else "先不更新。")
+            + ("" if source_id in lost else "Sai 會自己再試。")
             for source_id, record in unread.items()
             if source_id not in doubles
         }
-        sync.errors += [f"讀不到{what}，它的檔案先不更新。Sai 會自己再試。" for what in sorted(lost)]
+        sync.errors += sorted(missed)
         try:
             sync.run(planned, unread, doubles)
         except OSError as exc:
@@ -472,12 +475,13 @@ class ArchiveExport:
 
     def _planned(
         self, root_units: int, ledger: dict[str, dict[str, str]], unread: dict[str, str], root: Path | None = None
-    ) -> tuple[list[tuple[str, str, Original]], set[str]]:
+    ) -> tuple[list[tuple[str, str, Original]], dict[str, bool]]:
         """`unread`: source id to the name of the import record that cannot be read, or "" when that is the stored
         original. A source found to be one is added to it and left out, and no other source gets its path in
         `ledger`. One that can be read by now is taken from it. `root` is the folder this plan is for: an original
-        that has to be written there is read here, so a damaged one is found before any copy makes room.
-        Returned beside the plan: the sources whose record is gone, not only unreadable."""
+        that has to be written there is read here, so one that cannot be read is found before any copy makes room.
+        Returned beside the plan: the sources that no wait brings back, as their record or stored original is damaged
+        or gone, each with whether the record is gone. Importing the file again brings them back."""
         from sai.knowledge.library import source_folder
 
         library = self.library
@@ -487,7 +491,7 @@ class ArchiveExport:
         titles = library._owner_titles(rows)
         original_of: dict[str, Original] = {}
         entries: list[tuple[str, str | None, str, str]] = []
-        gone: set[str] = set()
+        lost = {source_id: False for source_id in unread if self._lost(source_id)}
         for source_id in ids:
             source = library._find_source(source_id) if source_id not in index["hidden"] else None
             if source is None:
@@ -496,13 +500,16 @@ class ArchiveExport:
                 filename, original = _original_for(source, self.read_upload, library, shelves.get(source_id), titles)
             except (CollectionBusy, CollectionBroken) as exc:
                 unread[source_id] = exc.files[0]
-                if isinstance(exc, CollectionGone):
-                    gone.add(source_id)
+                if isinstance(exc, CollectionBroken):
+                    lost[source_id] = isinstance(exc, CollectionGone)
                 continue
-            except OSError:
+            except OSError as exc:
                 unread[source_id] = ""
+                if isinstance(exc, FileNotFoundError):
+                    lost[source_id] = False
                 continue
             unread.pop(source_id, None)
+            lost.pop(source_id, None)
             original_of[source_id] = original
             entries.append((source_id, regions.primary.get(source_id), source_folder(source), filename))
         while True:
@@ -511,18 +518,30 @@ class ArchiveExport:
             for rel in paths.values():
                 if any(part in ("", ".", "..") for part in PurePosixPath(rel).parts):
                     raise UnsafePath(rel)
-            damaged = {
-                source_id
+            faults = {
+                source_id: fault
                 for source_id, rel in paths.items()
                 if root is not None
                 and fits(root_units, rel)
                 and not _in_place(ledger.get(source_id), rel, original_of[source_id], root)
-                and original_of[source_id].damaged
+                and (fault := original_of[source_id].fault) is not None
             }
-            if not damaged:
-                return [(source_id, rel, original_of[source_id]) for source_id, rel in paths.items()], gone
-            unread.update(dict.fromkeys(damaged, ""))
-            entries = [entry for entry in entries if entry[0] not in damaged]
+            if not faults:
+                return [(source_id, rel, original_of[source_id]) for source_id, rel in paths.items()], lost
+            unread.update(dict.fromkeys(faults, ""))
+            for_good = (DamagedOriginal, FileNotFoundError)
+            lost |= {source_id: False for source_id, fault in faults.items() if isinstance(fault, for_good)}
+            entries = [entry for entry in entries if entry[0] not in faults]
+
+    def _lost(self, source_id: str) -> bool:
+        """Whether the import record of a source that is hidden is damaged, not only held by another program."""
+        try:
+            self.read_upload(self.library._find_source(source_id))
+        except CollectionBroken:
+            return True
+        except (CollectionBusy, OSError):
+            pass
+        return False
 
     def _regions_changed(self) -> bool:
         try:
@@ -535,34 +554,43 @@ class ArchiveExport:
         path = self.ledger_path
         with self._ledger_io:
             if not path.is_file():
-                return _fresh()
+                return fresh_ledger()
             text = path.read_bytes().decode("utf-8", errors="replace")
         try:
             raw = json.loads(text)
         except ValueError:
             log.warning("archive ledger unreadable: %s", path)
-            return _damaged(path, text)
+            return damaged_ledger(path, text)
         if not isinstance(raw, dict) or raw.get("v") != VERSION:
             log.warning("archive ledger unreadable: %s", path)
-            return _damaged(path, text)
-        state = _fresh()
+            return damaged_ledger(path, text)
+        state = fresh_ledger()
         state.update({key: raw[key] for key in ("enabled", "path", "last_error", "held") if key in raw})
         state["needs_path"] = bool(raw.get("needs_path"))
-        state["entries"] = _entries(raw.get("entries"))
-        state["cleanup"] = [row for row in (_row(item) for item in raw.get("cleanup") or []) if row]
-        state["kept"] = [str(rel) for rel in raw.get("kept") or [] if isinstance(rel, str) and rel]
+        state["entries"] = ledger_entries(raw.get("entries"))
+        state["cleanup"] = [row for row in (ledger_row(item) for item in raw.get("cleanup") or []) if row]
+        for key in ("kept", "import_again"):
+            state[key] = [item for item in raw.get(key) or [] if isinstance(item, str) and item]
         return state
 
     def _save(self, state: dict[str, Any]) -> None:
         path = self.ledger_path
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(
-            {"v": VERSION, "enabled": bool(state.get("enabled")), "path": str(state.get("path") or ""),
-             "needs_path": bool(state.get("needs_path")),
-             "last_error": str(state.get("last_error") or ""), "entries": state.get("entries") or {},
-             "cleanup": state.get("cleanup") or [], "kept": state.get("kept") or [],
-             "held": state.get("held") or []},
-            ensure_ascii=False, sort_keys=True,
+            {
+                "v": VERSION,
+                "enabled": bool(state.get("enabled")),
+                "path": str(state.get("path") or ""),
+                "needs_path": bool(state.get("needs_path")),
+                "last_error": str(state.get("last_error") or ""),
+                "entries": state.get("entries") or {},
+                "cleanup": state.get("cleanup") or [],
+                "kept": state.get("kept") or [],
+                "held": state.get("held") or [],
+                "import_again": state.get("import_again") or [],
+            },
+            ensure_ascii=False,
+            sort_keys=True,
         ).encode("utf-8")
         with self._ledger_io:
             try:
@@ -804,75 +832,12 @@ def _overlaps(a: str, b: str) -> bool:
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 
-def _clean_root(text: str) -> str:
-    raw = str(text or "").strip()
-    if not raw:
-        return ""
-    if "\x00" in raw or any(ord(ch) < 32 for ch in raw):
-        raise ValueError("path")
-    path = Path(raw).expanduser()
-    if not path.is_absolute():
-        raise ValueError("path")
-    return str(path)
-
-
-def _fresh() -> dict[str, Any]:
-    return {"v": VERSION, "enabled": False, "path": "", "needs_path": False, "last_error": "", "entries": {},
-            "cleanup": [], "kept": [], "held": []}
-
-
-def _damaged(path: Path, text: str) -> dict[str, Any]:
-    state = _fresh()
-    state["last_error"] = _keep_damaged(path)
-    found = _PATH_TEXT.search(text)
-    try:
-        state["path"] = _clean_root(json.loads(found.group(1))) if found else ""
-    except (ValueError, TypeError):
-        found = None
-    if found is None:
-        state["needs_path"] = True
-        state["last_error"] += " 也看不出原本的匯出資料夾，請重新選擇。"
-    return state
-
-
-def _keep_damaged(path: Path) -> str:
-    try:
-        copy = path.with_name(f"archive.damaged-{path.stat().st_mtime_ns}.json")
-        if not copy.exists():
-            shutil.copyfile(path, copy)
-    except OSError:
-        return "檔案庫紀錄無法讀取，匯出已停止，也沒能留下副本。請先備份 archive.json 再重新開啟匯出。"
-    return f"檔案庫紀錄無法讀取，匯出已停止。損壞的紀錄另存為 {copy.name}；重新開啟匯出會從空的紀錄開始，不刪除也不覆蓋資料夾裡的檔案。"
-
-
 def _root_of(state: dict[str, Any]) -> Path:
     return Path(str(state.get("path") or "") or default_archive_path())
 
 
 def _root_units(root: Path) -> int:
     return units(str(root.absolute()))
-
-
-def _row(raw: Any) -> dict[str, Any] | None:
-    if not (isinstance(raw, dict) and raw.get("rel") and raw.get("sha256")):
-        return None
-    row: dict[str, Any] = {"rel": str(raw["rel"]), "sha256": str(raw["sha256"])}
-    stat = raw.get("stat")
-    if (isinstance(raw.get("src"), str) and isinstance(stat, list) and len(stat) == 3
-            and all(type(n) is int for n in stat)):
-        row["src"], row["stat"] = raw["src"], list(stat)
-    return row
-
-
-def _entries(raw: Any) -> dict[str, dict[str, str]]:
-    found: dict[str, dict[str, str]] = {}
-    if not isinstance(raw, dict):
-        return found
-    for source_id, item in raw.items():
-        row = _row(item)
-        if isinstance(source_id, str) and row:
-            found[source_id] = row
-    return found
 
 
 def _stat_key(path: Path) -> list[int] | None:

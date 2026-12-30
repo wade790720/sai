@@ -33,6 +33,7 @@ from `GrowthOutcome.created` CONCEPT titles.
 
 from __future__ import annotations
 
+import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -73,7 +74,6 @@ from sai.vocabulary import REJECTED_STATUS
 #: folded WORKING_CONTEXT and IDENTITY_OR_SELF_DESCRIPTION into PROJECT and PROFILE).
 STRONG_SELF_CATEGORIES = frozenset({"PROJECT", "GOAL", "INTEREST"})
 
-MAX_KNOWLEDGE_SCAN = 200
 #: ADR-126 point 11: at most this many active regions in a Workspace. Formation and the accepted
 #: placement suggestion (library_reorg) both stop here.
 MAX_DOMAINS = 8
@@ -459,7 +459,7 @@ class DomainFormationService:
         if self.knowledge_candidates is None:
             return None
         ref = UniverseRef.for_workspace(self.workspace_id)
-        concepts = self.knowledge_candidates.list(owner=ref, kind=CandidateKind.CONCEPT, limit=MAX_KNOWLEDGE_SCAN)
+        concepts = self.knowledge_candidates.list(owner=ref, kind=CandidateKind.CONCEPT, limit=sys.maxsize)
         return _names_label(label, ((c.id, str(c.title or "")) for c in concepts))
 
 

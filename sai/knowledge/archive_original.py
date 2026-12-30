@@ -46,13 +46,13 @@ class Original:
         return self._data
 
     @property
-    def damaged(self) -> bool:
-        """Reads the bytes. A file that cannot be read now is not damaged: the read that needs it says so."""
+    def fault(self) -> OSError | None:
+        """Reads the bytes. Why they cannot be had, or None: from then on they are in memory."""
         try:
             _ = self.data
         except OSError as exc:
-            return isinstance(exc, DamagedOriginal)
-        return False
+            return exc
+        return None
 
 
 def stand_in(url: str, imported_at: str) -> bytes:

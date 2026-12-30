@@ -30,8 +30,8 @@ def revise(export: ArchiveExport, source_id: str, path: Path) -> None:
 
 
 class _EmptyExport(ArchiveExport):
-    def _planned(self, *_args: object, **_named: object) -> tuple[list, set[str]]:
-        return [], set()
+    def _planned(self, *_args: object, **_named: object) -> tuple[list, dict[str, bool]]:
+        return [], {}
 
 
 def test_a_ledger_that_cannot_be_read_for_now_is_not_damage(tmp_path: Path, monkeypatch):

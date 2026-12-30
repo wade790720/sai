@@ -10,6 +10,8 @@ export interface ProvenanceGroup {
   key: ProvenanceGroupKey
   /** One entry per thing used: the category of an item about the person, the source id of a passage, or null. */
   used: (string | null)[]
+  /** Beside `used`: what an item about the person is called now, or null when it was taken away since. */
+  titles?: (string | null)[]
 }
 
 export interface CognitiveRunView {
@@ -39,7 +41,11 @@ export function toCognitiveRunView(summary: Record<string, unknown>): CognitiveR
     model: asString(summary.final_model),
     local: summary.final_local === true,
     groups: [
-      { key: 'you', used: asArray(summary.personal_context_used).map((_, i) => asString(categories[i]) ?? null) },
+      {
+        key: 'you',
+        used: asArray(summary.personal_context_used).map((_, i) => asString(categories[i]) ?? null),
+        titles: asArray(summary.personal_context_titles).map((title) => asString(title) ?? null),
+      },
       {
         key: 'knowledge',
         used: asArray(summary.knowledge_used).map((ref) => asString(((ref ?? {}) as Record<string, unknown>).source_id) ?? null),

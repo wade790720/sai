@@ -9,6 +9,8 @@ export interface ArchiveStatus {
   /** The ledger was damaged and its folder could not be read: the person must choose a folder again. */
   needs_path?: boolean
   last_error: string
+  /** File names whose import record or stored original is damaged: no wait repairs them, importing the file does. */
+  import_again?: string[]
   /** Files the person changed at the path Sai uses now. */
   modified: string[]
   /** Files the person changed that stay at an old path after their source moved or was withdrawn. */

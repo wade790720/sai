@@ -12,7 +12,9 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from typing import Any
 
-from sai.models.model_sweep import FAILURE_FRESH_S, SUCCESS_FRESH_S, ModelSweep
+import pytest
+
+from sai.models.model_sweep import FAILURE_FRESH_S, LOCAL, SUCCESS_FRESH_S, ModelSweep
 from sai.models.provider_keys import control_view
 from sai.models.provider_settings import ProviderSettingsStore
 from sai.models.route_health import RouteHealth
@@ -40,12 +42,23 @@ class Probe:
 
 
 class Fake:
-    def __init__(self, name: str, model: str, models: list[str], *, bad: tuple[str, ...] = (),
-                 configured: bool = True, up: bool = True, probe: Probe | None = None,
-                 gate: threading.Event | None = None) -> None:
+    def __init__(
+        self,
+        name: str,
+        model: str,
+        models: list[str],
+        *,
+        bad: tuple[str, ...] = (),
+        configured: bool = True,
+        up: bool = True,
+        probe: Probe | None = None,
+        gate: threading.Event | None = None,
+        code: str = "INVALID_REQUEST",
+    ) -> None:
         self.name, self.model, self.models, self.bad = name, model, models, bad
         self._configured, self.up, self.probe, self.gate = configured, up, probe, gate
         self.calls: list[str] = []
+        self.code = code
 
     def configured(self) -> bool:
         return self._configured
@@ -62,8 +75,14 @@ class Fake:
             time.sleep(0.02)
             self.probe.leave(self.name)
         if model in self.bad:
-            return ModelResponse(text="", provider=self.name, model=model, status="error",
-                                 error="does not support chat", error_code="INVALID_REQUEST")
+            return ModelResponse(
+                text="",
+                provider=self.name,
+                model=model,
+                status="error",
+                error="does not support chat",
+                error_code=self.code,
+            )
         return ModelResponse(text="ok", provider=self.name, model=model)
 
 
@@ -227,3 +246,40 @@ def test_shipped_config_keeps_the_startup_switch_on():
     from sai.paths import load_models_config
 
     assert load_models_config().get("startup_check") is True
+
+
+def _restarted(tmp_path, clock, local):
+    return _setup(tmp_path, clock, {LOCAL: local})[1]
+
+
+@pytest.mark.parametrize("minutes", [0, 5])
+def test_a_local_model_that_failed_before_a_restart_is_checked_again_once(tmp_path, minutes):
+    clock, local = Clock(), Fake(LOCAL, "m", ["m"], bad=("m",), code="TIMEOUT")
+    _restarted(tmp_path, clock, local).run()
+    clock.t += minutes * 60 + 1
+    local.bad = ()
+    again = _restarted(tmp_path, clock, local)
+    again.run()
+    assert local.calls == ["m", "m"]
+    again.run()
+    assert local.calls == ["m", "m"], "it answered, so the next round leaves it alone"
+
+
+def test_a_local_model_that_fails_again_after_a_restart_waits_as_before(tmp_path):
+    clock, local = Clock(), Fake(LOCAL, "m", ["m"], bad=("m",), code="TIMEOUT")
+    _restarted(tmp_path, clock, local).run()
+    clock.t += 60
+    again = _restarted(tmp_path, clock, local)
+    again.run()
+    clock.t += 10 * 60
+    again.run()
+    assert local.calls == ["m", "m"]
+
+
+@pytest.mark.parametrize(("name", "code"), [("qwen", "TIMEOUT"), (LOCAL, "AUTH_FAILED")])
+def test_a_restart_asks_no_other_service_and_no_refused_key_again(tmp_path, name, code):
+    clock, fake = Clock(), Fake(name, "m", ["m"], bad=("m",), code=code)
+    _setup(tmp_path, clock, {name: fake})[1].run()
+    clock.t += 10 * 60
+    _setup(tmp_path, clock, {name: fake})[1].run()
+    assert fake.calls == ["m"]
