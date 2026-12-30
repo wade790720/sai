@@ -53,6 +53,7 @@ class ResearchService:
             client_turn_id=md.get("_client_turn_id"), sai_run_id=run.run_id,
             trigger_origin=origin, ui_mode=ui, request_text=request.input or "",
         )
+        rec.update(search_mod.stored_request(request.input or ""))
         coord = research_mod.ResearchCoordinator(
             self.core.research.store, rec, router=self.core.router, provider_hint=hint,
             allow_fallback=self.core.allow_fallback, emit=lambda ev, **kw: self._research_emit(run, ev, **kw),
@@ -350,10 +351,10 @@ class ResearchService:
             coord.search_consent = consent
         coord.save()
 
-    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> list[str] | None:
-        """Texts whose terms no query may carry, or None when a store could not be
+    def _private_search_texts(self, request: SaiRequest, file_reads: list) -> list[search_mod.PrivateText] | None:
+        """Texts, or terms of a text, whose terms no query may carry, or None when a store could not be
         read: searching without its terms on the block list could leak them."""
-        texts: list[str] = []
+        texts: list[search_mod.PrivateText] = []
         try:
             active = self.core.personal_context.list_active(
                 workspace_id=self.core.workspace_id, limit=sys.maxsize, strict=True

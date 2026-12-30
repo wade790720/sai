@@ -159,7 +159,21 @@ def _terms(text: str) -> set[str]:
     return {t for t in scoring_tokens(text or "") if (len(t) >= 4 if t.isascii() else len(t) >= 2)}
 
 
-def private_terms(private_texts: Iterable[str], question: str, queries: Iterable[str]) -> set[str]:
+#: Text that no query may quote: as text, or as words that were split before.
+PrivateText = str | list[str]
+
+#: How much of a request a research run keeps as text.
+REQUEST_CHARS = 4000
+
+
+def stored_request(text: str) -> dict[str, Any]:
+    """What a research run keeps of the person's request: its start as text and, of the rest, only the words
+    that a later search may not carry. A row without `request_schema` is older and has no such words."""
+    start = text[:REQUEST_CHARS]
+    return {"request_schema": 2, "request": start, "request_terms": sorted(_terms(text) - _terms(start))}
+
+
+def private_terms(private_texts: Iterable[PrivateText], question: str, queries: Iterable[str]) -> set[str]:
     """Terms of these queries that appear in the Workspace's private material but NOT
     in what the person asked now. A query carrying one is refused: that is how a
     Personal Context / Memory / Knowledge / history / attachment word would leak.
@@ -169,13 +183,16 @@ def private_terms(private_texts: Iterable[str], question: str, queries: Iterable
     open_terms = {t: t.casefold() for q in queries for t in _terms(q) - _terms(question)}
     denied: set[str] = set()
     for text in private_texts:
-        # Splitting every text into terms takes most of the time, so only a text that holds the letters is split.
-        folded = fold_script(text).casefold()
-        if any(letters in folded for letters in open_terms.values()):
-            found = open_terms.keys() & _terms(text)
-            denied |= found
-            for term in found:
-                del open_terms[term]
+        if isinstance(text, str):
+            # Splitting every text into terms takes most of the time, so only a text that holds the letters is split.
+            folded = fold_script(text).casefold()
+            if not any(letters in folded for letters in open_terms.values()):
+                continue
+            text = list(_terms(text))
+        found = open_terms.keys() & text
+        denied |= found
+        for term in found:
+            del open_terms[term]
     return denied
 
 

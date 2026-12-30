@@ -13,6 +13,7 @@ import json
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -24,6 +25,7 @@ from sai.runtime import search as S
 from sai.runtime.core import SaiCore
 from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore
+from sai.runtime.routes import research as research_routes
 from sai.runtime.search import SEARCH_REFUSALS, SearchBudget
 from tests.test_living_004b import TEXTS, FakeFetcher, _chat, _runs
 from tests.test_living_004b import Scripted as _Scripted
@@ -537,6 +539,89 @@ def test_9k_research_requests_that_cannot_be_read_send_no_search(tmp_path: Path,
     run = _turn(core, "k-srch-runs-locked")
     assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
     assert "research requests" in caplog.text and "secret-body" not in caplog.text
+
+
+def _asks_a_long_question(core, end: str, key: str) -> dict:
+    """An earlier research turn without a search. `end` starts after character 4,000."""
+    text = ("幫我研究 日本腦炎 " + "稻米 " * 1400)[:4000]
+    _go(core, text=text + end, key=key, consent=None)
+    return next(r for r in _runs(core) if r["client_turn_id"] == key)
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+@pytest.mark.parametrize("end", [" about Zqoldest", "", "Zqoldest"], ids=["after", "across", "at"])
+def test_9l_a_word_after_character_4000_of_an_earlier_request_stays_out_of_the_search(
+    tmp_path: Path, end: str, restarted: bool
+) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+    core.research.store = ResearchStore(persist=True, persist_dir=tmp_path / "runs")
+    if end:
+        _asks_a_long_question(core, end, "k-long")
+    else:
+        # The text that is kept ends inside the word.
+        text = ("幫我研究 日本腦炎 " + "稻米 " * 1400)[:3995] + " Zqoldest"
+        _go(core, text=text, key="k-long", consent=None)
+    if restarted:
+        core.research.store = ResearchStore(persist=True, persist_dir=tmp_path / "runs")
+    _turn(core, "k-srch-after-long")
+    assert brave.queries == [Q1["query"]]
+
+
+def test_9m_chinese_words_after_character_4000_stay_out_in_both_scripts(tmp_path: Path) -> None:
+    for script, planned in (("traditional", "JEV 臺灣鳳蝶"), ("simplified", "JEV 台湾凤蝶")):
+        brave = FakeBrave({Q1["query"]: [LEAD_A]})
+        plan = _plan({"query": planned, "origin": "RESEARCH_DERIVED"}, Q1)
+        core = _core(tmp_path / script, brave=brave, router=Scripted(plan=plan))
+        _asks_a_long_question(core, "。鳳蝶館的合約", "k-long")
+        _turn(core, "k-srch-zh")
+        assert brave.queries == [Q1["query"]]
+
+
+def test_9n_the_person_can_still_ask_for_the_word_now(tmp_path: Path) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+    _asks_a_long_question(core, " about Zqoldest", "k-long")
+    _go(core, text="幫我研究 日本腦炎 JEV Culex Zqoldest", key="k-srch-now")
+    assert "JEV Zqoldest" in brave.queries
+
+
+def test_9o_the_rest_of_a_long_request_is_kept_as_words_only_and_the_page_does_not_get_them(tmp_path: Path) -> None:
+    core, _ = _asks_for_an_old_word(tmp_path)
+    row = _asks_a_long_question(core, " please call Zqoldest before the Zqmeeting 稻米", "k-long")
+    assert len(row["request"]) == 4000
+    assert (row["request_schema"], row["workspace_id"]) == (2, WS)
+    assert row["request_terms"] == ["before", "call", "please", "zqmeeting", "zqoldest"]
+    assert "Zqoldest" not in json.dumps({k: v for k, v in row.items() if k != "request_terms"}, ensure_ascii=False)
+    answers: list[tuple[int, dict]] = []
+    handler = SimpleNamespace(_json=lambda status, body: answers.append((status, body)))
+    research_routes.handle(handler, core, "GET", f"/v1/research/{row['research_run_id']}", {}, {})
+    [(status, body)] = answers
+    assert status == 200
+    assert body["run"]["request"] == row["request"]
+    assert "zqoldest" not in json.dumps(body)
+    assert _runs(core)[0]["request_terms"] == row["request_terms"]
+
+
+def test_9p_a_row_from_before_the_words_were_kept_still_loads(tmp_path: Path) -> None:
+    old = {"research_run_id": "rr_old", "workspace_id": WS, "state": "COMPLETED", "client_turn_id": "k-old"}
+    folder = tmp_path / "runs"
+    folder.mkdir()
+    (folder / "runs.jsonl").write_text(json.dumps({**old, "request": "about Zqoldest"}) + "\n", encoding="utf-8")
+    store = ResearchStore(persist=True, persist_dir=folder)
+    assert store.requests(workspace_id=WS, except_turn=None) == ["about Zqoldest"]
+    core, brave = _asks_for_an_old_word(tmp_path)
+    core.research.store = store
+    _turn(core, "k-srch-old-row")
+    assert brave.queries == [Q1["query"]]
+
+
+@pytest.mark.parametrize("words", [7, None])
+def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, words: object) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+    row = _asks_a_long_question(core, " about Zqoldest", "k-long")
+    core.research.store.save({**row, "request_terms": words})
+    run = _turn(core, "k-srch-broken-words")
+    assert brave.queries == []
+    assert run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
 
 
 def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:

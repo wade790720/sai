@@ -24,6 +24,7 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
             if rec is None or rec.get("workspace_id") != core.workspace_id:
                 h._json(404, {"ok": False, "error": "research_run_not_found"})
                 return
+            rec.pop("request_terms", None)  # only the search gateway reads them
             h._json(200, {"ok": True, "run": scrub_secrets(rec)})
             return
 

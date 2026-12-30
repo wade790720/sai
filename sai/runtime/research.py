@@ -31,7 +31,7 @@ import json
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -42,6 +42,7 @@ from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.model_json import first_object
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.publisher import publisher_domain
+from sai.runtime.search import PrivateText
 
 #: SafeFetcher's own limits (timeout, bytes, redirects, addresses, content types)
 #: still apply to every link.
@@ -254,10 +255,8 @@ class ResearchStore:
         if persist:
             rows, _ = read_jsonl_safe(self._file())
             for row in rows:
-                rid = row.get("research_run_id")
-                if not rid:
-                    continue
-                self._by_id[rid] = row
+                if rid := row.get("research_run_id"):
+                    self._by_id[rid] = row
 
     def _file(self) -> Path:
         from sai.paths import get_data_dir
@@ -293,11 +292,15 @@ class ResearchStore:
             rows = [r for r in reversed(self._by_id.values()) if r.get("workspace_id") == workspace_id]
         return [json.loads(json.dumps(r)) for r in rows[:limit]]
 
-    def requests(self, *, workspace_id: str, except_turn: str | None) -> set[str]:
-        """The request text of every run in the Workspace except one turn's own, without a copy of each run."""
+    def requests(self, *, workspace_id: str, except_turn: str | None) -> Iterable[PrivateText]:
+        """What every run in the Workspace but one turn's own keeps of its request (stored_request), not copied."""
         with self._lock:
             rows = [r for r in self._by_id.values() if r.get("workspace_id") == workspace_id]
-        return {str(r.get("request") or "") for r in rows if r.get("client_turn_id") != except_turn}
+        rows = [r for r in rows if r.get("client_turn_id") != except_turn]
+        terms = [r["request_terms"] for r in rows if r.get("request_schema")]
+        if not all(isinstance(t, list) for t in terms):
+            raise TypeError("request_terms is not a list")
+        return [*{str(r.get("request") or "") for r in rows}, *terms]
 
     def by_turn(self, *, workspace_id: str, client_turn_id: str) -> dict[str, Any] | None:
         rows = self.list(workspace_id=workspace_id, limit=100_000)
