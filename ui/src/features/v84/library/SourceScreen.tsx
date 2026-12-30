@@ -300,7 +300,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
       window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
     } catch { setOriginalFailed(true) }
   }
-  /** A ticked PDF is no longer in question: nothing was taken away, and the open dialog shows the list as it is now. */
+  /** A ticked file is no longer in question: nothing was taken away, and the open dialog shows the list as it is now. */
   const askAgain = (err: unknown) => {
     const changed = err instanceof RuntimeHttpError && err.code === 'copies_changed'
     if (changed) { setCopiesChanged(true); setSame([]); onChanged() }

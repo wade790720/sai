@@ -91,7 +91,7 @@ const tick = () => document.querySelector<HTMLElement>('[data-testid="v85-maybe-
 it.each([
   ['delete', 'v85-delete-send', '/delete {"confirm":true}', '/delete {"confirm":true,"same":["d"]}', '勾選的會一起刪除'],
   ['off', 'v85-off-send', '/deactivate {}', '/deactivate {"same":["d"]}', '勾選的會一起停用'],
-] as const)('names a Drive PDF that may be the same file and takes it too only when it is ticked (%s)', async (action, send, request, withCopy, says) => {
+] as const)('names a file that may be the same one and takes it too only when it is ticked (%s)', async (action, send, request, withCopy, says) => {
   const both = await takeAway(action, [copy], async (step) => {
     const ask = document.querySelector('[data-testid="v85-maybe-copies"]')
     expect(ask?.textContent).toContain(says)
@@ -120,7 +120,7 @@ it.each([
     const { sent } = await takeAway(action, [copy], async (step) => {
       await step(tick)
       await step(press(send))
-      expect(document.querySelector('[role="dialog"] [role="alert"], dialog [role="alert"]')?.textContent).toBe('Google Drive 的檔案剛才有變動，所以還沒有執行。下面是現在的情況，請再確認一次。')
+      expect(document.querySelector('[role="dialog"] [role="alert"], dialog [role="alert"]')?.textContent).toBe('其中有檔案剛才變動了，所以還沒有執行。下面是現在的情況，請再確認一次。')
       const ask = document.querySelector('[data-testid="v85-maybe-copies"]')
       expect(ask?.textContent ?? '').toContain(now.length ? 'b.pdf' : '')
       expect(ask?.querySelector('input:checked') ?? null).toBeNull()
@@ -133,6 +133,6 @@ it.each([
 
 it('counts the copies in English', async () => {
   await setAppLocale('en')
-  for (const [copies, says] of [[[copy], 'A PDF from Google Drive has'], [[copy, { ...copy, id: 'e' }], '2 PDFs from Google Drive have']] as const)
+  for (const [copies, says] of [[[copy], 'A file in the archive has'], [[copy, { ...copy, id: 'e' }], '2 files in the archive have']] as const)
     await takeAway('off', [...copies], async () => { expect(document.querySelector('[data-testid="v85-maybe-copies"]')?.textContent).toContain(says) })
 })

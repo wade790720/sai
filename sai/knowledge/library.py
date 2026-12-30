@@ -129,6 +129,8 @@ class Library:
         self.drive_original: Callable[[Any, Iterable[str]], set[str] | None] = lambda _source, _shas: None
         #: Those of these SHA-256 whose file has the size of this PDF from Drive (HeldOriginals.same_size).
         self.same_size: Callable[[Any, Iterable[str]], set[str]] = lambda _source, _shas: set()
+        #: Those that have another size (HeldOriginals.other_size).
+        self.other_size: Callable[[Any, Iterable[str]], set[str]] = lambda _source, _shas: set()
         self.gone_concepts: Callable[[], set[str]] = set  # GrowthService.concepts_taken_away
         self.picked: dict[str, frozenset[str]] = {}  # what `keep_original` was told since the start
         self.archive_export: Any = None

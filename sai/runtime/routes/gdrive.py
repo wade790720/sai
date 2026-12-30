@@ -102,11 +102,13 @@ def _gdrive_route(h: Handler, method: str, path: str, qs: dict[str, list[str]], 
             )
             run_id = str(summary.get("run_id") or "")
             summary["revision_of"] = version_before(core.library, f"source.ingest.{run_id}")
-            sha = str(summary.pop("original_sha256", ""))
-            keep_original(core.library, f"source.ingest.{run_id}", sha)
+            sha, same = str(summary.pop("original_sha256", "")), bool(summary.pop("same_bytes", False))
+            keep_original(core.library, f"source.ingest.{run_id}", sha, same=same)
             keep_choice(core.library, f"source.ingest.{run_id}")
             activated = _activate(core, run_id)
-            keep_original(core.library, f"source.ingest.{run_id}", sha)  # a file in use from now on has its row
+            keep_original(
+                core.library, f"source.ingest.{run_id}", sha, same=same
+            )  # a file in use from now on has its row
             state = _state(core, run_id) if run_id else "staged"
             # Another file with these bytes is off, and the person never turned this one off.
             summary["same_as_off"] = state == OFF and not file_is_off(core.library, f"source.ingest.{run_id}")

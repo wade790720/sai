@@ -293,6 +293,7 @@ def wire(
     core.library.choices = core.collections.known
     originals = HeldOriginals(core.collections.blobs.blob_path, core.library._staged.file)
     core.library.drive_original, core.library.same_size = originals, originals.same_size
+    core.library.other_size = originals.other_size
     core.library.aliases = core.source_aliases
     core.assembler.taken_away = core.library.taken_away
     core.assembler.source_name = core.library.display_title

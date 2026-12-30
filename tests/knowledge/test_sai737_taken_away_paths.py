@@ -673,9 +673,10 @@ def test_a_choice_on_one_scan_leaves_another_scan_with_the_same_thin_text_in_use
 
     _take_book(server, how, cid, mine)
 
-    assert reachable(core) == {other}
+    left = {other} if on_drive is SCAN else {old, other}
+    assert reachable(core) == left
     start_again(core)
-    assert reachable(core) == {other}
+    assert reachable(core) == left
     if how == "off":
         core.library.set_off([other], True)
         assert post(base, f"/v1/knowledge/{mine.removeprefix('source.ingest.')}/activate", {})[0] == 200
@@ -690,23 +691,25 @@ def test_a_choice_on_one_scan_leaves_the_drive_import_of_another_scan_in_use(
     _older_pick(base, drive, THIRD_SCAN, size=str(len(THIRD_SCAN)), name="old.pdf")
     _by_hand(base, OTHER_SCAN, "visa.pdf")
     drive.add("1OtherScanOnDrive_00000000", "application/pdf", OTHER_SCAN, name="visa on drive.pdf")
-    other = reachable(core) - {f"source.ingest.{pick(base)['run_id']}"}
-    time.sleep(1)  # a run id is the second and the text, and both Drive files have the same text
-    other.add(f"source.ingest.{pick(base, '1OtherScanOnDrive_00000000')['run_id']}")
+    assert pick(base)["status"] == "UNCHANGED"
+    others = reachable(core)
+    others.add(f"source.ingest.{pick(base, '1OtherScanOnDrive_00000000')['run_id']}")
     cid, mine = _by_hand(base, SCAN)
 
     _take_book(server, how, cid, mine)
 
-    assert len(other) == 2 and reachable(core) == other
+    assert len(others) == 3 and reachable(core) == others
 
 
-def test_deleting_an_older_drive_scan_itself_takes_each_file_with_its_text(server: Any, drive: FakeDrive) -> None:
+def test_deleting_an_older_drive_scan_itself_leaves_each_other_scan_with_its_text(
+    server: Any, drive: FakeDrive
+) -> None:
     core, base = server
     old = _older_pick(base, drive, THIRD_SCAN, size=str(len(THIRD_SCAN)), name="old.pdf")
-    _by_hand(base, SCAN)
-    _by_hand(base, OTHER_SCAN, "visa.pdf")
+    _cid, mine = _by_hand(base, SCAN)
+    _cid, other = _by_hand(base, OTHER_SCAN, "visa.pdf")
     take(server, "deleted", "", old)
-    assert reachable(core) == set()
+    assert reachable(core) == {mine, other}
 
 
 def test_a_second_pick_with_other_bytes_keeps_the_tie_of_the_first(server: Any, drive: FakeDrive) -> None:

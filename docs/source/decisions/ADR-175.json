@@ -1,0 +1,39 @@
+{
+  "id": "ADR-175",
+  "title": "Equal text does not make two scans one file: an older PDF from Google Drive is the file from the computer only when the bytes, or the size and the text, say so",
+  "status": "accepted",
+  "date": "2026-12-30",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-760. Imports from Google Drive before SAI-725 kept no SHA-256, so Sai tied such a file to its copy from the computer by equal text. A scan often holds one line of text, the one that the scanner app adds, so two scans of other pages have equal text. After 停用 on the Drive scan, another scan with that line stayed out of use. A delete of the Drive scan itself took each file with its text along and named none of them before. The id of an import is the second and the text, so of two such files picked in one second the second one failed with ingestion_failed.",
+  "decision": "(1) The SHA-256 decides first. A PDF has it from the import, or from a later pick when the size and the time of the last change on Drive are still those of the import, or from the person's tick. Then text ties nothing to it. (2) Without one, a file from the computer can be the PDF only when it has the same text and the same size, which each import from Drive kept. Another size is another file: it is used, and no choice about one reaches the other. (3) A choice about the file from the computer takes the PDF along as before when both match. A file that comes in later and matches a PDF that is off stays off, because Sai prefers to leave out what it cannot tell apart. (4) A choice on the PDF itself takes the file from the computer along only when it is the one file with that size and text. When several files have both, or the import kept no size, or only the size is equal, the dialog of 停用 and 刪除 names them, with no box ticked, and the person decides (ADR-150). The tick is kept as the SHA-256 of the PDF. (5) A text file, a Markdown file and a Google Doc hold nothing but their text, so equal text is equal content there, as before. (6) The id of an import stays ingest-, the second and the start of the text hash. When that id is taken, a number follows: -2, -3. Older ids do not change and are read as before.",
+  "consequences": [
+    "Two different PDFs with equal text and exactly equal size, of which only one was ever added, count as one file until the PDF is picked again or the person turns it on",
+    "A PDF that was saved again on the computer has another size. It is another file now, and a choice about it does not reach the older PDF from Drive",
+    "No row has a new shape: the row same_file, which so far kept the person's tick, also keeps the SHA-256 of a pick that proves the bytes",
+    "The dialog uses one sentence for both directions: a file in the archive has the same size or the same text",
+    "SPEC knowledge_library and source_connectors updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-062",
+    "ADR-064",
+    "ADR-072",
+    "ADR-085",
+    "ADR-086",
+    "ADR-089",
+    "ADR-116",
+    "ADR-126",
+    "ADR-134",
+    "ADR-138",
+    "ADR-141",
+    "ADR-142",
+    "ADR-149",
+    "ADR-150",
+    "ADR-155"
+  ],
+  "replaces": [
+    "ADR-150 point 4, narrowed: for a PDF an equal text alone is no longer sure; the size has to be equal too",
+    "ADR-150 consequence 'On the page of the Drive copy Sai does not name the file from the computer': it names each one it cannot tell apart",
+    "ADR-138 consequence of SAI-737 about equal text, for PDFs: equal text without the same size ties nothing"
+  ]
+}

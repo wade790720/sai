@@ -133,7 +133,7 @@ export interface LibraryPage extends SourcePlace {
   off?: boolean
   /** The newest version, when this is an older version that is turned off. */
   newer?: string | null
-  /** PDFs from Google Drive with the size of this one. Sai cannot tell whether they are the same file. */
+  /** Files with the size or the text of this one, when one of the two came from Google Drive before Sai kept its SHA-256. Sai cannot tell whether they are the same file. */
   maybe_copies?: { id: string; title: string; off: boolean; imported_at: string | null }[]
   text_quality?: { low_quality: boolean } | null
   imported_at: string | null

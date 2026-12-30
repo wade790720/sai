@@ -21,7 +21,11 @@ _OFF_IN_SETTINGS = "drive_deactivated"
 #: The Library reason of the mark that Sai sets on a source that comes in off, and the one of 停用. Older rows have the
 #: second one for both (`_arrivals`).
 ARRIVED_OFF, TURNED_OFF = "arrived_off", "turned_off"
+#: The Library reason of a row that gives an older PDF from Drive its SHA-256: the person ticked the file, or picked the
+#: PDF again and it had not changed since the import.
+_SAME_FILE = "same_file"
 _PREFIX = "source.ingest."
+_PDF = "application/pdf"
 
 
 class TakenAway(RuntimeError):
@@ -101,12 +105,14 @@ def file_versions(library: Any, sources: Iterable[Any], name_of: Callable[[Any],
 class _Originals:
     """The SHA-256 of each original. A Drive import from before it was kept has every one that a match gives: the ones
     stored when the person picked the file again, and those of the files from the computer with the same text, or that
-    Drive's reader reads the same (`Library.drive_original`)."""
+    Drive's reader reads the same (`Library.drive_original`). A PDF matches no file of another size, and only the stored
+    ones once a row says that they are its own (`_SAME_FILE`)."""
 
     def __init__(self, library: Any) -> None:
         self._library = library
         self._held: dict[str, str] = library.held(library.workspace_id)
         self._picked: dict[str, set[str]] | None = None
+        self._told: set[str] = set()
         self._same_text: dict[str, set[str]] | None = None
         self._files: dict[str, set[str]] | None = None
 
@@ -125,18 +131,35 @@ class _Originals:
             for row in self._library._stored_rows():
                 if row.get("original_sha256"):
                     self._picked.setdefault(str(row["source_id"]), set()).add(str(row["original_sha256"]))
+                    if row.get("reason") == _SAME_FILE:
+                        self._told.add(str(row["source_id"]))
         picked = self._picked.get(source_id, set()).union(self._library.picked.get(source_id, ()))
-        if exact:
-            return picked
+        return picked if exact or source_id in self._told else picked | self._matches(source)
+
+    def _matches(self, source: Any) -> set[str]:
+        """The SHA-256 of each file from the computer that this Drive import may have been read from."""
         if self._same_text is None:
             self._same_text = {}
             for held, sha in self._held.items():
                 meta = getattr(self._library._find_source(f"{_PREFIX}{held}"), "metadata", None) or {}
                 self._same_text.setdefault(str(meta.get("content_hash")), set()).add(sha)
-        return picked.union(
-            self._same_text.get(str(source.metadata.get("content_hash") or ""), ()),
-            self._library.drive_original(source, self._held.values()) or (),
-        )
+        same_text = self._same_text.get(str(source.metadata.get("content_hash") or ""), set())
+        read: set[str] = self._library.drive_original(source, self._held.values()) or set()
+        other: set[str] = self._library.other_size(source, same_text)
+        return (same_text - other) | read
+
+    def sure(self, source_id: str) -> set[str]:
+        """Those of `shas` that the file certainly has. The text of a scan says little, so an older PDF from Drive has a
+        file from the computer for certain only when that is the one file with its size and its text."""
+        found = self.shas(source_id)
+        metadata = getattr(self._library._find_source(source_id), "metadata", None) or {}
+        if metadata.get("gdrive_mime_type") != _PDF:
+            return found
+        known = self.shas(source_id, exact=True)
+        if found == known or not metadata.get("gdrive_size"):
+            return known
+        matches = self._matches(self._library._find_source(source_id))
+        return known | matches if len(matches) == 1 else known
 
     def of_file(self, source_id: str) -> set[str]:
         """The SHA-256 of every version of the Drive file that this source is a version of."""
@@ -149,18 +172,20 @@ class _Originals:
         return self.shas(source_id) | (self._files or {}).get(name, set())
 
 
-def keep_original(library: Any, source_id: str, *shas: str) -> None:
-    """The person picked an older Drive file again and it is unchanged: keep each SHA-256 its import did not. A shelf
-    row would list a file that was never in use, so without one only memory has it, and the Drive ledger gives it back
-    at the next start."""
+def keep_original(library: Any, source_id: str, *shas: str, same: bool = False) -> None:
+    """The person picked an older Drive file again and it is unchanged: keep each SHA-256 its import did not. `same`: the
+    import read these bytes, not only this text. A shelf row would list a file that was never in use, so without one only
+    memory has it, and the Drive ledger gives it back at the next start."""
     with library._lock:
         source = library._find_source(source_id)
         if source is None or not any(shas) or source.metadata.get("original_sha256"):
             return
         library.picked[source_id] = library.picked.get(source_id, frozenset()).union(shas)
         rows = [row for row in library._stored_rows() if row["source_id"] == source_id]
-        for sha in sorted({*shas} - {row.get("original_sha256") for row in rows}) if rows else ():
-            library._append(source_id, by="sai", reason="picked_again", original_sha256=sha)
+        reason = _SAME_FILE if same else "picked_again"
+        kept = {row.get("original_sha256") for row in rows if row.get("reason") in (reason, _SAME_FILE)}
+        for sha in sorted({*shas} - kept) if rows else ():
+            library._append(source_id, by="sai", reason=reason, original_sha256=sha)
 
 
 def version_before(library: Any, source_id: str) -> str | None:
@@ -386,8 +411,8 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
     """`ids` and what a Google Drive import ties to them: each version of the same Drive file, and each document with
     the same original, whether it came from Drive or from the computer. `linked` names one document's other ids.
 
-    What the choice only reached passes on the bytes it is known to hold, and nothing when equal text alone reached it:
-    another scan can have that text."""
+    A source in `ids` passes on the bytes it certainly holds (`_Originals.sure`). What the choice only reached passes on
+    the bytes it is known to hold, and nothing when equal text alone reached it: another scan can have that text."""
     hidden, rows = library.hidden_rows(), library._current_map()
     left = {sid for sid, row in rows.items() if row.get("withdrawn")}.difference(hidden)
     known = [*ids, *sorted({*rows, *hidden, *library._active_ids()} - left - {*ids})]
@@ -396,7 +421,7 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
         return ids
     originals = _Originals(library)
     shas = {sid: originals.shas(sid) for sid in known}
-    passed_on = {sid: shas[sid] for sid in ids}
+    passed_on = {sid: originals.sure(sid) for sid in ids}
     while True:
         names = {files[sid] for sid in passed_on if sid in files}
         mine = {sha for own in passed_on.values() for sha in own}
@@ -414,22 +439,36 @@ def with_drive_copies(library: Any, ids: list[str], linked: Callable[[str], list
                 passed_on.setdefault(one, originals.shas(one, exact=True) if sure else set())
 
 
-def possible_copies(library: Any, source_id: str) -> dict[str, set[str]]:
-    """The PDFs from Google Drive that may be a copy of this document: an import kept no SHA-256, has the size of a
-    file from the computer in the document, and matches no file by its text. One source for each Drive file, with the
-    SHA-256 of the files it may be. Only the person can say whether it is one."""
+def possible_copies(library: Any, source_id: str) -> dict[str, tuple[str, set[str]]]:
+    """The PDFs that may be a copy of this document, of which only the person can say whether they are, each with the
+    Drive import that kept no SHA-256 and the SHA-256 it has if the person says yes.
+
+    A PDF from Google Drive may be one when it has the size of a file from the computer in the document and matches no
+    file by its text: one source for each Drive file. When this source is itself such an import, a file from the computer
+    may be one in the same way, or when it has the text and is not the only one, or the import kept no size."""
     held = library.held(library.workspace_id)
     ids = set(library.whole_document(source_id))
     mine = {held[run] for sid in ids if (run := sid.removeprefix(_PREFIX)) in held}
-    if not mine:
-        return {}
     rows, originals = library._current_map(), _Originals(library)
-    found: dict[str, tuple[str, set[str]]] = {}
-    for sid in dict.fromkeys([*rows, *sorted(library._active_ids())]):
+    others = [
+        sid
+        for sid in dict.fromkeys([*rows, *sorted(library._active_ids())])
+        if sid not in ids and not rows.get(sid, {}).get("withdrawn")
+    ]
+    found: dict[str, tuple[str, tuple[str, set[str]]]] = {}
+    for sid in others if mine else ():
         source = library._find_source(sid)
-        name = "" if sid in ids or rows.get(sid, {}).get("withdrawn") else drive_file(source)
-        if name and not originals.shas(sid) and (shas := library.same_size(source, mine)):
-            found[name] = sid, shas
+        if (name := drive_file(source)) and not originals.shas(sid) and (shas := library.same_size(source, mine)):
+            found[name] = sid, (sid, shas)
+    name = drive_file(library._find_source(source_id))
+    for one in sorted(ids) if name else ():
+        source = library._find_source(one)
+        if drive_file(source) != name or originals.shas(one, exact=True):
+            continue
+        open_ = originals.shas(one) - originals.sure(one) or library.same_size(source, held.values())
+        for sid in others if not originals.sure(one) else ():
+            if (sha := held.get(sid.removeprefix(_PREFIX), "")) in open_:
+                found.setdefault(sha, (sid, (one, {sha})))
     return dict(found.values())
 
 
@@ -439,15 +478,17 @@ class CopiesChanged(ValueError):
 
 @contextmanager
 def the_same_file(library: Any, source_id: str, copies: Iterable[str]) -> Iterator[None]:
-    """The person says that these PDFs from Google Drive are this document, together with a choice about it. The choice
-    is stored inside this block and reaches them. The answer is kept only after it, as their SHA-256, so a choice that
+    """The person says that these PDFs are this document, together with a choice about it. The choice is stored inside
+    this block and reaches them. The answer is kept only after it, as the SHA-256 of the Drive import, so a choice that
     fails leaves none behind."""
     with library._lock:
         ticked = set(copies)
         found = possible_copies(library, source_id) if ticked else {}
         if ticked and not ticked <= {*found, *library.whole_document(source_id)}:
             raise CopiesChanged
-        shas = {sid: found[sid] for sid in sorted(ticked) if sid in found}
+        shas: dict[str, set[str]] = {}
+        for sid, own in (found[one] for one in sorted(ticked) if one in found):
+            shas.setdefault(sid, set()).update(own)
         before = library.picked
         library.picked = before | {sid: before.get(sid, frozenset()) | own for sid, own in shas.items()}
         try:
@@ -458,7 +499,7 @@ def the_same_file(library: Any, source_id: str, copies: Iterable[str]) -> Iterat
         for sid, own in shas.items():
             for sha in sorted(own):
                 # by "sai": the last row of the owner is the choice, and one without `withdrawn` would end the delete
-                library._append(sid, by="sai", reason="same_file", original_sha256=sha)
+                library._append(sid, by="sai", reason=_SAME_FILE, original_sha256=sha)
 
 
 def left_out(

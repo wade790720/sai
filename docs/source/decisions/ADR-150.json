@@ -32,5 +32,12 @@
   "replaces": [
     "ADR-138 consequence about the PDF reader that changed since an import: such a Drive copy is no longer passed over in silence, the person is asked",
     "ADR-072 point 6, extended: unchanged means the same file, not only the same text"
+  ],
+  "amended": [
+    {
+      "on": "2026-12-30",
+      "by": "SAI-760",
+      "change": "ADR-175: for a PDF, equal text ties only together with an equal size, and the page of the Drive copy names the files from the computer that Sai cannot tell apart."
+    }
   ]
 }

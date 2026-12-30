@@ -131,6 +131,11 @@
       "on": "2026-12-30",
       "by": "SAI-790",
       "change": "Point (6), for files from the computer: ADR-155 says what happens to their versions. 重新啟用 uses the newest version only, and a new version with content that is off in another file stays off."
+    },
+    {
+      "on": "2026-12-30",
+      "by": "SAI-760",
+      "change": "Point (7), for an older PDF from Google Drive: ADR-175 asks for an equal size beside the equal text, because two scans can have equal text."
     }
   ],
   "acceptance_note": "Written by the executor of SAI-725 from the ticket and the Owner's words: Sai uses what she adds without asking, and she corrects afterwards. The Owner may revise it."

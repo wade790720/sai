@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
+from itertools import count
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -75,6 +76,21 @@ def _slug_run_id(content_hash: str, explicit: str | None = None) -> str:
         return rid
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     return f"ingest-{stamp}-{content_hash[:8]}"
+
+
+def _new_run_folder(root: Path, content_hash: str, explicit: str | None) -> Path:
+    """The folder of this run, made here and named by its id. Two files can have one text and come in within one second:
+    the id of the later one ends with a number."""
+    name = _slug_run_id(content_hash, explicit)
+    for n in count(1):
+        folder = root / (name if n == 1 else f"{name}-{n}")
+        try:
+            folder.mkdir()
+            return folder
+        except FileExistsError:
+            if explicit:
+                raise IngestionError(f"ingestion run_id already exists: {name} ({folder})") from None
+    raise AssertionError  # count() has no end
 
 
 def _source_kind_for_type(source_type) -> SourceKind:
@@ -162,7 +178,8 @@ def run_ingestion(
         raise IngestionError(msg, code="source_empty")
 
     content_hash = content_sha256(normalized)
-    run_id = _slug_run_id(content_hash, request.run_id)
+    artifact_dir = _new_run_folder(root, content_hash, request.run_id)
+    run_id = artifact_dir.name
     staging_scope = KnowledgeScope(
         kind=KnowledgeScopeKind.STAGING,
         id=f"staging.{run_id}",
@@ -176,14 +193,6 @@ def run_ingestion(
     if run.text_quality["low_quality"]:
         warnings.append("text looks garbled: " + ", ".join(run.text_quality["flags"]))
 
-    artifact_dir = root / run_id
-    if artifact_dir.exists():
-        msg = f"ingestion run_id already exists: {run_id} ({artifact_dir})"
-        run.status = IngestionRunStatus.FAILED
-        run.errors.append(msg)
-        raise IngestionError(msg)
-
-    artifact_dir.mkdir(parents=True, exist_ok=False)
     run.artifact_dir = str(artifact_dir)
 
     knowledge_source_id = f"source.ingest.{run_id}"

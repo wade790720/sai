@@ -100,7 +100,8 @@ class HeldOriginals:
     the cells of a row, so a real pair only loses line breaks. Where one version has a space and another has none, the
     two do not match and the Drive copy stays in use, because "陳美 玉珍" (two cells) and "陳美玉珍" (one) can be two
     documents. Accepted: another file of equal size with the same words and one more line can match. It asks Google
-    nothing. `same_size` names the PDFs this leaves open, for the person to decide."""
+    nothing. `same_size` names the PDFs this leaves open, for the person to decide, and `other_size` the files that a PDF
+    is certainly not, whatever their text: two scans can have equal text."""
 
     def __init__(self, blob_path: Callable[[str], Path], kept_file: Callable[[str, str], Path | None]) -> None:
         self._blob_path = blob_path
@@ -135,6 +136,17 @@ class HeldOriginals:
             with suppress(OSError):  # a file that is locked now is tried again the next time
                 if self._size(sha) == size and self._is_pdf(sha):
                     found.add(sha)
+        return found
+
+    def other_size(self, source: Any, shas: Iterable[str]) -> set[str]:
+        """The files from the computer that have another size than this PDF from Drive."""
+        size = str(source.metadata.get("gdrive_size") or "")
+        found: set[str] = set()
+        if size and source.metadata.get("gdrive_mime_type") == PDF:
+            for sha in shas:
+                with suppress(OSError):  # a file that is locked now may be the same one
+                    if self._size(sha) != size:
+                        found.add(sha)
         return found
 
     def _is_pdf(self, sha: str) -> bool:
@@ -229,8 +241,8 @@ class DriveAdapter:
     def import_file(self, file_id: str, *, consent: str | None = None, added_mark: str = "") -> dict[str, Any]:
         """One file, end to end. `consent`: the standing consent in force when the person picked the file. `added_mark`
         is the mark made then (`ShelfMarks.new`). Unchanged content stages nothing; its answer then has the
-        `original_sha256`, for a run from before that was kept. A new version names the one before it in its
-        metadata."""
+        `original_sha256`, for a run from before that was kept, and `same_bytes` when a PDF did not change since that
+        run. A new version names the one before it in its metadata."""
         fetched = self.fetch(file_id)
         envelope = self.to_envelope(fetched)
         envelope.metadata[IMPORT_CONSENT] = consent
@@ -257,6 +269,7 @@ class DriveAdapter:
                 "run_id": previous.get("run_id"),
                 "staging_scope": previous.get("staging_scope"),
                 "original_sha256": fetched.sha256,
+                "same_bytes": fetched.mime_type == PDF and self._unmoved(self._kept(previous), fetched),
             }
 
         source_type = IngestionSourceType.MARKDOWN if fetched.mime_type != PDF else IngestionSourceType.TEXT
@@ -286,12 +299,21 @@ class DriveAdapter:
     def _same_file(self, previous: dict[str, Any], fetched: FetchedFile) -> bool:
         """Whether the last import read this same file. Another pypdf puts other spaces in the text of one PDF, so the
         bytes decide; for an import that kept no SHA-256, the size and the time of the last change on Drive do."""
-        root = self.staging_root or default_staging_root()
-        source = StagedSources(self.owner.workspace_id, root).source(f"source.ingest.{previous.get('run_id')}")
-        kept = source.metadata if source else {}
+        kept = self._kept(previous)
         known = {*(previous.get("picked_sha256") or []), kept.get("original_sha256")} - {None}
         if known:
             return fetched.sha256 in known
+        return self._unmoved(kept, fetched)
+
+    def _kept(self, previous: dict[str, Any]) -> dict[str, Any]:
+        """The metadata of the source that the last import staged."""
+        root = self.staging_root or default_staging_root()
+        source = StagedSources(self.owner.workspace_id, root).source(f"source.ingest.{previous.get('run_id')}")
+        return source.metadata if source else {}
+
+    @staticmethod
+    def _unmoved(kept: dict[str, Any], fetched: FetchedFile) -> bool:
+        """Whether the size and the time of the last change on Drive are the ones that the last import kept."""
         was = (kept.get("gdrive_size"), kept.get("gdrive_modified_time"))
         return all(was) and was == (fetched.meta.get("size"), fetched.meta.get("modifiedTime"))
 
