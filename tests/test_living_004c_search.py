@@ -627,15 +627,27 @@ def test_9p_a_row_from_before_the_words_were_kept_still_loads(tmp_path: Path) ->
     assert brave.queries == [Q1["query"]]
 
 
-@pytest.mark.parametrize("words", [7, None, ["zqoldest", "about"], ["about", 7], [1, 2], [None]])
-def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, words: object) -> None:
+DAMAGED = [{"request_terms": t} for t in (7, None, ["zqoldest", "about"], ["about", 7], [1, 2], [None])]
+
+
+@pytest.mark.parametrize("damage", [*DAMAGED, *({"request_schema": s, "request_terms": None} for s in (None, 0))])
+def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, damage: dict) -> None:
     core, brave = _asks_for_an_old_word(tmp_path)
     row = _asks_a_long_question(core, " about Zqoldest", "k-long")
-    core.research.store.save({**row, "request_terms": words})
+    core.research.store.save({**row, **damage})
     run = _turn(core, "k-srch-broken-words")
     assert brave.queries == []
     assert run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
     assert run["state"] == "COMPLETED"
+
+
+@pytest.mark.parametrize("schema", [None, 0])
+def test_9s_the_words_of_a_row_without_its_schema_still_never_leave(tmp_path: Path, schema: object) -> None:
+    core, brave = _asks_for_an_old_word(tmp_path)
+    row = _asks_a_long_question(core, " about Zqoldest", "k-long")
+    core.research.store.save({**row, "request_schema": schema})
+    _turn(core, "k-srch-no-schema")
+    assert "Zqoldest" not in " ".join(brave.queries)
 
 
 def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:

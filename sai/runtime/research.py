@@ -297,7 +297,7 @@ class ResearchStore:
         with self._lock:
             rows = [r for r in self._by_id.values() if r.get("workspace_id") == workspace_id]
         rows = [r for r in rows if r.get("client_turn_id") != except_turn]
-        terms = [r["request_terms"] for r in rows if r.get("request_schema")]
+        terms = [r["request_terms"] for r in rows if r.get("request_schema") or "request_terms" in r]
         # A word out of place would not be found. Sorting fails on a mix of kinds, so the first word tells the kind.
         if not all(isinstance(t, list) and t == sorted(t) and (not t or isinstance(t[0], str)) for t in terms):
             raise TypeError("request_terms is not a sorted list of words")
