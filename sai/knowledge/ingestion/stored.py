@@ -240,6 +240,7 @@ class Kept(NamedTuple):
     held: dict[str, str]
     leaving: list[tuple[str, list[str]]]
     told: set[str]
+    paths: dict[str, tuple[bool, str]]
     mark: str
     places: dict[str, int]
 
@@ -256,16 +257,24 @@ class Kept(NamedTuple):
 
 def kept_of(state: dict[str, Any]) -> Kept:
     """`leaving` pairs the SHA-256 of each marked file with the runs that leave with it. `told` holds the bytes that
-    were Personal already when this collection was read."""
+    were Personal already when this collection was read. `paths` names the path of each run, and whether the run is of
+    this collection: one of another collection came back with a choice of Knowledge (`known_as`)."""
+    from sai.knowledge.ingestion.collection_paths import _identity_path, identity_key
+
     chosen: list[tuple[datetime, bool, str]] = []
     held: dict[str, str] = {}
     leaving: list[tuple[str, list[str]]] = []
     told: set[str] = set()
+    paths: dict[str, tuple[bool, str]] = {}
+    cid, files = str(state.get("id") or ""), state.get("files") or {}
     marks = state.get("leaving") or {}
     for item in state.get("items") or []:
-        if not isinstance(item, dict) or not (sha := sha_of(item, state.get("files") or {})):
+        if not isinstance(item, dict) or not (sha := sha_of(item, files)):
             continue
         held.update(dict.fromkeys(_runs(item), sha))
+        uploaded = str(item.get("original_path") or item.get("path") or "")
+        path = identity_key(_identity_path(cid, uploaded, files.get(uploaded)))
+        paths.update({run: (run.partition("-")[0] == cid, path) for run in _runs(item)})
         if item.get("kept_personal"):
             told.add(sha)
         if state.get("status") == CONFIRMED and _person_chose(item):
@@ -273,7 +282,7 @@ def kept_of(state: dict[str, Any]) -> Kept:
         if item.get("path") in marks:
             leaving.append((sha, marks[item["path"]]))
     mark = str(state.get("confirmed_mark") or "")
-    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving, told, mark, {})
+    return Kept(str(state.get("workspace_id") or ""), chosen, held, leaving, told, paths, mark, {})
 
 
 def choices_in(kept: Iterable[Kept]) -> Choices:
@@ -465,6 +474,16 @@ class KeptFiles:
                 for run in runs:
                     shas[run] = shas[run] or staged_sha(staged / run / "manifest.json") or ""
                 found |= {run: shas[run] for run in runs if shas[run]}
+        return found
+
+    def paths(self, workspace_id: str) -> dict[str, tuple[str, str, float]]:
+        """The path that each stored run came in under, the path of the last import that brought it back after Personal,
+        and the place of that import in the shelf log, 0 without one."""
+        found: dict[str, tuple[str, str, float]] = {}
+        for one in sorted(self.of(workspace_id)[0], key=lambda one: one.place(False)):
+            for run, (own, path) in one.paths.items():
+                first, now, at = found.get(run, (path, path, 0))
+                found[run] = (path, now if at else path, at) if own else (first, path, one.place(False))
         return found
 
     def _staged_runs(self, staged: Path) -> dict[str, str]:

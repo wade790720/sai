@@ -14,6 +14,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ from sai.knowledge.taken_away import (
     left_out,
     listed_apart,
     newer_version,
+    older_elsewhere,
     the_same_file,
     with_drive_copies,
 )
@@ -124,6 +126,8 @@ class Library:
         self.unread: Callable[[str], Unread] = lambda _workspace_id: Unread([], set())
         #: The SHA-256 of the original of each run a collection staged, one whose file cannot be read or is gone too.
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
+        #: Where each run came in, and where it came back after Personal (`KeptFiles.paths`).
+        self.paths: Callable[[str], dict[str, tuple[str, str, float]]] = lambda _workspace_id: {}
         #: The route the person chose for each SHA-256, knowledge or personal, and its place here (`marks`).
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {}, {})
         #: Those of these SHA-256 whose file a Drive import without one can be made from, or None (HeldOriginals).
@@ -259,10 +263,10 @@ class Library:
         """`taken_away` for every source of this Workspace."""
         return self.taken_away({*self._current_map(), *self._active_ids()})
 
-    def whole_document(self, source_id: str) -> list[str]:
+    def whole_document(self, source_id: str, personal: bool = False) -> list[str]:
         """Every id that leaves when the person takes this document away: `_linked_ids`, and what Google Drive brought
-        in of the same original or the same Drive file."""
-        return with_drive_copies(self, self._linked_ids(source_id), self._linked_ids)
+        in of the same original or the same Drive file. `personal`: they call it Personal."""
+        return with_drive_copies(self, source_id, self._linked_ids, personal)
 
     def _linked_ids(self, source_id: str) -> list[str]:
         """`document_ids` as it is with every collection file there and readable: also the versions and same-bytes
@@ -688,7 +692,8 @@ class Library:
         cached = getattr(self, "_lineage_cache", None)
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
-        index = build_lineage_index(self._current_map(), self._find_source, lambda some: listed_apart(self, some))
+        apart, off, older = partial(listed_apart, self), self.off_ids(), older_elsewhere(self)
+        index = build_lineage_index(self._current_map(), self._find_source, apart, off, older)
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 

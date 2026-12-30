@@ -217,7 +217,8 @@ def test_every_copy_comes_back_with_the_file(world: World) -> None:
 
 
 def test_an_earlier_version_leaves_and_comes_back_with_the_later_one(server: Any) -> None:
-    """The person makes the choice for the bytes of the later version alone."""
+    """The person makes the choice for the bytes of the later version alone. Both are in the Library again, and answers
+    use the newest one, as after 停用 (ADR-155)."""
     core, base = server
     ids = []
     for text in ("第一版。\n", "第二版。\n"):
@@ -233,8 +234,10 @@ def test_an_earlier_version_leaves_and_comes_back_with_the_later_one(server: Any
     again, _items = add(base, {"店/定價.txt": f"{TEXT}第二版。\n"}, loose=False)
     assert post(base, f"/v1/collections/{again}/confirm", {"routes": {path: "knowledge"}})[0] == 200
     assert post(base, f"/v1/collections/{again}/activate", {})[0] == 200
-    assert in_use(core) == used
-    assert http("GET", f"{base}/v1/library/sources/{ids[0]}") == page
+    assert in_use(core) == used - {ids[0]}
+    now = http("GET", f"{base}/v1/library/sources/{ids[0]}")
+    assert (now[0], now[1]["source"]["title"]) == (page[0], page[1]["source"]["title"])
+    assert now[1]["source"].keys() == page[1]["source"].keys() and now[1]["source"]["off"]
 
 
 def test_a_reading_that_a_newer_one_replaced_comes_back_to_the_library_only(server: Any) -> None:

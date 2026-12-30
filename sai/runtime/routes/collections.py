@@ -20,6 +20,7 @@ from sai.knowledge.taken_away import (
     file_is_off,
     list_drive_withdrawals,
     off_in_document,
+    older_versions,
     replace_older,
     replaced_by,
     the_same_file,
@@ -135,14 +136,17 @@ def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = 
 
 def _bring_back(core: Any, source_ids: list[str]) -> list[dict[str, Any]]:
     """What left as Personal together with these sources and comes back with them, first: a stop in between leaves the
-    import itself to the next start, and so does a file that another program holds (OSError). An older reading comes back
-    to the Library, and only the last one to use. Returns what cannot come back, without a file whose bytes come in now."""
+    import itself to the next start, and so does a file that another program holds (OSError). An older reading or
+    version comes back to the Library, and only the last one to use. Returns what cannot come back, without a file whose
+    bytes come in now."""
     library = core.library
     ids = comes_with(library, source_ids)
     if not ids:
         return []
     found = [source for sid in [*source_ids, *ids] if (source := library._find_source(sid))]
     replaced = {str(one.metadata.get("revision_of")) for one in found if one.metadata.get("reread")}
+    off = {sid for sid in [*source_ids, *ids] if stays_off(core, sid)}  # another file with its bytes can be off now
+    replaced |= older_versions(library, [*source_ids, *ids]) | off
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     bundles, failed = [], []
     held = library.held(core.workspace_id)
@@ -205,9 +209,8 @@ def _activate_collection(
                     _mark_in_use(core, [run_id])
         _shelve_activated(core, *(bundle for _run, bundle in bundles))
         collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
-    if bundles and getattr(core, "library", None) is not None:
-        archive_off(core)  # a new version takes the place of the older one
     if known:
+        archive_off(core)  # a new version takes the place of the older one, also when it stays off
         from sai.runtime.staged_activation import bring_drive_back
 
         try:

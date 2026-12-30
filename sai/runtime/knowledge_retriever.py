@@ -439,6 +439,9 @@ class KnowledgeRetriever:
             aliases = SourceAliasStore(persist=same_root)
         self.aliases = aliases
         self.withdrawn: Callable[[str], set[str]] | None = None
+        #: The sources the person took away (Library.all_taken_away). `withdrawn` leaves out the id of one that a later
+        #: version carries as its key, and the text of a deleted source is still indexed.
+        self.taken_away: Callable[[], set[str]] = set
         self._index: dict[str, tuple[int, list[_Indexed]]] = {}
         self._index_lock = threading.Lock()
 
@@ -523,9 +526,14 @@ class KnowledgeRetriever:
         """The indexed candidates minus withdrawn text. A withdrawal changes without a store load, so it is read per call."""
         entries = self._indexed(workspace_id)
         gone = self.withdrawn(workspace_id) if self.withdrawn is not None else set()
-        if not gone:
+        out = self.taken_away()
+        if not gone and not out:
             return entries
-        return [e for e in entries if not (e.refs and e.refs <= gone)]
+        return [
+            e
+            for e in entries
+            if not (e.refs and e.refs <= gone) and not (e.candidate.type == "SOURCE" and e.candidate.source_id in out)
+        ]
 
     def candidates(self, workspace_id: str = DEFAULT_WORKSPACE_ID) -> list[_Candidate]:
         """Everything retrievable in one Workspace: each Source segment and each

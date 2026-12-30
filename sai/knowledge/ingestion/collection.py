@@ -156,7 +156,7 @@ class CollectionService:
         self.library: Library | None = None
         self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
         self.unread, self.held, self.known = self._kept.unread, self._kept.held, self._kept.known
-        self.unplaced = self._kept.unplaced
+        self.unplaced, self.paths = self._kept.unplaced, self._kept.paths
         self._kept.places = lambda ws: marks.places() if (marks := self._shelf_marks(ws)) else {}
         self._kept.left_as_personal = lambda ws: called_personal(self.library, ws)
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
@@ -498,7 +498,7 @@ class CollectionService:
                     found.append((at, sha,
                                   {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
                                    "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
-                if uploaded:
+                if uploaded and item["run_id"].startswith(str(state.get("id"))):  # else a source known by another path
                     number = int(item.get("revision") or 1)
                     revisions.append((number, at, item["run_id"], {
                         "run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
@@ -805,7 +805,7 @@ class CollectionService:
             sha, runs = sha_of(item, state["files"]), marks.setdefault(item["path"], set())
             runs.update(run for run, other in held.items() if other == sha)
             if self.library is not None and item.get("run_id"):
-                ids = self.library.whole_document(f"source.ingest.{item['run_id']}")
+                ids = self.library.whole_document(f"source.ingest.{item['run_id']}", personal=True)
                 runs.update(sid.removeprefix("source.ingest.") for sid in ids)
         return {path: sorted(runs) for path, runs in marks.items()}
 
@@ -894,7 +894,7 @@ class CollectionService:
                 if want == KNOWLEDGE and item["status"] != STAGED:
                     item.pop("kept_personal", None)
                 elif want == KNOWLEDGE and item.get("kept_personal") and self.library is not None:
-                    before = known_as(self.library, str(sha_of(item, state["files"])))
+                    before = known_as(self.library, str(sha_of(item, state["files"])), item["run_id"])
                     run = before.id.removeprefix("source.ingest.") if before is not None else ""
                     if before is not None and (self.staging_root / run).is_dir():
                         for key in _KNOWN_BY:

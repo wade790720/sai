@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Container, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -122,8 +122,13 @@ class GrowthService:
         self.withdrawn: Callable[[str], set[str]] = lambda _workspace_id: set()
         #: The ids of the sources the person took away (Library.all_taken_away), set by SaiCore.
         self.taken_away: Callable[[], set[str]] = set
-        #: The rows a model may read, as it may read them (PersonalOnly.for_models).
-        self.told: Callable[[list[Any]], list[Any]] = lambda rows: rows
+        #: Of these rows, those a model may read, as it may read them (PersonalOnly.for_models). The second argument tells
+        #: what only sources the person took away gave.
+        self.told: Callable[[list[Any], Callable[[Any], bool]], list[Any]] = lambda rows, only_gone: [
+            row for row in rows if not only_gone(row)
+        ]
+        #: The concepts the person made theirs, by row id (PersonalOnly.own).
+        self.own: Callable[[], Container[str]] = set
         self.model = model
         self.domain_formation = domain_formation
         # KNOWLEDGE-TRUST-002: maps a content_hash to the text a turn read (Read-Now store).
@@ -436,7 +441,7 @@ class GrowthService:
         gone = self.withdrawn(self.ref.workspace_id)
         return lambda refs: bool(refs) and gone.issuperset(refs)
 
-    def only_taken_away(self) -> Callable[[Any], bool]:
+    def _given_by_gone(self) -> Callable[[Any], bool]:
         """Whether only sources the person took away gave this concept. It names its document, so a document that is in
         use counts only when a version in use gave the concept: the growth events tell which versions did."""
         gone, out, resolver = self.withdrawn(self.ref.workspace_id), self.taken_away(), self._resolver()
@@ -455,10 +460,14 @@ class GrowthService:
 
         return left_out
 
+    def only_taken_away(self) -> Callable[[Any], bool]:
+        """Whether nothing but sources the person took away stands behind this concept. One that the person made theirs
+        stays, whatever became of its sources."""
+        given_by_gone, own = self._given_by_gone(), self.own()
+        return lambda candidate: candidate.id not in own and given_by_gone(candidate)
+
     def _for_models(self) -> list[Any]:
-        """The rows of `told`, without a candidate that only sources the person took away gave."""
-        left_out = self.only_taken_away()
-        return [c for c in self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize)) if not left_out(c)]
+        return self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize), self._given_by_gone())
 
     def concepts_taken_away(self) -> set[str]:
         """The ids of the concepts that only sources the person took away gave (`only_taken_away`)."""

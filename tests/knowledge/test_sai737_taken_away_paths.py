@@ -681,7 +681,8 @@ def test_a_choice_on_one_scan_leaves_another_scan_with_the_same_thin_text_in_use
 
     _take_book(server, how, cid, mine)
 
-    left = {other} if one_file or not on_drive else {old, other}
+    # No dialog asks about Personal, so there equal text is enough while the bytes on Drive are unknown (ADR-175).
+    left = {other} if one_file or not on_drive or how == "personal" else {old, other}
     assert reachable(core) == left
     start_again(core)
     assert reachable(core) == left
@@ -701,13 +702,14 @@ def test_a_choice_on_one_scan_leaves_the_drive_import_of_another_scan_in_use(
     _by_hand(base, pdfs[1], "visa.pdf")
     drive.add("1OtherScanOnDrive_00000000", "application/pdf", pdfs[1], name="visa on drive.pdf")
     assert pick(base)["status"] == "UNCHANGED"
-    others = reachable(core) - ({old} if one_file else set())
+    leaves = one_file or how == "personal"
+    others = reachable(core) - ({old} if leaves else set())
     others.add(f"source.ingest.{pick(base, '1OtherScanOnDrive_00000000')['run_id']}")
     cid, mine = _by_hand(base, pdfs[0])
 
     _take_book(server, how, cid, mine)
 
-    assert len(others) == (2 if one_file else 3) and reachable(core) == others
+    assert len(others) == (2 if leaves else 3) and reachable(core) == others
 
 
 @TEXTS

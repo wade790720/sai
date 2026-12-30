@@ -291,6 +291,7 @@ def wire(
     cast(Any, core.collections).library = core.library
     core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
     core.library.unread, core.library.held = core.collections.unread, core.collections.held
+    core.library.paths = core.collections.paths
     core.library.choices = core.collections.known
     originals = HeldOriginals(core.collections.blobs.blob_path, core.library._staged.file)
     core.library.drive_original, core.library.same_size = originals, originals.same_size
@@ -299,7 +300,8 @@ def wire(
     core.assembler.says = lambda concept_id, name: personal_only(core.library).says(concept_id, name)
     core.assembler.source_name = core.library.display_title
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
-        cast(Any, core.assembler.knowledge_retriever).withdrawn = core.library.withdrawn_refs
+        retriever = cast(Any, core.assembler.knowledge_retriever)
+        retriever.withdrawn, retriever.taken_away = core.library.withdrawn_refs, core.library.all_taken_away
     from sai.knowledge.archive_export import ArchiveExport
 
     def _archive_upload(source: Any) -> tuple[str, Any] | None:
@@ -328,7 +330,8 @@ def wire(
         core.growth.withdrawn = core.library.withdrawn_refs
         core.growth.taken_away = core.library.all_taken_away
         core.library.gone_concepts = core.growth.concepts_taken_away
-        core.growth.told = lambda rows: personal_only(core.library).for_models(rows)
+        core.growth.told = lambda rows, only_gone: personal_only(core.library).for_models(rows, only_gone)
+        core.growth.own = lambda: personal_only(core.library).own
     from sai.knowledge.library_reorg import LibraryReorg
 
     # LIBRARY-REORG-001 (ADR-126 point 12): placement suggestions only; the Owner accepts.

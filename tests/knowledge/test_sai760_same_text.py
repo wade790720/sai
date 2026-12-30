@@ -57,7 +57,9 @@ def test_a_choice_on_a_file_reaches_the_older_drive_scan_only_when_it_is_that_fi
     if known == "picked again":
         assert pick(base)["status"] == "UNCHANGED"
     _take_book(server, how, cid, other)
-    assert reachable(core) == {old, same}
+    # No dialog asks at a choice of Personal, so an equal text is enough until the bytes of the scan are known.
+    out = {old} if how == "personal" and known == "never picked again" else set()
+    assert reachable(core) == {old, same} - out
     _take_book(server, how, same_cid, same)
     start_again(core)
     assert reachable(core) == set() and core.library.taken_away([old, same, other]) == {old, same, other}
@@ -232,6 +234,28 @@ def test_a_scan_with_the_same_lines_on_each_page_is_thin(server: Any, drive: Fak
     assert reachable(core) == {old}
 
 
+def test_an_older_drive_scan_stays_out_with_the_text_of_a_personal_one_that_comes_in_later(
+    server: Any, drive: FakeDrive
+) -> None:
+    core, base = server
+    cid, mine = _by_hand(base, OTHER_SCAN)
+    _take_book(server, "personal", cid, mine)
+    old = _scan_on_drive(base, drive)
+    start_again(core)
+    assert reachable(core) == set() and core.library.taken_away([old]) == {old}
+
+
+@pytest.mark.parametrize("lines", [["#", "1", "2"], ["1", "#"], ["Item #", "Item 5"]])
+def test_a_choice_on_another_file_works_with_a_scan_that_has_a_number_sign(
+    server: Any, drive: FakeDrive, lines: list[str]
+) -> None:
+    core, base = server
+    old = _scan_on_drive(base, drive, _pdf(["\n".join(lines)]))
+    cid, mine = _by_hand(base, OTHER_SCAN)
+    _take_book(server, "off", cid, mine)
+    assert reachable(core) == {old}
+
+
 #: Lines of a scan on each of 12 pages, and the same number of lines that say something.
 PAGES = "\n\n".join(f"租約 2026\n第 {n} 頁，共 12 頁\nScanned with an app" for n in range(1, 13))
 AMOUNTS = "\n".join(f"{month}月 {month * 1370}" for month in range(1, 13))
@@ -241,6 +265,9 @@ AMOUNTS = "\n".join(f"{month}月 {month * 1370}" for month in range(1, 13))
     "text, thin",
     [
         ("", True),
+        ("#\n1\n2", True),
+        ("1\n#", True),
+        ("Item #\nItem 5", True),
         ("a" * 39, True),
         ("a" * 40, False),
         ("字" * 19 + "a", True),
