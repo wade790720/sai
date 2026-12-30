@@ -31,6 +31,17 @@ SMALL_10Y = {
     "unknowns": 3,
     "claims": 12,
 }
+#: The first region gets 12 sources, so the marks of claims 15 and 51 are on one source: with the same characters in
+#: another order they are one claim to the store, and the script stops there.
+SMALL_3Y = {
+    **fx.SCENARIOS["3y"],
+    "domains": 7,
+    "sources": 40,
+    "concepts": 10,
+    "threads": 10,
+    "context": 20,
+    "claims": 60,
+}
 AS_OF = datetime(2026, 6, 15, 12, tzinfo=timezone.utc)
 
 
@@ -87,10 +98,11 @@ def _counts(root: Path, monkeypatch) -> dict:
         httpd.server_close()
 
 
-@pytest.mark.parametrize("scenario", ["empty", "1m", "10y"])
+@pytest.mark.parametrize("scenario", ["empty", "1m", "3y", "10y"])
 def test_runtime_reports_the_scenario(scenario, tmp_path, monkeypatch):
-    if scenario == "10y":
-        monkeypatch.setitem(fx.SCENARIOS, "10y", SMALL_10Y)
+    small = {"3y": SMALL_3Y, "10y": SMALL_10Y}
+    if scenario in small:
+        monkeypatch.setitem(fx.SCENARIOS, scenario, small[scenario])
     spec = fx.SCENARIOS[scenario]
     root = tmp_path / scenario
     monkeypatch.setenv("SAI_ROOT", str(root))

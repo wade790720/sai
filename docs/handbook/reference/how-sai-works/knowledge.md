@@ -57,8 +57,8 @@ flowchart LR
 
 ## 先答再關聯（ADR-076）
 
-- 每輪先分成 PERSONAL 或 WORLD，旗標 `runtime.answer_then_relate` 預設開。
-- WORLD 問題不帶 Workspace Knowledge，也不做查詢改寫。
+- 沒有問題分類。每輪對話都走同一條路，檔案庫和個人脈絡都會找，和問題有關的才放進提示（ADR-110）。
+- 旗標 `runtime.answer_then_relate` 預設開，只控制回答後的這次關聯，不影響提示帶什麼。
 - 回答後，Librarian 從最多 8 筆目錄裡挑出最多 4 筆，放在「詳細」裡的「跟你有關」，只列回答沒引用的來源。
 
 ## 技術細節

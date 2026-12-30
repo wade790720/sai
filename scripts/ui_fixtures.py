@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 SEED = 300
-VERSION = 10
+VERSION = 11
 MARKER = ".sai-ui-fixture"
 WS = "workspace.local-default"
 
@@ -649,9 +649,9 @@ def _write_topic_record(count: int, library: Any, shelves: dict[str, tuple[str, 
     for n in range(count - made):
         _Clock.at(moments[made])
         evidence, _text = ref(same[n % len(same)], "essence")
-        mark = "".join("甲乙丙丁戊己庚辛壬癸"[int(d)] for d in str(n))
-        if n >= 25:  # 甲乙 and 乙甲 are one wording to the store, so each place has characters of its own
-            mark = "甲乙丙丁戊己庚辛壬癸"[n % 10] + "子丑寅卯辰巳午未申酉"[n // 10 % 10] + "春夏秋冬東西"[n // 100]
+        mark = "甲乙丙丁戊己庚辛壬癸"[n % 10]
+        if n >= 10:  # 甲乙 and 乙甲 are one wording to the store, so each place has characters of its own
+            mark += "子丑寅卯辰巳午未申酉"[n // 10 % 10] + "春夏秋冬東西"[n // 100]
         text = f"{evidence.quote}（{mark}）"
         if n % 6 == 5:
             text = (text + "，" + "這是一條很長的主張" * 60)[:MAX_TEXT]
