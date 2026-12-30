@@ -35,8 +35,8 @@ class Paths:
         #: The step of the last 停用 that took each content out, and of the last 重新啟用 at each path.
         self.off: dict[str, int] = {}
         self.on: dict[str, int] = {}
-        #: The content that the last 刪除 took although it is in no version of the deleted file, and the versions of
-        #: the deleted file that it left.
+        #: The content that the last 刪除 took although it is in no version of the deleted file, and the linked
+        #: versions of the deleted file that it left.
         self.lost: set[str] = set()
         self.left: set[str] = set()
 
@@ -71,9 +71,11 @@ class Paths:
         else:
             self.pressed = True
             sid = self.rows()[int(names[0])]["id"] if len(names) == 1 else self.last(*names)
-            before = self.live()
+            before, linked = self.live(), self.core.library.document_ids(sid)
             press(self.world, sid, what)
             self.told(what, sid, before)
+            if what == DELETED:
+                self.left = {one for one in self.live().intersection(linked) if self.at[one] == self.at[sid]}
 
     def last(self, path: str, letter: str) -> str:
         return next(sid for sid in reversed(self.letter) if self.letter[sid] == letter and path in self.at[sid])
@@ -98,7 +100,6 @@ class Paths:
         else:
             file = {self.letter[one] for one, paths in self.at.items() if paths & self.at[sid]}
             self.lost = {self.letter[one] for one in before - now} - file
-            self.left = {one for one in now if self.at[one] == self.at[sid] and len(self.at[sid]) == 1}
             self.off = {letter: step for letter, step in self.off.items() if self.here(letter)}
 
     def rows(self) -> list[dict[str, Any]]:
