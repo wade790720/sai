@@ -5,7 +5,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { loadRun, resetRun } from './_run.mjs'
 import { KNOWN_FAULTS, judge } from './known-faults.mjs'
-import { expect, importFile, launchBrowser, openPage } from './_page.mjs'
+import { expect, importFile, launchBrowser, openPage, still } from './_page.mjs'
 import { LIBRARY_PROPOSALS } from './journey-library-proposals.mjs'
 import { STARMAP_LABELS } from './journey-starmap-labels.mjs'
 import { REGION_LABELS } from './journey-region-labels.mjs'
@@ -224,7 +224,7 @@ const JOURNEYS = {
     await expect(status).not.toHaveText(NOTE, { timeout: 30_000 })
     await proof('map-seen')
     await ask(`驗證概念乙${stamp}`, 2)
-    await page.waitForTimeout(2000)
+    await still(page)
     await expect(status).not.toHaveText(NOTE)
     await proof('second-turn-no-note', { themes: true })
     const names = ((await api('/v1/universe')).body?.candidates ?? []).map((c) => c.title ?? c.payload?.canonical_name)
@@ -812,6 +812,7 @@ const JOURNEYS = {
   async 'no-clutter'({ page, side, crumbs, goto, proof, meta }) {
     const found = {}
     const look = async (where) => {
+      await still(page)
       found[where] = await page.evaluate(() => {
         const shown = (el) => !!el && !el.closest('[inert]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
         const all = (sel) => [...document.querySelectorAll(sel)].filter(shown)
@@ -840,29 +841,24 @@ const JOURNEYS = {
       await goto()
       await side.getByRole('button', { name: /^檔案庫/ }).click()
       await expect(page.getByTestId('v85-lib-home')).toBeVisible({ timeout: 30_000 })
-      await page.waitForTimeout(1_500)
       await look(`${w}-檔案庫`); await proof(`${w}-檔案庫`)
       await page.getByTestId('v85-region-name').first().click()
       await expect(page.getByTestId('v85-lib-region-page')).toBeVisible({ timeout: 30_000 })
       await look(`${w}-區域頁`); await proof(`${w}-區域頁`)
       await page.getByTestId('v85-source-row').first().click()
       await expect(page).toHaveURL(/#\/library\/source\//, { timeout: 30_000 })
-      await page.waitForTimeout(1_000)
       await look(`${w}-來源`); await proof(`${w}-來源`)
       await side.getByRole('button', { name: /^星圖/ }).click()
       await expect(crumbs.getByRole('button')).toHaveText(['星圖'], { timeout: 20_000 })
-      await page.waitForTimeout(1_000)
       await look(`${w}-星圖`); await proof(`${w}-星圖`)
       await viaIndex('district:')
       await expect(crumbs.getByRole('button')).toHaveCount(2)
-      await page.waitForTimeout(1_000)
       await look(`${w}-星圖區域`); await proof(`${w}-星圖區域`)
       const concept = page.locator('#topicView h1')
       await expect(async () => {
         if (!(await concept.isVisible())) await page.locator('#mapside [data-t^="rc_cand_"]').first().click({ timeout: 2_000 })
         await expect(concept).toBeVisible({ timeout: 2_000 })
       }).toPass({ timeout: 20_000 })
-      await page.waitForTimeout(1_000)
       await look(`${w}-概念`); await proof(`${w}-概念`)
     }
     await walk(1440)
@@ -988,10 +984,10 @@ for (const name of names) {
   save(false)
   console.log(`${error ? 'FAIL' : known.length ? 'KNOWN' : 'PASS'} ${name} (${seconds}s)${[...known.map((k) => `known fault: ${k}`), error].filter(Boolean).map((x) => `\n     ${x.replace(/\n/g, '\n     ')}`).join('')}`)
 }
-await browser.close()
-
 save(true)
 const failed = results.filter((r) => !r.ok).length
 const withKnown = results.filter((r) => r.ok && r.known.length).length
 console.log(`${results.length - failed - withKnown} passed, ${withKnown} passed with a known fault, ${failed} failed. Evidence: ${run.evidence}`)
+// Playwright kills the browser it started when this process exits. browser.close() waits for the browser to end by
+// itself first: 30 s with a browser that gets no processor time.
 process.exit(failed ? 1 : 0)

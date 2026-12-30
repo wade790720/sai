@@ -94,6 +94,7 @@ To add a journey, add a function to `JOURNEYS` in `scripts/drive.mjs`. It receiv
 - `api(path)`: GET against this run's runtime, for side-effect checks.
 - `faults`: push one exact sentence per fault you measured (which element, which value), or `{ fault, pct }` when it is a matter of degree. Any sentence that is not in `known-faults.mjs` fails the journey.
 - `expect` from `@playwright/test`, as in the e2e specs.
+- `still(page, view)` from `scripts/_page.mjs`: call it before you measure. It waits until every fetch and fade has ended and the text stands still. Never wait a fixed time.
 
 Prefer role + accessible name, then `data-testid`, never coordinates. Add the journey to the feature file and to the list above.
 

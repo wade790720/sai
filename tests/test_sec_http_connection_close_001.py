@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from sai.runtime import http_transport
 from sai.runtime import server as server_module
 from tests.http_raw import read_one_response
 from tests.test_audit_corr_001 import _build_core, _dirs, _serve
@@ -409,6 +410,26 @@ def test_route_exception_in_memory_body_has_no_exception_text(monkeypatch, tmp_p
     assert _LEAK.encode() not in out and b"RuntimeError" not in out
 
 
+def test_a_head_that_breaks_answers_500_without_a_body(monkeypatch, tmp_path, wire) -> None:
+    def broken(self, path: str) -> None:
+        raise RuntimeError("the UI folder cannot be read")
+
+    monkeypatch.setattr(http_transport.UiFiles, "respond", broken)
+    _, out = _in_memory(monkeypatch, tmp_path, b"HEAD / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+    head, end, body = out.partition(b"\r\n\r\n")
+    assert _codes(out) == [500] and end and body == b"", out
+    assert b"Content-Length: " in head and b"Connection: close" in head
+
+
+@pytest.mark.parametrize("line", [b"GET /v1/status", b"GET /v1/status HTTP/0.9"])
+def test_an_http_0_9_request_is_refused_with_505_and_closed(monkeypatch, tmp_path, wire, caplog, line) -> None:
+    with caplog.at_level("ERROR", logger="sai.runtime.server"):
+        _, out = _in_memory(monkeypatch, tmp_path, line + b"\r\n\r\n" + _GET)
+    assert _codes(out) == [505] and b"Connection: close" in out, out
+    assert wire == [[("code", 505), ("closed", None)]], wire
+    assert not caplog.records
+
+
 def test_route_exception_after_send_response_answers_one_500(monkeypatch, tmp_path, wire) -> None:
     def cors_boom(self) -> None:
         raise RuntimeError("cors boom")
@@ -479,11 +500,6 @@ def test_a_timeout_after_the_answer_began_adds_no_second_answer(monkeypatch, tmp
     monkeypatch.setattr(server_module.SaiRuntimeHandler, "do_GET", half)
     _, out = _in_memory(monkeypatch, tmp_path, _GET + _GET)
     assert _codes(out) == [200], out
-
-
-def test_an_http_09_request_gets_one_answer(monkeypatch, tmp_path) -> None:
-    _, out = _in_memory(monkeypatch, tmp_path, b"GET /v1/events?limit=1\r\n\r\n")
-    assert isinstance(json.loads(out), dict), out  # two answers would be no JSON
 
 
 def test_headers_that_stop_arriving_get_no_answer_after_an_answered_request(server, wire, monkeypatch) -> None:

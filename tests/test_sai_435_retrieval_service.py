@@ -35,21 +35,18 @@ EMBED, RERANK = "Qwen/Qwen3-Embedding-0.6B", "Qwen/Qwen3-Reranker-0.6B"
 ROOT = Path(__file__).resolve().parents[1]
 READ_CARD = retrieval_install.accelerator  # the `clean` fixture replaces it
 
+# Few imports: under load, starting Python is most of what these tests wait for.
 STUB = """
-import argparse, json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-p = argparse.ArgumentParser()
-for flag in ("--host", "--port", "--embed-model", "--rerank-model"):
-    p.add_argument(flag, required=True)
-p.add_argument("--parent-pid", type=int)
-a = p.parse_args()
-class H(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"  # close-per-request resets loopback connections on Windows (ADR-052)
-    def do_GET(self):
-        body = json.dumps({"models": {"embed": a.embed_model, "rerank": a.rerank_model}, "state": "ready"}).encode()
-        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-    def log_message(self, *args): pass
-ThreadingHTTPServer((a.host, int(a.port)), H).serve_forever()
+import json, sys
+from socketserver import StreamRequestHandler, ThreadingTCPServer
+a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+body = json.dumps({"models": {"embed": a["--embed-model"], "rerank": a["--rerank-model"]}, "state": "ready"}).encode()
+class H(StreamRequestHandler):
+    def handle(self):
+        for line in self.rfile:  # keeps the connection: close-per-request resets loopback connections on Windows (ADR-052)
+            if line == b"\\r\\n": self.wfile.write(b"HTTP/1.1 200 OK\\r\\nContent-Length: %d\\r\\n\\r\\n" % len(body) + body)
+ThreadingTCPServer.allow_reuse_address = ThreadingTCPServer.daemon_threads = True
+ThreadingTCPServer((a["--host"], int(a["--port"])), H).serve_forever()
 """
 
 
@@ -81,6 +78,10 @@ def no_install(monkeypatch) -> None:
     monkeypatch.setattr(retrieval_install.Installer, "start", lambda *a: pytest.fail("installed something"))
 
 
+def _python(code: str) -> list[str]:
+    return [sys.executable, "-I", "-S", "-c", code]  # without site-packages it starts in half the time
+
+
 @pytest.fixture()
 def clean(stub, tmp_path, monkeypatch) -> dict:
     """A computer with no Python for the server. `steps` are the install's stub commands, as Python code."""
@@ -90,9 +91,8 @@ def clean(stub, tmp_path, monkeypatch) -> dict:
     monkeypatch.setattr(retrieval_install, "FREE_GB", {"cpu": 0})
     monkeypatch.setattr(retrieval_install, "_env_python", lambda: Path(sys.executable))
     plan = {"steps": [("torch", "print('ok')")]}
-    monkeypatch.setattr(retrieval_install, "check_command", lambda: [sys.executable, "-c", plan["steps"][-1][1]])
-    monkeypatch.setattr(retrieval_install, "commands",
-                        lambda _wheels: [(step, [sys.executable, "-c", code]) for step, code in plan["steps"]])
+    monkeypatch.setattr(retrieval_install, "check_command", lambda: _python(plan["steps"][-1][1]))
+    monkeypatch.setattr(retrieval_install, "commands", lambda _w: [(s, _python(code)) for s, code in plan["steps"]])
     return plan
 
 
@@ -651,7 +651,7 @@ def test_a_retry_after_a_stopped_gpu_rebuild_keeps_the_gpu_packages_when_the_car
 
     def commands(wheels: str) -> list[tuple[str, list[str]]]:
         built.append(wheels)
-        return [(step, [sys.executable, "-c", code]) for step, code in clean["steps"]]
+        return [(step, _python(code)) for step, code in clean["steps"]]
 
     monkeypatch.setattr(retrieval_install, "commands", commands)
     installed["broken"].touch()
@@ -686,7 +686,7 @@ def test_wheels_a_build_started_with_count_only_for_its_own_pins_and_a_known_bui
 
     def commands(wheels: str) -> list[tuple[str, list[str]]]:
         built.append(wheels)
-        return [(step, [sys.executable, "-c", code]) for step, code in clean["steps"]]
+        return [(step, _python(code)) for step, code in clean["steps"]]
 
     monkeypatch.setattr(retrieval_install, "commands", commands)
     retrieval_install.Installer().start()

@@ -18,6 +18,27 @@ export async function importFile(page, file) {
   await (await chooser).setFiles(file)
 }
 
+const openRequests = new WeakMap()
+
+// Before a measurement: every fetch has ended, no finite animation runs, and two looks half a
+// second apart find each text under `view` in the same place. A fixed wait is too short on a busy machine.
+export async function still(page, view = 'body') {
+  let last = ''
+  await expect.poll(async () => {
+    const open = [...openRequests.get(page)].map((r) => r.url())
+    if (open.length) return `waiting for ${open.join(' ')}`
+    const { fading, places } = await page.evaluate((view) => ({
+      fading: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.effect.target?.outerHTML.slice(0, 80)),
+      places: [...document.querySelectorAll(`${view} *`)]
+        .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        .map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)] }).join(' '),
+    }), view)
+    const before = last
+    last = fading.length ? '' : places
+    return fading.length ? `fading: ${fading.join(' ')}` : !places ? 'no text' : places === before ? 'still' : 'moving'
+  }, { intervals: [500], timeout: 30_000, message: `${view} stands still` }).toBe('still')
+}
+
 export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = false } = {}) {
   const run = loadRun()
   const out = path.join(run.evidence, feature)
@@ -25,6 +46,10 @@ export async function openPage(browser, feature, { locale = 'zh-TW', firstRun = 
   fs.mkdirSync(out, { recursive: true })
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei' })
   const page = await context.newPage()
+  const requests = new Set()
+  openRequests.set(page, requests)
+  page.on('request', (r) => { if (r.resourceType() === 'fetch') requests.add(r) })
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (r) => requests.delete(r))
   await page.route('**/v1/first-run', (route) => route.request().method() === 'GET'
     ? route.fulfill({ json: { ok: true, tenant_id: 'verify', done: !firstRun, empty: firstRun, needed: firstRun }, headers: { 'access-control-allow-origin': '*' } })
     : route.continue())

@@ -1,6 +1,6 @@
 // The type-scale journey: on each main screen, group the visible text by size, weight and color, compare headings with body text, count text under 12px and headings under the 14px body.
 // SVG text is measured at its size on screen, on the star map at three zooms and on 地形, in zh-TW and en.
-import { expect } from './_page.mjs'
+import { expect, still } from './_page.mjs'
 
 const measure = (page) => page.evaluate(() => {
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert], [aria-hidden="true"]')
@@ -47,7 +47,7 @@ export const TYPE_SCALE = {
   async 'type-scale'({ page, side, crumbs, goto, proof, meta, run }) {
     const found = {}
     const look = async (where, themes = true) => {
-      await page.waitForTimeout(800)
+      await still(page)
       found[where] = await measure(page)
       await proof(where, { themes })
     }
@@ -60,13 +60,11 @@ export const TYPE_SCALE = {
     const openMap = async (name) => {
       await side.getByRole('button', { name: new RegExp(`^${name}`) }).click()
       await expect(page.locator('#map .orb')).toBeVisible({ timeout: 20_000 })
-      await page.waitForTimeout(1_500)
     }
     const wheel = async (target, dy, times = 1) => {
       const box = await target.boundingBox()
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      for (let i = 0; i < times; i++) { await page.mouse.wheel(0, dy); await page.waitForTimeout(800) }
-      await page.waitForTimeout(1_200)
+      for (let i = 0; i < times; i++) { await page.mouse.wheel(0, dy); await still(page) }
     }
     // Default, one level in, back out, then 地形 at its default, farthest and closest zoom.
     const starMap = async (p, mapName, themes) => {
@@ -78,14 +76,13 @@ export const TYPE_SCALE = {
       await look(`${p}星圖-縮回`, themes)
       await page.locator('#mapside [data-vm="terrain"]').click()
       await expect(page.locator('#terrain.on svg')).toBeVisible({ timeout: 20_000 })
-      await page.waitForTimeout(1_500)
       await look(`${p}地形`, themes)
       await wheel(page.locator('#terrain'), 300, 5)
       await look(`${p}地形-縮小`, themes)
       await wheel(page.locator('#terrain'), -300, 14)
       await look(`${p}地形-放大`, themes)
       await page.locator('#mapside [data-vm="star"]').click()
-      await page.waitForTimeout(1_000)
+      await expect(page.locator('#terrain.on')).toHaveCount(0)
     }
     // A smaller window fits the whole map at a smaller zoom, the farthest out the star map goes.
     const smallWindow = async (p, mapName, home, themes) => {

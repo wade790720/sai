@@ -243,7 +243,8 @@ class RuntimeTransport(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self._send_connection_header()
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
         self._finish_response_lifecycle()
 
     def handle_expect_100(self) -> bool:
@@ -338,6 +339,10 @@ class RuntimeTransport(BaseHTTPRequestHandler):
                 return False
         finally:
             self.rfile = tap.fp
+        # HTTP/0.9 has no headers, so no Host to check, and its answer has no status line.
+        if self.request_version == "HTTP/0.9":
+            self.send_error(505, "HTTP/0.9 is not supported")
+            return False
         # Only header-structure defects: a multipart Content-Type with no body
         # also records (harmless) multipart defects.
         broken = any(isinstance(d, _HEADER_BLOCK_DEFECTS) for d in self.headers.defects)

@@ -3,14 +3,14 @@
 // the chat list's thread names, the star map's side panel, the elements at the right edge near y=590, the controls the composer or the zoom buttons cover with the page scrolled to its end,
 // breadcrumbs under the top-right buttons, a cut 檔案庫 breadcrumb, region-row items on too many lines, and star-map regions outside the map. The star map is also measured after the window narrows under it.
 // Under 1120 the chat list is driven by keyboard and by mouse: focus in and back out, a click outside, its close button, and the toggle at the end of a long conversation.
-import { expect } from './_page.mjs'
+import { expect, still } from './_page.mjs'
 
 export const measure = async (page) => {
   // A page scrolled to its end shows whether its last controls can come out from under the composer and the zoom buttons.
   await page.evaluate(() => {
     for (const e of document.querySelectorAll('#stage *')) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight
   })
-  await page.waitForTimeout(300)
+  await still(page)
   const found = await page.evaluate(() => {
     const vw = innerWidth
     const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert], [aria-hidden="true"]')
@@ -110,7 +110,7 @@ export const NARROW_SCREENS = {
     for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height })
       const look = async (where) => {
-        await page.waitForTimeout(900)
+        await still(page)
         found[`${size.name} ${where}`] = await measure(page)
         await proof(`${size.name}-${where}`)
       }
@@ -170,7 +170,7 @@ export const NARROW_SCREENS = {
         const opened = await page.getByRole('menu').count()
         if (opened) throw new Error(`${size.name} saving a rename with Enter opens the row menu`)
         await expect(list.locator(`.sn-chat-item[data-thread="${tid}"] .sn-chat-item-name`)).toHaveText(renamed)
-        await page.waitForTimeout(300)
+        await still(page)
         await expect(page.getByRole('menu')).toHaveCount(0)
         await expect(more).toBeFocused()
         await page.keyboard.press('Escape')
@@ -184,10 +184,10 @@ export const NARROW_SCREENS = {
         await expect(list).toBeHidden()
         await expect(page.getByRole('textbox', { name: '問 Sai…' })).toBeFocused()
         // At the end of a long conversation the toggle is still on screen and on top.
-        await page.waitForTimeout(900)
+        await still(page)
         const rest = await page.locator('.sn-chat-scroll').evaluate((e) => { e.scrollTop = e.scrollHeight; return e.scrollHeight - e.clientHeight })
         if (rest < 200) throw new Error(`${size.name} thread 20 is not longer than the window (${rest}px to scroll)`)
-        await page.waitForTimeout(300)
+        await still(page)
         const reach = await toggle.evaluate((b) => {
           const r = b.getBoundingClientRect()
           return r.top >= 0 && r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
@@ -196,7 +196,7 @@ export const NARROW_SCREENS = {
         await proof(`${size.name}-對話-捲到底`)
         // The sticky header shows the panel's glow through it, in both themes.
         await page.locator('#bTheme').click()
-        await page.waitForTimeout(400)
+        await still(page)
         await proof(`${size.name}-對話-捲到底-另一主題`)
         await page.locator('#bTheme').click()
         if (!reach) throw new Error(`${size.name} 對話列表 is off screen after scrolling a long conversation to its end`)
@@ -222,11 +222,9 @@ export const NARROW_SCREENS = {
       }
       await open('星圖')
       await expect(page.locator('#map .orb')).toBeVisible({ timeout: 20_000 })
-      await page.waitForTimeout(1_500)
       await look('星圖')
       if (size.name === '1440') {
         await page.setViewportSize({ width: 1024, height: 768 })
-        await page.waitForTimeout(1_500)
         await look('星圖-視窗縮窄後')
         await page.setViewportSize({ width: size.width, height: size.height })
       }

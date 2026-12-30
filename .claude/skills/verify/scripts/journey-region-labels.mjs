@@ -1,5 +1,5 @@
 // The region-labels journey: in a region (#/atlas/<region>) no label covers another label, the side panel, the zoom buttons or the composer.
-import { expect } from './_page.mjs'
+import { expect, still } from './_page.mjs'
 
 export const REGION_LABELS = {
   async 'region-labels'({ page, proof, meta, api, run, faults }) {
@@ -51,12 +51,8 @@ export const REGION_LABELS = {
           await expect(page.locator('#stage.lv-district #map .dist.foc')).toHaveCount(1, { timeout: 120_000 })
           // The map is drawn again once the full graph has loaded, as in the screens spec.
           await expect(page.locator('.v84-workspace')).toHaveAttribute('data-map', /^(current|held)$/, { timeout: 60_000 })
-          // The camera flies in from the city view; measure once it has stopped.
-          let last = ''
-          await expect.poll(async () => last === (last = await page.locator('#world').getAttribute('transform')), { intervals: [500], timeout: 20_000 }).toBe(true)
-          // The map is drawn again when the full graph arrives, and its labels fade for a moment: wait for every finite fade to end.
-          await page.waitForFunction(() => !document.querySelector('#map').getAnimations({ subtree: true })
-            .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity), null, { timeout: 20_000 })
+          // The camera flies in from the city view.
+          await still(page, '#map')
           const at = `${lang}-${w}-${r.id}`
           found[at] = await measure()
           await proof(at)
@@ -74,7 +70,7 @@ export const REGION_LABELS = {
             await page.mouse.down()
             await page.mouse.move(drag.x + drag.dx, drag.y + drag.dy, { steps: 5 })
             await page.mouse.up()
-            await page.waitForTimeout(600)
+            await still(page, '#map')
             // The open region's own name never hides, so it is left out here.
             const after = await measure()
             const covered = after.covered.filter(({ fault: x }) => x.endsWith(' under composer') && !x.startsWith(after.region) && !x.includes('(dsub)'))
