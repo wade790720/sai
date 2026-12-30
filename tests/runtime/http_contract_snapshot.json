@@ -26,6 +26,7 @@
    "body": {
     "letter": {
      "background_jobs": "number",
+     "changes": [],
      "contradictions": "number",
      "counts": {},
      "date": "str",

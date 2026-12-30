@@ -18,7 +18,7 @@ class ClaimState:
         self.evidence_op: dict[str, int] = {}
         self.evidence_of: dict[str, list[ClaimEvidence]] = {}
         self.support: dict[str, list[tuple[int, ClaimSupport]]] = {}
-        self.op_ids: set[str] = set()
+        self.op_ids: dict[str, int] = {}
         self.invalid: list[dict[str, str]] = []
         self.integrity = {"skipped_lines": 0, "duplicate_ops": 0, "invalid_ops": 0}
         self.count = 0
@@ -38,6 +38,11 @@ class ClaimState:
     def latest_support(self, evidence_id: str, upto: int | None = None) -> ClaimSupport | None:
         rows = [row for idx, row in self.support.get(evidence_id, []) if upto is None or idx <= upto]
         return rows[-1] if rows else None
+
+    def read_op(self, evidence_id: str) -> int:
+        """The op in which the evidence got its present label, or came in."""
+        rows = self.support.get(evidence_id)
+        return rows[-1][0] if rows else self.evidence_op[evidence_id]
 
 
 def check_op(op: ClaimOp, state: ClaimState, tenant_id: str) -> str | None:
@@ -66,7 +71,7 @@ def check_op(op: ClaimOp, state: ClaimState, tenant_id: str) -> str | None:
 def apply_op(op: ClaimOp, state: ClaimState) -> None:
     idx = state.count
     state.count += 1
-    state.op_ids.add(op.op_id)
+    state.op_ids[op.op_id] = idx
     for cv in op.claims:
         state.versions.setdefault(cv.id, []).append(cv)
         state.version_op[(cv.id, cv.version)] = idx

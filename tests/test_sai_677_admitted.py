@@ -459,7 +459,9 @@ def test_portrait_prompt_does_not_label_admitted_as_confirmed() -> None:
         workspace_id = WORKSPACE
         personal_context = store
         about_you = type("A", (), {"reading_enabled": staticmethod(lambda _t: False)})()
-        conversations = type("C", (), {"user_messages": staticmethod(lambda _t: [])})()
+        conversations = type(
+            "C", (), {"user_messages": staticmethod(lambda _t: []), "all_messages": staticmethod(lambda _t: [])}
+        )()
 
     prompt = "\n".join(gather(cast(Any, _Core()), WORKSPACE, None, "zh-TW").lines)
     confirmed_at = prompt.find("Confirmed:")

@@ -152,12 +152,14 @@ def _within_budget(messages: list[Any]) -> list[Any]:
     return chosen
 
 
-def _pick_messages(messages: list[Any], cursor: Cursor | None) -> tuple[list[Any], Cursor | None, bool]:
+def _pick_messages(
+    messages: list[Any], order: list[str], cursor: Cursor | None
+) -> tuple[list[Any], Cursor | None, bool]:
     if cursor is None:
         chosen = list(reversed(_within_budget(list(reversed(messages)))))
         more = False
     else:
-        pending = [m for m in messages if cursor.after(m)]
+        pending = cursor.pending(messages, order)
         chosen = _within_budget(pending)
         more = len(chosen) < len(pending)
     if not chosen:
@@ -214,7 +216,9 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
     if guess_block:
         lines += ["Guesses:", *guess_block]
 
-    chosen, cursor, more = _pick_messages(eligible_messages(core, tenant_id), latest.cursor if latest else None)
+    messages = eligible_messages(core, tenant_id)
+    order = [m.id for m in core.conversations.all_messages(tenant_id)]
+    chosen, cursor, more = _pick_messages(messages, order, latest.cursor if latest else None)
     if chosen:
         lines.append("Conversation (the person's own words):")
         for n, m in enumerate(chosen, 1):

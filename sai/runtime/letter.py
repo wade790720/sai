@@ -7,9 +7,11 @@ is kept only when it cites an id the call was given, so a sentence with no
 basis never reaches the person. With no change since the last letter there is
 no call and nothing is stored.
 
-Contradictions and finished background jobs are counted from their own stores, over
-the same window as the change-log counts. Only the numbers leave those stores: a
-candidate claim's text never reaches a prompt or a stored letter.
+Contradictions and finished background jobs are counted from their own stores. What came
+after the last letter is read from the order of each log, as for the changes, because the
+clock can go back. A written letter keeps the last id it told of in each log (tally_marks).
+Only the numbers leave those stores: a candidate claim's text never reaches a prompt or a
+stored letter.
 
 Storage: data/letter/letters.jsonl, append-only, last row per (tenant_id, date) wins.
 A failed call is stored as status "failed" so a reload does not pay for another call;
@@ -65,8 +67,13 @@ WRITTEN, FAILED, EMPTY = "written", "failed", "empty"
 Writer = Callable[[str, str], tuple[str | None, str, dict[str, Any]]]
 #: Change-log rows as the screens show them (PersonalOnly.changes)
 Shown = Callable[[list[dict[str, Any]]], list[dict[str, Any]]]
-#: (since, until) to the numbers other stores hold for that window; a number is None when its store could not be read
-Tally = Callable[[str, str], dict[str, int | None]]
+#: (since, until, tally_marks of the last letter) to the numbers of the other stores, and `tally_marks` for this one. A
+#: number is None when its store could not be read.
+Tally = Callable[[str, str, dict[str, str]], dict[str, Any]]
+#: One id for each log that a tally reads. Empty: nothing of that log was told, so all of it is new.
+NO_MARKS = {"claims": "", "chat": "", "library": ""}
+#: What a stored letter keeps for the next one and no screen gets
+_INTERNAL = ("tenant_id", "version", "last_change_id", "change_ids", "tally_marks")
 
 _LOCK = threading.Lock()
 
@@ -174,13 +181,17 @@ def confirmed_context(store: Any, workspace_id: str) -> list[Any]:
 
 
 def public(row: dict[str, Any], shown: Shown) -> dict[str, Any]:
-    """The letter as it is shown now. A sentence that rests on a change without its words any more is left out, and each
-    question keeps its place in the stored letter as `index`, which an answer names."""
-    out = {k: v for k, v in row.items() if k not in ("tenant_id", "version", "last_change_id", "change_ids")}
+    """The letter as it is shown now, with the `changes` it told of. A letter from before it kept their ids has those of
+    its time. A sentence that rests on a change without its words any more is left out, and each question keeps its place
+    in the stored letter as `index`, which an answer names."""
+    out = {k: v for k, v in row.items() if k not in _INTERNAL}
+    log, tenant_id = ChangeLogStore(), row["tenant_id"]
     if ids := set(row.get("change_ids") or []):
-        rows = ChangeLogStore().query(tenant_id=row["tenant_id"], after="")["changes"]
-        told = shown([r for r in rows if r.get("id") in ids])
-        out.update(counts=count_kinds(told), total=len(told))
+        out["changes"] = shown([r for r in log.query(tenant_id=tenant_id, after="")["changes"] if r.get("id") in ids])
+        out.update(counts=count_kinds(out["changes"]), total=len(out["changes"]))
+    elif row.get("through"):
+        window = log.query(tenant_id=tenant_id, since=row["since"], until=row["through"])
+        out["changes"] = shown(window["changes"])
     cited = [
         {**e, "id": key, "kind": e.get("change_kind"), "summary": e["label"]}
         for key, e in row["evidence"].items()
@@ -209,17 +220,55 @@ def _within(at: Any, since: str, until: str) -> bool:
     return (not since or _moment(since) <= when) and when < _moment(until)
 
 
-def _contradictions(library: Any, since: str, until: str) -> int:
-    return sum(1 for c in ClaimStore.for_library(library).list() if c.question and _within(c.question.at, since, until))
+class _Log:
+    """One log in the order it was written. `field` must say `value` for a row to count, so a job stands where it ended."""
+
+    def __init__(self, path: Any, key: str, field: str = "", value: str = "") -> None:
+        rows = [r for r in read_jsonl_safe(path)[0] if not field or r.get(field) == value]
+        self.places: dict[str, int] = {}
+        for place, row in enumerate(rows):
+            self.places.setdefault(str(row.get(key)), place)
+        self.last = next(reversed(self.places), "")
+
+    def later(self, item: Any, at: Any, mark: str | None, since: str, until: str) -> bool:
+        """Whether `item` came after `mark`. Its time decides when the letter kept no mark, or the log lost one of them."""
+        start = -1 if mark == "" else self.places.get(mark or "")
+        place = self.places.get(item)
+        return _within(at, since, until) if start is None or place is None else place > start
 
 
-def _background_jobs(cognition_jobs: Any, library_jobs: Any, workspace_id: str, since: str, until: str) -> int:
-    chat = [j for j in cognition_jobs.list_recent(workspace_id=workspace_id, limit=1_000_000)
-            if j.status == JOB_SUCCEEDED and any(p.get("status") == PHASE_SUCCEEDED for p in j.phases.values())
-            and _within(j.completed_at, since, until)]
-    library = [j for j in library_jobs.list(limit=1_000_000)
-               if j.get("state") == SUCCEEDED and _within(j.get("at"), since, until)]
-    return len(chat) + len(library)
+def _contradictions(library: Any, since: str, until: str, marks: dict[str, str] | None = None) -> int:
+    """How many questions came up since the last letter. `marks`, here and below, gets the last id of the log read."""
+    marks = {} if marks is None else marks
+    store = ClaimStore.for_library(library)
+    log = _Log(store.file, "op_id")
+    asked = [c.question for c in store.list() if c.question]
+    found = sum(log.later(q.op, q.at, marks.get("claims"), since, until) for q in asked)
+    marks["claims"] = log.last
+    return found
+
+
+def _background_jobs(
+    cognition_jobs: Any,
+    library_jobs: Any,
+    workspace_id: str,
+    since: str,
+    until: str,
+    marks: dict[str, str] | None = None,
+) -> int:
+    marks = {} if marks is None else marks
+    chat = _Log(cognition_jobs.file_path(), "id", "status", JOB_SUCCEEDED)
+    library = _Log(library_jobs.jobs_file, "id", "state", SUCCEEDED)
+    talked = [
+        j
+        for j in cognition_jobs.list_recent(workspace_id=workspace_id, limit=1_000_000)
+        if j.status == JOB_SUCCEEDED and any(p.get("status") == PHASE_SUCCEEDED for p in j.phases.values())
+    ]
+    done = [j for j in library_jobs.list(limit=1_000_000) if j.get("state") == SUCCEEDED]
+    found = sum(chat.later(j.id, j.completed_at, marks.get("chat"), since, until) for j in talked)
+    found += sum(library.later(j.get("id"), j.get("at"), marks.get("library"), since, until) for j in done)
+    marks.update(chat=chat.last, library=library.last)
+    return found
 
 
 def _count(read: Callable[[], int]) -> int | None:
@@ -231,10 +280,16 @@ def _count(read: Callable[[], int]) -> int | None:
 
 
 def store_tally(core: Any) -> Tally:
-    def tally(since: str, until: str) -> dict[str, int | None]:
-        return {"contradictions": _count(lambda: _contradictions(core.library, since, until)),
-                "background_jobs": _count(lambda: _background_jobs(
-                    core.cognition_jobs, core.library_jobs, core.workspace_id, since, until))}
+    def tally(since: str, until: str, told: dict[str, str]) -> dict[str, Any]:
+        marks = dict(told)
+        return {
+            "contradictions": _count(lambda: _contradictions(core.library, since, until, marks)),
+            "background_jobs": _count(
+                lambda: _background_jobs(core.cognition_jobs, core.library_jobs, core.workspace_id, since, until, marks)
+            ),
+            "tally_marks": marks,
+        }
+
     return tally
 
 
@@ -307,25 +362,38 @@ def today_letter(
         last = [*written.values()][-1] if written else {}
         since = last.get("through", "")
         through = _iso(now)
-        found = ChangeLogStore().query(since=since, after=last.get("last_change_id", ""), tenant_id=tenant_id)
+        # The last change can be missing from the log, so the place is the last one that any written letter told of.
+        told = {i for r in written.values() for i in (r.get("last_change_id"), *(r.get("change_ids") or [])) if i}
+        after = told if last.get("last_change_id") else ""
+        found = ChangeLogStore().query(since=since, after=after, tenant_id=tenant_id)
         changes = shown(found["changes"])
+        numbers = tally(since, through, last.get("tally_marks") or {} if last else NO_MARKS)
+        marks = numbers.pop("tally_marks", {})
         base = {
             "date": day,
             "since": since,
             "through": through,
             "counts": count_kinds(changes),
             "total": len(changes),
-            **tally(since, through),
+            **numbers,
+        }
+        quiet: dict[str, Any] = {
+            "status": EMPTY,
+            "paragraphs": [],
+            "insight": None,
+            "questions": [],
+            "evidence": {},
+            "changes": changes,
         }
         if not changes:
-            return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
+            return {**base, **quiet}
         confirmed = {i.id for i in context}
         rejected = {c.get("subject_id") for c in changes if c["kind"] in (CONCEPT_REJECTED, DOMAIN_REJECTED)}
         window = [c for c in changes if c.get("subject_id") not in rejected
                   and (c["kind"] != PERSONAL_CONTEXT_CHANGED or c.get("subject_id") in confirmed)]
         window = readable(window)[-MAX_CHANGES:]
         if not window:
-            return {**base, "status": EMPTY, "paragraphs": [], "insight": None, "questions": [], "evidence": {}}
+            return {**base, **quiet}
         row = {
             "version": SCHEMA_VERSION,
             "tenant_id": tenant_id,
@@ -333,6 +401,7 @@ def today_letter(
             "created_at": through,
             "last_change_id": found["changes"][-1].get("id"),
             "change_ids": [c.get("id") for c in found["changes"]],
+            "tally_marks": marks,
             "status": FAILED,
             "error": "",
             "paragraphs": [],

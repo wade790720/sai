@@ -22,7 +22,9 @@ export type DailyLetter = {
   /** End of the change-log window the counts were taken from. Absent on a letter stored before it was kept. */
   through?: string
   total: number
-  /** Change-log rows since the last letter, by kind. Never from a model. */
+  /** The change-log rows since the last letter, in the order they were written. Missing on a letter stored without `through`. */
+  changes?: ChangeRow[]
+  /** The same rows, counted by kind. Never from a model. */
   counts: Record<string, number>
   /** From the claim store and the job stores, for the same window. Missing on a letter stored before they existed; null when the store could not be read. */
   contradictions?: number | null
@@ -102,14 +104,6 @@ export async function runtimeWriteWeeklySummary(week: string): Promise<WeeklyRev
   })
 }
 
-/** One row of the change log (GET /v1/changes). `summary` is English and carries titles, so the screen builds its own sentence.
+/** One row of the change log. `summary` is English and carries titles, so the screen builds its own sentence.
  *  `personal`: the row is about a file the person called Personal, whose name the server leaves out. */
 export interface ChangeRow { id: string; at: string; kind: string; subject_kind: string; subject_id: string; summary: string; refs: string[]; personal?: boolean }
-
-/** Rows between two local dates (inclusive, either may be omitted), oldest first. */
-export async function runtimeChanges(range: { since?: string; until?: string }): Promise<ChangeRow[]> {
-  const q = new URLSearchParams({ tz_offset_minutes: String(-new Date().getTimezoneOffset()) })
-  if (range.since) q.set('since', range.since)
-  if (range.until) q.set('until', range.until)
-  return (await fetchJson<{ ok: boolean; changes: ChangeRow[] }>(`/v1/changes?${q}`)).changes
-}

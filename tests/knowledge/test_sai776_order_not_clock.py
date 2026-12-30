@@ -269,7 +269,7 @@ def _letters(prompts: list[str]) -> Callable[..., dict[str, Any]]:
 
     def write(now: datetime) -> dict[str, Any]:
         return letter.today_letter(
-            tenant_id=WS, offset_minutes=0, writer=writer, context=[], tally=lambda _a, _b: {}, now=now
+            tenant_id=WS, offset_minutes=0, writer=writer, context=[], tally=lambda *_: {}, now=now
         )
 
     return write

@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -109,7 +109,7 @@ class ChangeLogStore:
         until: str = "",
         kind: str = "",
         offset_minutes: int = 0,
-        after: str | None = None,
+        after: str | Collection[str] | None = None,
     ) -> dict[str, Any]:
         """One Workspace's rows by time, oldest first, with a count per kind. `kind` may list several, comma separated.
 
@@ -118,8 +118,9 @@ class ChangeLogStore:
         time that is not ISO and OverflowError for one past year 9999. A row without `at` or
         `kind`, or with a time that is not ISO or past year 9999, is skipped and counted.
 
-        With `after`, the rows come in the order they were written, from the one after the row with that id. `since`
-        then counts only when the log has no such row.
+        With `after`, one id or several, the rows come in the order they were written, from the one after the last row
+        with such an id. When the log has none of them, all rows come: a row told twice is better than one never told.
+        `since` counts only without an id.
         """
         if not isinstance(tenant_id, str) or not tenant_id.strip():
             raise ValueError("tenant_id is required")
@@ -127,8 +128,8 @@ class ChangeLogStore:
         hi = _moment(until, end_of_day=True, offset_minutes=offset_minutes) if until else None
         kinds = {k.strip() for k in kind.split(",") if k.strip()}
         rows, stats = read_jsonl_safe(self.path)
-        if after and (told := next((n for n, row in enumerate(rows, 1) if row.get("id") == after), 0)):
-            rows, lo = rows[told:], None
+        if told := {after} - {""} if isinstance(after, str) else set(after or ()):
+            rows, lo = rows[max((n for n, row in enumerate(rows, 1) if str(row.get("id")) in told), default=0) :], None
         found: list[tuple[datetime, dict[str, Any]]] = []
         skipped = stats["skipped_lines"]
         for row in rows:

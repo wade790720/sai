@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { DEV_MODE } from '../../lib/devMode'
-import { runtimeChanges, runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type ChangeRow, type JobEnded, type PersonalUniverseView, type PersonalWorldGraph, type Together, type StandingState, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
+import { runtimeConfirmCandidate, runtimeDetachPlacement, runtimeLetter, runtimeLibraryAcceptGroup, runtimeLibraryClaims, runtimeLibrarySources, runtimeProviderCheckAll, runtimeRejectCandidate, runtimeRejectRegion, runtimeTogether, runtimeUniverse, runtimeWeeklyReview, runtimeWorldDistricts, runtimeWorldGraph, runtimeWorldLinks, runtimeWorldUnknowns, runtimeWriteWeeklySummary, watchJobEvents, CLAIMS_CHANGED_EVENT, type JobEnded, type PersonalUniverseView, type PersonalWorldGraph, type Together, type StandingState, type TopicClaim, type WorldDistrict, type WorldLink, type WorldUnknown } from '../../lib/runtimeApi'
 import { useConversation } from '../home/useConversation'
 import { AttachmentsProvider } from '../home/attachments/attachmentsContext'
 import { ResearchProvider } from '../home/useResearch'
@@ -112,7 +112,8 @@ function moveLookup(data: Loaded, topics: Set<string>, lib: LibraryStore) {
   }
 }
 
-function todayHTML(letter: LetterState, moves: ChangeRow[] | null, data: Loaded, topics: Set<string>, lib: LibraryStore, standing: StandingState | null) {
+function todayHTML(letter: LetterState, data: Loaded, topics: Set<string>, lib: LibraryStore, standing: StandingState | null) {
+  const moves = typeof letter === 'string' ? undefined : letter.changes
   const linked = moves ? resolveChanges(moves, moveLookup(data, topics, lib)) : null
   const importFirst = data.libraryEmpty ? importFirstHTML() : ''
   return `<div id="v84r-today" class="v84r-real">${pausedBlock(standing)}${weekBlock(letter, linked)}${importFirst}</div>`
@@ -159,23 +160,9 @@ function Frame() {
   const [letter, setLetter] = useState<LetterState>('loading')
   const letterRef = useRef<LetterState>(letter)
   useLayoutEffect(() => { letterRef.current = letter })
-  // Rows for this letter object only. A different letter, or a read that has not settled, shows nothing so the page does not invent an empty week.
-  const [fetchedMoves, setFetchedMoves] = useState<{ letter: LetterState; rows: ChangeRow[] } | null>(null)
-  const moves = fetchedMoves?.letter === letter ? fetchedMoves.rows : null
-  const movesRef = useRef<ChangeRow[] | null>(null)
-  useLayoutEffect(() => { movesRef.current = moves })
   const standing = useStanding()
   const standingRef = useRef<StandingState | null>(null)
   useLayoutEffect(() => { standingRef.current = standing })
-  useEffect(() => {
-    if (typeof letter === 'string' || !letter.through) return
-    let cancel = false
-    void runtimeChanges({ since: letter.since || undefined, until: letter.through }).then(
-      (rows) => { if (!cancel) setFetchedMoves({ letter, rows }) },
-      () => { if (!cancel) setFetchedMoves(null) },
-    )
-    return () => { cancel = true }
-  }, [letter])
   const letterDrafts = useRef(new Map<number, string>())
   const lib = useLibraryData(i18n.language)
   const libRef = useRef<LibraryStore>(lib)
@@ -373,8 +360,8 @@ function Frame() {
     if (body) body.innerHTML = parts.html
     const today = rootRef.current?.querySelector('#v84r-today')
     const shown = data
-    if (today && shown) today.outerHTML = todayHTML(letter, moves, shown, topicsRef.current, libRef.current, standing)
-  }, [letter, moves, data, lib.sources, standing])
+    if (today && shown) today.outerHTML = todayHTML(letter, shown, topicsRef.current, libRef.current, standing)
+  }, [letter, data, lib.sources, standing])
 
   const [pendingSend, setPendingSend] = useState<{ text: string } | null>(null)
   const sentRef = useRef<{ text: string } | null>(null)
@@ -445,7 +432,7 @@ function Frame() {
       text: T,
       get dateline() { return dateline(now) },
       get greeting() { return greetingFor(now.getHours()) },
-      get todayHTML() { return todayHTML(letterRef.current, movesRef.current, data, topics, libRef.current, standingRef.current) },
+      get todayHTML() { return todayHTML(letterRef.current, data, topics, libRef.current, standingRef.current) },
       letter: () => {
         const parts = renderLetter(letterRef.current, letterDrafts.current)
         return { props: `<div id="v84r-lprops">${parts.props}</div>`, html: `<div id="v84r-letter">${parts.html}</div>` }

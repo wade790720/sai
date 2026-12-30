@@ -342,17 +342,21 @@ class ConversationStore:
             return self._messages.get(message_id)
 
     def user_messages(self, workspace_id: str) -> list[ConversationMessage]:
+        """What the person said in the chats that are not deleted, in the order it was written."""
         with self._lock:
             messages = [m for m in self._messages.values()
                         if m.workspace_id == workspace_id and m.role == MessageRole.USER.value]
             threads = dict(self._threads)
-        live = [m for m in messages if (t := threads.get(m.thread_id)) is not None
-                and t.workspace_id == workspace_id and t.status != ThreadStatus.DELETED.value]
-        live.sort(key=lambda m: m.created_at)
-        return live
+        return [
+            m
+            for m in messages
+            if (t := threads.get(m.thread_id)) is not None
+            and t.workspace_id == workspace_id
+            and t.status != ThreadStatus.DELETED.value
+        ]
 
     def all_messages(self, workspace_id: str) -> list[ConversationMessage]:
-        """Deleted threads included (M6b)."""
+        """Deleted threads included (M6b), in the order they were written."""
         with self._lock:
             return [m for m in self._messages.values() if m.workspace_id == workspace_id]
 

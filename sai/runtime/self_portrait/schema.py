@@ -196,13 +196,19 @@ class Section:
 
 @dataclass(frozen=True)
 class Cursor:
-    """The last of the person's messages Sai has read: its time, and every id read at that time."""
+    """The last of the person's messages Sai has read: its time, and every id read at that time. What came after it is
+    read from the order of the messages; the time counts only when none of the ids is stored any more."""
 
     at: str
     ids_at: tuple[str, ...]
 
-    def after(self, message: Any) -> bool:
-        return message.created_at > self.at or (message.created_at == self.at and message.id not in self.ids_at)
+    def pending(self, messages: list[Any], order: list[str]) -> list[Any]:
+        """The messages after this one. `order` has the id of every stored message, those of deleted chats too."""
+        place = {id_: n for n, id_ in enumerate(order)}
+        read = [place[i] for i in self.ids_at if i in place]
+        if read:
+            return [m for m in messages if place.get(m.id, -1) > max(read)]
+        return [m for m in messages if m.created_at >= self.at]
 
     def row(self) -> dict[str, Any]:
         return {"at": self.at, "ids_at": list(self.ids_at)}

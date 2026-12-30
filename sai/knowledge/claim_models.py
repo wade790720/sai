@@ -6,7 +6,7 @@ import hashlib
 import json
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from sai.runtime import support
 
@@ -52,11 +52,12 @@ class ClaimVersion(ClaimModel):
 
 class Question(ClaimModel):
     """Two evidence ids: a model said that `said` states the claim and that `against`, from another source, says the
-    opposite. `at` is when it read the second."""
+    opposite. `at` is when it read the second, and `op` the row of the claims log that says so."""
 
     said: str
     against: str
     at: str
+    op: str = Field(exclude=True)
 
 
 class ClaimSupport(ClaimModel):

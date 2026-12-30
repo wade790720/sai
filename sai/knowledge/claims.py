@@ -413,7 +413,7 @@ class ClaimStore:
             views, folds = self._views(state, read)
         with suppress(CollectionBusy):  # no question while a choice of the person cannot be read
             if any(c.counter_count for c in views):
-                mark_questions(views, folds, self._readable(views, read))
+                mark_questions(views, folds, self._readable(views, read), state)
         here = {folds.get(c.id, c.id) for c in views if region_id is None or region_id in c.region_ids}
         out = [
             c

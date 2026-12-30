@@ -581,8 +581,14 @@ def _write_letters(rng: random.Random, days: int, as_of: datetime) -> int:
     for back in sorted(range(0, days + 1, step), reverse=True):
         # A letter takes every row the log holds, so the log holds only what was written by that day.
         fill([r for r in rows if datetime.fromisoformat(r["at"]) < as_of - timedelta(days=back)])
-        row = today_letter(tenant_id=WS, offset_minutes=offset, writer=writer, context=[],
-                           tally=lambda _s, _u: {"contradictions": 0, "background_jobs": 0}, now=as_of - timedelta(days=back))
+        row = today_letter(
+            tenant_id=WS,
+            offset_minutes=offset,
+            writer=writer,
+            context=[],
+            tally=lambda *_: {"contradictions": 0, "background_jobs": 0},
+            now=as_of - timedelta(days=back),
+        )
         written += row["status"] == WRITTEN
     fill(rows)
     return written

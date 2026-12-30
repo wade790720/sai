@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -40,9 +41,15 @@ def _change(kind=changes.SOURCE_IMPORTED, summary="Imported notes.md", tenant=WS
 
 
 def _letter(writer, **kw):
-    return today_letter(tenant_id=WS, offset_minutes=kw.pop("offset", 0), writer=writer, context=kw.pop("context", []),
-                        tally=kw.pop("tally", lambda since, until: {}),
-                        now=kw.pop("now", datetime.now(timezone.utc) + timedelta(seconds=2)), **kw)
+    return today_letter(
+        tenant_id=WS,
+        offset_minutes=kw.pop("offset", 0),
+        writer=writer,
+        context=kw.pop("context", []),
+        tally=kw.pop("tally", lambda *_: {}),
+        now=kw.pop("now", datetime.now(timezone.utc) + timedelta(seconds=2)),
+        **kw,
+    )
 
 
 def _answer(row, extra=None):
@@ -242,8 +249,12 @@ PAST = "2000-01-01T00:00:00+00:00"
 
 
 def _core(library=None):
-    return SimpleNamespace(library=library, cognition_jobs=CognitionJobStore(persist=False),
-                           library_jobs=SimpleNamespace(list=lambda limit: []), workspace_id=WS)
+    return SimpleNamespace(
+        library=library,
+        cognition_jobs=CognitionJobStore(persist=False),
+        library_jobs=SimpleNamespace(list=lambda limit: [], jobs_file=Path("none")),
+        workspace_id=WS,
+    )
 
 
 def _contradiction(tmp_path):
@@ -334,8 +345,10 @@ def test_background_count_is_finished_work_of_this_workspace_in_the_window(tmp_p
 
 
 def test_a_job_with_a_time_past_the_last_utc_moment_is_skipped_and_the_others_still_count():
-    jobs = SimpleNamespace(list=lambda limit: [{"state": SUCCEEDED, "at": "9999-12-31T23:00:00-05:00"},
-                                               {"state": SUCCEEDED, "at": PAST}])
+    jobs = SimpleNamespace(
+        jobs_file=Path("none"),
+        list=lambda limit: [{"state": SUCCEEDED, "at": "9999-12-31T23:00:00-05:00"}, {"state": SUCCEEDED, "at": PAST}],
+    )
     assert letter_mod._background_jobs(CognitionJobStore(persist=False), jobs, WS, "", FAR) == 1
 
 
