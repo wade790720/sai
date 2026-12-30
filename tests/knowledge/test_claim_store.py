@@ -543,7 +543,7 @@ def _pc(tmp_path):
 
 
 def test_personal_context_items_map_to_the_four_statuses(tmp_path):
-    from sai.knowledge.claims import personal_context_claims
+    from sai.knowledge.claims_personal import personal_context_claims
 
     store = _pc(tmp_path)
     cand = store.create(category="GOAL", title="g", content="想學日文", origin="INFERRED", workspace_id=WS)
@@ -560,7 +560,7 @@ def test_personal_context_items_map_to_the_four_statuses(tmp_path):
 
 
 def test_personal_context_corrections_keep_the_root_id_and_count_versions(tmp_path):
-    from sai.knowledge.claims import personal_context_act, personal_context_claims, personal_context_get
+    from sai.knowledge.claims_personal import personal_context_act, personal_context_claims, personal_context_get
 
     store = _pc(tmp_path)
     root = store.create(category="GOAL", title="g", content="想學日文", origin="INFERRED", workspace_id=WS)
@@ -580,7 +580,7 @@ def test_personal_context_corrections_keep_the_root_id_and_count_versions(tmp_pa
 
 
 def test_a_rejected_personal_context_item_can_be_corrected_once_and_not_archived(tmp_path):
-    from sai.knowledge.claims import personal_context_act, personal_context_get
+    from sai.knowledge.claims_personal import personal_context_act, personal_context_get
 
     store = _pc(tmp_path)
     root = store.create(category="GOAL", title="g", content="想學日文", origin="INFERRED", workspace_id=WS)
@@ -665,7 +665,7 @@ def _pc_item(store, status: str):
     ("rejected", "reject"), ("archived", "reject"), ("archived", "archive"),
 ])
 def test_a_personal_context_action_outside_the_table_is_409_and_writes_nothing(tmp_path, status, action):
-    from sai.knowledge.claims import personal_context_act, personal_context_get
+    from sai.knowledge.claims_personal import personal_context_act, personal_context_get
 
     store = _pc(tmp_path)
     item = _pc_item(store, status)
@@ -678,7 +678,7 @@ def test_a_personal_context_action_outside_the_table_is_409_and_writes_nothing(t
 
 
 def test_an_inference_whose_confirmation_lapsed_lists_as_candidate_until_confirmed_again(tmp_path):
-    from sai.knowledge.claims import personal_context_act, personal_context_claims
+    from sai.knowledge.claims_personal import personal_context_act, personal_context_claims
 
     store = _pc(tmp_path)
     item = store.create(category="GOAL", title="g", content="想學日文", origin="INFERRED", lifecycle="CONFIRMED",
@@ -691,7 +691,7 @@ def test_an_inference_whose_confirmation_lapsed_lists_as_candidate_until_confirm
 
 
 def test_confirming_a_confirmed_personal_context_item_writes_nothing(tmp_path, monkeypatch):
-    from sai.knowledge.claims import personal_context_act
+    from sai.knowledge.claims_personal import personal_context_act
 
     store = _pc(tmp_path)
     item = _pc_item(store, "confirmed")

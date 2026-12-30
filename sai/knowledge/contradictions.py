@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from sai.knowledge.claim_meaning import ASK, MIN_SHARED, related
@@ -61,9 +61,20 @@ def _related(texts: list[str]) -> dict[tuple[int, int], float]:
     return out
 
 
-def _pairs(claims: Sequence[Claim], region_id: str | None = None) -> list[tuple[float, Claim, Claim, EvidenceView]]:
+def _asked(claims: Sequence[Claim], rows: Iterable[dict[str, Any]]) -> dict[tuple[int, int], float]:
+    """The pairs of these rows of an earlier `to_ask`, in the same order."""
+    at = {c.id: n for n, c in enumerate(claims)}
+    holder = {e.id: n for n, c in enumerate(claims) for e in c.support}
+    pairs = ((at.get(claim_id), holder.get(ev.id)) for claim_id, ev in (row["pair"] for row in rows))
+    return {(n, m): 0.0 for n, m in pairs if n is not None and m is not None}
+
+
+def _pairs(
+    claims: Sequence[Claim], region_id: str | None = None, rows: Iterable[dict[str, Any]] | None = None
+) -> list[tuple[float, Claim, Claim, EvidenceView]]:
     out = []
-    for (n, m), near in _related([c.text for c in claims]).items():
+    found = _related([c.text for c in claims]) if rows is None else _asked(claims, rows)
+    for (n, m), near in found.items():
         a, b = claims[n], claims[m]
         if region_id and region_id not in a.region_ids and region_id not in b.region_ids:
             continue
@@ -100,13 +111,13 @@ def _pair_id(claim: Claim, evidence_id: str) -> str:
     return hashlib.sha256(f"{claim.id}|{text_key}|{guard_key}|{evidence_id}".encode("utf-8")).hexdigest()[:16]
 
 
-def to_ask(store: ClaimStore, region_id: str) -> list[dict[str, Any]]:
+def to_ask(store: ClaimStore, region_id: str, again: Iterable[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """The pairs touching this region that a consented model may judge, in support.model_check's shape. No cap: claim_check
-    sends them in batches, as it does the support check."""
+    sends them in batches, as it does the support check. `again` are rows of an earlier call: only their pairs are read."""
     rows = []
     around: dict[str, str | None] = {}
     read = support.source_texts(store.library)
-    for _near, a, b, ev in _pairs(store.askable(), region_id):
+    for _near, a, b, ev in _pairs(store.askable(), region_id, again):
         if differs(a.text, b.text):
             continue
         if ev.id not in around:

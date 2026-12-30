@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from sai.knowledge.claims import personal_context_act
+from sai.knowledge.claims_personal import personal_context_act
 from sai.models.embedding import EmbeddingError
 from sai.runtime import retrieval_service
 from sai.runtime.hybrid_retriever import BEARING_BATCH

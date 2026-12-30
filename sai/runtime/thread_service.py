@@ -313,7 +313,7 @@ class ThreadService:
 
     def together(self, offset_minutes: int) -> dict[str, Any]:
         """`since` is None while the Workspace holds none, so the UI shows no span rather than a made-up one."""
-        from sai.knowledge.claims import _pc_chains
+        from sai.knowledge.claims_personal import _pc_chains
 
         threads = self.core.list_threads(limit=1_000_000)
         items = [

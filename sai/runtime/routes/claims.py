@@ -17,6 +17,7 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
     """ADR-112: the claim store. A read names its scope; a write carries the version the client saw.
     Personal Context claims (ctx_ ids, scope personal_context) are read-time views of that store."""
     from sai.knowledge import claims as claim_mod
+    from sai.knowledge import claims_personal as personal
 
     qs = parse_qs(urlparse(h.path).query)
     parts = [p for p in path.split("/") if p]
@@ -54,12 +55,12 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
             if statuses - every:
                 raise claim_mod.ClaimError("bad_status", 400)
             head, colon, category = scope.partition(":")
-            if head == claim_mod.PERSONAL_SCOPE:
+            if head == personal.PERSONAL_SCOPE:
                 from sai.runtime.personal_context import PersonalContextCategory
 
                 if colon and category.upper() not in {c.value for c in PersonalContextCategory}:
                     raise claim_mod.ClaimError("bad_scope", 400)
-                rows = claim_mod.personal_context_claims(core.personal_context, core.workspace_id, category or None)
+                rows = personal.personal_context_claims(core.personal_context, core.workspace_id, category or None)
                 rows = [c for c in rows if c.status in statuses and (review is None or c.review == review)]
                 integrity = zero
             elif scope and scope != "library":
@@ -81,7 +82,7 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
             return
         if method == "GET" and len(parts) == 3:
             if parts[2].startswith("ctx_"):
-                claim = claim_mod.personal_context_get(core.personal_context, core.workspace_id, parts[2])
+                claim = personal.personal_context_get(core.personal_context, core.workspace_id, parts[2])
                 versions, integrity = [], zero
             else:
                 claim, history, integrity = claim_mod.ClaimStore.for_library(core.library).get(parts[2])
@@ -104,7 +105,7 @@ def _claims_route(h: Handler, core: Any, method: str, path: str, data: dict[str,
             if shown is not None and not isinstance(shown, bool):
                 raise claim_mod.ClaimError("bad_body_limit_shown", 400)
             if parts[2].startswith("ctx_"):
-                claim = claim_mod.personal_context_act(
+                claim = personal.personal_context_act(
                     core.personal_context, core.workspace_id, parts[2], parts[3], version, body.get("text"), shown
                 )
             elif parts[3] == "split":

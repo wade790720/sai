@@ -78,7 +78,7 @@ def view(core: Any, tenant_id: str, version: PortraitVersion | None) -> dict[str
     """The article as the person sees it: a sentence or a proposal whose source is gone is not shown."""
     if version is None:
         return None
-    from sai.knowledge.claims import personal_context_claim_ids
+    from sai.knowledge.claims_personal import personal_context_claim_ids
 
     checker = Checker(core, tenant_id)
     claims = personal_context_claim_ids(core.personal_context, tenant_id)

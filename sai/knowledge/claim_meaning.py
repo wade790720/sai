@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from itertools import chain
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
-    from sai.knowledge.claims import EvidenceRef
+    from sai.knowledge.claim_models import ClaimVersion
+    from sai.knowledge.claims import Claim, EvidenceRef
 
 JACCARD_SAME = 0.92
 ASK = 0.3
@@ -56,8 +57,19 @@ def claim_tokens(text: str) -> set[str]:
     return set(_TOKEN.findall(normalize_claim_text(text)))
 
 
+def holds_words(text: str, quotes: Iterable[str]) -> bool:
+    """Whether `text` and one of these quotes are the same words, or one of the two is inside the other. Punctuation and
+    spaces do not count."""
+    own = " ".join(_TOKEN.findall(normalize_claim_text(text)))
+    others = (" ".join(_TOKEN.findall(normalize_claim_text(quote))) for quote in quotes)
+    return any(other and (other in own or own in other) for other in others)
+
+
 def token_jaccard(text_a: str, text_b: str) -> float:
-    left, right = claim_tokens(text_a), claim_tokens(text_b)
+    return _jaccard(claim_tokens(text_a), claim_tokens(text_b))
+
+
+def _jaccard(left: set[str], right: set[str]) -> float:
     if not left and not right:
         return 1.0
     if not left or not right:
@@ -65,28 +77,30 @@ def token_jaccard(text_a: str, text_b: str) -> float:
     return len(left & right) / len(left | right)
 
 
-def guards_agree(text_a: str, text_b: str) -> bool:
-    """False when a guard could not be read, or the two wordings differ on it."""
+class _Reading(NamedTuple):
+    """One wording, read once however many others it is compared with."""
+
+    guard: dict[str, Any]
+    text: str
+    tokens: set[str]
+
+
+def _read(text: str) -> _Reading:
     from sai.runtime.support import claim_guard
 
-    left, right = claim_guard(text_a), claim_guard(text_b)
-    if not left.get("ok") or not right.get("ok"):
+    return _Reading(claim_guard(text), normalize_claim_text(text), claim_tokens(text))
+
+
+def _same_wording(left: _Reading, right: _Reading) -> bool:
+    """False when a guard could not be read, or the two wordings differ on it."""
+    if not left.guard["ok"] or left.guard != right.guard or not left.text or not right.text:
         return False
-    return {k: v for k, v in left.items() if k != "ok"} == {k: v for k, v in right.items() if k != "ok"}
+    return left.text == right.text or _jaccard(left.tokens, right.tokens) >= JACCARD_SAME
 
 
 def same_claim_meaning(text_a: str, sources_a: frozenset[str], text_b: str, sources_b: frozenset[str]) -> bool:
     """Same support-source set and the same wording under the rules above."""
-    if not sources_a or sources_a != sources_b:
-        return False
-    if not guards_agree(text_a, text_b):
-        return False
-    left, right = normalize_claim_text(text_a), normalize_claim_text(text_b)
-    if not left or not right:
-        return False
-    if left == right:
-        return True
-    return token_jaccard(text_a, text_b) >= JACCARD_SAME
+    return bool(sources_a) and sources_a == sources_b and _same_wording(_read(text_a), _read(text_b))
 
 
 def proposal_sources(refs: Sequence[EvidenceRef], sides: Sequence[str]) -> frozenset[str]:
@@ -114,6 +128,11 @@ def related(texts: Sequence[str]) -> Iterator[tuple[int, int, float]]:
                 yield n, m, near
 
 
+def fold_order(claim: Claim | ClaimVersion) -> tuple[bool, str]:
+    """The claim that stands for its other wordings comes first: the person's own, then the oldest."""
+    return claim.status != "confirmed", claim.at
+
+
 def fold_claims(
     rows: Sequence[tuple[str, str, frozenset[str]]],
     same: Mapping[str, Collection[str]] | None = None,
@@ -126,17 +145,18 @@ def fold_claims(
     A claim joins only a head it matches directly. A chain does not pull in a third claim.
     """
     heads: dict[str, int] = {}
-    by_sources: dict[frozenset[str], list[tuple[str, str, frozenset[str]]]] = {}
+    by_sources: dict[frozenset[str], list[tuple[str, _Reading]]] = {}
     folded: dict[str, str] = {}
-    for row in rows:
-        split = (apart or {}).get(row[0], ())
-        near = by_sources.setdefault(row[2], [])
-        rule = next((h[0] for h in near if h[0] not in split and same_claim_meaning(*row[1:], *h[1:])), None)
-        judged = [other for other in (same or {}).get(row[0], ()) if other in heads and other not in split]
+    for claim_id, text, sources in rows:
+        split = (apart or {}).get(claim_id, ())
+        near = by_sources.setdefault(sources, []) if sources else []
+        said = _read(text)
+        rule = next((head for head, other in near if head not in split and _same_wording(said, other)), None)
+        judged = [other for other in (same or {}).get(claim_id, ()) if other in heads and other not in split]
         match = min([*judged, *([rule] if rule else [])], key=heads.__getitem__, default=None)
         if match is None:
-            heads[row[0]] = len(heads)
-            near.append(row)
+            heads[claim_id] = len(heads)
+            near.append((claim_id, said))
         else:
-            folded[row[0]] = match
+            folded[claim_id] = match
     return folded

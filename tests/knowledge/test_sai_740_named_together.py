@@ -167,13 +167,13 @@ def test_an_answer_that_names_no_two_claims_is_kept(tmp_path, groups):
 
 
 def test_an_answer_that_names_too_many_pairs_is_refused_and_said(tmp_path, monkeypatch):
-    monkeypatch.setattr(claim_wordings, "NAMED_AT_MOST", 3)
+    monkeypatch.setattr(claim_wordings, "NAMED_AT_MOST", 2)
     store, rid, _sources = _region(tmp_path, "鹽要最後放", "刀要常磨", "鍋子先燒熱", "菜葉瀝乾再炒")
     with pytest.raises(claim_check.ClaimError, match="model_failed"):
         _run(store, rid, _names('{"groups": [[1, 2, 3, 4]]}'))
     last = claim_check.last(store, rid)
     assert last is not None and (last["error"], last["labelled"], last["not_checked"]) == ("named_too_many", 4, 4)
-    view, out = _run(store, rid, _names('{"groups": [[1, 2, 3], [3, 2, 1]]}'))
+    view, out = _run(store, rid, _names('{"groups": [[1, 2, 3], [2, 1]]}'))
     assert view["evidence"] == 4 and out["error"] is None
 
 

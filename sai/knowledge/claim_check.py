@@ -3,7 +3,7 @@
 `preview` reads the claim store and the answering route and sends nothing: opening the region page or a review
 never calls a model. `run` checks the consent against a fresh preview (ADR-085 point 2: purpose, the exact
 evidence set, one provider and its model chain), then sends what ClaimStore.to_check selects in batches of
-BATCH, one support.model_check call per batch, and writes each label with ClaimStore.set_support. Each batch is
+BATCH, one support.model_check call per batch, and writes its labels with ClaimStore.set_supports. Each batch is
 read again right before its call and before the next model of the chain (`_still_asked`), so a source the person took
 away meanwhile (taken_away.py) is left out.
 
@@ -39,6 +39,7 @@ from typing import Any
 
 from sai.jsonl_store import append_jsonl_line
 from sai.knowledge import contradictions
+from sai.knowledge.claim_meaning import fold_order
 from sai.knowledge.claim_wordings import NAME_SYSTEM, TOO_MANY, name_prompt, name_same, to_compare
 from sai.knowledge.claims import ClaimError, ClaimStore
 from sai.models.egress import egress_host, stays_here
@@ -68,16 +69,22 @@ def _batches(asked: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
 def _to_ask(store: ClaimStore, region_id: str, kind: str) -> list[dict[str, Any]]:
     if kind == "contradictions":
         return contradictions.to_ask(store, region_id)
-    return [*store.to_check(region_id), *store.wordings().to_ask(store.askable(), region_id)]
+    asking = store.read_askable()
+    return [*store.to_check(region_id, None, asking), *store.wordings().to_ask(asking[1], region_id)]
 
 
 def _still_asked(
     store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]], named: Collection[str] = ()
 ) -> list[dict[str, Any]]:
     """The rows a model may still be asked about now, and those of the pairs `named`: read again, so what left the
-    Library since is gone."""
+    Library since is gone. The claims and their sources are read whole, the rest of the region is not compared again."""
     ids = {r["id"] for r in rows}
-    return [r for r in _to_ask(store, region_id, kind) if r["id"] in ids or r.get("wording") in named]
+    if kind == "contradictions":
+        return [r for r in contradictions.to_ask(store, region_id, rows) if r["id"] in ids]
+    asking = store.read_askable()
+    among = {*named, *(r["wording"] for r in rows if "wording" in r)}
+    pairs = store.wordings().to_ask(asking[1], region_id, among)
+    return [*store.to_check(region_id, ids, asking), *(r for r in pairs if r["id"] in ids or r["wording"] in named)]
 
 
 def _unless_changed(
@@ -99,8 +106,8 @@ def _name(
     the call record, None when too few of the claims are left to compare."""
 
     def left() -> dict[str, str]:
-        now = to_compare(store.askable(), shown["region_id"])
-        return {key: text for key, text in own.items() if key in now}
+        now = to_compare(sorted(store.askable(), key=fold_order), shown["region_id"])
+        return {key: text for key, text in now.items() if key in own}
 
     def unless_changed(count: int) -> Callable[[str | None], str | None]:
         return lambda _model: None if len(left()) == count else CHANGED
@@ -275,6 +282,10 @@ def _execute(
             if record.get("error") != CHANGED:
                 break
             batch = _still_asked(store, region_id, kind, batch)
+            if not batch:
+                break
+        if not batch:
+            continue
         calls += 1
         if record.get("error") in NO_LABEL:
             unread = unread or record["error"]
@@ -287,6 +298,9 @@ def _execute(
             break
         answered = name
         wordings = store.wordings()
+        if not write:
+            quotes = {r["id"]: labels[r["id"]] for r in batch if r["id"] in labels and not r.get("wording")}
+            store.set_supports(quotes, f"{provider}/{name}", support.SUPPORT_VERSION)
         for row in batch:
             label = labels.get(row["id"])
             if row.get("wording"):
@@ -306,10 +320,10 @@ def _execute(
                 continue
             if label and write:
                 write(row, label, f"{provider}/{name}")
-            elif label:
-                store.set_support(row["id"], label, f"{provider}/{name}", support.SUPPORT_VERSION)
             results.append(_result(row, label, kind))
-        waiting = _still_asked(store, region_id, kind, waiting)
+        # `before` reads every batch again, so the whole rest is read only when an answer can settle other pairs.
+        if any(r.get("wording") for r in batch):
+            waiting = _still_asked(store, region_id, kind, waiting)
     results.extend(pairs.values())
     if progress:
         progress(calls)

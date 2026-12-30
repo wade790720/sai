@@ -245,7 +245,7 @@ def generation_route(core: Any) -> dict[str, Any] | None:
 
 def build_document(core: Any) -> dict[str, Any]:
     """Built on each read for this runtime's Workspace only (W1 contract); never stored."""
-    from sai.knowledge.claims import personal_context_claim_ids
+    from sai.knowledge.claims_personal import personal_context_claim_ids
 
     ws = core.workspace_id
     claims = personal_context_claim_ids(core.personal_context, ws)

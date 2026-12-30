@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from sai import vocabulary
-from sai.knowledge.claims import personal_context_claims
+from sai.knowledge.claims_personal import personal_context_claims
 from sai.runtime.context import ContextAssembler
 from sai.runtime.letter import confirmed_context
 from sai.runtime.personal_context import (

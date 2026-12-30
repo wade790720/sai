@@ -18,7 +18,7 @@ import json
 import logging
 import os
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +29,7 @@ from pydantic import Field
 
 from sai.changes import CLAIM_CHANGED, record_change
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
-from sai.knowledge.claim_meaning import fold_claims, proposal_sources, same_claim_meaning
+from sai.knowledge.claim_meaning import fold_claims, fold_order, holds_words, proposal_sources, same_claim_meaning
 from sai.knowledge.claim_models import (
     ClaimModel,
     ClaimStatus,
@@ -49,8 +49,6 @@ from sai.knowledge.claim_wordings import Wordings
 from sai.knowledge.ingestion.stored import CollectionBusy
 from sai.knowledge.primary_region import RegionIndex
 from sai.runtime import support
-from sai.runtime.self_admission import ADMITTED_STATUS
-from sai.vocabulary import CANDIDATE_STATUS, CONFIRMED_STATUS, REJECTED_STATUS
 
 _log = logging.getLogger(__name__)
 
@@ -59,7 +57,9 @@ MAX_TEXT = 400
 MAX_QUOTE = 300
 CANDIDATE: Final = "candidate"
 CONFIRMED: Final = "confirmed"
-REJECTED, RETIRED, ARCHIVED = "rejected", "retired", "archived"
+REJECTED: Final = "rejected"
+RETIRED: Final = "retired"
+ARCHIVED: Final = "archived"
 ACTIONS = ("confirm", "correct", "edit", "reject", "retire", "archive", "restore")
 REVIEW_EVENTS = frozenset({"confirmed", "reviewed", "corrected", "rejected", "retired"})
 SUPPORTED, FAILED = "SUPPORTED", "FAILED"
@@ -421,7 +421,7 @@ class ClaimStore:
     def _folds(self, state: ClaimState) -> dict[str, str]:
         """{claim: the live claim it repeats}. The person's own claim is kept, then the oldest."""
         live = [rows[-1] for rows in state.versions.values() if rows[-1].status in (CANDIDATE, CONFIRMED)]
-        live.sort(key=lambda c: (c.status != CONFIRMED, c.at))
+        live.sort(key=fold_order)
         same, apart = self.wordings().settled({c.id: c.text for c in live})
         return fold_claims([(c.id, c.text, self._support_sources(state, c.id)) for c in live], same, apart)
 
@@ -458,24 +458,49 @@ class ClaimStore:
         read = self._read_shelves()
         views = self._views(state, read)[0]
         readable = self._readable(views, read)
-        return [c for c in views if c.status in (CANDIDATE, CONFIRMED) and all(readable(e) for e in c.support)]
+        out = []
+        for c in views:
+            if c.status not in (CANDIDATE, CONFIRMED):
+                continue
+            left = [e for e in c.support if readable(e)]
+            gone = [e.ref.quote for e in c.support if not readable(e)]
+            if gone:
+                said = [e.ref.quote for e in left if e.current]
+                if not said or (holds_words(c.text, gone) and not holds_words(c.text, said)):
+                    continue
+                c.support = left
+            out.append(c)
+        return out
 
-    def askable(self) -> Sequence[Claim]:
-        """The live claims a model may read. A claim from a source the person took away is never sent."""
-        with self._lock:
-            return self._askable(self._load())
-
-    def to_check(self, region_id: str) -> builtins.list[dict[str, Any]]:
-        """What the support check asks about: quote_only (awaits_model), current wording, an askable claim of the region.
-        A full support that `support.ask_again` names goes along (`again`) and counts until its new answer is written."""
+    def read_askable(self) -> tuple[ClaimState, Sequence[Claim]]:
+        """The live claims a model may read, and the state they were read from. Their support holds only the evidence of
+        sources that can still be read. When a source of a claim was taken away, the claim stays only if a source that is
+        left holds up its current wording, and if that wording is not the words of the source that is gone (ADR-157)."""
         with self._lock:
             state = self._load()
+            return state, self._askable(state)
+
+    def askable(self) -> Sequence[Claim]:
+        return self.read_askable()[1]
+
+    def to_check(
+        self,
+        region_id: str,
+        only: Collection[str] | None = None,
+        asking: tuple[ClaimState, Sequence[Claim]] | None = None,
+    ) -> builtins.list[dict[str, Any]]:
+        """What the support check asks about: quote_only (awaits_model), current wording, an askable claim of the region.
+        A full support that `support.ask_again` names goes along (`again`) and counts until its new answer is written.
+        `only` keeps the rows with these ids. `asking` is a read_askable of just now."""
+        with self._lock:
+            state, claims = asking or self.read_askable()
             rows: Any = []
             read = support.source_texts(self.library)
-            for c in self._askable(state):
+            for c in claims:
                 for ev in c.support if region_id in c.region_ids else ():
                     again = ev.counted == "support" and support.ask_again(ev.support_version)
-                    if (again or ev.counted == "quote_only") and ev.ref.quote:
+                    wanted = only is None or ev.id in only
+                    if wanted and (again or ev.counted == "quote_only") and ev.ref.quote:
                         context = support.context_of(self.library, ev.ref, read)
                         checks = self._checks(state.evidence[ev.id], state.latest_support(ev.id), state, again)
                         placed = support.placed(checks, ev.ref, context)
@@ -714,30 +739,43 @@ class ClaimStore:
     def set_support(self, evidence_id: str, model_label: str, model: str, support_version: str) -> Claim:
         """A consented model's semantic label on one piece of evidence. The local checks stay as they were,
         unless they come from an older SUPPORT_VERSION: then they run again before the row is written."""
-        if model_label not in support.LABELS:
+        with self._lock:
+            self.set_supports({evidence_id: model_label}, model, support_version)
+            state = self._load()
+            return self._view(state.evidence[evidence_id].claim_id, state, self._read_shelves())
+
+    def set_supports(self, labels: Mapping[str, str], model: str, support_version: str) -> None:
+        """`set_support` for the {evidence id: label} of one answer: the claims are read once, and each label is one op."""
+        if not {*labels.values()} <= {*support.LABELS}:
             raise ClaimError("bad_label", 400)
         with self._lock:
             state = self._load()
-            ev = state.evidence.get(evidence_id)
-            if ev is None:
-                raise ClaimError("not_found", 404)
-            cur = state.latest_support(evidence_id)
-            if cur is not None and (cur.model_label, cur.model, cur.support_version) == (model_label, model, support_version):
-                return self._view(ev.claim_id, state, self._read_shelves())
-            current_hash = sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
-            op_id = sha(self.tenant_id, "set_support", evidence_id, model_label, model, support_version, current_hash)[
-                :24
-            ]
-            if op_id in state.op_ids:
-                return self._view(ev.claim_id, state, self._read_shelves())
-            checks = list(cur.checks) if cur else []
-            if cur is None or cur.support_version != support.SUPPORT_VERSION:
-                checks = self._local_checks(ev, state) or checks
-            checks = support.placed(checks, ev.ref, support.context_of(self.library, ev.ref))
-            row = ClaimSupport(evidence_id=evidence_id, tenant_id=self.tenant_id, checks=checks,
-                               model_label=model_label, model=model, support_version=support_version, at=_now())
-            self._commit("set_support", op_id, supports=[row])
-            return self._view(ev.claim_id, self._load(), self._read_shelves())
+            for evidence_id, model_label in labels.items():
+                ev = state.evidence.get(evidence_id)
+                if ev is None:
+                    raise ClaimError("not_found", 404)
+                cur = state.latest_support(evidence_id)
+                now = (model_label, model, support_version)
+                if cur is not None and (cur.model_label, cur.model, cur.support_version) == now:
+                    continue
+                current_hash = sha(json.dumps(cur.model_dump(mode="json"), sort_keys=True)) if cur else ""
+                op_id = sha(self.tenant_id, "set_support", evidence_id, *now, current_hash)[:24]
+                if op_id in state.op_ids:
+                    continue
+                checks = list(cur.checks) if cur else []
+                if cur is None or cur.support_version != support.SUPPORT_VERSION:
+                    checks = self._local_checks(ev, state) or checks
+                checks = support.placed(checks, ev.ref, support.context_of(self.library, ev.ref))
+                row = ClaimSupport(
+                    evidence_id=evidence_id,
+                    tenant_id=self.tenant_id,
+                    checks=checks,
+                    model_label=model_label,
+                    model=model,
+                    support_version=support_version,
+                    at=_now(),
+                )
+                self._commit("set_support", op_id, supports=[row])
 
     def act(self, claim_id: str, action: str, version: int, text: Optional[str] = None, *,
             by: Literal["sai", "owner"] = "owner") -> Claim:
@@ -860,130 +898,9 @@ def counter_quote_check(source_text: str, quote: Any, *, source_id: str = "") ->
     return {"label": SUPPORTED if reason is None else FAILED, "basis": COUNTER_BASIS, "checks": [check]}
 
 
-# Personal Context read as claims (ADR-107): nothing is stored here.
-
-PERSONAL_SCOPE = "personal_context"
-_PC_STATUS = {
-    CANDIDATE_STATUS: CANDIDATE,
-    ADMITTED_STATUS: CONFIRMED,
-    CONFIRMED_STATUS: CONFIRMED,
-    REJECTED_STATUS: REJECTED,
-}
-_PC_FROM = {"confirm": {CANDIDATE, CONFIRMED}, "correct": {CANDIDATE, CONFIRMED, REJECTED},
-            "reject": {CANDIDATE, CONFIRMED}, "archive": {CANDIDATE, CONFIRMED}}
-
-
-def _pc_chains(store: Any, workspace_id: str) -> dict[str, list[Any]]:
-    items = {i.id: i for i in store.list_all(workspace_id=workspace_id)}
-    superseded = {i.supersedes for i in items.values() if i.supersedes in items}
-    chains: dict[str, list[Any]] = {}
-    for head in items.values():
-        if head.id in superseded:
-            continue
-        chain, item, seen = [head], head, {head.id}
-        while item.supersedes in items and item.supersedes not in seen:
-            item = items[item.supersedes]
-            seen.add(item.id)
-            chain.append(item)
-        chain.reverse()
-        chains[chain[0].id] = chain
-    return chains
-
-
-def _pc_status(head: Any) -> str:
-    if head.lifecycle == REJECTED_STATUS:
-        return REJECTED
-    if head.status != "active":
-        return ARCHIVED
-    if head.needs_reconfirmation:
-        return CANDIDATE
-    return _PC_STATUS.get(head.lifecycle, CANDIDATE)
-
-
-def _pc_claim(root_id: str, chain: list[Any], tenant_id: str) -> Claim:
-    head = chain[-1]
-    refs = [
-        EvidenceView(
-            id=sha(root_id, run)[:16],
-            side="support",
-            ref=EvidenceRef(source_id=str(run), quote="", independence_key=str(run), origin="conversation"),
-            quote_check={"label": support.UNCHECKED, "basis": "conversation"},
-            support_label=support.UNCHECKED,
-            set_by=None,
-            model_label=None,
-            model=None,
-            support_version=support.SUPPORT_VERSION,
-            source_rev=None,
-            current=True,
-            counted=None,
-            at=head.updated_at,
-            source_check=derive_source_check(None, str(run), None),
-        )
-        for run in head.source_run_ids
-    ]
-    return Claim(id=root_id, tenant_id=tenant_id, version=len(chain), text=head.content, status=_pc_status(head),
-                 review="none", region_ids=[], conditions=[], support=refs, counter=[], support_count=0,
-                 quote_only_count=0, mismatch_count=0, counter_count=0, at=head.updated_at,
-                 evidence_at=head.updated_at if refs else None)
-
-
-def personal_context_claims(store: Any, workspace_id: str, category: str | None = None) -> list[Claim]:
-    cat = str(category or "").upper()
-    return [_pc_claim(root, chain, workspace_id) for root, chain in _pc_chains(store, workspace_id).items()
-            if not cat or chain[-1].category == cat]
-
-
-def personal_context_get(store: Any, workspace_id: str, claim_id: str) -> Claim:
-    chain = _pc_chains(store, workspace_id).get(claim_id)
-    if chain is None:
-        raise ClaimError("not_found", 404)
-    return _pc_claim(claim_id, chain, workspace_id)
-
-
-def personal_context_claim_ids(store: Any, workspace_id: str) -> dict[str, tuple[str, int]]:
-    """{current item id: (claim id, version)}, so a view of the items can act through the claim contract."""
-    return {chain[-1].id: (root, len(chain)) for root, chain in _pc_chains(store, workspace_id).items()}
-
-
-def personal_context_act(
-    store: Any, workspace_id: str, claim_id: str, action: str, version: int, text: Any = None, seen: bool | None = None
-) -> Claim:
-    """The Owner's action, checked against the chain length. seen: the body_limit mark shown beside a confirmed item."""
-    if action not in ACTIONS:
-        raise ClaimError("bad_action", 400)
-    if action in ("retire", "restore"):
-        raise ClaimError("not_supported_for_personal_context", 400)
-    new_text = _clean_text(text) if action == "correct" else None
-    with store._write:
-        chain = _pc_chains(store, workspace_id).get(claim_id)
-        if chain is None:
-            raise ClaimError("not_found", 404)
-        if version != len(chain):
-            raise ClaimError("stale_version", 409, version=len(chain))
-        head = chain[-1]
-        status = _pc_status(head)
-        if action == "archive" and status == REJECTED:
-            raise ClaimError("not_supported_for_personal_context", 400)
-        if status not in _PC_FROM[action]:
-            raise ClaimError("bad_transition", 409, current=status)
-        if action == "confirm" and status == CANDIDATE:
-            store.confirm(head.id, limit_shown=seen)
-        elif action == "correct":
-            try:
-                store.correct(head.id, content=new_text, title=(new_text or "")[:40])
-            except KeyError:
-                raise ClaimError("bad_transition", 409, current=status) from None
-        elif action == "reject":
-            store.reject(head.id)
-        elif action == "archive":
-            store.deactivate(head.id)
-    return personal_context_get(store, workspace_id, claim_id)
-
-
 __all__ = [
     "ACTIONS",
     "FILE_NAME",
-    "PERSONAL_SCOPE",
     "Claim",
     "ClaimError",
     "ClaimEvidence",
@@ -993,8 +910,4 @@ __all__ = [
     "EvidenceView",
     "awaits_model",
     "counter_quote_check",
-    "personal_context_act",
-    "personal_context_claim_ids",
-    "personal_context_claims",
-    "personal_context_get",
 ]

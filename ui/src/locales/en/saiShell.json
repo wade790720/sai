@@ -595,7 +595,8 @@
       "removed": "Removed: \"{{text}}\"",
       "headingN": "Claims ({{count}})",
       "libraryHeadingN": "Archive claims ({{count}})",
-      "says": "says: \"{{text}}\"",
+      "says": " says: \"{{text}}\"",
+      "hidden": "Sai cannot read an import record, so it cannot tell which of the sources in it may be sent. The claims from those sources are not listed now and cannot be checked. If another program is using the file, close that program.",
       "asks": "Sai now keeps this wording: \"{{text}}\" Is it right?",
       "right": "Right",
       "later": "Not now, show the next pair"
@@ -632,6 +633,7 @@
         "consent_mismatch": "The content or the model service changed after the preview, so nothing was sent. Read the new preview and agree again.",
         "failed": "The check did not finish. Try again.",
         "check_running": "This check is already running. Showing its progress instead.",
+        "collection_busy": "Another program is using Sai's import record, so Sai cannot tell which sources it may send. Nothing can be checked now. Close that program, or wait and press again.",
         "cancelFailed": "The check was not cancelled. It is still running; try again."
       },
       "preparing": "Preparing the preview…",

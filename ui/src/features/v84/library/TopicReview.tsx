@@ -178,7 +178,7 @@ function useClaimAct({ c, onDone, onStale }: Pick<CardProps, 'c' | 'onDone' | 'o
       onDone(await runtimeClaimAct(c.id, action, c.version, text), action)
       return true
     } catch (err) {
-      const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
+      const code = errorCode(err)
       setError(ACT_ERRORS.includes(code) ? code : 'failed')
       if (code === 'stale_version' || code === 'bad_transition') onStale()
       return false
@@ -268,6 +268,8 @@ function ClaimCard(props: CardProps) {
   )
 }
 
+const errorCode = (err: unknown) => (err instanceof RuntimeHttpError ? err.code ?? '' : '')
+
 const CHECK_ID: Record<ClaimCheckKind, string> = { support: 'v85-support', contradiction: 'v85-contra' }
 const OUTCOMES: ClaimCheckOutcome[] = ['supports', 'not_supported', 'opposite', 'same', 'different', 'unclear', 'no_answer']
 const POLL_MS = 1000
@@ -331,6 +333,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const { t } = useTranslation('saiShell')
   const id = CHECK_ID[kind]
   const [state, setState] = useState<ClaimCheckState | null | undefined>(undefined)
+  const [unread, setUnread] = useState('')
   const [asking, setAsking] = useState(false)
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -338,7 +341,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const [stopping, setStopping] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const fetchState = useCallback(() => {
-    runtimeClaimCheckState(regionId, kind).then((s) => { setState(s); if (s.job) setJob(s.job) }, () => setState(null))
+    runtimeClaimCheckState(regionId, kind).then((s) => { setState(s); if (s.job) setJob(s.job) }, (err) => { setUnread(errorCode(err)); setState(null) })
   }, [regionId, kind])
   const load = useCallback(() => {
     setAgree(false)
@@ -363,8 +366,8 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
       setJob(await runtimeStartClaimCheck(regionId, shown, kind))
       setAsking(false)
     } catch (err) {
-      const code = err instanceof RuntimeHttpError ? err.code ?? '' : ''
-      setError(['model_failed', 'consent_mismatch', 'check_running'].includes(code) ? code : 'failed')
+      const code = errorCode(err)
+      setError(['model_failed', 'consent_mismatch', 'check_running', 'collection_busy'].includes(code) ? code : 'failed')
       if (code !== 'model_failed') { setAsking(code !== 'check_running'); load() }
     } finally {
       setBusy(false)
@@ -389,6 +392,9 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
   const running = job?.state === 'running' ? job : null
   const nothing = shown?.error === 'nothing_to_check'
   const last = state?.last ?? null
+  const noPreview = <p className="lerr" role="alert">{t(unread === 'collection_busy' ? 'library.check.error.collection_busy' : 'library.check.previewFailed')}</p>
+  // The line in place of the preview already gives this reason.
+  const problem = error && !(state === null && error === unread) && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>
   if (!asking) return (
     <div className="lcheckbox" data-testid={`${id}-box`}>
       <div className="opts">
@@ -398,7 +404,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
         </Button>
       </div>
       <p className="why" data-testid={`${id}-explain`}>{t(`library.check.${kind}.explain`)}</p>
-      {state === null && <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>}
+      {state === null && noPreview}
       {running && <div className="lprog" data-testid={`${id}-progress`} role="status">
         <progress max={Math.max(running.total, 1)} value={running.done} />
         <span>{t('library.check.progress', { n: Math.min(running.done + 1, running.total), total: running.total, seconds: running.elapsed_s })}</span>
@@ -408,13 +414,13 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
           {stopping === running.id ? t('library.check.stopping') : t('library.cancel')}
         </Button>
       </div>}
-      {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
+      {problem}
       {!running && last && <CheckResult rec={last} kind={kind} />}
     </div>
   )
   const body = () => {
     if (state === undefined) return <p className="lnone" role="status">{t('library.check.preparing')}</p>
-    if (!shown) return <p className="lerr" role="alert">{t('library.check.previewFailed')}</p>
+    if (!shown) return noPreview
     if (shown.error === 'no_model') return <p className="why" data-testid={`${id}-nomodel`}>{t('library.check.noModel')}</p>
     if (shown.error === 'nothing_to_check') return <p className="why">{t(`library.check.${kind}.none`)}</p>
     return <>
@@ -429,7 +435,7 @@ function SupportCheck({ regionId, onChecked, kind = 'support' }: { regionId: str
     <div className="lconsent" data-testid={`${id}-consent`}>
       <small data-testid={`${id}-where`}>{t(`library.check.${kind}.title`)}{shown?.ok && ` · ${whereTo(shown.local)}`}</small>
       {body()}
-      {error && <p className="lerr" role="alert">{t(`library.check.error.${error}`)}</p>}
+      {problem}
       <div className="opts">
         <Button variant="primary" data-testid={`${id}-go`} disabled={!ready} onClick={() => void send()}>{busy ? t('library.check.checking') : t('library.check.send')}</Button>
         <Button variant="text" onClick={() => { setAsking(false); setAgree(false) }}>{t('library.cancel')}</Button>
@@ -539,7 +545,7 @@ function groupClaims(claims: TopicClaim[]): { head: TopicClaim; rest: TopicClaim
   return claims.filter((claim) => !hidden.has(claim.id)).map((claim) => ({ head: claim, rest: restOf.get(claim.id) ?? [] }))
 }
 
-function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, children }: {
+function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, hidden, children }: {
   list: ReturnType<typeof useClaimList>
   n: string
   testId: string
@@ -548,6 +554,7 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
   allTestId: string
   title: (id: string) => string
   limit?: number
+  hidden?: boolean
   children?: ReactNode
 }) {
   const { t } = useTranslation('saiShell')
@@ -587,7 +594,7 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
         ? groups.slice(0, shown).map((group, at) => (
           <ClaimCard key={`${group.head.id}:${group.head.version}`} c={group.head} wordings={group.rest} title={title} onDone={(now, action) => done(now, at, action)} onStale={load} />
         ))
-        : <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
+        : !hidden && <p className="lnone">{all ? t('library.claim.noneAll') : t('library.claim.noneOpen')}</p>}
       <div className="opts">
         {groups.length > (limit ?? Infinity) && <Button variant="text" data-testid={`${testId}-more`} aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? t('library.claim.showFewer') : t('library.claim.showMore', { count: groups.length })}
@@ -601,7 +608,8 @@ function ClaimList({ list, n, testId, heading, note, allTestId, title, limit, ch
   )
 }
 
-export function TopicClaims({ regionId, title, stamp }: { regionId: string | null; title: (id: string) => string; stamp?: string }) {
+/** `hidden`: Sai cannot read an import record, so the sources it names, and their claims, are not listed. */
+export function TopicClaims({ regionId, title, stamp, hidden }: { regionId: string | null; title: (id: string) => string; stamp?: string; hidden?: boolean }) {
   const { t } = useTranslation('saiShell')
   const fetch = useMemo(() => (regionId ? (all: boolean) => runtimeRegionClaims(regionId, all) : null), [regionId])
   const list = useClaimList(fetch, regionId ?? '', stamp)
@@ -609,7 +617,8 @@ export function TopicClaims({ regionId, title, stamp }: { regionId: string | nul
   if (!regionId) return <section className="sec" data-n="lclaims" data-testid="v85-claims"><h3>{t('library.claim.heading')}</h3><p className="lnone">{t('library.claim.noneYet')}</p></section>
   return (<KeptScope value={regionId}>
     {data && <KeptScope value={`${regionId}/contradictions`}><Contradictions regionId={regionId} claims={data.claims} title={title} onStale={load} /></KeptScope>}
-    <ClaimList list={list} n="lclaims" testId="v85-claims" heading="library.claim.heading" note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title}>
+    <ClaimList list={list} n="lclaims" testId="v85-claims" heading="library.claim.heading" note={t('library.claim.supportNote')} allTestId="v85-claims-all" title={title} hidden={hidden}>
+      {hidden && <p className="lerr" role="alert">{t('library.claim.hidden')}</p>}
       {data && data.claims.length > 0 && <SupportCheck key={regionId} regionId={regionId} onChecked={load} />}
     </ClaimList>
   </KeptScope>)

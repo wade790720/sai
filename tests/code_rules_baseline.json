@@ -1,7 +1,7 @@
 {
   "mypy:arg-type sai/cognition/capabilities.py": 1,
   "mypy:arg-type sai/knowledge/auto_growth.py": 2,
-  "mypy:arg-type sai/knowledge/claims.py": 9,
+  "mypy:arg-type sai/knowledge/claims.py": 7,
   "mypy:arg-type sai/knowledge/library_jobs.py": 2,
   "mypy:arg-type sai/models/provider_chain.py": 2,
   "mypy:arg-type sai/runtime/growth_service.py": 1,
@@ -12,7 +12,6 @@
   "mypy:arg-type sai/runtime/world_reset.py": 1,
   "mypy:arg-type scripts/validate_docs.py": 1,
   "mypy:assignment sai/connectors/web/extract.py": 1,
-  "mypy:assignment sai/knowledge/claims.py": 3,
   "mypy:assignment sai/runtime/research.py": 2,
   "mypy:attr-defined sai/attachments/extract.py": 1,
   "mypy:attr-defined sai/attachments/vision.py": 2,

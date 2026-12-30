@@ -87,5 +87,6 @@
   {"id": "ADR-145", "title": "Whether an entry of 關於你 is a limit on the body is stored with it: the model that proposes the entry marks it, the person confirms or sets the mark, and the words decide only where no mark does", "status": "accepted", "date": "2026-12-29", "area": "self", "file": "decisions/ADR-145.json"},
   {"id": "ADR-149", "title": "A changed Google Drive file is a new version of the same source: the choice made on the file stays with it, and 重新啟用 uses the newest version only", "status": "accepted", "date": "2026-12-29", "area": "knowledge", "file": "decisions/ADR-149.json"},
   {"id": "ADR-150", "title": "When Sai cannot tell whether an older PDF from Google Drive is the file a person takes away, it names it and the person decides", "status": "accepted", "date": "2026-12-29", "area": "knowledge", "file": "decisions/ADR-150.json"},
-  {"id": "ADR-153", "title": "After a claim check that brought no label, the next preview names the next service in the Settings order", "status": "accepted", "date": "2026-12-29", "area": "models", "file": "decisions/ADR-153.json"}
+  {"id": "ADR-153", "title": "After a claim check that brought no label, the next preview names the next service in the Settings order", "status": "accepted", "date": "2026-12-29", "area": "models", "file": "decisions/ADR-153.json"},
+  {"id": "ADR-157", "title": "A claim is still checked when one of its sources is taken away, as long as a source that is left holds it up", "status": "accepted", "date": "2026-12-30", "area": "knowledge", "file": "decisions/ADR-157.json"}
 ]

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
@@ -38,8 +38,9 @@ if TYPE_CHECKING:
 FILE_NAME = "claim_wordings.jsonl"
 #: The most claims one call names from. A longer region is shown in halves, every half with every other.
 NAME_AT_ONCE = 120
-#: The most pairs one answer may name. The preview counts one row per claim shown, so 60 pairs asked both ways are all
-#: the rows a full list of 120 gets. A model named 28 pairs at most in the lists tried (SAI-740).
+#: The most pairs one answer may give to ask about. The preview counts one row per claim shown, so 60 pairs asked both
+#: ways are all the rows a full list of 120 gets. An answer that names more is asked about by the first claim of each
+#: group alone (`_with_first`): 12 wordings of one thought are 66 pairs, and 11 of them settle it.
 NAMED_AT_MOST = NAME_AT_ONCE // 2
 TOO_MANY = "named_too_many"
 NAME_SYSTEM = (
@@ -88,8 +89,8 @@ def name_same(
     metadata: dict[str, Any] | None,
     before: Callable[[str | None], str | None],
 ) -> tuple[list[list[int]], dict[str, Any]]:
-    """One call, sent as support.model_check sends its own: the groups of `texts` (by index) that may say the same, and
-    the call record with an `error` when no usable answer came."""
+    """One call, sent as support.model_check sends its own: the groups of `texts` (by index, in fold_order) that may say
+    the same, and the call record with an `error` when no usable answer came."""
     request = ModelRequest(
         prompt=name_prompt(texts),
         system=NAME_SYSTEM,
@@ -117,9 +118,21 @@ def name_same(
     ):
         return [], {**record, "error": NOT_JSON}
     named = [sorted({n - 1 for n in g}) for g in groups]
-    if len({pair for g in named for pair in combinations(g, 2)}) > NAMED_AT_MOST:
-        return [], {**record, "error": TOO_MANY}
+    if _pairs(named) > NAMED_AT_MOST:
+        named = _with_first(named)
+        if _pairs(named) > NAMED_AT_MOST:
+            return [], {**record, "error": TOO_MANY}
     return [g for g in named if len(g) > 1], record
+
+
+def _pairs(groups: Iterable[Sequence[int]]) -> int:
+    return len({pair for g in groups for pair in combinations(g, 2)})
+
+
+def _with_first(groups: Iterable[Sequence[int]]) -> list[list[int]]:
+    """Each group as pairs with its first claim. The texts come in fold_order, so that is the claim the others would be
+    folded into, and no other pair of the group is needed to make them one."""
+    return [[g[0], n] for g in groups for n in g[1:]]
 
 
 def _key(text: str) -> str:
@@ -239,27 +252,29 @@ class Wordings:
 
         return linked(pair for pair in self._labels if self._same(*pair)), linked(self._apart)
 
-    def to_ask(self, claims: Sequence[Claim], region_id: str) -> list[dict[str, Any]]:
+    def to_ask(
+        self, claims: Sequence[Claim], region_id: str, among: Collection[str] | None = None
+    ) -> list[dict[str, Any]]:
         """The unanswered directions between a claim of this region and one of any region that a model named together
         or that share enough words, in support.model_check's shape. Of the second kind, two wordings with other numbers
         or another negation are two claims and are not asked about. The second directions come after all first ones: when a model
-        said no to the first, the pair is settled and the second is not asked."""
-        guards = [support.claim_guard(c.text) for c in claims]
+        said no to the first, the pair is settled and the second is not asked. `among` are the `wording`s of rows that
+        were asked for before: only those pairs are looked at, because two texts stay as close as they were."""
         keys = [_key(c.text) for c in claims]
         at: dict[str, list[int]] = defaultdict(list)
         for n, key in enumerate(keys):
             at[key].append(n)
-        pairs = {
-            (min(n, m), max(n, m))
-            for row in self._named()
-            for group in row.groups
-            for one, two in combinations(group, 2)
-            for n in at.get(one, ())
-            for m in at.get(two, ())
-        }
-        for n, m, _near in related([c.text for c in claims]):
-            if n < m and all(guards[n][part] == guards[m][part] for part in ("quantities", "negated")):
-                pairs.add((n, m))
+        named: Iterable[Sequence[str]] = (
+            (pair for row in self._named() for group in row.groups for pair in combinations(group, 2))
+            if among is None
+            else (pair.split("|") for pair in among)
+        )
+        pairs = {(min(n, m), max(n, m)) for one, two in named for n in at.get(one, ()) for m in at.get(two, ())}
+        if among is None:
+            guards = [support.claim_guard(c.text) for c in claims]
+            for n, m, _near in related([c.text for c in claims]):
+                if n < m and all(guards[n][part] == guards[m][part] for part in ("quantities", "negated")):
+                    pairs.add((n, m))
         first: dict[str, dict[str, Any]] = {}
         second: dict[str, dict[str, Any]] = {}
         for n, m in sorted(pairs):

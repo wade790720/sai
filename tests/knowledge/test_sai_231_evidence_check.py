@@ -212,12 +212,18 @@ def test_claims_past_sixty_are_still_to_ask():
     assert len(support.to_ask(claims)) == 130 and support.counts(claims)["not_checked"] == 130
 
 
+def _to_check(monkeypatch, store, rows):
+    monkeypatch.setattr(
+        store, "to_check", lambda _region, only=None, *_a: [r for r in rows if only is None or r["id"] in only]
+    )
+
+
 def test_evidence_no_call_reached_stays_counted_as_unchecked(tmp_path, monkeypatch):
     _library, store, region_id = _region_with_claim(tmp_path)
     (row,) = store.to_check(region_id)
     rows = [{**row, "id": f"e{i}"} for i in range(claim_check.BATCH)] + [row]
-    monkeypatch.setattr(store, "to_check", lambda _region: rows)
-    monkeypatch.setattr(store, "set_support", lambda *a: None)
+    _to_check(monkeypatch, store, rows)
+    monkeypatch.setattr(store, "set_supports", lambda *a: None)
     answers = iter([({}, {"answered_model": "m"}), ({}, {"error": "down"})])
     monkeypatch.setattr(support, "model_check", lambda *a, **kw: next(answers))
     view = claim_check.preview(store, FakeRouter(""), ROUTE, region_id)
@@ -246,8 +252,8 @@ def test_an_uncertain_local_label_nobody_checked_does_not_look_checked():
 def test_the_consent_preview_counts_every_call_past_sixty_claims(tmp_path, monkeypatch):
     _library, store, region_id = _region_with_claim(tmp_path)
     (row,) = store.to_check(region_id)
-    monkeypatch.setattr(store, "to_check", lambda _region: [{**row, "id": f"e{i}"} for i in range(65)])
-    monkeypatch.setattr(store, "set_support", lambda *a: None)
+    _to_check(monkeypatch, store, [{**row, "id": f"e{i}"} for i in range(65)])
+    monkeypatch.setattr(store, "set_supports", lambda *a: None)
     router = FakeRouter(_labels(ENTAILED))
     view = claim_check.preview(store, router, ROUTE, region_id)
     assert (view["evidence"], view["calls"], router.requests) == (65, 7, [])

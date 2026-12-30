@@ -28,14 +28,15 @@ import logging
 import re
 from collections.abc import Callable
 from functools import lru_cache
-from typing import Any
+from typing import Any, Final
 
 from sai.cognition.grounding import find_quote, normalize
 from sai.runtime import understand_numbers as numbers
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.source_passage import Headed, passage
 
-ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED = "ENTAILED", "CONTRADICTED", "NEUTRAL", "UNCHECKED"
+ENTAILED, CONTRADICTED, NEUTRAL = "ENTAILED", "CONTRADICTED", "NEUTRAL"
+UNCHECKED: Final = "UNCHECKED"
 LABELS = (ENTAILED, CONTRADICTED, NEUTRAL, UNCHECKED)
 #: Bump when a check changes; a saved result with another version gets its local checks run again on read.
 SUPPORT_VERSION = "support/9"

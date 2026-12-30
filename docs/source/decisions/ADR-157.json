@@ -1,0 +1,33 @@
+{
+  "id": "ADR-157",
+  "title": "A claim is still checked when one of its sources is taken away, as long as a source that is left holds it up",
+  "status": "accepted",
+  "date": "2026-12-30",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-741. ADR-137 point 8 kept a claim from a model as soon as one of its sources was turned off, deleted, withdrawn or called Personal. A claim with two sources therefore lost its check when one of them was deleted, although the quote of the other one could still be read. The model gets the claim's own sentence with every quote, and Sai may have written that sentence from the words of the source that is gone.",
+  "decision": "(1) The support check and the contradiction check still ask about a claim when at least one readable support source holds a quote on its current wording. Only the quotes of the sources that are left are sent, as support rows and as the other side of a contradiction. (2) The claim is not sent when its wording stands in the words of a source that was taken away and in no quote that is left. The comparison ignores spaces and punctuation, reads both ways and calls no model. (3) A claim with no readable support source is not sent, as before. (4) What may be sent is read again from the store and the Library before each call and before the next model of the chain, for the items of that call. The other items of the region are not compared again at that moment, because each is read before its own call.",
+  "consequences": [
+    "A claim keeps its check after one of its sources is deleted",
+    "A sentence that Sai worded freely from two sources can still hold a thought of the deleted one. The person can take the claim away with 不對",
+    "On a region with 1,200 claims Sai spends less time between two calls of a check, because it reads the batch again and not the whole region",
+    "Counts do not change: evidence of a source that was taken away counts as it did"
+  ],
+  "checked_against": [
+    "ADR-085",
+    "ADR-087",
+    "ADR-088",
+    "ADR-112",
+    "ADR-126",
+    "ADR-134",
+    "ADR-137",
+    "ADR-138",
+    "ADR-140",
+    "ADR-142",
+    "ADR-153"
+  ],
+  "replaces": [
+    "ADR-137 point 8, only for a claim with more than one support source: one source taken away no longer keeps the claim from the model when a source that is left holds it up"
+  ],
+  "acceptance_note": "Written by the executor of SAI-741. Point 1 is the ticket's done condition. Point 2 is the executor's reading of the ticket's goal that deleted text is never sent, and the Owner may revise it."
+}

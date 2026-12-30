@@ -45,6 +45,8 @@ interface StubOpts {
   running?: ClaimCheckJob
   status?: ClaimCheckJob
   statusCode?: number
+  /** Another program holds the import record: no check can be planned. */
+  held?: boolean
 }
 
 function stub(calls: Call[], opts: StubOpts = {}) {
@@ -54,6 +56,7 @@ function stub(calls: Call[], opts: StubOpts = {}) {
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (url.includes('/v1/versions/')) return json({ versions: opts.versions ?? [] })
     const check = /\/v1\/claims\/(support|contradiction)-check/.exec(url)
+    if (check && opts.held) return json({ ok: false, error: 'collection_busy', message: 'x', file: 'col_1.json', files: ['col_1.json'] }, 503)
     if (check && url.includes('/jobs/') && opts.statusCode) return json({ ok: false, error: 'not_found' }, opts.statusCode)
     if (check && url.includes('/jobs/')) return json({ ok: true, job: opts.status ?? job({ state: 'done', done: 1, check: record({ kind: check[1] === 'support' ? 'support' : 'contradictions' }) }) })
     if (check && url.includes('/jobs') && opts.refused) return json({ ok: false, error: opts.refused }, 409)
@@ -549,6 +552,40 @@ it('a check whose service moved asks again on the new description, without the o
   expect(box?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
 })
 
+it.each([
+  ['zh-TW', '另一個程式正在使用 Sai 的匯入紀錄檔'],
+  ['en', "Another program is using Sai's import record"],
+] as const)('says why nothing can be checked while another program holds the import record (%s)', async (locale, why) => {
+  await setAppLocale(locale)
+  try {
+    const opts: StubOpts = { claims: [claim({})], held: true }
+    stub([], opts)
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+    const alerts = () => [...el.querySelectorAll('[data-testid="v85-claims"] [role="alert"]')].map((a) => a.textContent)
+    expect(alerts()).toEqual([expect.stringContaining(why)])
+    opts.held = false
+    await click(el.querySelector('[data-testid="v85-support-ask"]'))
+    expect(alerts()).toEqual([])
+    await click(el.querySelector('[data-testid="v85-support-agree"]'))
+    opts.held = true
+    await click(el.querySelector('[data-testid="v85-support-go"]'))
+    expect(alerts()).toEqual([expect.stringContaining(why)])
+  } finally {
+    await setAppLocale('zh-TW')
+  }
+})
+
+it('says why claims are missing and cannot be checked while Sai cannot read an import record', async () => {
+  for (const hidden of [true, false]) {
+    stub([])
+    const el = await draw(<TopicClaims regionId="dom_1" title={title} hidden={hidden} />)
+    const alert = el.querySelector('[data-testid="v85-claims"] [role="alert"]')
+    if (hidden) expect(alert?.textContent).toContain('也不能檢查')
+    else expect(alert).toBeNull()
+    expect(el.textContent?.includes('這裡還沒有主張')).toBe(!hidden)
+  }
+})
+
 describe('contradictions', () => {
   const counter = ev({ id: 'e2', side: 'counter', counted: 'counter', support_label: 'CONTRADICTED', set_by: 'model', model_label: 'CONTRADICTED',
     ref: { source_id: 'b', segment_id: null, quote: '成本增加 10%', independence_key: 'b', source_rev: null, context: null, origin: 'contradiction' } })
@@ -611,6 +648,19 @@ describe('contradictions', () => {
     expect(sent?.url).toContain('/v1/claims/clm_1/confirm')
     expect(sent?.body).toEqual({ version: 3 })
     expect(el.querySelector('[data-testid="v85-contradiction"]')).toBeNull()
+  })
+
+  it('leaves a space between the source and what it says in English', async () => {
+    await setAppLocale('en')
+    try {
+      stub([], { claims: [claim({ counter: [counter], counter_count: 1, question })] })
+      const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+      const sides = [...el.querySelectorAll('[data-testid="v85-contradiction-side"]')].map((s) => s.textContent)
+      expect(sides).toHaveLength(2)
+      for (const said of sides) expect(said).toMatch(/\S says: "/)
+    } finally {
+      await setAppLocale('zh-TW')
+    }
   })
 
   it('對 goes to the wording in question when the listed claim is already confirmed, since confirming that again writes nothing', async () => {
