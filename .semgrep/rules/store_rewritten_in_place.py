@@ -65,6 +65,20 @@ def publish_by_moving(tmp: Path, path: Path) -> None:
     shutil.move(tmp, path)
 
 
+def publish_by_moving_a_name(tmp: Path, path: Path) -> None:
+    text = tmp.read_text(encoding="utf-8")
+    # ok: store-rewritten-in-place
+    tmp.write_text(text + "p", encoding="utf-8")
+    shutil.move(str(tmp), path)
+
+
+def publish_by_linking(tmp: Path, path: Path) -> None:
+    text = tmp.read_text(encoding="utf-8")
+    # ok: store-rewritten-in-place
+    tmp.write_text(text + "q", encoding="utf-8")
+    os.link(tmp, path)
+
+
 def publish_through_the_helper(tmp: Path, path: Path) -> None:
     text = tmp.read_text(encoding="utf-8")
     # ok: store-rewritten-in-place
@@ -161,6 +175,56 @@ def trim_in_place_inside_a_try(log: Path) -> None:
         os.remove(log)
         raise
     os.chmod(log, 0o600)
+
+
+def rotate_or_trim_in_place(log: Path, large: bool) -> None:
+    text = log.read_text(encoding="utf-8")
+    if large:
+        os.replace(log, log.with_suffix(".1"))
+        return
+    # ruleid: store-rewritten-in-place
+    log.write_text(text + "j", encoding="utf-8")
+
+
+def rotate_or_trim_in_place_under_a_lock(log: Path, large: bool, lock: Any) -> None:
+    text = log.read_text(encoding="utf-8")
+    with lock:
+        if large:
+            os.replace(log, log.with_suffix(".1"))
+            return
+        # ruleid: store-rewritten-in-place
+        log.write_text(text + "k", encoding="utf-8")
+
+
+def trim_in_place_or_rotate_after_the_lock(log: Path, large: bool, lock: Any) -> None:
+    text = log.read_text(encoding="utf-8")
+    with lock:
+        if not large:
+            # ruleid: store-rewritten-in-place
+            log.write_text(text + "l", encoding="utf-8")
+            return
+    os.replace(log, log.with_suffix(".1"))
+
+
+def write_again_after_a_move(log: Path) -> None:
+    text = log.read_text(encoding="utf-8")
+    os.replace(log, log.with_suffix(".1"))
+    # ruleid: store-rewritten-in-place
+    log.write_text(text + "m", encoding="utf-8")
+
+
+def add_a_line_in_place(log: Path) -> None:
+    # ruleid: store-rewritten-in-place
+    log.write_text(log.read_text(encoding="utf-8") + "n", encoding="utf-8")
+
+
+def publish_unless_it_failed(tmp: Path, path: Path, failed: bool) -> None:
+    text = tmp.read_text(encoding="utf-8")
+    # ok: store-rewritten-in-place
+    tmp.write_text(text + "o", encoding="utf-8")
+    if failed:
+        return
+    os.replace(tmp, path)
 
 
 def write_a_new_export(folder: Path, bundle: dict[str, Any]) -> None:

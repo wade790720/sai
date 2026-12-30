@@ -5,6 +5,8 @@ export function stopEveryNode() {
   // ruleid: process-killed-by-name
   spawnSync('taskkill', ['/F', '/IM', 'node.exe'], { windowsHide: true })
   // ruleid: process-killed-by-name
+  spawnSync('taskkill', ['-F', '-IM', 'node.exe'], { windowsHide: true })
+  // ruleid: process-killed-by-name
   spawnSync('pkill', ['-f', 'vite'])
   // ruleid: process-killed-by-name
   execSync('taskkill /F /IM node.exe', { windowsHide: true })

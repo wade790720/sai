@@ -19,55 +19,149 @@ rules:
         # pipeline.py writes each file once, into the folder of a new import run.
         - /sai/knowledge/ingestion/pipeline.py
     # Found: a file rewritten from its own text, and YAML written to a path that a store looked up with .get(). A path
-    # that comes in as a parameter or is put together is not found: it can be a new file or a temporary one. Also not
-    # found: a file that one branch rewrites in place and another branch of the same function moves.
-    patterns:
-      - pattern-either:
-          - patterns:
-              - pattern-inside: |
-                  $OLD = <... $PATH.read_text(...) ...>
-                  ...
-              - pattern: $PATH.write_text(<... $OLD ...>, ...)
-          - patterns:
-              - pattern-inside: |
-                  $PATH = $STORE.get(...)
-                  ...
-              - pattern: $PATH.write_text(<... yaml.safe_dump(...) ...>, ...)
-      # The function also moves this file, so it is the temporary one, or the old text was moved away first. A new
-      # helper that publishes a temporary file is added to this list. Naming the calls is what keeps os.chmod(path) and
-      # reload(path) from passing for one.
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              os.replace($PATH, ...)
-              ...
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              os.replace(src=$PATH, ...)
-              ...
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              os.rename($PATH, ...)
-              ...
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              shutil.move($PATH, ...)
-              ...
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              replace_when_free($PATH, ...)
-              ...
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              $PATH.replace(...)
-              ...
-      - pattern-not-inside: |
-          def $FUNC(...):
-              ...
-              $PATH.rename(...)
-              ...
+    # that comes in as a parameter or is put together is not found: it can be a new file or a temporary one.
+    # Also not found: text that was read inside a try, with or if and written after it, or that reaches write_text
+    # through a second variable or as data=; write_bytes, open(path, "w") and path.open("w"); YAML from a variable or from
+    # yaml.dump, JSON, and a path from store[key].
+    # Refused although it is right: a temporary file written under an if and published after that if, and one published by
+    # a call that is not in the list below.
+    match:
+      all:
+        - any:
+            - $PATH.write_text(<... $PATH.read_text(...) ...>, ...)
+            - all:
+                - inside: |
+                    $OLD = <... $PATH.read_text(...) ...>
+                    ...
+                - pattern: $PATH.write_text(<... $OLD ...>, ...)
+            - all:
+                - inside: |
+                    $PATH = $STORE.get(...)
+                    ...
+                - pattern: $PATH.write_text(<... yaml.safe_dump(...) ...>, ...)
+        # The file is published after it was written, so it is the temporary one. Naming the calls keeps os.chmod(path) and
+        # reload(path) from passing for one. A new helper that publishes a temporary file is added here and in the list below.
+        - not:
+            inside:
+              all:
+                - pattern: |
+                    $PATH.write_text(...)
+                    ...
+                    $DONE
+              where:
+                - metavariable: $DONE
+                  any:
+                    - $PATH.replace(...)
+                    - $PATH.rename(...)
+                    - os.replace($PATH, ...)
+                    - os.replace(..., src=$PATH, ...)
+                    - os.rename($PATH, ...)
+                    - os.rename(..., src=$PATH, ...)
+                    - os.link($PATH, ...)
+                    - shutil.move($PATH, ...)
+                    - shutil.move(str($PATH), ...)
+                    - replace_when_free($PATH, ...)
+        # The same with the write in a try or a with, and the call after it or in the else. When a way out follows the
+        # write, the call belongs to another path.
+        - not:
+            all:
+              - pattern: $PATH.write_text(...)
+              - inside:
+                  all:
+                    - any:
+                        - |
+                          try:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          except ...:
+                              ...
+                          ...
+                          $DONE
+                        - |
+                          try:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          finally:
+                              ...
+                          ...
+                          $DONE
+                        - |
+                          try:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          except ...:
+                              ...
+                          else:
+                              ...
+                          ...
+                          $DONE
+                        - |
+                          try:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          except ...:
+                              ...
+                          else:
+                              ...
+                          finally:
+                              ...
+                          ...
+                          $DONE
+                        - |
+                          try:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          except ...:
+                              ...
+                          else:
+                              ...
+                              $DONE
+                              ...
+                        - |
+                          try:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          except ...:
+                              ...
+                          else:
+                              ...
+                              $DONE
+                              ...
+                          finally:
+                              ...
+                        - |
+                          with $LOCK:
+                              ...
+                              $PATH.write_text(...)
+                              ...
+                          ...
+                          $DONE
+                  where:
+                    - metavariable: $DONE
+                      any:
+                        - $PATH.replace(...)
+                        - $PATH.rename(...)
+                        - os.replace($PATH, ...)
+                        - os.replace(..., src=$PATH, ...)
+                        - os.rename($PATH, ...)
+                        - os.rename(..., src=$PATH, ...)
+                        - os.link($PATH, ...)
+                        - shutil.move($PATH, ...)
+                        - shutil.move(str($PATH), ...)
+                        - replace_when_free($PATH, ...)
+              - not:
+                  inside:
+                    all:
+                      - pattern: |
+                          $PATH.write_text(...)
+                          ...
+                          $LEAVE
+                    where:
+                      - metavariable: $LEAVE
+                        regex: ^(return|raise|continue|break)\b

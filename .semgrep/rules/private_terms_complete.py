@@ -100,6 +100,59 @@ def _private_texts_closed_after_a_note(core: Any, strict: bool) -> list[str] | N
         raise RuntimeError("claim store unreadable") from exc
 
 
+def _private_texts_open_for_two_errors(core: Any) -> list[str]:
+    texts: list[str] = []
+    # ruleid: private-terms-store-unreadable
+    try:
+        texts += core.claims.all_wordings()
+    except (OSError, ValueError):
+        texts = []
+    return texts
+
+
+def _private_texts_open_before_an_else(core: Any) -> list[str]:
+    # ruleid: private-terms-store-unreadable
+    try:
+        texts = list(core.claims.all_wordings())
+    except OSError:
+        texts = []
+    else:
+        _log.info("claim store read")
+    return texts
+
+
+def _private_texts_open_for_one_of_two(core: Any) -> list[str] | None:
+    # ruleid: private-terms-store-unreadable
+    try:
+        texts = list(core.claims.all_wordings())
+    except KeyError:
+        return None
+    except (OSError, ValueError):
+        texts = []
+    return texts
+
+
+def _private_texts_closed_for_two_errors(core: Any) -> list[str] | None:
+    # ok: private-terms-store-unreadable
+    try:
+        texts = list(core.claims.all_wordings())
+    except (OSError, ValueError):
+        _log.warning("claim store unreadable; no web search this run")
+        return None
+    else:
+        return texts
+
+
+def _private_texts_new_error_before_an_else(core: Any) -> list[str]:
+    # ok: private-terms-store-unreadable
+    try:
+        texts = list(core.claims.all_wordings())
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("claim store unreadable") from exc
+    else:
+        return texts
+
+
 def _private_titles_cut(core: Any) -> list[str]:
     # ruleid: private-terms-cut-short
     active = core.personal_context.list_active(workspace_id=core.workspace_id, strict=True)

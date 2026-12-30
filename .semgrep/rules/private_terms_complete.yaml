@@ -9,81 +9,83 @@ rules:
       incident: >-
         SAI-549 (c25e2f51, 2026-12-09): the claim store could not be read, the run only logged it, and the search went
         out without its terms on the block list.
-    # Not found: a bare except, contextlib.suppress, a try with finally, and a function with another name. A handler
-    # that sets a flag and returns None later is refused, and so is one that leaves inside a with, or by an if and its
-    # else: end the handler itself with return None or raise.
+    # Not found: a bare except, contextlib.suppress, a try with finally, a store asked whether it is readable
+    # (x if store.ok else []), and a function with another name. A handler that sets a flag and returns None later is
+    # refused, and so is one that leaves inside a with, or by an if and its else: end the handler itself with return None
+    # or raise.
     # Off, so the last step of the handler counts and not one inside its if: after `if strict: raise` the handler can go on.
     options:
       go_deeper_stmt: false
     paths:
       include:
         - /sai/
-    patterns:
-      - pattern-inside: |
-          def $FUNC(...):
-              ...
-      - metavariable-regex:
-          metavariable: $FUNC
-          regex: ^_private_
-      - pattern-either:
-          - pattern: |
+    match:
+      all:
+        - inside: |
+            def $FUNC(...):
+                ...
+        - any:
+            - |
               try:
                   ...
-              except $ERROR:
+              except ($ERROR, ...):
                   ...
-          - pattern: |
+            - |
               try:
                   ...
               except $ERROR as $EXC:
                   ...
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR:
-              ...
-              return None
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR:
-              ...
-              raise ...
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR as $EXC:
-              ...
-              return None
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR as $EXC:
-              ...
-              raise ...
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR:
-              ...
-              raise
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR:
-              ...
-              raise $E from $C
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR as $EXC:
-              ...
-              raise
-      - pattern-not: |
-          try:
-              ...
-          except $ERROR as $EXC:
-              ...
-              raise $E from $C
+            - |
+              try:
+                  ...
+              except ($ERROR, ...):
+                  ...
+              else:
+                  ...
+            - |
+              try:
+                  ...
+              except $ERROR as $EXC:
+                  ...
+              else:
+                  ...
+        - not:
+            all:
+              - any:
+                  - |
+                    try:
+                        ...
+                    except ($ERROR, ...):
+                        ...
+                        $END
+                  - |
+                    try:
+                        ...
+                    except $ERROR as $EXC:
+                        ...
+                        $END
+                  - |
+                    try:
+                        ...
+                    except ($ERROR, ...):
+                        ...
+                        $END
+                    else:
+                        ...
+                  - |
+                    try:
+                        ...
+                    except $ERROR as $EXC:
+                        ...
+                        $END
+                    else:
+                        ...
+            where:
+              - metavariable: $END
+                regex: ^(return None$|raise\b)
+      where:
+        - metavariable: $FUNC
+          regex: ^_private_
   - id: private-terms-cut-short
     languages: [python]
     severity: ERROR

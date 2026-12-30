@@ -14,6 +14,12 @@ def stop_by_name(run: Callable[..., Any]) -> None:
     run("taskkill /F /IM python.exe", shell=False)
     # ruleid: process-killed-by-name
     run(["powershell", "-Command", "Stop-Process -Name python -Force"], check=False)
+    # ruleid: process-killed-by-name
+    run(["taskkill", "-F", "-IM", "python.exe"], check=False)
+    # ruleid: process-killed-by-name
+    run(args=["taskkill", "/F", "/IM", "python.exe"], check=False)
+    # ruleid: process-killed-by-name
+    run(args="pkill -f vite", check=False)
 
 
 async def stop_by_name_in_a_shell(os: Any, subprocess: Any, asyncio: Any) -> None:
@@ -25,6 +31,8 @@ async def stop_by_name_in_a_shell(os: Any, subprocess: Any, asyncio: Any) -> Non
     subprocess.getstatusoutput("pkill -f vite")
     # ruleid: process-killed-by-name
     await asyncio.create_subprocess_shell("taskkill /F /IM python.exe")
+    # ruleid: process-killed-by-name
+    await asyncio.create_subprocess_shell(cmd="taskkill /F /IM python.exe")
 
 
 def stop_the_child(run: Callable[..., Any], pid: int) -> None:
@@ -32,6 +40,10 @@ def stop_the_child(run: Callable[..., Any], pid: int) -> None:
     run(["taskkill", "/PID", str(pid), "/T", "/F"], check=False)
     # ok: process-killed-by-name
     run(["pkill", "-P", str(pid)], check=False)
+    # ok: process-killed-by-name
+    run(args=["taskkill", "/PID", str(pid), "/T", "/F"], check=False)
+    # ok: process-killed-by-name
+    run(args=["pkill", "-P", str(pid)], check=False)
 
 
 async def stop_the_child_in_a_shell(os: Any, asyncio: Any) -> None:

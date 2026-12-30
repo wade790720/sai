@@ -24,21 +24,23 @@ rules:
         - /scripts/agent_guard.py
     # A rule for several languages reads its patterns as one of them, and a Python list is not a JavaScript array. So
     # the rule looks at the text of an argument that starts with a bracket.
-    # Not found: a command built from variables or f-strings, a tuple, pkill behind a path, sudo or another command,
-    # Get-Process piped to Stop-Process, psutil, asyncio.create_subprocess_exec, and a helper that starts the process
-    # under another name.
+    # Not found: a command built from variables or f-strings, a tuple, a command split or joined from parts, or one over
+    # several lines; pkill behind a path, sudo, sh -c or another command, and in TypeScript taskkill.exe with its
+    # arguments apart; taskkill /FI "IMAGENAME eq ...", Get-Process piped to Stop-Process or followed by .Kill(), the
+    # PowerShell aliases kill and spps, wmic, fuser, psutil; asyncio.create_subprocess_exec, os.exec*, os.spawn*, and a
+    # helper that starts the process under another name.
     patterns:
       - pattern-either:
           - patterns:
               - pattern: $RUN(..., "$TEXT", ...)
               - metavariable-regex:
                   metavariable: $TEXT
-                  regex: ^(pkill|killall)\s(?!.*(-P|-F|--parent|--pidfile)\b)|(?i:^.*\btaskkill\b.*/im\b|^.*\bstop-process\b.*-(name|processname)\b)
+                  regex: ^(pkill|killall)\s(?!.*(-P|-F|--parent|--pidfile)\b)|(?i:^.*\btaskkill\b.*[/-]im\b|^.*\bstop-process\b.*-(name|processname)\b)
           - patterns:
               - pattern: $RUN("taskkill", $ARGS, ...)
               - metavariable-regex:
                   metavariable: $ARGS
-                  regex: (?i)^\[[^\]]*['"]/im['"]
+                  regex: (?i)^\[[^\]]*['"][/-]im['"]
           - patterns:
               - pattern-either:
                   - pattern: $RUN("pkill", $ARGS, ...)
@@ -50,7 +52,11 @@ rules:
               - pattern: $RUN(..., $ARGS, ...)
               - metavariable-regex:
                   metavariable: $ARGS
-                  regex: ^\[\s*['"](pkill|killall)['"](?![^\]]*['"](-P|-F|--parent|--pidfile)['"])|(?i:^\[[^\]]*\btaskkill\b[^\]]*/im\b|^\[[^\]]*\bstop-process\b[^\]]*-(name|processname)\b)
+                  regex: ^\[\s*['"](pkill|killall)['"](?![^\]]*['"](-P|-F|--parent|--pidfile)['"])|(?i:^\[[^\]]*\btaskkill\b[^\]]*[/-]im\b|^\[[^\]]*\bstop-process\b[^\]]*-(name|processname)\b)
+          # A pattern for several languages cannot name a keyword argument, so this one reads the text.
+          - patterns:
+              - pattern-inside: $RUN(...)
+              - pattern-regex: \b(cmd|args)\s*=\s*\[?\s*['"]((pkill|killall)\b(?![^\])]*(-P|-F|--parent|--pidfile)\b)|(?i:[^\])]*\btaskkill\b[^\])]*[/-]im\b|[^\])]*\bstop-process\b[^\])]*-(name|processname)\b))
       # Only calls that start a process: a printed sentence or shutil.which("pkill") stops nothing.
       - metavariable-regex:
           metavariable: $RUN
