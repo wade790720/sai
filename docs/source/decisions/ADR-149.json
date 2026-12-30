@@ -37,6 +37,11 @@
       "on": "2026-12-30",
       "by": "SAI-790",
       "change": "ADR-155 gives the rule of this ADR to files from the computer as well. The consequence about a concept that only the old version gave no longer holds: it does not come back with 重新啟用."
+    },
+    {
+      "on": "2026-12-30",
+      "by": "SAI-721",
+      "change": "ADR-156 replaces the sentence that a Drive file is in use again after the next pick or start once its Personal has ended: it is in use at once."
     }
   ]
 }

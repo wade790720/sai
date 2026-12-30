@@ -44,7 +44,9 @@
     "ADR-141",
     "ADR-142",
     "ADR-149",
-    "ADR-150"
+    "ADR-150",
+    "ADR-155",
+    "ADR-157"
   ],
   "replaces": [
     "The rule of SAI-399 in SPEC knowledge_library.delete, that a concept grown from a source stays when the source leaves: for a source the person calls Personal, and for no other way of leaving",

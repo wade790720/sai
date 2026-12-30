@@ -239,6 +239,17 @@ def loads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     return seen
 
 
+def test_a_certificate_file_taken_during_the_load_is_not_a_fault_of_the_site(monkeypatch: pytest.MonkeyPatch) -> None:
+    def taken(_context: ssl.SSLContext, cafile: str | None = None) -> None:
+        raise PermissionError(13, "another program holds the file", cafile)
+
+    monkeypatch.setattr(ssl.SSLContext, "load_verify_locations", taken)
+    monkeypatch.setattr(ssl, "create_default_context", lambda: ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT))
+    with pytest.raises(fetch.FetchError) as said:
+        fetch._tls_context(base.FileState("company.pem", b"certificates"))
+    assert said.value.code == "CERTIFICATE_FILE"
+
+
 def _send_to(monkeypatch: pytest.MonkeyPatch, port: int) -> None:
     real = socket.create_connection
     monkeypatch.setattr(

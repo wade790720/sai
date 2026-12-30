@@ -160,7 +160,7 @@ def _tls_context(file: FileState | None) -> ssl.SSLContext:
         except ssl.SSLError:
             pass  # what the file holds is wrong, and the certificates of this computer still count
         except OSError as exc:
-            raise FetchError("TLS_FAILED", "the certificate file cannot be opened") from exc
+            raise FetchError("CERTIFICATE_FILE", "the certificate file cannot be opened") from exc
     return context
 
 

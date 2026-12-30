@@ -183,6 +183,24 @@ def test_the_last_check_does_not_repeat_the_words_of_a_personal_file(written: Wr
     assert kept is not None and len(kept["results"]) == 2
 
 
+def test_a_claim_hidden_with_a_personal_file_is_not_checked_though_its_words_stand_in_another(written: Written) -> None:
+    """ADR-157 lets such a claim go out after 停用 or 刪除. For Personal, ADR-156 comes first: no screen lists it."""
+    rent = "成本先列房租再列材料"
+    both = stated(BOTH, (written.sid, BOTH), (written.other, BOTH))
+    written.summarise("都有。", [both, stated(rent, (written.other, rent))])
+    store = ClaimStore.for_library(written.core.library)
+    assert {claim.text for claim in store.askable()} == {BOTH, rent}
+    written.personal()
+    assert set(written.claims()) == {rent}
+    asking = store.read_askable()
+    assert [[claim.text for claim in rows] for rows in (asking.claims, asking.held)] == [[rent], [BOTH]]
+    _check(store, written.region, _same_text)
+    last = written.get(f"/v1/claims/support-check?region_id={written.region}")["last"]
+    assert [row["text"] for row in last["results"]] == [rent]
+    written.knowledge()
+    assert {claim.text for claim in store.askable()} == {BOTH, rent}
+
+
 def test_a_handbook_written_from_a_personal_file_has_no_text_until_it_is_knowledge(written: Written) -> None:
     writer = written.core.router.providers["qwen"] = books.Writer()
     told = "漲價以前先去聽買的人怎麼想。"

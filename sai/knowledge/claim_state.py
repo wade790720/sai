@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import copy
 from typing import TYPE_CHECKING, Any
 
 from sai.knowledge.claim_models import ClaimSupport, ClaimVersion, claim_keys
@@ -78,6 +79,13 @@ def shown(state: ClaimState, library: Any) -> ClaimState:
     said = {ev.ref.quote for found in state.evidence_of.values() for ev in found}
     state.left_out -= said | {row.text for rows in state.versions.values() for row in rows}
     return state
+
+
+def shown_ids(state: ClaimState, library: Any) -> set[str]:
+    """The claims that `shown` keeps. `state` stays as it is."""
+    own = copy(state)
+    own.versions, own.evidence_of, own.left_out = dict(state.versions), dict(state.evidence_of), set()
+    return set(shown(own, library).versions)
 
 
 def check_op(op: ClaimOp, state: ClaimState, tenant_id: str) -> str | None:

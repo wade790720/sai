@@ -15,7 +15,8 @@
     "Risk: a wording the person gave counts as their own and is sent, also when it holds words of the deleted source: typed, pasted, or a sentence of Sai in which the person changed as little as one character",
     "Risk: words that stand in a quote that is left are sent, also when the deleted source held the same words",
     "On a region with 1,200 claims Sai spends less time between two calls of a check, because it reads the batch again and not the whole region",
-    "Counts do not change: evidence of a source that was taken away counts as it did"
+    "Counts do not change: evidence of a source that was taken away counts as it did",
+    "A claim that no screen lists because a file the person called Personal gave it too (ADR-156 point 7) is not sent, also when its wording is known to come from the sources that are left. It counts among the claims left out"
   ],
   "checked_against": [
     "ADR-085",
@@ -28,7 +29,8 @@
     "ADR-138",
     "ADR-140",
     "ADR-142",
-    "ADR-153"
+    "ADR-153",
+    "ADR-156"
   ],
   "replaces": [
     "ADR-137 point 8, only for a claim with more than one support source: one source taken away no longer keeps the claim from the model when its wording is known to come from the sources that are left"

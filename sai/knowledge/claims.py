@@ -43,7 +43,7 @@ from sai.knowledge.claim_models import (
     sha,
 )
 from sai.knowledge.claim_questions import mark_questions
-from sai.knowledge.claim_state import ClaimState, apply_op, check_op, shown
+from sai.knowledge.claim_state import ClaimState, apply_op, check_op, shown, shown_ids
 from sai.knowledge.claim_wordings import FILE_NAME as WORDINGS_NAME
 from sai.knowledge.claim_wordings import Wordings
 from sai.knowledge.ingestion.stored import CollectionBusy
@@ -497,7 +497,8 @@ class ClaimStore:
         """The support of an askable claim holds only the evidence of sources that can still be read. When a source of a
         claim was taken away, the claim is askable only if another one is left and its wording is known not to come from
         the one that is gone (ADR-157): the person wrote it, it stands whole in a quote that is left, or the call that
-        wrote it read only sources that are left."""
+        wrote it read only sources that are left. One that no screen lists because of a Personal file is
+        not askable (ADR-156)."""
         with self._lock:
             state = self._load()
             read = self._read_shelves()
@@ -505,6 +506,7 @@ class ClaimStore:
         readable = self._readable(views, read)
         live = [c for c in views if c.status in (CANDIDATE, CONFIRMED)]
         short = {c.id for c in live if not all(readable(e) for e in c.support)}
+        listed = shown_ids(state, self.library) if short else set[str]()
         wordings = self.wordings() if short else None
         gone = self._gone(wordings.read_by_calls(), read) if wordings else set[str]()
         held = []
@@ -518,7 +520,7 @@ class ClaimStore:
                 or stands_in(c.text, quotes)
                 or (wordings is not None and wordings.written_without(c.text, gone))
             )
-            if not c.support or not known:
+            if not c.support or not known or c.id not in listed:
                 held.append(c)
         kept = {c.id for c in held}
         return Askable(state, [c for c in live if c.id not in kept], held)
