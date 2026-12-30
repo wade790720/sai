@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
+
+import pytest
 
 from sai import vocabulary
 from sai.knowledge.claims_personal import personal_context_claims
@@ -17,6 +20,7 @@ from sai.runtime.personal_context import (
 )
 from sai.runtime.self_admission import ADMITTED_STATUS, may_admit, whole_sentence_quote
 from sai.runtime.self_document import is_settled
+from sai.runtime.self_portrait import inputs as portrait_inputs
 from sai.runtime.self_portrait.inputs import Checker, gather
 from sai.runtime.self_portrait.schema import CONVERSATION, GUESS, Cite, Sentence
 from sai.runtime.world_router import PersonalWorldRouter, WorldRouterInput, looks_sensitive
@@ -443,7 +447,7 @@ def test_we_and_my_friend_are_not_first_person() -> None:
     assert mine[0].lifecycle == ADMITTED_STATUS
 
 
-def test_portrait_prompt_does_not_label_admitted_as_confirmed() -> None:
+def test_portrait_prompt_does_not_label_admitted_as_confirmed(monkeypatch: pytest.MonkeyPatch) -> None:
     store = PersonalContextStore(persist=False)
     store.create(
         category="PREFERENCE",
@@ -456,6 +460,7 @@ def test_portrait_prompt_does_not_label_admitted_as_confirmed() -> None:
     store.create(category="GOAL", title="半馬", content="跑半馬", workspace_id=WORKSPACE)
 
     class _Core:
+        library = None
         workspace_id = WORKSPACE
         personal_context = store
         about_you = type("A", (), {"reading_enabled": staticmethod(lambda _t: False)})()
@@ -463,6 +468,7 @@ def test_portrait_prompt_does_not_label_admitted_as_confirmed() -> None:
             "C", (), {"user_messages": staticmethod(lambda _t: []), "all_messages": staticmethod(lambda _t: [])}
         )()
 
+    monkeypatch.setattr(portrait_inputs, "personal_only", lambda _library: SimpleNamespace(kept_notes=set()))
     prompt = "\n".join(gather(cast(Any, _Core()), WORKSPACE, None, "zh-TW").lines)
     confirmed_at = prompt.find("Confirmed:")
     admitted_at = prompt.find("Admitted:")

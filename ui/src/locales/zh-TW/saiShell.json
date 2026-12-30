@@ -956,6 +956,11 @@
       "source_changed": "來源有變動，可以再做一次。",
       "source_personal": "長版是從一份現在屬於個人的檔案寫成的，所以不顯示。可以用其他來源再做一次。"
     },
+    "staleBlocked": {
+      "source_removed": "有來源已移除。",
+      "source_changed": "來源有變動。",
+      "source_personal": "長版是從一份現在屬於個人的檔案寫成的，所以不顯示。"
+    },
     "tab": {
       "body": "內文",
       "sources": "來源（{{count}}）",
@@ -990,6 +995,7 @@
     },
     "unusedDetail": "Sai 的說明：{{detail}}",
     "ask": {
+      "leadBlocked": "這些事只有你知道。",
       "lead": "這些事只有你知道。回答之後再做一次，Sai 會把回答寫進長版，標成「你補充的」。",
       "none": "這一版沒有要問你的事。",
       "waiting": "有回答還沒寫進長版。再做一次才會寫進去。",

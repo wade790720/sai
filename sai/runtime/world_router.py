@@ -16,6 +16,7 @@ import logging
 import re
 import time
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -412,6 +413,8 @@ class PersonalWorldRouter:
         self.router = router
         self.model = model
         self.enabled = enabled
+        #: The notes of Personal files that no model reads (PersonalOnly.kept_notes). Set by SaiCore.
+        self.kept_notes: Callable[[], set[str]] = set
 
     def route(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
         if not self.enabled:
@@ -423,7 +426,9 @@ class PersonalWorldRouter:
         try:
             # The prompt has room for a few, so the ones that share words with the turn go first, then the newest.
             shared = overlap_scorer(routed_input.user_text)
+            kept = self.kept_notes()
             known = self.personal_context.list_active(workspace_id=routed_input.workspace_id)
+            known = [item for item in known if item.id not in kept]
             known.sort(key=lambda i: shared(f"{i.title} {i.content}"), reverse=True)
             existing_self_titles = [item.title for item in known]
             existing_domain_labels = (

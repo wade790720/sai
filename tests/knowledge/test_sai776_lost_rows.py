@@ -140,7 +140,7 @@ def test_a_split_saved_without_its_place_is_asked_for_again_and_then_counts(
 ) -> None:
     core, base = server
     roster = "一份虛構的班表。\n"
-    earlier, _items = add(base, {"班表.txt": roster})
+    earlier, was = add(base, {"班表.txt": roster})
     assert post(base, f"/v1/collections/{earlier}/confirm", {"routes": {"班表.txt": "personal"}})[0] == 200
     if already_out:
         assert confirm(base, add(base, {NAME: TEXT})[0], "personal") == 200
@@ -153,7 +153,7 @@ def test_a_split_saved_without_its_place_is_asked_for_again_and_then_counts(
         assert post(base, f"/v1/collections/{cid}/confirm", split)[0] == 503
     assert post(base, f"/v1/collections/{cid}/confirm", split)[0] == 200
     start(core)
-    assert in_use(core) == {sid_of(items["班表.txt"])}
+    assert in_use(core) == {sid_of(was["班表.txt"])}
 
 
 def test_a_moment_without_the_shelf_log_does_not_keep_a_file_out(server: Any, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 from collections.abc import Callable, Iterable, Mapping
@@ -11,6 +12,7 @@ from urllib.parse import unquote
 
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.personal_only import comes_with
 from sai.knowledge.standing_grant import consent_id
 from sai.knowledge.taken_away import (
     RECLASSIFIED,
@@ -131,12 +133,58 @@ def still_wanted(core: Any, bundles: list[tuple[str, Any]], added: str | None = 
     return [(run_id, bundle) for run_id, bundle in bundles if run_id not in out]
 
 
+def _bring_back(core: Any, source_ids: list[str]) -> list[dict[str, Any]]:
+    """What left as Personal together with these sources and comes back with them, first: a stop in between leaves the
+    import itself to the next start, and so does a file that another program holds (OSError). An older reading comes back
+    to the Library, and only the last one to use. Returns what cannot come back."""
+    library = core.library
+    ids = comes_with(library, source_ids)
+    if not ids:
+        return []
+    found = [source for sid in [*source_ids, *ids] if (source := library._find_source(sid))]
+    replaced = {str(one.metadata.get("revision_of")) for one in found if one.metadata.get("reread")}
+    scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
+    bundles, failed = [], []
+    for sid in ids:
+        run_id = sid.removeprefix("source.ingest.")
+        try:
+            if sid not in replaced:
+                bundles.append((run_id, _promote(core, run_id, scope)))
+        except (WorkspaceKnowledgeError, ValueError) as exc:
+            failed.append({"path": library.display_title(sid), "error": str(exc)})
+    with _PROMOTE_LOCK:
+        bundles = still_wanted(core, bundles)
+        runs = [run_id for run_id, _bundle in bundles]
+        for sid in replaced.intersection(ids).union(f"source.ingest.{run_id}" for run_id in runs):
+            library.restore(sid, withdrawn_for=RECLASSIFIED, reason="knowledge_chosen")
+        _mark_in_use(core, runs)
+    archive_off(core)
+    return failed
+
+
+def _mark_in_use(core: Any, run_ids: list[str]) -> None:
+    """In the collection each of these files was first imported with."""
+    from sai.knowledge.ingestion.stored import CollectionError
+
+    for run_id in run_ids:
+        if run_id.startswith("col_"):
+            with contextlib.suppress(CollectionError):
+                core.collections.mark_activated(run_id.partition("-")[0], core.workspace_id, [run_id])
+
+
 def _activate_collection(
     core: Any, collection_id: str, targets: list[dict[str, Any]], added: str | None = None
 ) -> dict[str, Any]:
     """`added` as in `left_out`, for a start that finishes their import."""
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
-    bundles, failed = [], []
+    known = getattr(core, "library", None) is not None
+    bundles: list[tuple[str, Any]] = []
+    try:
+        failed = _bring_back(core, [f"source.ingest.{i['run_id']}" for i in targets]) if known else []
+    except OSError as exc:
+        waiting = [{"path": item["path"], "error": str(exc)} for item in targets]
+        view = core.collections.get(collection_id, core.workspace_id)
+        return {"collection": view, "activated": [], "failed": waiting}
     for item in targets:
         try:
             if stays_off(core, f"source.ingest.{item['run_id']}"):
@@ -148,11 +196,21 @@ def _activate_collection(
         bundles = still_wanted(core, bundles, added)
         if getattr(core, "library", None) is not None:
             for run_id, _bundle in bundles:
-                core.library.restore(f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason="knowledge_chosen")
+                if core.library.restore(
+                    f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason="knowledge_chosen"
+                ):
+                    _mark_in_use(core, [run_id])
         _shelve_activated(core, *(bundle for _run, bundle in bundles))
         collection = core.collections.mark_activated(collection_id, core.workspace_id, [r for r, _ in bundles])
     if bundles and getattr(core, "library", None) is not None:
         archive_off(core)  # a new version takes the place of the older one
+    if known:
+        from sai.runtime.staged_activation import bring_drive_back
+
+        try:
+            bring_drive_back(core)
+        except Exception:  # the next start tries again
+            logging.getLogger("sai.runtime.server").exception("a Google Drive file did not come back after Personal")
     return {"collection": collection, "activated": [r for r, _ in bundles], "failed": failed}
 
 

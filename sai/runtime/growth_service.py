@@ -122,6 +122,8 @@ class GrowthService:
         self.withdrawn: Callable[[str], set[str]] = lambda _workspace_id: set()
         #: The ids of the sources the person took away (Library.all_taken_away), set by SaiCore.
         self.taken_away: Callable[[], set[str]] = set
+        #: The rows a model may read, as it may read them (PersonalOnly.for_models).
+        self.told: Callable[[list[Any]], list[Any]] = lambda rows: rows
         self.model = model
         self.domain_formation = domain_formation
         # KNOWLEDGE-TRUST-002: maps a content_hash to the text a turn read (Read-Now store).
@@ -396,18 +398,19 @@ class GrowthService:
         then candidates that match the text, then activated concepts. Not one that only sources the person took away
         gave: its name is about their content."""
         only_gone, resolver, left_out = self._only_gone(), self._resolver(), self.only_taken_away()
-        found = [c for c in self._grown_from(source_ref) if not left_out(c)] if source_ref else []
+        told = self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize))
+        by_id = {c.id: c for c in told if not left_out(c)}
+        found = [by_id[c.id] for c in self._grown_from(source_ref) if c.id in by_id] if source_ref else []
         for hit in retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
             limit=MAX_EXISTING_CONTEXT,
             min_score=DEDUP_MIN_SCORE,
-            leave_out=left_out,
+            rows=list(by_id.values()),
         ):
-            stored = self.candidates.get(hit.id)
-            if stored is not None and stored.id not in {c.id for c in found}:
-                found.append(stored)
+            if hit.id not in {c.id for c in found}:
+                found.append(by_id[hit.id])
         rows = [{"id": c.id, "label": f"{c.title} ({c.status})", "name": c.title,
                  "aliases": list(c.payload.get("aliases") or [])} for c in found]
 
@@ -460,12 +463,14 @@ class GrowthService:
         return {concept.id for concept in concepts if left_out(concept)}
 
     def recall(self, request_text: str) -> list[RecalledCandidate]:
-        """What the chat prompt gets. A candidate grown only from withdrawn sources stays out, as in retrieval."""
+        """What the chat prompt gets: only the rows of `told`, without a candidate that only sources the person took
+        away gave."""
         return retrieve_candidates(
             request_text=request_text,
             owner=self.ref,
             store=self.candidates,
             leave_out=self.only_taken_away(),
+            rows=self.told(self.candidates.list(owner=self.ref, limit=sys.maxsize)),
         )
 
     def universe(self) -> PersonalUniverse:

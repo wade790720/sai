@@ -15,7 +15,9 @@ from sai.cognition.universe import UniverseRef
 from sai.knowledge.independence import KeyResolver
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.library_fields import refs
-from sai.knowledge.taken_away import RECLASSIFIED, left_out
+from sai.knowledge.taken_away import RECLASSIFIED, _Originals, drive_file, left_out
+from sai.knowledge.workspace_store import safe_scope_dir
+from sai.vocabulary import CONFIRMED_STATUS
 
 #: The name of a Personal file in a change row. The screen shows its own words for a row with `personal`.
 PERSONAL_FILE = "a personal file"
@@ -40,10 +42,20 @@ def _named_by_person(candidate: KnowledgeCandidate) -> str | None:
     return (said.get("user_proposed") or {}).get("name")
 
 
+#: What a stored row says of the place where a source gave it.
+_SAID_WHERE = ("support", "note", "locator", "segment_id", "source_snapshot")
+_SAID_WHAT = ("revisions", "quotes")
+
+
+def _worded_by_person(row: KnowledgeCandidate) -> set[str]:
+    """The fields of a concept that the person rewrote."""
+    return {key for edit in (row.metadata or {}).get("revisions") or [] for key in edit.get("after") or {}}
+
+
 def _in_own_words(row: KnowledgeCandidate, name: str) -> KnowledgeCandidate:
     """The person's concept without what the files put on it: its text, its other names, its quotes and the wording the
     person replaced."""
-    worded = {key for edit in (row.metadata or {}).get("revisions") or [] for key in edit.get("after") or {}}
+    worded = _worded_by_person(row)
     payload = {**(row.payload or {}), "id": f"concept.{name}", "canonical_name": name}
     payload.update({key: empty for key, empty in (("description", None), ("aliases", [])) if key not in worded})
     kept = ("origin", "actor", "at", "run_id", "source_refs")
@@ -51,7 +63,7 @@ def _in_own_words(row: KnowledgeCandidate, name: str) -> KnowledgeCandidate:
         "title": name,
         "payload": payload,
         "provenance": {key: value for key, value in (row.provenance or {}).items() if key in kept},
-        "metadata": {key: value for key, value in (row.metadata or {}).items() if key not in ("revisions", "quotes")},
+        "metadata": {key: value for key, value in (row.metadata or {}).items() if key not in _SAID_WHAT},
     }
     return row.model_copy(update=fields)
 
@@ -75,7 +87,8 @@ class PersonalOnly:
         return (asked & self.sources) | self._personal(asked - self.sources - self._judged)
 
     def back(self, source_ids: Iterable[str]) -> set[str]:
-        """Those that left as Personal and whose file is Knowledge again. The file has a new id then."""
+        """Those that left as Personal and whose file is Knowledge again. One that came back before SAI-721
+        has a new id."""
         rows = self._library._current_map()
         left = {str(sid) for sid in source_ids if (rows.get(sid) or {}).get("reason") == RECLASSIFIED}
         return left - set(left_out(self._library, left))
@@ -146,11 +159,33 @@ class PersonalOnly:
         person's stands in the id too, and in the links that name it."""
         if row.id in self._reworded:
             row = _in_own_words(row, self._reworded[row.id])
+        elif not self._refs.isdisjoint(self._resolver.candidate_refs(row)):
+            row = self._without_personal(row)
         ends = {key: self._first_names[ref] for key in _TARGETS if (ref := row.payload.get(key)) in self._first_names}
         if not ends:
             return row
         row = row.model_copy(update={"payload": {**row.payload, **ends, "id": row.id}})
         return row.model_copy(update={"title": display_title(row)})
+
+    def _without_personal(self, row: KnowledgeCandidate) -> KnowledgeCandidate:
+        """A row that a Personal file and another one gave. The file that gave it first gave its description and its
+        quote. No row says which file gave another name, so none is shown."""
+        born = row.provenance or {}
+        first = f"{_PREFIX}{born.get('run_id')}" in self.sources or self._only(
+            self._resolver.keys(born.get("source_refs") or [])
+        )
+        payload, worded = dict(row.payload or {}), _worded_by_person(row)
+        if payload.get("aliases") and "aliases" not in worded:
+            payload["aliases"] = []
+        if first and payload.get("description") and "description" not in worded:
+            payload["description"] = None
+        return row.model_copy(
+            update={
+                "payload": payload,
+                "provenance": {key: value for key, value in born.items() if not first or key not in _SAID_WHERE},
+                "metadata": {key: value for key, value in (row.metadata or {}).items() if key not in _SAID_WHAT},
+            }
+        )
 
     @cached_property
     def _first_names(self) -> dict[Any, str]:
@@ -173,6 +208,27 @@ class PersonalOnly:
         if not self._refs:
             return list(rows)
         return [self._worded(row) for row in rows if not self._hides(row)]
+
+    def for_models(self, rows: Iterable[KnowledgeCandidate]) -> list[KnowledgeCandidate]:
+        """The rows whose words may go to a model (ADR-138 point 7): as they are shown, and none that only sources the
+        person took away gave, but for a concept of the person."""
+        gone: set[str] = self._library.withdrawn_refs(self._library.workspace_id)
+        shown = self.candidates(rows)
+        if not gone:
+            return shown
+        return [
+            row
+            for row in shown
+            if (self._refs and row.id in self._reworded)
+            or not (keys := self._resolver.candidate_refs(row))
+            or not gone.issuperset(keys)
+        ]
+
+    def says(self, concept_id: str, name: str) -> bool:
+        """Whether a page may name this concept so. One left open since before the choice still has the old name."""
+        if not self._refs:
+            return True
+        return concept_id not in self._hidden and self._reworded.get(concept_id, name) == name
 
     def nodes(self, nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The star map's nodes that are shown, each without the history that a Personal file wrote on it."""
@@ -210,22 +266,37 @@ class PersonalOnly:
         return subject not in self._concepts[1] and self._only(row.get("refs") or [])
 
     @cached_property
-    def _notes(self) -> set[str]:
-        """The ids of the notes in 關於你 that carry the name of a Personal file, found by the file's own run and never
-        by a title. A note the person gave another title carries their words. A file without a run (a picture, or one
-        with no text) is never Knowledge, so its note counts as long as it is there."""
+    def _file_notes(self) -> list[tuple[Any, Any]]:
+        """The notes in 關於你 that Personal files became, each with its first version. They are found by the file's own
+        run and never by a title. A file without a run (a picture, or one with no text) is never Knowledge, so its note
+        counts as long as it is there."""
         notes = {item.id: item for item in self._library.notes(self._library.workspace_id)}
-        found: dict[str, tuple[Any, str]] = {}
+        found: list[tuple[Any, Any]] = []
         for item in notes.values():
             root, seen = item, {item.id}
             while root.supersedes in notes and root.supersedes not in seen:
                 root = notes[root.supersedes]
                 seen.add(root.id)
-            if root.metadata.get("source") == "collection_intake" and item.title == root.title:
-                run = root.metadata.get("run_id")
-                found[item.id] = (run, f"{_PREFIX}{run}")
-        personal = self.among(sid for run, sid in found.values() if run)
-        return {one for one, (run, sid) in found.items() if not run or sid in personal}
+            if root.metadata.get("source") == "collection_intake":
+                found.append((item, root))
+        runs = {root.id: root.metadata.get("run_id") for _item, root in found}
+        personal = self.among(f"{_PREFIX}{run}" for run in runs.values() if run)
+        return [one for one in found if not (run := runs[one[1].id]) or f"{_PREFIX}{run}" in personal]
+
+    @cached_property
+    def _notes(self) -> set[str]:
+        """Those that carry the name of the file. A title the person gave a note is their words."""
+        return {item.id for item, root in self._file_notes if item.title == root.title}
+
+    @cached_property
+    def kept_notes(self) -> set[str]:
+        """Those that carry its name or its text and that the person did not confirm: they stay in 關於你, and no model
+        reads them."""
+        return {
+            item.id
+            for item, root in self._file_notes
+            if item.lifecycle != CONFIRMED_STATUS and (item.title == root.title or item.content == root.content)
+        }
 
     def changes(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Change-log rows as they are shown: none about a hidden concept, and a Personal file by no name."""
@@ -259,6 +330,66 @@ class PersonalOnly:
         """The versions of a summary, without those written from a Personal file."""
         personal = self.among(sid for row in rows for sid in row.get("source_ids") or [])
         return [row for row in rows if personal.isdisjoint(row.get("source_ids") or [])]
+
+
+def _left(library: Any) -> list[str]:
+    """The files from the computer that left as Personal after they had been in use, in the order of the shelf log. Not
+    one that a later file with its bytes took the place of: until SAI-721 a file came back under a new id."""
+    folder = safe_scope_dir(library.knowledge.root, library.workspace_id)
+    rows, held = library._stored_rows(), library.held(library.workspace_id)
+    came: dict[str, int] = {}
+    went: dict[str, int] = {}
+    for at, row in enumerate(rows):
+        came.setdefault(row["source_id"], at)
+        if row.get("reason") == RECLASSIFIED:
+            went[row["source_id"]] = at
+    left = [
+        sid
+        for sid, row in library._current_map(rows).items()
+        if row.get("withdrawn")
+        and row.get("reason") == RECLASSIFIED
+        and (folder / f"bundle.workspace.{sid.removeprefix(_PREFIX)}.yaml.archived").is_file()
+        and not drive_file(library._find_source(sid))
+    ]
+    sha = {sid: held.get(sid.removeprefix(_PREFIX)) for sid in left}
+    last = {sha[sid]: came[sid] for sid in sorted(left, key=came.__getitem__)}
+    return [sid for sid in left if went[sid] > last[sha[sid]]]
+
+
+def known_as(library: Any, sha: str) -> Any:
+    """The source that this file was before the person called it Personal. Everything Sai and the person made of it names
+    that source, so the file comes back as the same one. A copy comes after the one it copies, and an older reading or
+    version after the later one."""
+    held = library.held(library.workspace_id)
+    found = [library._find_source(sid) for sid in _left(library) if held.get(sid.removeprefix(_PREFIX)) == sha]
+    return min(
+        filter(None, found),
+        key=lambda one: (bool(one.metadata.get("same_bytes_as")), -int(one.metadata.get("revision") or 1)),
+        default=None,
+    )
+
+
+def comes_with(library: Any, source_ids: Iterable[str]) -> list[str]:
+    """What else comes back from the computer when these sources come into use: whatever left as Personal and whose
+    Personal has ended. Not one whose bytes another source in use has, which came back under a new id before SAI-721."""
+    left = [sid for sid in _left(library) if sid not in set(source_ids)]
+    if not left:
+        return []
+    originals, out = _Originals(library), left_out(library, left)
+    live = library._active_ids() - library.withdrawn_ids(library.workspace_id)
+    in_use = {sha for sid in live for sha in originals.shas(sid)}
+    return [sid for sid in left if sid not in out and originals.shas(sid).isdisjoint(in_use)]
+
+
+def drive_files_back(library: Any) -> set[str]:
+    """The Google Drive files that left as Personal, or came in so, and whose Personal has ended."""
+    rows = library._current_map(library._stored_rows())
+    left = {
+        sid: drive_file(library._find_source(sid)) for sid, row in rows.items() if row.get("reason") == RECLASSIFIED
+    }
+    left = {sid: name for sid, name in left.items() if name and rows[sid].get("withdrawn")}
+    out = left_out(library, left) if left else {}
+    return {name for sid, name in left.items() if sid not in out}
 
 
 def personal_only(library: Any) -> PersonalOnly:

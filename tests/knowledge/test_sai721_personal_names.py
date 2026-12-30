@@ -64,7 +64,7 @@ class Shown:
     def read(self, files: dict[str, str], names: list[str], line: str = LINE, **more: Any) -> tuple[str, str]:
         """The person imports one file and Sai reads it. Every item quotes `line`."""
         why = {"origin": "SOURCE_GROUNDED", "support": line, "rationale": "之後還用得到"}
-        found = [concept(name, aliases=[f"{MARK}的{name}"] if name != SHARED else [], **why) for name in names]
+        found = [concept(name, aliases=[f"{MARK}的{name}"] if line == LINE else [], **why) for name in names]
         items = {kind: [why | item for item in rows] for kind, rows in more.items()}
         self.core.router.providers["qwen"].grown = json.dumps(proposal(concepts=found, **items))
         cid, got = add(self.base, files)
@@ -84,10 +84,11 @@ class Shown:
     def merge(self, keep: str, drop: str) -> None:
         assert post(self.base, "/v1/knowledge/merge", {"keep": keep, "drop": [drop]})[0] == 200
 
-    def call_it_knowledge(self) -> None:
+    def call_it_knowledge(self) -> str:
         again, _items = add(self.base, {NAME: TEXT})
         assert post(self.base, f"/v1/collections/{again}/confirm", {"routes": {NAME: "knowledge"}})[0] == 200
         assert post(self.base, f"/v1/collections/{again}/activate", {})[0] == 200
+        return again
 
     def names(self) -> dict[str, str]:
         """The concepts of the concept list. The star map shows each of them, and one that was merged away as well."""

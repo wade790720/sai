@@ -101,6 +101,7 @@ from sai.knowledge.ingestion.stored import (
 )
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
+from sai.knowledge.personal_only import known_as
 from sai.knowledge.standing_grant import IMPORT_CONSENT
 from sai.knowledge.taken_away import called_personal, left_out, personal_shas
 
@@ -122,6 +123,8 @@ DOC_TYPES = {
 }
 IMAGE_EXT = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 ZIP_EXT = ".zip"
+#: What an item says of its source beside the run.
+_KNOWN_BY = ("independence_key", "same_bytes_as", "revision_of", "revision", "lineage", "restored_from")
 
 
 _ID = re.compile(r"col_(?:w[0-9a-f]{7}|[0-9a-f]{8})[0-9a-f]{12}")
@@ -890,6 +893,13 @@ class CollectionService:
                     item["category"] = "PREFERENCE"
                 if want == KNOWLEDGE and item["status"] != STAGED:
                     item.pop("kept_personal", None)
+                elif want == KNOWLEDGE and item.get("kept_personal") and self.library is not None:
+                    before = known_as(self.library, str(sha_of(item, state["files"])))
+                    if before is not None:
+                        for key in _KNOWN_BY:
+                            item.pop(key, None)
+                        item.update({key: value for key in _KNOWN_BY if (value := before.metadata.get(key))})
+                        item.update(run_id=before.id.removeprefix("source.ingest."), title=before.title)
                 if item["status"] == IMAGE and want == KNOWLEDGE:
                     item.update(status=UNSUPPORTED, reason="image_not_knowledge", route=None)
             # A confirm that failed part way saved no ids, so the notes it did create are found by their file.

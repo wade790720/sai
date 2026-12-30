@@ -216,16 +216,16 @@ def test_other_bytes_are_never_held_whatever_their_path(server: Any) -> None:
 
 def test_an_imported_file_moved_to_personal_stays_off_the_shelf_when_imported_again(base: str) -> None:
     before = _shelf(base)
-    first, items = _bring(base, {"定價.txt": NOTE})
-    assert items["定價.txt"]["activated"] is True
+    first, was = _bring(base, {"定價.txt": NOTE})
+    assert was["定價.txt"]["activated"] is True
     _confirm(base, first, {"定價.txt": "personal"})
     second, items = _bring(base, {"定價.txt": NOTE})
     assert not items["定價.txt"].get("activated") and items["定價.txt"]["kept_personal"] is True
     assert _shelf(base) == before
 
-    # The person moves this copy back: it is Knowledge again, and so is the next import.
+    # The person moves this copy back: the file is the source it was (SAI-721), and the next import is in use too.
     _confirm(base, second, {"定價.txt": "knowledge"})
-    assert _activate(base, second) == [items["定價.txt"]["run_id"]]
+    assert _activate(base, second) == [was["定價.txt"]["run_id"]]
     back = _item(base, second, "定價.txt")
     assert back["activated"] is True and "kept_personal" not in back
     assert f"source.ingest.{back['run_id']}" in _shelf(base)
@@ -304,9 +304,9 @@ def test_the_active_version_leaves_when_the_person_says_personal_on_a_waiting_on
 
 def test_a_copy_moved_back_leaves_when_the_person_says_personal_on_another_kept_copy(server: Any) -> None:
     _, base = server
-    first, _ = _bring(base, {"定價.txt": NOTE})
+    first, back = _bring(base, {"定價.txt": NOTE})
     _confirm(base, first, {"定價.txt": "personal"})
-    second, back = _bring(base, {"定價.txt": NOTE})
+    second, _ = _bring(base, {"定價.txt": NOTE})
     third, kept = _bring(base, {"定價.txt": NOTE})
     _confirm(base, second, {"定價.txt": "knowledge"})
     _activate(base, second)
@@ -321,10 +321,10 @@ def test_personal_and_knowledge_for_the_same_bytes_in_one_split_take_both_out(se
     _confirm(base, cid, {"我的目標.txt": "personal", "我的計畫.txt": "knowledge"})
     assert _in_use(server, *items.values()) == [False, False]
     assert _activate(base, cid) == []
-    later, again = _bring(base, {"我的計畫.txt": GOAL})
+    later, _ = _bring(base, {"我的計畫.txt": GOAL})
     _confirm(base, later, {"我的計畫.txt": "knowledge"})
     _activate(base, later)
-    assert _in_use(server, again["我的計畫.txt"]) == [True]
+    assert _in_use(server, *items.values()) == [True, True]  # both were in use when they left
 
 
 def test_every_copy_leaves_when_the_last_choice_is_personal(server: Any) -> None:
@@ -466,4 +466,4 @@ def test_personal_said_while_a_release_restores_the_file_wins(server: Any, monke
     _activate(base, first)
     threads[0].join(30)
     assert not threads[0].is_alive() and _in_use(server, one["定價.txt"]) == [False]
-    assert _item(base, first, "定價.txt")["activated"] is False
+    assert not _item(base, first, "定價.txt").get("activated")

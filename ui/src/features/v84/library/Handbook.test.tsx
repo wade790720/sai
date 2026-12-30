@@ -398,6 +398,22 @@ describe('what stands above the text', () => {
     expect(at('-stale')!.contains(at('-make'))).toBe(true)
   })
 
+  it.each([
+    ['source_removed', '有來源已移除。'],
+    ['source_changed', '來源有變動。'],
+    ['source_personal', '長版是從一份現在屬於個人的檔案寫成的，所以不顯示。'],
+  ] as const)('stale with too few sources left to make another: %s', async (stale_reason, line) => {
+    const replies = [{ question_id: 'q1', question: null, text: '我們談到一個月。', in_handbook: false }]
+    over = { preview: { ok: false, error: 'too_few_sources', count: 1, min: 2, max: 12 }, handbook: book({ stale_reason, replies }) }
+    await show()
+    if (at('-read')) { await press(at('-read')); await press(host!.querySelectorAll('[role="tab"]')[2]) }
+    expect(text('-questions')).toContain('這些事只有你知道。')
+    expect(text('-questions')).not.toContain('再做一次')
+    expect(text('-stale')).toBe(line)
+    expect(at('-make')).toBeNull()
+    expect(text('-blocked')).toContain('這個區域能用的有 1 份')
+  })
+
   it('a handbook written from a file that is now personal offers no text, and keeps what the person answered', async () => {
     const replies = [{ question_id: 'q1', question: null, text: '我們談到一個月。', in_handbook: true }]
     over = { handbook: book({ stale_reason: 'source_personal', status: 'PARTIAL', passages: [], questions: [], answers: [], replies }) }

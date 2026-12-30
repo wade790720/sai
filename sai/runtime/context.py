@@ -333,6 +333,8 @@ class ContextAssembler:
         self.hybrid_retriever: Any | None = None
         #: The sources among these that no model may read (Library.taken_away).
         self.taken_away: Callable[[list[str]], set[str]] = lambda _source_ids: set()
+        #: Whether a concept may be named so (PersonalOnly.says).
+        self.says: Callable[[str, str], bool] = lambda _concept_id, _name: True
         #: The name of a source on the screen (Library.display_title).
         self.source_name: Callable[[str, Any], str] = lambda _source_id, source: getattr(source, "title", "")
         self.retrieval_budget: Any | None = None
@@ -372,6 +374,8 @@ class ContextAssembler:
 
     def _format_selected(self, selected: SelectedContext | None) -> str:
         if selected is None or (selected.type == "source" and self.taken_away([selected.id])):
+            return ""
+        if selected.type == "concept" and not self.says(selected.id, selected.label):
             return ""
         about = f"label={selected.label}" + (f"\nSummary: {selected.summary}" if selected.summary else "")
         return f"[SelectedContext type={selected.type} id={selected.id}] {FENCE_RULE}\n{fence('SELECTED', about)}"

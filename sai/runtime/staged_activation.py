@@ -10,6 +10,7 @@ from typing import Any
 from sai.cognition.universe import UniverseRef
 from sai.connectors.gdrive import DriveAdapter, DriveClient
 from sai.knowledge.ingestion.stored import OPEN
+from sai.knowledge.personal_only import drive_files_back
 from sai.knowledge.standing_grant import held, list_in_use, older_sources
 from sai.knowledge.taken_away import OFF, keep_choice, keep_original
 from sai.knowledge.workspace_store import safe_scope_dir
@@ -48,6 +49,19 @@ def _activate(core: Any, collection_id: str) -> bool:
         return not targets or not collections._activate_collection(core, collection_id, targets, added)["failed"]
 
 
+def _drive_imports(core: Any) -> list[dict[str, Any]]:
+    owner = UniverseRef.for_workspace(core.workspace_id)
+    return list(DriveAdapter(DriveClient(lambda: ""), owner=owner).imports())
+
+
+def bring_drive_back(core: Any) -> None:
+    """The Drive files whose Personal a choice of Knowledge just ended are in use again now, not at the next start."""
+    names = drive_files_back(core.library)
+    for record in _drive_imports(core) if names else []:
+        if record.get("external_id") in names:
+            _activate_drive(core, record)
+
+
 def _activate_drive(core: Any, record: dict[str, Any]) -> None:
     run_id, added = str(record.get("run_id") or ""), str(record.get("added_mark") or "")
     sid, shas = f"source.ingest.{run_id}", record.get("picked_sha256") or []
@@ -79,10 +93,9 @@ def _brings(bundle: Any, run_id: str) -> bool:
 def activate_staged(core: Any, stopped: threading.Event | None = None) -> bool:
     """False when something could not be taken into use now."""
     list_in_use(core.auto_growth)
-    drive = DriveAdapter(DriveClient(lambda: ""), owner=UniverseRef.for_workspace(core.workspace_id))
     steps: list[Any] = [lambda: collections.archive_off(core)]
     steps += [lambda cid=cid: _activate(core, cid) for cid in core.collections.unfinished(core.workspace_id)]
-    steps += [lambda record=record: _activate_drive(core, record) for record in drive.imports()]
+    steps += [lambda record=record: _activate_drive(core, record) for record in _drive_imports(core)]
     done = not core.collections.unread(core.workspace_id).ids
     for step in steps:
         if stopped is not None and stopped.is_set():

@@ -296,6 +296,7 @@ def wire(
     core.library.drive_original, core.library.same_size = originals, originals.same_size
     core.library.aliases = core.source_aliases
     core.assembler.taken_away = core.library.taken_away
+    core.assembler.says = lambda concept_id, name: personal_only(core.library).says(concept_id, name)
     core.assembler.source_name = core.library.display_title
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
         cast(Any, core.assembler.knowledge_retriever).withdrawn = core.library.withdrawn_refs
@@ -321,11 +322,13 @@ def wire(
     core.world_graph.region_index = core.library.region_index
     core.library.notes = lambda ws: core.personal_context.list_all(workspace_id=ws)
     core.world_graph.shown = lambda rows: personal_only(core.library).candidates(rows)
+    core.world.kept_notes = lambda: personal_only(core.library).kept_notes
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver
         core.growth.withdrawn = core.library.withdrawn_refs
         core.growth.taken_away = core.library.all_taken_away
         core.library.gone_concepts = core.growth.concepts_taken_away
+        core.growth.told = lambda rows: personal_only(core.library).for_models(rows)
     from sai.knowledge.library_reorg import LibraryReorg
 
     # LIBRARY-REORG-001 (ADR-126 point 12): placement suggestions only; the Owner accepts.

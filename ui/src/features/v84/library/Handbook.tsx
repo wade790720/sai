@@ -145,12 +145,12 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
       {error && <p className="lerr" role="alert" data-testid="v85-handbook-error">{error}</p>}
       {plan && ready && <Plan preview={preview} standing={standing} busy={busy} onCancel={() => setPlan(null)} onSend={(covered) => void start(plan, covered, preview)} />}
       {handbook ? <>
-        <Condition handbook={handbook} newer={data.newer_partial} title={(id) => titleOf(t, handbook, id)}>{handbook.stale_reason && again(t('handbook.again'))}</Condition>
+        <Condition handbook={handbook} blocked={blocked !== null} newer={data.newer_partial} title={(id) => titleOf(t, handbook, id)}>{handbook.stale_reason && again(t('handbook.again'))}</Condition>
         {!withheld && <div className="libacts">
           <Button variant="primary" data-testid="v85-handbook-read" aria-expanded={reading} onClick={() => setReading(!reading)}>{t(reading ? 'handbook.close' : 'handbook.read')}</Button>
           {!handbook.stale_reason && again(t('handbook.again'))}
         </div>}
-        {(withheld ? handbook.replies.length > 0 : reading) && <HandbookReading handbook={handbook} onAnswered={answered} />}
+        {(withheld ? handbook.replies.length > 0 : reading) && <HandbookReading handbook={handbook} blocked={blocked !== null} onAnswered={answered} />}
       </> : <div className="libacts">{again(t('handbook.make'))}</div>}
     </section>
   )
@@ -158,8 +158,9 @@ function HandbookSection({ regionId, ctx, onMade }: { regionId: string; ctx: Lib
 
 const titleOf = (t: TFunction, handbook: HandbookDocument, id: string) => handbook.sources.find((s) => s.id === id)?.title ?? t('handbook.sourceRemoved')
 
-/** What the shown version is, and everything that makes it less than a complete, current handbook. */
-function Condition({ handbook, newer, title, children }: { handbook: HandbookDocument; newer: HandbookOverview['newer_partial']; title: (id: string) => string; children?: ReactNode }) {
+/** What the shown version is, and everything that makes it less than a complete, current handbook. `blocked`: no other
+ * version can be made now, so no line offers one. */
+function Condition({ handbook, blocked, newer, title, children }: { handbook: HandbookDocument; blocked: boolean; newer: HandbookOverview['newer_partial']; title: (id: string) => string; children?: ReactNode }) {
   const { t } = useTranslation('saiShell')
   return <>
     <div className="meta" data-testid="v85-handbook-meta">
@@ -179,7 +180,7 @@ function Condition({ handbook, newer, title, children }: { handbook: HandbookDoc
     )}
     {handbook.stale_reason && (
       <div className="lstale" data-testid="v85-handbook-stale" data-reason={handbook.stale_reason}>
-        <p role="status">{t(`handbook.stale.${handbook.stale_reason}`)}</p>
+        <p role="status">{t(`handbook.${blocked ? 'staleBlocked' : 'stale'}.${handbook.stale_reason}`)}</p>
         {children}
       </div>
     )}

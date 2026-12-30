@@ -956,6 +956,11 @@
       "source_changed": "A source changed. You can make the long version again.",
       "source_personal": "The long version was written from a file that is now personal, so it is not shown. You can make it again from the other sources."
     },
+    "staleBlocked": {
+      "source_removed": "A source was removed.",
+      "source_changed": "A source changed.",
+      "source_personal": "The long version was written from a file that is now personal, so it is not shown."
+    },
     "tab": {
       "body": "Text",
       "sources": "Sources ({{count}})",
@@ -990,6 +995,7 @@
     },
     "unusedDetail": "Sai says: {{detail}}",
     "ask": {
+      "leadBlocked": "Only you know these.",
       "lead": "Only you know these. Answer, then make the long version again: Sai writes the answers into it and marks them \"You added this\".",
       "none": "This version has no question for you.",
       "waiting": "Some answers are not in the long version yet. Make it again to add them.",

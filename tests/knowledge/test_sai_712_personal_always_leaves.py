@@ -332,9 +332,9 @@ def test_the_same_request_after_a_later_knowledge_takes_nothing_out(
     _, base = server
     stamps = iter(f"2026-12-01T00:00:{n:02d}+00:00" for n in range(60))
     monkeypatch.setattr("sai.knowledge.ingestion.collection._now", lambda: next(stamps))
-    first, _ = _bring(base, {"定價.txt": NOTE})
+    first, items = _bring(base, {"定價.txt": NOTE})
     _confirm(base, first, {"定價.txt": "personal"})
-    second, items = _bring(base, {"定價.txt": NOTE})
+    second, _ = _bring(base, {"定價.txt": NOTE})
     _confirm(base, second, {"定價.txt": "knowledge"})
     assert post(base, f"/v1/collections/{second}/activate", {})[1]["activated"] == [items["定價.txt"]["run_id"]]
     _confirm(base, first, {"定價.txt": "personal"})

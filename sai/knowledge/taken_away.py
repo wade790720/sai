@@ -143,6 +143,7 @@ class _Originals:
         self._same_text: dict[str, set[str]] | None = None
         self._files: dict[str, set[str]] | None = None
         self._scans: dict[str, bool] = {}
+        self._documents: dict[str, set[str]] | None = None
 
     def scan(self, source: Any) -> bool:
         """Whether this is a PDF from Drive whose text is too thin to tell the file by. A text that cannot be read is
@@ -212,6 +213,18 @@ class _Originals:
                 shas = {sha for sid in ids for sha in self.shas(sid)}
                 self._files[drive_file(self._library._find_source(ids[0]))] = shas
         return self.shas(source_id) | (self._files or {}).get(name, set())
+
+    def of_document(self, source_id: str) -> set[str]:
+        """The SHA-256 of every version of the document from the computer that this source is a version of."""
+
+        def first(sid: str) -> str:
+            return str((getattr(self._library._find_source(sid), "metadata", None) or {}).get("lineage") or sid)
+
+        if self._documents is None:
+            self._documents = {}
+            for sid in self._library._current_map(self._library._stored_rows()):
+                self._documents.setdefault(first(sid), set()).update(self.shas(sid))
+        return self.shas(source_id) | self._documents.get(first(source_id), set())
 
 
 def keep_original(library: Any, source_id: str, *shas: str, same: bool = False) -> None:
@@ -608,13 +621,17 @@ def _called_knowledge_since(choices: Choices, shas: set[str], row: dict[str, Any
 
 def _choice_ended(choices: Choices, originals: _Originals, source_id: str, row: dict[str, Any]) -> bool:
     """Whether a later choice of Knowledge ended this delete or Personal. The versions of a Drive file share one choice,
-    so Knowledge for the bytes of any version ends it, unless one of them is still Personal."""
+    so Knowledge for the bytes of any version ends it, unless one of them is still Personal. A version of a document
+    from the computer that left because another version was called Personal comes back with it in the same way."""
     if KNOWLEDGE not in choices.routes.values():
         return False
     shas = originals.of_file(source_id)
     if any(choices.routes.get(sha) == PERSONAL for sha in shas):
         return False
-    return _called_knowledge_since(choices, shas, row)
+    if _called_knowledge_since(choices, shas, row) or row.get("reason") != RECLASSIFIED:
+        return _called_knowledge_since(choices, shas, row)
+    shas = originals.of_document(source_id)
+    return not any(choices.routes.get(sha) == PERSONAL for sha in shas) and _called_knowledge_since(choices, shas, row)
 
 
 def off_in_document(library: Any, source_id: str) -> set[str]:

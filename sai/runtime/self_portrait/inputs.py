@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from sai.knowledge.personal_only import personal_only
 from sai.runtime.self_portrait.schema import (
     AUTHOR_USER,
     CONFIRMED,
@@ -178,7 +179,8 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
     admitted: set[Cite] = set()
     lines: list[str] = [PORTRAIT_PROMPT_HEAD.rstrip("\n")]
 
-    active = core.personal_context.list_active(workspace_id=tenant_id, limit=10**9)
+    kept = personal_only(core.library).kept_notes
+    active = [i for i in core.personal_context.list_active(workspace_id=tenant_id, limit=10**9) if i.id not in kept]
     confirmed_n = 0
     confirmed_used = 0
     for label, items in (
@@ -256,7 +258,11 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
             sai_ids.add(sec.id)
             block.append(f"§{sec.id} 「{sec.heading}」")
             for sentence in sec.sentences:
-                if not checker.visible(sentence) or used + len(sentence.text) > PREVIOUS_CHARS:
+                if (
+                    not checker.visible(sentence)
+                    or kept.intersection(c.id for c in sentence.cites)
+                    or used + len(sentence.text) > PREVIOUS_CHARS
+                ):
                     continue
                 used += len(sentence.text)
                 code = f"s{len(previous) + 1}"
@@ -282,7 +288,8 @@ def gather(core: Any, tenant_id: str, latest: PortraitVersion | None, locale: st
 
 def has_material(core: Any, tenant_id: str) -> bool:
     """Something to write from: an item, a message, or the person's page while it may be read."""
-    if core.personal_context.list_active(workspace_id=tenant_id, limit=1):
+    kept = personal_only(core.library).kept_notes
+    if any(i.id not in kept for i in core.personal_context.list_active(workspace_id=tenant_id, limit=10**9)):
         return True
     if eligible_messages(core, tenant_id):
         return True

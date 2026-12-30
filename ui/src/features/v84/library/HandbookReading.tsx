@@ -10,8 +10,9 @@ import { useKeptText } from './kept'
 
 const MAX_ANSWER = 4000
 
-/** One stored handbook: the text, its sources, and what only the person can add. */
-export function HandbookReading({ handbook, onAnswered }: { handbook: HandbookDocument; onAnswered: (next: HandbookDocument) => Promise<void> }) {
+/** One stored handbook: the text, its sources, and what only the person can add. `blocked`: no other version can be made
+ * now, so no line about the answers says one will. */
+export function HandbookReading({ handbook, blocked, onAnswered }: { handbook: HandbookDocument; blocked: boolean; onAnswered: (next: HandbookDocument) => Promise<void> }) {
   const { t } = useTranslation('saiShell')
   const [tab, setTab] = useKeptText('tab', 'body')
   // Kept here, so another tab or a version that arrives does not lose what is being typed.
@@ -23,7 +24,7 @@ export function HandbookReading({ handbook, onAnswered }: { handbook: HandbookDo
     await onAnswered(next)
   }
   const asked = questionsOf(handbook)
-  const questions = <Questions handbook={handbook} asked={asked} drafts={drafts} onDraft={draft} onSaved={saved} />
+  const questions = <Questions handbook={handbook} blocked={blocked} asked={asked} drafts={drafts} onDraft={draft} onSaved={saved} />
   // Without its text, what is left of a handbook is what the person answered.
   if (handbook.stale_reason === 'source_personal') return questions
   return (
@@ -80,8 +81,8 @@ function questionsOf({ questions, replies }: HandbookDocument): Asked[] {
   ]
 }
 
-function Questions({ handbook, asked, drafts, onDraft, onSaved }: {
-  handbook: HandbookDocument; asked: Asked[]; drafts: Record<string, string>; onDraft: (id: string, text: string) => void; onSaved: (next: HandbookDocument, sent: Answer[]) => Promise<void>
+function Questions({ handbook, blocked, asked, drafts, onDraft, onSaved }: {
+  handbook: HandbookDocument; blocked: boolean; asked: Asked[]; drafts: Record<string, string>; onDraft: (id: string, text: string) => void; onSaved: (next: HandbookDocument, sent: Answer[]) => Promise<void>
 }) {
   const { t } = useTranslation('saiShell')
   const [busy, setBusy] = useState(false)
@@ -94,8 +95,8 @@ function Questions({ handbook, asked, drafts, onDraft, onSaved }: {
   }
   return (
     <div data-testid="v85-handbook-questions">
-      <p className="why">{t(asked.length ? 'handbook.ask.lead' : 'handbook.ask.none')}</p>
-      {waiting && <p className="why" role="status" data-testid="v85-handbook-waiting">{t('handbook.ask.waiting')}</p>}
+      <p className="why">{t(!asked.length ? 'handbook.ask.none' : blocked ? 'handbook.ask.leadBlocked' : 'handbook.ask.lead')}</p>
+      {waiting && !blocked && <p className="why" role="status" data-testid="v85-handbook-waiting">{t('handbook.ask.waiting')}</p>}
       {asked.map((q) => {
         const label = q.text ?? t('handbook.ask.questionRemoved')
         return (

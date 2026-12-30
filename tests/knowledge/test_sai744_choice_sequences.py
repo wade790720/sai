@@ -26,7 +26,7 @@ __all__ = ["drive", "server"]
 ON, OFF, DELETED, PERSONAL = "on", "off", "deleted", "personal"
 #: A version that was never let in, because the person called its bytes Personal for another file. No list has it.
 KEPT_OUT = "kept out"
-#: Personal, and the choice of Knowledge that ended it has come: the next pick or start uses the file again.
+#: Personal, and the choice of Knowledge that ended it has come: the file comes back with it (SAI-721).
 BACK = "back"
 FILES, LETTERS = "FG", "ABC"
 
@@ -149,10 +149,12 @@ class Rule:
             let_in = {one.letter for one in file.versions if one.state != KEPT_OUT}
             if file.said == PERSONAL and letter in let_in and self.personal.isdisjoint(let_in):
                 file.said = BACK
+        if back := "".join(name for name, file in self.files.items() if file.said == BACK):
+            self.settle(back, start=True)
 
-    def settle(self, names: str = "") -> None:
+    def settle(self, names: str = "", *, start: bool = False) -> None:
         """A pick of the file as it is, or a start. A start takes no bytes into use that the person deleted since."""
-        start, names = not names, names or FILES
+        start, names = start or not names, names or FILES
         for file in map(self.files.__getitem__, names):
             last = file.versions[-1] if file.versions else None
             if start and last and self._deleted_since(last):
