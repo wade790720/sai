@@ -627,7 +627,7 @@ def test_9p_a_row_from_before_the_words_were_kept_still_loads(tmp_path: Path) ->
     assert brave.queries == [Q1["query"]]
 
 
-@pytest.mark.parametrize("words", [7, None, ["zqoldest", "about"], ["about", 7]])
+@pytest.mark.parametrize("words", [7, None, ["zqoldest", "about"], ["about", 7], [1, 2], [None]])
 def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, words: object) -> None:
     core, brave = _asks_for_an_old_word(tmp_path)
     row = _asks_a_long_question(core, " about Zqoldest", "k-long")
@@ -635,6 +635,7 @@ def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, words: obje
     run = _turn(core, "k-srch-broken-words")
     assert brave.queries == []
     assert run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+    assert run["state"] == "COMPLETED"
 
 
 def test_10_reading_disabled_blocks_urls_and_search_regardless_of_consent(tmp_path: Path) -> None:

@@ -298,8 +298,9 @@ class ResearchStore:
             rows = [r for r in self._by_id.values() if r.get("workspace_id") == workspace_id]
         rows = [r for r in rows if r.get("client_turn_id") != except_turn]
         terms = [r["request_terms"] for r in rows if r.get("request_schema")]
-        if not all(isinstance(t, list) and t == sorted(t) for t in terms):  # a word out of place would not be found
-            raise TypeError("request_terms is not a sorted list")
+        # A word out of place would not be found. Sorting fails on a mix of kinds, so the first word tells the kind.
+        if not all(isinstance(t, list) and t == sorted(t) and (not t or isinstance(t[0], str)) for t in terms):
+            raise TypeError("request_terms is not a sorted list of words")
         return [*{str(r.get("request") or "") for r in rows}, *terms]
 
     def by_turn(self, *, workspace_id: str, client_turn_id: str) -> dict[str, Any] | None:
