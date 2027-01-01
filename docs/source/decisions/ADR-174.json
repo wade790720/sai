@@ -40,5 +40,12 @@
     "ADR-145 point 6, the number 0.075",
     "ADR-154 point 5, how an entry says which part it is about"
   ],
-  "acceptance_note": "Owner decision 2026-12-30: the person presses once and the cloud model marks. The executor chose, for Owner review: the examples and the numbers of point 1, that entries the words name are not sent, that the answers are written all or none, and that a long text goes in parts of 500 characters. The coordinator decided on 2026-12-30: a box without a tick takes back only the mark of Sai, and a limit that is not clearly of one kind comes with both."
+  "acceptance_note": "Owner decision 2026-12-30: the person presses once and the cloud model marks. The executor chose, for Owner review: the examples and the numbers of point 1, that entries the words name are not sent, that the answers are written all or none, and that a long text goes in parts of 500 characters. The coordinator decided on 2026-12-30: a box without a tick takes back only the mark of Sai, and a limit that is not clearly of one kind comes with both.",
+  "amended": [
+    {
+      "on": "2027-01-01",
+      "by": "SAI-797 (ADR-160)",
+      "change": "Point (1): two more groups of example entries, both and like_both. A faint or a severe reaction told as a past event is known now. Such an entry is added behind the others. Point (9): an added limit is cut to the 300 characters around the sentence with the first word that names a limit, and not added when no word does."
+    }
+  ]
 }

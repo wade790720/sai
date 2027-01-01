@@ -17,6 +17,7 @@ import pytest
 from sai.knowledge.claims_personal import personal_context_act
 from sai.models.embedding import EmbeddingError
 from sai.runtime import retrieval_service
+from sai.runtime.body_examples import Closeness
 from sai.runtime.hybrid_retriever import _KNOWN_TEXTS, BEARING_BATCH
 from sai.runtime.personal_context import (
     BODY_LIMIT_SCORE,
@@ -229,10 +230,15 @@ def test_whatever_sai_marks_every_limit_that_comes_without_its_marks_still_comes
         bearing = _retriever(Service()).bearing(question, items_to_rank(rows)) if by == "service" else None
         assert by == "words" or bearing is not None
         got = select_relevant_context(rows, request_text=question, bearing=bearing)
-        assert len(got) <= 8 and sum(len(i.title) + len(i.content) for i in got) <= 1200
+        places, room = (10, 1800) if by == "service" else (8, 1200)  # two can be added (ADR-160)
+        assert len(got) <= places and sum(len(i.title) + len(i.content) for i in got) <= room
         chosen.append({i.id: i.content for i in got})
         if rows is items:
-            limits = {i.id for i in items if limits_the_body(i) or (bearing or {}).get(i.id, 0) >= BODY_LIMIT_SCORE}
+            limits = {
+                i.id
+                for i in items
+                if limits_the_body(i) or (bearing or dict[str, float]()).get(i.id, 0) >= BODY_LIMIT_SCORE
+            }
     before, after = chosen
     whole = {i.id for i in items if len(i.title) + len(i.content) <= 1200}
     assert limits & before.keys() <= after.keys()
@@ -474,7 +480,7 @@ def test_after_the_warm_up_a_question_works_out_the_leaning_of_no_entry(monkeypa
     worked_out: list[list[float]] = []
     leaning = retriever._leaning
 
-    def counted(vector: list[float]) -> tuple[float, float]:
+    def counted(vector: list[float]) -> Closeness:
         worked_out.append(vector)
         return leaning(vector)
 

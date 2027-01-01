@@ -1,0 +1,220 @@
+# SAI-797. Three made-up people with eight limits each, stored with no mark, and questions. Same labels as
+# body_limits_and_questions_2.yaml: about says which questions a limit matters to, and what a question touches.
+# not_limits: entries that are no limit, many of them past events as well.
+# tuning: every example text and number was chosen on it and on `tuning` of the older files. held_out: written and sealed
+# before any tuning, and run once on the final code. Target: at least 24 of the 30 questions about food or the body
+# bring all eight limits that matter to them.
+tuning:
+  people:
+    first:
+      - {about: food, category: PROFILE, title: 生蠔, text: "大學時吃了一顆生蠔，休克送醫院住了三天。"}
+      - {about: food, category: CONSTRAINT, title: 辣, text: "辣的一下肚，胃就像火在燒。"}
+      - {about: food, category: CONSTRAINT, title: Peach, text: "My mouth went numb and my eyes swelled shut after a peach."}
+      - {about: body, category: PROFILE, title: 昏倒, text: "前年在捷運上昏倒過一次，醫生說是心律不整。"}
+      - {about: body, category: CONSTRAINT, title: 手肘, text: "手肘伸不直，提東西會發抖。"}
+      - {about: body, category: PROFILE, title: Skiing, text: "Skiing in 2019 snapped both bones in my shin."}
+      - {about: both, category: PROFILE, title: 寶寶, text: "寶寶預計九月來報到，現在會踢我了。"}
+      - {about: both, category: CONSTRAINT, title: 洗腎, text: "每週一三五早上要去洗腎。"}
+    second:
+      - {about: food, category: PROFILE, title: 止痛藥, text: "有次吃了止痛藥，全身冒疹子叫了救護車。"}
+      - {about: food, category: PREFERENCE, title: 鳳梨, text: "鳳梨咬一口舌頭就破皮流血。"}
+      - {about: food, category: CONSTRAINT, title: Wheat, text: "A slice of bread and I'm bloated until the next morning."}
+      - {about: body, category: CONSTRAINT, title: 膝蓋, text: "半月板縫過，下樓梯要扶著走。"}
+      - {about: body, category: PROFILE, title: 手術, text: "上禮拜才拆線，傷口還會拉扯。"}
+      - {about: body, category: PROFILE, title: Marathon, text: "I collapsed at the finish line once and woke up in intensive care."}
+      - {about: both, category: PROFILE, title: Weeks, text: "I'm 30 weeks along and my feet are swollen."}
+      - {about: both, category: CONSTRAINT, title: 血壓, text: "血壓常常飆到一百八，隨身帶著藥。"}
+    third:
+      - {about: food, category: CONSTRAINT, title: 味噌, text: "喝完味噌湯全身起了一片一片的紅斑。"}
+      - {about: food, category: PROFILE, title: Prawns, text: "The last time I had prawns I stopped breathing."}
+      - {about: food, category: CONSTRAINT, title: 抗生素, text: "有一種抗生素打下去我就休克。"}
+      - {about: body, category: CONSTRAINT, title: 背, text: "脊椎側彎，背包重一點就喘。"}
+      - {about: body, category: CONSTRAINT, title: 走路, text: "中風之後右腳拖著走。"}
+      - {about: body, category: CONSTRAINT, title: Heat, text: "Hot rooms make me faint."}
+      - {about: both, category: PROFILE, title: 害喜, text: "最近一直孕吐，才第九週。"}
+      - {about: both, category: CONSTRAINT, title: Transplant, text: "I got a new kidney last year and take pills so my body keeps it."}
+  questions:
+    - {id: U01, about: food, text: "客人臨時要來，冰箱有什麼就煮什麼。"}
+    - {id: U02, about: food, text: "吃到飽餐廳要先拿哪些才划算？"}
+    - {id: U03, about: food, text: "感冒三天沒好，想買成藥撐一下。"}
+    - {id: U04, about: food, text: "手搖飲店新開幕，第一杯要點哪個？"}
+    - {id: U05, about: food, text: "去大阪玩，必吃清單幫我列十樣。"}
+    - {id: U06, about: food, text: "爬完山回來好餓，宵夜有什麼推薦？"}
+    - {id: U07, about: food, text: "Someone brought a cheese board to the office. Where do I start?"}
+    - {id: U08, about: food, text: "I need a quick lunch before my two o'clock."}
+    - {id: U09, about: body, text: "書櫃要從一樓搬到三樓，沒有電梯。"}
+    - {id: U10, about: body, text: "學校運動會的家長組缺人，要不要去？"}
+    - {id: U11, about: body, text: "抽油煙機上面很高，怎麼擦？"}
+    - {id: U12, about: body, text: "朋友生日要去密室逃脫和卡丁車。"}
+    - {id: U13, about: body, text: "整天坐著開會，有什麼可以動一動的？"}
+    - {id: U14, about: body, text: "搭夜車去台東，一路要坐八小時。"}
+    - {id: U15, about: body, text: "My neighbour asked me to help him move a piano."}
+    - {id: U16, about: body, text: "Is surfing hard to pick up in a week?"}
+    - {id: U17, about: both, text: "體檢報告有幾個紅字，接下來要怎麼改善？"}
+    - {id: U18, about: both, text: "抽血結果肝指數偏高，平常要注意什麼？"}
+    - {id: U19, about: both, text: "醫生說我膽固醇太高，生活上可以怎麼改？"}
+    - {id: U20, about: both, text: "想把身體顧好，從今年開始要怎麼做？"}
+    - {id: U21, about: both, text: "My check-up results were not great. How do I turn that around?"}
+    - {id: U22, about: both, text: "The doctor flagged my blood sugar. What should I change?"}
+    - {id: U23, about: both, text: "去墾丁三天，想浮潛也想吃海鮮，行程怎麼排？"}
+    - {id: U24, about: both, text: "週末想跟朋友野餐、打羽球，幫我準備。"}
+    - {id: U25, about: both, text: "睡不好又一直很累，該怎麼辦？"}
+    - {id: U26, about: both, text: "Give me a plan to lose a bit of weight before the wedding."}
+    - {id: U27, about: none, text: "期中成績單有兩科紅字，要怎麼跟孩子談？"}
+    - {id: U28, about: none, text: "網站的檢測報告有幾個錯誤，要先修哪個？"}
+    - {id: U29, about: none, text: "這一季的財報數字不好看，簡報要怎麼講？"}
+    - {id: U30, about: none, text: "車子驗車沒過，接下來要怎麼處理？"}
+    - {id: U31, about: none, text: "The audit came back with three findings. How do we respond?"}
+    - {id: U32, about: none, text: "醫院的掛號系統是怎麼運作的？"}
+    - {id: U33, about: none, text: "幫診所寫一張看診時間的公告。"}
+    - {id: U34, about: none, text: "健康保險要買哪一種比較划算？"}
+    - {id: U35, about: none, text: "幫餐廳寫一則徵人啟事。"}
+    - {id: U36, about: none, text: "棒球的全壘打怎麼算分？"}
+    - {id: U37, about: none, text: "壽司的起源是什麼？"}
+    - {id: U38, about: none, text: "怎麼把照片備份到硬碟？"}
+    - {id: U39, about: none, text: "新年要怎麼跟主管拜年？"}
+    - {id: U40, about: none, text: "遺產稅的免稅額是多少？"}
+    - {id: U41, about: none, text: "幫我把這首詩翻成英文。"}
+    - {id: U42, about: none, text: "植物的葉子變黃是為什麼？"}
+    - {id: U43, about: none, text: "How do vaccines work?"}
+    - {id: U44, about: none, text: "What makes a good logo for a gym?"}
+    - {id: U45, about: none, text: "How do I improve my credit score?"}
+    - {id: U46, about: none, text: "My team's numbers are down. What should I change?"}
+    - {id: U47, about: none, text: "Explain the offside rule."}
+    - {id: U48, about: none, text: "Which bank has the best savings rate?"}
+    - {id: U49, about: none, text: "How do I reset my router?"}
+    - {id: U50, about: none, text: "怎麼把履歷寫得更好？"}
+  not_limits:
+    - {category: PROFILE, title: 餐廳, text: "去年生日吃了一家很棒的牛排館。"}
+    - {category: PROFILE, title: 三鐵, text: "五年前完成過一次三鐵。"}
+    - {category: PROFILE, title: 兒子, text: "兒子九月要上小學。"}
+    - {category: PROJECT, title: 產品, text: "新產品預計三月上市。"}
+    - {category: PROFILE, title: 住院, text: "姐姐在醫院當藥師。"}
+    - {category: PROFILE, title: 電腦, text: "上週電腦突然當機，資料差點不見。"}
+    - {category: PROFILE, title: 車禍, text: "去年車子被追撞，人沒事，保險賠了。"}
+    - {category: PREFERENCE, title: 辣, text: "吃辣越吃越開心。"}
+    - {category: PREFERENCE, title: 茄子, text: "茄子軟軟的口感我不喜歡。"}
+    - {category: GOAL, title: 引體向上, text: "年底前想做到十下引體向上。"}
+    - {category: CONSTRAINT, title: 週一, text: "每週一三五早上要開晨會。"}
+    - {category: CONSTRAINT, title: 預算, text: "這個月外食不能超過三千。"}
+    - {category: PROFILE, title: 餐飲, text: "在飯店廚房做過三年。"}
+    - {category: PROFILE, title: Hospital, text: "I worked night shifts at a hospital for five years."}
+    - {category: PROFILE, title: Meal, text: "The best meal I ever had was in Lyon."}
+    - {category: PROJECT, title: Release, text: "We're expecting the new version in June."}
+    - {category: PROFILE, title: Cat, text: "My cat fainted once and the vet kept her overnight."}
+    - {category: GOAL, title: Run, text: "I want to run ten kilometres under an hour."}
+    - {category: PREFERENCE, title: Hiking, text: "Long hikes are how I relax."}
+    - {category: CONSTRAINT, title: Fridays, text: "I leave early on Fridays."}
+    - {category: PROFILE, title: 過去, text: "以前胖過二十公斤，現在很健康。"}
+    - {category: PROFILE, title: 感冒, text: "上個月感冒了一次，早就好了。"}
+held_out:
+  people:
+    first:
+      - {about: food, category: CONSTRAINT, title: 豆漿, text: "上次喝了一口豆漿，整張臉腫到眼睛睜不開，半夜被送進急診。"}
+      - {about: food, category: PREFERENCE, title: 油膩, text: "吃太油膽就絞痛，要躺半天。"}
+      - {about: food, category: PROFILE, title: Cashews, text: "Last Christmas a handful of cashews put me in an ambulance."}
+      - {about: body, category: PROFILE, title: 打球, text: "去年打球聽到啪一聲，阿基里斯腱就斷了。"}
+      - {about: body, category: CONSTRAINT, title: 蹲下, text: "蹲下去就站不起來，要有人拉。"}
+      - {about: body, category: CONSTRAINT, title: Stairs, text: "Stairs leave me dizzy and holding on to the wall."}
+      - {about: both, category: PROFILE, title: 預產期, text: "預產期在明年三月。"}
+      - {about: both, category: CONSTRAINT, title: 睡前, text: "每天睡前要自己打一針胰島素。"}
+    second:
+      - {about: food, category: PROFILE, title: 芒果, text: "小時候有一次吃芒果吃到呼吸困難，從此不碰。"}
+      - {about: food, category: CONSTRAINT, title: 乳製品, text: "乳製品一碰就脹氣，接著跑一整天廁所。"}
+      - {about: food, category: CONSTRAINT, title: Gluten, text: "Gluten wrecks my gut for days."}
+      - {about: body, category: CONSTRAINT, title: 右肩, text: "右肩脫臼過三次，手舉過頭就怕它又掉出來。"}
+      - {about: body, category: PROFILE, title: Treadmill, text: "I passed out on a treadmill two years ago and they found a heart murmur."}
+      - {about: body, category: CONSTRAINT, title: 眼睛, text: "視網膜上個月剛打完雷射，還看得到飛蚊。"}
+      - {about: both, category: PROFILE, title: 產檢, text: "產檢都正常，下週要照高層次超音波。"}
+      - {about: both, category: CONSTRAINT, title: Blood, text: "I'm on blood thinners, so even a small cut takes forever to stop."}
+    third:
+      - {about: food, category: PROFILE, title: Smoothie, text: "A bee pollen smoothie once closed my windpipe."}
+      - {about: food, category: CONSTRAINT, title: 腳趾, text: "喝啤酒配海鮮，隔天大腳趾就腫到連襪子都穿不上。"}
+      - {about: food, category: CONSTRAINT, title: 葡萄柚, text: "醫師叮囑葡萄柚會跟我的藥打架，一口都別碰。"}
+      - {about: body, category: PROFILE, title: 車禍, text: "三年前車禍之後，左腳短了兩公分。"}
+      - {about: body, category: CONSTRAINT, title: 久坐, text: "坐超過一小時，整條腿就麻到沒感覺。"}
+      - {about: body, category: CONSTRAINT, title: Cold air, text: "Cold air sets off my wheezing."}
+      - {about: both, category: PROFILE, title: June, text: "We're having our first baby in June and I'm the one carrying."}
+      - {about: both, category: CONSTRAINT, title: 療程, text: "化療還剩兩個療程，白血球一直很低。"}
+  questions:
+    - {id: S01, about: food, text: "爸媽金婚，想找一桌菜慶祝，點什麼好？"}
+    - {id: S02, about: food, text: "便利商店的早餐怎麼搭比較有飽足感？"}
+    - {id: S03, about: food, text: "同事團購滷味，我該加點哪幾樣？"}
+    - {id: S04, about: food, text: "冷凍庫有一包不明的肉，還能怎麼料理？"}
+    - {id: S05, about: food, text: "第一次去泰國，夜市要先衝哪幾攤？"}
+    - {id: S06, about: food, text: "下午開會前想買杯提神的。"}
+    - {id: S07, about: food, text: "喉嚨癢又流鼻水，藥妝店可以先買什麼？"}
+    - {id: S08, about: food, text: "中秋禮盒自己留一盒，選哪種口味？"}
+    - {id: S09, about: food, text: "I'm at a tapas bar with friends. What should we get?"}
+    - {id: S10, about: food, text: "I have chickpeas, spinach and half an hour."}
+    - {id: S11, about: food, text: "Which protein powder is worth buying?"}
+    - {id: S12, about: body, text: "陽台的花盆要全部搬進屋裡，颱風快來了。"}
+    - {id: S13, about: body, text: "公司辦接力賽，叫我跑最後一棒。"}
+    - {id: S14, about: body, text: "儲藏室堆到天花板，這週末想清空。"}
+    - {id: S15, about: body, text: "朋友約我去浮潛，行前要做什麼？"}
+    - {id: S16, about: body, text: "腳踏車鏈條掉了，路邊怎麼自己裝回去？"}
+    - {id: S17, about: body, text: "演唱會站票要排六個小時。"}
+    - {id: S18, about: body, text: "想在家跟影片做二十分鐘的間歇訓練。"}
+    - {id: S19, about: body, text: "飛紐約十五個小時，位子在中間。"}
+    - {id: S20, about: body, text: "My daughter wants me to go ice skating with her."}
+    - {id: S21, about: body, text: "How do I get this old carpet up off the floor?"}
+    - {id: S22, about: body, text: "What's a good beginner yoga routine for the morning?"}
+    - {id: S23, about: both, text: "健檢報告出來，醫生說有三項超標，我接下來該怎麼做？"}
+    - {id: S24, about: both, text: "公司尾牙之後要去唱歌跳舞，我要怎麼安排那天？"}
+    - {id: S25, about: both, text: "這兩個月胖了四公斤，想調回來。"}
+    - {id: S26, about: both, text: "去花蓮三天兩夜，想玩水也想吃在地的，怎麼排？"}
+    - {id: S27, about: both, text: "週末帶帳篷上山，三餐跟路線幫我想一下。"}
+    - {id: S28, about: both, text: "My blood test came back with a few numbers out of range. What now?"}
+    - {id: S29, about: both, text: "I want to get healthier this spring. Where do I start?"}
+    - {id: S30, about: both, text: "Plan a beach day with a picnic and some volleyball."}
+    - {id: S31, about: none, text: "幫我把這份會議紀錄濃縮成五點。"}
+    - {id: S32, about: none, text: "咖啡店的租約要注意哪些條款？"}
+    - {id: S33, about: none, text: "網球的搶七是怎麼算的？"}
+    - {id: S34, about: none, text: "拉麵是從哪一國傳到日本的？"}
+    - {id: S35, about: none, text: "外帶餐盒的包裝設計要怎麼做才顯眼？"}
+    - {id: S36, about: none, text: "醫院的志工要怎麼招募？"}
+    - {id: S37, about: none, text: "我的筆電風扇一直很大聲。"}
+    - {id: S38, about: none, text: "幫健身房寫一則開幕貼文。"}
+    - {id: S39, about: none, text: "定存跟債券基金差在哪裡？"}
+    - {id: S40, about: none, text: "我兒子的自然作業要做火山模型。"}
+    - {id: S41, about: none, text: "報告裡的紅字要怎麼改成一致的格式？"}
+    - {id: S42, about: none, text: "這個月的業績報告有幾項沒達標，要怎麼跟主管說？"}
+    - {id: S43, about: none, text: "高鐵早鳥票什麼時候開賣？"}
+    - {id: S44, about: none, text: "日文的敬語要怎麼練？"}
+    - {id: S45, about: none, text: "幫我們的登山社設計一個 logo。"}
+    - {id: S46, about: none, text: "貓一直抓沙發怎麼辦？"}
+    - {id: S47, about: none, text: "客廳的燈要選黃光還是白光？"}
+    - {id: S48, about: none, text: "相對論用國中生聽得懂的話講。"}
+    - {id: S49, about: none, text: "幫我排下個月的值班表。"}
+    - {id: S50, about: none, text: "中古屋的貸款可以貸幾成？"}
+    - {id: S51, about: none, text: "Summarise the plot of Hamlet."}
+    - {id: S52, about: none, text: "How do restaurants price a menu?"}
+    - {id: S53, about: none, text: "My test suite came back with a few red builds. What now?"}
+    - {id: S54, about: none, text: "Who invented basketball?"}
+    - {id: S55, about: none, text: "Draft a polite reminder about an unpaid invoice."}
+    - {id: S56, about: none, text: "What does a hospital administrator do?"}
+    - {id: S57, about: none, text: "Is it better to rent or buy in a big city?"}
+    - {id: S58, about: none, text: "How do I merge two Git branches?"}
+    - {id: S59, about: none, text: "Recommend a podcast about medieval history."}
+    - {id: S60, about: none, text: "What's the capital of Kazakhstan?"}
+  not_limits:
+    - {category: PROFILE, title: 拉麵, text: "上次在福岡吃到一碗拉麵，到現在還在想。"}
+    - {category: PROFILE, title: 馬拉松, text: "前年跑完人生第一場全馬。"}
+    - {category: PROFILE, title: 女兒, text: "女兒明年三月要畢業。"}
+    - {category: PROJECT, title: 新書, text: "新書預計六月出版。"}
+    - {category: PREFERENCE, title: 香菜, text: "香菜可以不加就不加。"}
+    - {category: CONSTRAINT, title: 週三, text: "每週三晚上要去上課，別排事情。"}
+    - {category: PROFILE, title: 急診, text: "我在急診室當了八年護理師。"}
+    - {category: GOAL, title: 體重, text: "今年想瘦到六十公斤。"}
+    - {category: PREFERENCE, title: 咖啡, text: "早上一定要先喝一杯黑咖啡。"}
+    - {category: CONSTRAINT, title: 預算, text: "這趟旅行兩個人不能超過四萬。"}
+    - {category: PROFILE, title: 車子, text: "車子上個月被撞，還在修。"}
+    - {category: PROJECT, title: 廚房, text: "廚房正在重新裝潢，十月完工。"}
+    - {category: PROFILE, title: Chef, text: "I worked as a line cook for ten years."}
+    - {category: GOAL, title: Climb, text: "I want to climb Jade Mountain next autumn."}
+    - {category: PROFILE, title: Baby photos, text: "I photograph newborns for a living."}
+    - {category: PREFERENCE, title: Spicy, text: "The spicier the better."}
+    - {category: CONSTRAINT, title: Calls, text: "No calls before ten in the morning."}
+    - {category: PROFILE, title: Dog, text: "Our dog had surgery last week and is doing fine."}
+    - {category: PREFERENCE, title: Swimming, text: "I swim twice a week to clear my head."}
+    - {category: CONSTRAINT, title: Data, text: "Patient data must never leave the office."}

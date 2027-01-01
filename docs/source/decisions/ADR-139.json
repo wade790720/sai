@@ -68,6 +68,11 @@
       "on": "2026-12-30",
       "by": "SAI-787 (ADR-174)",
       "change": "Point (4): a limit that no word names is known by example entries, in any category, not by the closeness of a CONSTRAINT to a described part of life."
+    },
+    {
+      "on": "2027-01-01",
+      "by": "SAI-797 (ADR-160)",
+      "change": "Points (5) and (8): on a question about food or the body, up to two limits can come behind the 8 places and 1,200 characters, each cut to 300 characters. The choice of the others is unchanged."
     }
   ]
 }

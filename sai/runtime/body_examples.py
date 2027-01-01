@@ -20,6 +20,10 @@ class Examples(NamedTuple):
     takes_in: tuple[str, ...]
     uses_body: tuple[str, ...]
     other: tuple[str, ...]
+    #: What matters to both parts, or does not say to which: a check-up, a pregnancy, a collapse years ago. It is
+    #: compared with `other` and `like_both`, which sounds like it, and changes nothing about the first two.
+    both: tuple[str, ...]
+    like_both: tuple[str, ...]
 
 
 #: Requests. The ones of `other` that name food or sport are on purpose: a shop, a match or the history of a dish.
@@ -108,6 +112,28 @@ QUESTIONS = Examples(
         "Translate this sentence",
         "Convert this number to another unit",
     ),
+    both=(
+        "健康檢查的結果不太好，要怎麼改善？",
+        "檢查報告有幾項數值不正常",
+        "醫生說我的指數太高，生活上要改什麼？",
+        "最近身體狀況不好，該怎麼調養？",
+        "想過得更健康，要從哪裡開始？",
+        "My medical test results are not good. What can I do?",
+        "The doctor says my numbers are too high",
+        "How can I get healthier?",
+        "想去遊樂園玩一整天",
+    ),
+    like_both=(
+        "報告或成績不理想，怎麼跟人說？",
+        "車子或機器檢查沒過怎麼辦？",
+        "買哪一種保險比較好？",
+        "制度和保險的差別是什麼？",
+        "公司的數字不好看，要怎麼改善？",
+        "幫醫院或診所寫公告",
+        "How do I raise my grades or my rating?",
+        "我的信用或考試分數怎麼提高？",
+        "The review found problems in our work. What now?",
+    ),
 )
 #: Entries about a person. The ones of `other` are habits, plans and rules that name food, sport or the body on purpose.
 ENTRIES = Examples(
@@ -189,6 +215,37 @@ ENTRIES = Examples(
         "I have no time on weekdays",
         "I work in a clinic",
     ),
+    both=(
+        "寶寶再過幾個月就要出生了",
+        "我在做產檢",
+        "每個星期要去醫院洗腎",
+        "I'm expecting a baby",
+        "身體裡裝了醫療器材",
+        "I take medicine every day for my condition",
+        "有一次吃了東西，嚴重到送急診",
+        "以前吃某種食物休克過",
+        "A food once put me in the hospital",
+        "小時候吃了東西就出事，後來不敢再碰",
+        "I ate something and an ambulance had to come",
+        "有一次運動到一半昏倒",
+        "以前受過重傷，到現在還有影響",
+        "I once fainted while exercising",
+        "I broke a bone years ago",
+    ),
+    like_both=(
+        "以前吃過一家很好吃的店",
+        "以前完成過一場比賽",
+        "感冒早就好了",
+        "家人在醫院上班",
+        "家裡的寵物生過病",
+        "東西壞了，正在修",
+        "家人要上學或畢業了",
+        "新產品幾月上市",
+        "車子壞過或被撞過",
+        "以前生過小病，現在沒事",
+        "My pet was sick",
+        "We are expecting a delivery in spring",
+    ),
 )
 
 #: A text counts as close to a part by its mean closeness to this many of the examples nearest to it. One example alone
@@ -223,12 +280,27 @@ def _digest(texts: Sequence[str]) -> bytes:
     return hashlib.sha256("\n".join(texts).encode("utf-8")).digest()
 
 
-def closeness(near: Callable[[int], float], examples: Examples) -> tuple[float, float]:
-    """How much closer a text is to taking something in, and to using the body, than to the rest. `near` gives its
-    cosine to an example by its place in takes_in + uses_body + other."""
-    means, start = [], 0
+class Closeness(NamedTuple):
+    """How much closer a text is to taking something in, to using the body, and to both, than to the rest."""
+
+    takes_in: float
+    uses_body: float
+    both: float
+
+    @property
+    def nearest_to_both(self) -> bool:
+        """On `tuning` of the sets that scripts/body_limit_eval.py reads (2027-01-01) it finds the check-up question and
+        the one limit that the first two groups miss, and takes no other question and no other entry for one."""
+        return self.both > max(0.0, self.takes_in, self.uses_body)
+
+
+def closeness(near: Callable[[int], float], examples: Examples) -> Closeness:
+    """`near` gives the cosine of the text to an example by its place among all the examples."""
+    groups, start = [], 0
     for group in examples:
-        means.append(sum(heapq.nlargest(NEAREST, map(near, range(start, start + len(group))))) / NEAREST)
+        groups.append([near(n) for n in range(start, start + len(group))])
         start += len(group)
-    takes_in, uses_body, other = means
-    return takes_in - other, uses_body - other
+    takes_in, uses_body, other, both, rest = (
+        sum(heapq.nlargest(NEAREST, group)) / NEAREST for group in (*groups[:4], groups[2] + groups[4])
+    )
+    return Closeness(takes_in - other, uses_body - other, both - rest)

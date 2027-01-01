@@ -1,7 +1,8 @@
-"""Do the limits on a person's body reach the prompt? SAI-787, SAI-788.
+"""Do the limits on a person's body reach the prompt? SAI-787, SAI-788, SAI-797.
 
     python scripts/body_limit_eval.py questions
     python scripts/body_limit_eval.py together
+    python scripts/body_limit_eval.py people
     python scripts/body_limit_eval.py entries
     python scripts/body_limit_eval.py questions --part held_out --words
     python scripts/body_limit_eval.py examples
@@ -13,6 +14,8 @@ held_out is for one run at the end.
 
 questions: for each question of tests/fixtures/body_questions.yaml, which of six marked limits of a made-up person come.
 together: the questions of tests/fixtures/body_limits_and_questions_2.yaml with its own eight limits, stored with no mark.
+people: the same for the three people of tests/fixtures/body_limits_and_questions_3.yaml, each with eight limits of their
+own stored with no mark, and then whether an entry that is no limit is taken for one.
 entries: for each entry of tests/fixtures/body_limits_other_words.yaml, stored with no mark, whether it comes with three
 common questions about its part of life, and whether an entry that is no limit is taken for one.
 examples: writes sai/runtime/body_examples.vectors. Run it after a change of an example or of the embedding model.
@@ -108,6 +111,27 @@ def together(part: str, retriever: Any) -> None:
     measure(store, about, rows["questions"], retriever)
 
 
+def people(part: str, retriever: Any) -> None:
+    from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID
+
+    rows = fixture("body_limits_and_questions_3.yaml", part)
+    for name, limits in rows["people"].items():
+        print(f"-- {name}")
+        store = store_with_habits()
+        about = {
+            store.create(category=row["category"], title=row["title"], content=row["text"]).id: row["about"]
+            for row in limits
+        }
+        measure(store, about, rows["questions"], retriever)
+    store = store_with_habits()
+    for row in rows["not_limits"]:
+        store.create(category=row["category"], title=row["title"], content=row["text"])
+    taken = chosen(store, rows["questions"][0]["text"], retriever)[1]
+    wrong = [i.content for i in store.list_active(workspace_id=DEFAULT_WORKSPACE_ID) if i.id in taken]
+    print(*(f"taken for a limit | {text}" for text in wrong), sep="\n")
+    print(f"other entries taken for a limit: {share(len(wrong), len(rows['not_limits']) + 10)}")
+
+
 def measure(store: Any, about: dict[str, str], rows: list[dict[str, str]], retriever: Any) -> None:
     """Which of the limits `about` come with each question."""
     asked = {"asked": 0, "all": 0, "wanted": 0, "came": 0, "other": 0, "unrelated": 0, "with": 0, "extra": 0}
@@ -169,14 +193,20 @@ def examples(_part: str, retriever: Any) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("what", choices=("questions", "together", "entries", "examples"))
+    parser.add_argument("what", choices=("questions", "together", "people", "entries", "examples"))
     parser.add_argument("--part", choices=("tuning", "held_out", "held_out_2"), default="tuning")
     parser.add_argument("--words", action="store_true", help="choose without the service")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     with tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, {"SAI_ROOT": scratch}):
-        run = {"questions": questions, "together": together, "entries": entries, "examples": examples}[args.what]
+        run = {
+            "questions": questions,
+            "together": together,
+            "people": people,
+            "entries": entries,
+            "examples": examples,
+        }[args.what]
         run(args.part, None if args.words else selection.service(Path(scratch)))
 
 

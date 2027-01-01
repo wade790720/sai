@@ -46,6 +46,11 @@
       "on": "2026-12-30",
       "by": "SAI-787 (ADR-174)",
       "change": "Point (2): the person can press a button that sends the entries without a mark to a chat model, under a consent for each press. Points (4) and (6): the closeness is the one to example entries, not 0.075 to a description."
+    },
+    {
+      "on": "2027-01-01",
+      "by": "SAI-797 (ADR-160)",
+      "change": "Point (8): on a question about food or the body, up to two limits can come behind the others, each cut to 300 characters. One that only a yes of Sai makes a limit is not among them."
     }
   ]
 }

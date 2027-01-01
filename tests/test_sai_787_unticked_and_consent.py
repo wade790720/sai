@@ -351,8 +351,8 @@ LEANINGS = {LEANS_BODY: (0.51, 0.6, 0.3), LEANS_LITTLE: (0.55, 0.6, 0.3), AS_NEA
     ("question", "each", "body", "food"),
     [
         (LEANS_BODY, 5, 5, 3),
-        (LEANS_BODY, 8, 8, 0),
-        (LEANS_BODY, 10, 8, 0),
+        (LEANS_BODY, 8, 8, 2),
+        (LEANS_BODY, 10, 8, 2),
         (LEANS_LITTLE, 5, 5, 3),
         (LEANS_LITTLE, 8, 6, 2),
         (AS_NEAR, 5, 4, 4),

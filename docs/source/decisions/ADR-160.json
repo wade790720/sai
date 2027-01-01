@@ -1,0 +1,38 @@
+{
+  "id": "ADR-160",
+  "title": "A question about food and the body brings up to two more limits behind the earlier choice, and a fourth group of examples stands for both",
+  "status": "accepted",
+  "date": "2027-01-01",
+  "spec_version": "0.78",
+  "area": "self",
+  "context": "SAI-797. ADR-154 point 6 lets the kind that a question is nearer to take nearly all 8 places. With 10 marked limits of each kind, a plan for losing weight brought 7 about the body and 1 about food, and with 10 about the body and 3 about food the nut allergy stayed out. Of 30 questions with eight unmarked limits, 13 brought all of them, because one entry told a faint as a past event and no example knew it. A question about a check-up with values in red brought no limit at all.",
+  "decision": "(1) The choice of ADR-139 point 5 and ADR-154 point 6 is made first, from the same entries, in the same order and with the same cut texts as before this decision, with its 8 places and 1,200 characters. The examples of point 4 have no part in it: not in the order, not in what comes, not in what is cut. Then at most two limits are added behind it, with room of their own of 300 characters each. So the earlier choice is always the front part of what comes, and an added limit pushes nothing out. (2) What is added. When the question is about both kinds (ADR-154 point 2, or point 4 here), Sai looks at each kind. When fewer than two limits of the kind that the person marked or the words name came, its two surest limits are wanted, as far as they did not come. The first of each kind goes before the second of any. After those, on a question about food, the body or both, come the limits that the group both of point 4 knows. The surest are those that the person marked, then those that the words name, then those that only closeness makes a limit. Among equals the one clearly of a kind goes first (ADR-174 point 1), then the one nearest to the question. A limit belongs to the kind that its text is nearer to. One that only the yes of Sai makes a limit is never added (ADR-145 point 4). (3) An added limit of more than 300 characters is cut so that the sentence with the first word that names a limit is in it. When no such word is there, the place of the limit is not known, and it is not added. An entry of the earlier choice whose cut text lost that sentence counts as one that did not come. It can then come a second time, as the passage with the limit. The answer's list of used entries names it once. The chat prompt has no limit of its own that the 600 characters could break. (4) sai/runtime/body_examples.py has two more groups, for requests and for entries: both (a check-up, a wish to live healthier, a pregnancy, a dialysis, a severe reaction or a faint told as a past event) and like_both (bad grades, a car that failed its inspection, a cold that is over, a pet that was sick). A text is about both when it is closer to the group both than to the rest together with like_both, and closer to it than to food and to the body. The first three groups and everything they decide stay as they were. (5) What only the group both knows, a question or an entry, can bring added limits and nothing else. It never changes the score of an entry, so it can cost no other entry its place or its characters.",
+  "consequences": [
+    "Measured on 2027-01-01 with Qwen3-Embedding-0.6B against the code before. 1,000 random sets of up to 24 entries (774 with one over 1,200 characters; marked, named, in other words, past events, notes, other people, turned off): the choice before is the front part of the choice now in all of them, text by text. Something is added in 337. At most 10 entries and 1,800 characters come",
+    "1,200 random sets of another author: none loses a marked or named limit, or characters of one",
+    "Every question of all sets with each of 10 made-up people, marked and unmarked (10,980 cases): none brings fewer limits. The only questions that bring limits now and brought none are the two about a check-up. No unrelated question brings limits that brought none",
+    "Seven questions about both kinds, with 5, 8 and 10 marked limits of each: at least two of each kind come, none of the weaker kind before",
+    "A question about a check-up is known by the group both alone, so it brings the two added limits only: one of each kind. Before it brought none. Three added limits would bring two of one kind and one of the other",
+    "The set of ADR-174 that brought all eight unmarked limits for 13 of 30 questions does so for 29. It is no longer unseen: its missing entry was known from the report",
+    "The set that was sealed for this ticket (tests/fixtures/body_limits_and_questions_3.yaml, held_out) is easy and says little: 28 of 30 questions for each of three people, as before. The one about a blood test brings two limits and brought none. It was opened once for an earlier form of this change, and run again for this one",
+    "Ten questions and eight unmarked limits of a reviewer: 3 of 10 before and 8 of 10 now. Five of the failures were one entry, a reaction to an egg told as a past event, and two examples of such events were added after that, on the tuning rows. So these ten are not unseen. Ten others of a second reviewer: 9 of 10 before and now. A limit in unusual words can still be missed",
+    "Of 20 unrelated questions of the first reviewer 2 bring limits, and of 20 of the second 3, as before",
+    "In 212 kinds of the 1,200 random sets two or more marked or named limits are stored and fewer than two come (343 before). 159 of them are the check-up question. Most others are marked entries of more than 300 characters whose words name no limit, and texts that lean to the other kind, such as a dust allergy",
+    "Without the service nothing says which kind a limit is, so none is added",
+    "SPEC answer_then_relate updated in the same change"
+  ],
+  "checked_against": [
+    "ADR-029",
+    "ADR-107",
+    "ADR-139",
+    "ADR-145",
+    "ADR-154",
+    "ADR-174"
+  ],
+  "replaces": [
+    "ADR-139 points 5 and 8, ADR-145 point 8 and ADR-154 point 5, that 8 entries and 1,200 characters are the most: up to two limits of 300 characters can come on top",
+    "ADR-139 point 5, that a limit on the body is sent whole or not at all: not for the added ones, which have at most 300 characters",
+    "ADR-154 point 1, that the examples have three groups"
+  ],
+  "acceptance_note": "The ticket sets two places for each kind, 24 of 30 questions and the check-up question. The coordinator set on 2027-01-01, after two reviews: the earlier choice stays as it is, text by text; at most two limits come behind it, 300 characters each, marked ones first; a long one is cut to the sentence with the limit or not added. The executor chose, for Owner review: the examples, and that the first of each kind goes before the second of any."
+}

@@ -41,6 +41,11 @@
       "on": "2026-12-30",
       "by": "SAI-787 (ADR-174)",
       "change": "Point (5): an entry says which part it is about by its closeness to 72 example entries. A limit that is not clearly of one part comes with both."
+    },
+    {
+      "on": "2027-01-01",
+      "by": "SAI-797 (ADR-160)",
+      "change": "Point (1): two more groups of examples, both and like_both. Point (5): up to two limits can come behind the 8 places and 1,200 characters, for a kind that is short or known by the group both. Point (6) is unchanged."
     }
   ]
 }

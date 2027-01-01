@@ -536,6 +536,7 @@ class ContextAssembler:
             bearing = self.hybrid_retriever and self.hybrid_retriever.bearing(request.input, items_to_rank(active))
             pc_items = select_relevant_context(active, request_text=request.input, bearing=bearing)
         pc_block = self._format_personal_context(pc_items)
+        pc_used = {i.id: i.category for i in pc_items}  # a long entry can come in two passages
         if pc_block:
             blocks.append(pc_block)
         # ADR-120: no word match; the digest of the article goes in whenever its setting is on.
@@ -663,8 +664,8 @@ class ContextAssembler:
             prompt=prompt,
             recent_turn_count=len(session.recent(self.max_recent_turns)),
             selected_context_included=request.selected_context is not None,
-            personal_context_ids=[i.id for i in pc_items],
-            personal_context_categories=[i.category for i in pc_items],
+            personal_context_ids=list(pc_used),
+            personal_context_categories=list(pc_used.values()),
             knowledge_used=[i.to_ref() for i in kn_items],
             knowledge_sources_used=sorted({i.source_id for i in kn_items if i.source_id}),
             knowledge_types_used=[i.type for i in kn_items],

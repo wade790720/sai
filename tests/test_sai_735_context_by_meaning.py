@@ -62,7 +62,8 @@ class Service:
         for first, groups in ((0, ENTRIES), (ASKS, QUESTIONS)):
             for group, examples in enumerate(groups):
                 if text in examples:
-                    vector[first + group] = 1.0
+                    if group < 3:  # the last two groups stand near nothing here
+                        vector[first + group] = 1.0
                     return vector
         for word, axis in AXIS.items():
             if word in text:

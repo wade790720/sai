@@ -29,6 +29,7 @@ from sai.models.secrets import scrub_secrets
 from sai.paths import get_sai_root
 from sai.runtime.context_words import ALLERGY, BODY_LIMIT, LANGUAGE_NAME
 from sai.runtime.lexical_bridge import content_tokens, detect_category_hints, expand_tokens, fold_script
+from sai.runtime.limit_places import Bearing, added_limits
 from sai.runtime.self_admission import ADMITTED_STATUS, SENSITIVE_KEYS, sentence_key, shapes_answers
 from sai.vocabulary import (
     CANDIDATE_STATUS,
@@ -868,7 +869,8 @@ def select_relevant_context(
         ones that it does not hold. After them come those that only their
         closeness to a part of life makes limits (a food habit). One that
         `bearing` holds and does not bring stays out. More limits than places:
-        the last of that order are left out.
+        the last of that order are left out. added_limits then puts up to two
+        behind all others, with room of their own.
       - a limit that only a "yes" of Sai makes one comes after those that are
         known without it (known_limit, or the closeness of HybridRetriever),
         so Sai's mark never pushes one of them out. A known limit longer than
@@ -990,4 +992,6 @@ def select_relevant_context(
             selected.append(replace(item, title=title, content=content))
             left -= len(title) + len(content)
             places -= 1
+    if isinstance(bearing, Bearing):
+        selected += added_limits(bearing, selected, {i.id: i for i in eligible})
     return selected
