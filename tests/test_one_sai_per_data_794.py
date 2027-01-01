@@ -106,6 +106,12 @@ except erase.AlreadyOpen as exc:
 """
 
 
+def _result(proc: subprocess.Popen[str]) -> str:
+    """What the process came to. On a busy machine it first says that it waits for another start."""
+    assert proc.stdout
+    return next((line.strip() for line in proc.stdout if not line.startswith("Waiting: ")), "")
+
+
 def test_many_starts_at_once_leave_one_holder_in_every_round(tmp_path: Path) -> None:
     for _ in range(3):
         at = str(time.time() + 1.5)
@@ -120,7 +126,7 @@ def test_many_starts_at_once_leave_one_holder_in_every_round(tmp_path: Path) -> 
             )
             for port in range(101, 106)
         }
-        said = {port: p.stdout.readline().strip() for port, p in racers.items() if p.stdout}
+        said = {port: _result(p) for port, p in racers.items()}
         for p in racers.values():
             p.communicate(timeout=30)
         runs = [port for port, line in said.items() if line == "runs"]
@@ -138,7 +144,7 @@ def _holder(data: Path, port: int) -> subprocess.Popen[str]:
         stdout=subprocess.PIPE,
         creationflags=HIDDEN,
     )
-    assert proc.stdout and proc.stdout.readline().strip() == "runs"
+    assert _result(proc) == "runs"
     return proc
 
 
