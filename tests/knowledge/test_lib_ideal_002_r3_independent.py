@@ -75,13 +75,13 @@ def test_copy_of_restored_version_shares_root_and_key(tmp_path: Path):
     assert len(library.one_per_document([_sid(v2), _sid(copy), _sid(v3)])) == 1
 
 
-def test_r3_edge_copy_of_restored_content_ranks_as_v1(tmp_path: Path):
+def test_r3_edge_copy_of_an_earlier_version_is_a_file_of_its_own(tmp_path: Path):
     library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"e/x.pdf": A})["e/x.pdf"]
-    assert library.one_per_document([_sid(v2), _sid(copy)]) == [_sid(v2)]
+    assert library.one_per_document([_sid(v2), _sid(copy)]) == [_sid(v2), _sid(copy)]
 
 
 def test_moves_then_reimport(tmp_path: Path):

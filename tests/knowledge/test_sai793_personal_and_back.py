@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from sai.knowledge.ingestion import collection
+from sai.runtime.routes import collections
 from tests.knowledge.test_intake_collection import http, post
 from tests.knowledge.test_sai725_sai_uses_it import server
 from tests.knowledge.test_sai725_taken_away import drive
@@ -137,6 +139,25 @@ def test_the_earlier_content_of_a_personal_file_is_not_used_and_comes_back(world
     files.do("restart")
     files.check(["restart"])
     assert files.page(older)["off"] and not files.offers(older)
+
+
+@pytest.mark.parametrize("back", ["knowledge P B", "knowledge Q B"])
+def test_a_file_that_came_in_since_keeps_no_version_of_another_file_away(world: World, back: str) -> None:
+    files = run(world, f"put P A, put P B, personal P B, put R A, {back}")
+    assert {files.last("P", "A"), files.last("R", "A")} <= files.visible()
+
+
+def test_a_source_that_took_the_place_of_a_file_keeps_it_away(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Until SAI-721 a choice of Knowledge brought a file back as a new source."""
+    files = run(world, "put P A, personal P A")
+    old = files.last("P", "A")
+    with monkeypatch.context() as before:
+        before.setattr(collection, "known_as", lambda *_args: None)
+        before.setattr(collections, "comes_with", lambda *_args: [])
+        files.do("knowledge Q A")
+    for step in ("put R C", "knowledge Q A"):
+        files.do(step)
+        assert files.last("Q", "A") in files.live() and old not in files.visible(), step
 
 
 @pytest.mark.parametrize(

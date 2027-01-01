@@ -691,7 +691,7 @@
       "goLabel": "Move \"{{title}}\""
     },
     "region": {
-      "nameFromPersonal": "This name comes from a file that is now personal. Until you rename the region, Sai sends the name to no model.",
+      "nameFromPersonal": "This name may come from a file that is now personal. Until you rename the region, Sai sends the name to no model.",
       "notFound": "This region was not found. It may have been rejected.",
       "back": "Back to the archive →",
       "allActive": "All active",

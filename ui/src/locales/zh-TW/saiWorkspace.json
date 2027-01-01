@@ -195,7 +195,7 @@
     "openRegion": "開這個區域，放進全部"
   },
   "district": {
-    "namePersonal": "這個名稱來自一份現在屬於個人的檔案。你改名之前，Sai 不會把它送給任何模型。",
+    "namePersonal": "這個名稱可能來自一份現在屬於個人的檔案。你改名之前，Sai 不會把它送給任何模型。",
     "rename": "去改名稱",
     "openRed_one": "「{{title}}」被挑戰過 {{count}} 次",
     "openRed_other": "「{{title}}」被挑戰過 {{count}} 次",

@@ -288,6 +288,8 @@ class ReflexShadow:
         self.allowed = allowed
         self.path = path
         self._configured = configured or JevProvider.configured
+        #: Whether one of these region names (id -> name) may not be sent again (RegionNames.taken_back). Set by SaiCore.
+        self.taken_back: Callable[[dict[str, str]], bool] = lambda _names: False
         self.records: list[dict[str, Any]] = []
         self._q: queue.Queue[tuple] = queue.Queue(QUEUE_MAX)
         self._worker: threading.Thread | None = None
@@ -385,8 +387,17 @@ class ReflexShadow:
             return False
         q = {d.id: {"type": "noul", "instructions": "Is this knowledge meaningfully relevant to the group "
                     + _domain_text(d) + "? " + _SAFE} for d in domains}
-        return self._submit("domain_placement", {"knowledge": text}, q, sorted(baseline), run_id, input_hash,
-                            switch="jev_domain_shadow", parse=_placed)
+        return self._submit(
+            "domain_placement",
+            {"knowledge": text},
+            q,
+            sorted(baseline),
+            run_id,
+            input_hash,
+            switch="jev_domain_shadow",
+            parse=_placed,
+            names={d.id: d.label for d in domains if not d.display_name},
+        )
 
     def _submit(
         self,
@@ -399,11 +410,12 @@ class ReflexShadow:
         *,
         switch: str = "jev_shadow",
         parse: Callable[[dict], tuple] | None = None,
+        names: dict[str, str] | None = None,
     ) -> bool:
         if not self.active(switch):
             return False
         try:
-            self._q.put_nowait((kind, state, questions, baseline, run_id, input_hash, parse or _choice))
+            self._q.put_nowait((kind, state, questions, baseline, run_id, input_hash, parse or _choice, names or {}))
         except queue.Full:
             self.dropped += 1
             return False
@@ -424,12 +436,24 @@ class ReflexShadow:
             finally:
                 self._q.task_done()
 
-    def _run(self, kind: str, state: Any, questions: dict, baseline: Any, run_id: str, input_hash: str,
-             parse: Callable[[dict], tuple]) -> None:
+    def _run(
+        self,
+        kind: str,
+        state: Any,
+        questions: dict,
+        baseline: Any,
+        run_id: str,
+        input_hash: str,
+        parse: Callable[[dict], tuple],
+        names: dict[str, str],
+    ) -> None:
         t0 = time.perf_counter()
         decision, confidence, error = None, None, None
         try:
-            decision, confidence = parse(self.provider.ask(state, questions))
+            if names and self.taken_back(names):  # asked here, because it waited in the queue
+                error = "name_taken_back"
+            else:
+                decision, confidence = parse(self.provider.ask(state, questions))
         except Exception as exc:
             error = type(exc).__name__
         self._record(kind, decision, confidence, baseline, run_id, input_hash,

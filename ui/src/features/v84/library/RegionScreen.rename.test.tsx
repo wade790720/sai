@@ -45,7 +45,7 @@ const press = (id: string) => act(async () => { at(id)!.click() })
 it('says beside the name that it comes from a Personal file, and the same name counts once the person saves it', async () => {
   await show(true)
   expect(el.querySelector('h1')?.textContent).toContain('發酵')
-  expect(at('v85-rename-note')?.textContent).toContain('這個名稱來自一份現在屬於個人的檔案。')
+  expect(at('v85-rename-note')?.textContent).toContain('這個名稱可能來自一份現在屬於個人的檔案。')
   const changed = vi.fn()
   window.addEventListener('sai:library', changed)
   await press('v85-rename-now')

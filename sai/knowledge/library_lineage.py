@@ -58,12 +58,14 @@ def build_lineage_index(
     row of its own in the list, and still belongs to its document. `files`: the versions of each file that also its path
     tells, oldest first. The newest one is the row of that file, also when it is a copy. Of the other sources with one
     content the list has the first that no newer version replaced, and one that is not turned `off` if there is one.
-    `repeated`: the copies that only repeat the version before them in their file, with that version."""
+    `repeated`: the copies that only repeat the version before them in their file, with that version.
+    `content` names the first source with the content of each one, and `row_of` the one of them that the list shows."""
     chains: dict[str, list[dict[str, Any]]] = {}
     copies: dict[str, list[tuple[bool, bool, int, str]]] = {}
     firsts: dict[str, str] = {}
     lineage_of: dict[str, str] = {}
     revision_of: dict[str, int] = {}
+    content: dict[str, str] = {}
     shelves = {sid: row for sid, row in current.items() if not row.get("withdrawn")}
     metas: dict[str, dict[str, Any]] = {}
     sources = {sid: source for sid in shelves if (source := find(sid)) is not None}
@@ -78,7 +80,8 @@ def build_lineage_index(
             str(meta.get("lineage") or sid),
             int(meta.get("revision") or 1),
         )
-        copies.setdefault(_content_of(sid, find), []).append((sid in off, first != sid, order, sid))
+        content[sid] = _content_of(sid, find)
+        copies.setdefault(content[sid], []).append((sid in off, first != sid, order, sid))
         line, number = chain_of.setdefault(sid, (apart.get(sid, lineage_of[sid]), revision_of[sid]))
         chains.setdefault(line, []).append(
             {
@@ -96,16 +99,19 @@ def build_lineage_index(
         rows_of_files.update(row["id"] for row in rows[1:][-1:])
         superseded.update(row["id"] for row in rows[:-1])
     hidden = superseded.union(repeated)
-    for members in copies.values():
-        _first, *others = sorted((one[-1] in superseded or one[-1] in repeated, one) for one in members)
+    row_of: dict[str, str] = {}
+    for same, members in copies.items():
+        (_old, (*_order, row_of[same])), *others = sorted(
+            (one[-1] in superseded or one[-1] in repeated, one) for one in members
+        )
         hidden.update(sid for _old, (*_order, sid) in others if sid not in rows_of_files)
     lines = {sid: line for sid, (line, _number) in chain_of.items()}
     roots: dict[str, str] = {}
-    rank: dict[str, int] = {}
+    rank = {row["id"]: n for rows in chains.values() for n, row in enumerate(rows)}
+    rank |= {sid: rank[version] for sid, version in repeated.items() if version in rank}
     copies_of: dict[str, list[str]] = {}
     for sid, first in firsts.items():
         roots[sid] = root_key(sid, metas[sid], current, find, lineage_of)
-        rank[sid] = revision_of.get(first, 1)
         if first != sid:
             copies_of.setdefault(first, []).append(sid)
     return {
@@ -115,5 +121,16 @@ def build_lineage_index(
         "superseded": superseded,
         "roots": roots,
         "rank": rank,
+        "content": content,
+        "row_of": row_of,
         "copies_of": copies_of,
     }
+
+
+def older_by_path(library: Any, index: dict[str, Any]) -> set[str]:
+    """The older versions whose bytes no row of the list (`index`) has, and of which only the path of their file says
+    that they are older: no import linked the newer one to them."""
+    held = {f"source.ingest.{run}": sha for run, sha in library.held(library.workspace_id).items()}
+    listed = {held.get(sid) for sid in index["content"] if sid not in index["hidden"]}
+    alone = {sid for sid in index["superseded"] if held.get(sid) not in listed}
+    return alone - build_lineage_index(library._current_map(), library._find_source)["hidden"] if alone else alone

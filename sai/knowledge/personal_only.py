@@ -5,7 +5,7 @@ called Knowledge again brings it all back. What the person made stays."""
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Container, Iterable
+from collections.abc import Callable, Collection, Container, Iterable
 from functools import cached_property
 from typing import Any
 
@@ -394,6 +394,12 @@ def _left(library: Any, files: Container[str] = (), *, unused: bool = False) -> 
         return other is None or not other.all(sid, since)
 
     return [sid for sid in left if sid in files or not replaced(sid)]
+
+
+def place_taken(library: Any, source_ids: Collection[str]) -> set[str]:
+    """Those of these sources that left as Personal and that a later file with their bytes took the place of (`_left`).
+    A choice of Knowledge brings none of them back, so a start does not either."""
+    return {*_left(library, source_ids, unused=True)}.difference(_left(library, unused=True))
 
 
 class _OtherFiles:

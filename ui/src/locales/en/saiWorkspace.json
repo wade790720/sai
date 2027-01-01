@@ -195,7 +195,7 @@
     "openRegion": "Open this region for all of them"
   },
   "district": {
-    "namePersonal": "This name comes from a file that is now personal. Until you rename the region, Sai sends the name to no model.",
+    "namePersonal": "This name may come from a file that is now personal. Until you rename the region, Sai sends the name to no model.",
     "rename": "Rename it",
     "openRed_one": "\"{{title}}\" was challenged {{count}} time",
     "openRed_other": "\"{{title}}\" was challenged {{count}} times",

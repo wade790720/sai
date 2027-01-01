@@ -53,7 +53,7 @@ def same_text_in_use(library: Any, source_id: str) -> list[str]:
     return [
         sid
         for sid in sorted(library._active_ids())
-        if text and library._find_source(sid).metadata.get("content_hash") == text
+        if text and (getattr(library._find_source(sid), "metadata", None) or {}).get("content_hash") == text
     ]
 
 

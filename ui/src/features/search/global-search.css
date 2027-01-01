@@ -26,7 +26,9 @@
 }
 
 .sai-search__detail {
+  min-width: 0;
   margin-left: auto;
+  overflow-wrap: anywhere;
   color: var(--sai-muted);
   font-size: var(--sai-fs-meta);
   text-align: right;

@@ -34,7 +34,7 @@ from sai.knowledge import archive_ledger
 from sai.knowledge.archive_ledger import VERSION, clean_root, damaged_ledger, disk_error, fresh_ledger, stored_ledger
 from sai.knowledge.archive_original import DamagedOriginal, Original, http_url, sha, stand_in
 from sai.knowledge.ingestion.stored import CollectionBroken, CollectionBusy, CollectionGone, record_of
-from sai.knowledge.library_lineage import build_lineage_index, imported_at
+from sai.knowledge.library_lineage import build_lineage_index, imported_at, older_by_path
 from sai.knowledge.primary_region import UNPLACED
 
 log = logging.getLogger(__name__)
@@ -491,13 +491,14 @@ class ArchiveExport:
         library = self.library
         rows = library._rows()
         ids, shelves, index, regions = library._catalog(rows)
+        older = index["hidden"] - {source_id for source_id in older_by_path(library, index) if self._lost(source_id)}
         self._regions_planned = _regions_key(regions)
         titles = library._owner_titles(rows)
         original_of: dict[str, Original] = {}
         entries: list[tuple[str, str | None, str, str]] = []
         lost = {source_id: False for source_id in unread if self._lost(source_id)}
         for source_id in ids:
-            source = library._find_source(source_id) if source_id not in index["hidden"] else None
+            source = library._find_source(source_id) if source_id not in older else None
             if source is None:
                 continue
             try:

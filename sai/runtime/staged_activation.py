@@ -10,7 +10,7 @@ from typing import Any
 from sai.cognition.universe import UniverseRef
 from sai.connectors.gdrive import DriveAdapter, DriveClient
 from sai.knowledge.ingestion.stored import OPEN
-from sai.knowledge.personal_only import drive_files_back
+from sai.knowledge.personal_only import drive_files_back, place_taken
 from sai.knowledge.standing_grant import held, list_in_use, older_sources
 from sai.knowledge.taken_away import OFF, keep_choice, keep_original
 from sai.knowledge.workspace_store import safe_scope_dir
@@ -45,7 +45,8 @@ def _activate(core: Any, collection_id: str) -> bool:
         older = [i["run_id"] for i in targets if _before_switch(core, i["run_id"])]
         if older:
             imports.mark_activated(collection_id, workspace, older)
-        targets = [i for i in targets if i["run_id"] not in older]
+        taken = place_taken(core.library, [f"source.ingest.{i['run_id']}" for i in targets])
+        targets = [i for i in targets if i["run_id"] not in older and f"source.ingest.{i['run_id']}" not in taken]
         return not targets or not collections._activate_collection(core, collection_id, targets, added)["failed"]
 
 

@@ -328,6 +328,7 @@ def wire(
     core.library.notes = lambda ws: core.personal_context.list_all(workspace_id=ws)
     core.world_graph.shown = lambda rows: personal_only(core.library).candidates(rows)
     core.world.kept_notes = lambda: personal_only(core.library).kept_notes
+    core.reflex.taken_back = lambda names: any(map(RegionNames(core.library).taken_back, names.keys(), names.values()))
     core.world.kept_regions = core.domain_formation.kept_regions = lambda: kept_regions(core.library)
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver

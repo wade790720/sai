@@ -29,6 +29,7 @@ import functools
 import hashlib
 import json
 import logging
+import math
 import os
 import posixpath
 import re
@@ -748,9 +749,11 @@ class CollectionService:
 
     def _marks(self, state: dict[str, Any], paths: Iterable[str]) -> dict[str, list[str]]:
         """The collection's `leaving` mark with these paths added: for each file called Personal, every stored run with
-        its bytes, and the Library's versions and copies of it (`personal_with`). It only grows: a source that already left is no longer
-        linked to its document, so a second look would miss it."""
+        its bytes, and what the Library had of it at the choice (`personal_with`). The press and a start that finishes
+        it both ask here. It only grows: a source that already left is no longer linked to its document, so a second
+        look would miss it."""
         held = self._kept.held(state["workspace_id"])
+        chosen = self._chosen_at(state)
         marks = {path: set(runs) for path, runs in (state.get("leaving") or {}).items()}
         for item in state["items"]:
             if item["path"] not in marks and item["path"] not in paths:
@@ -758,9 +761,20 @@ class CollectionService:
             sha, runs = sha_of(item, state["files"]), marks.setdefault(item["path"], set())
             runs.update(run for run, other in held.items() if other == sha)
             if self.library is not None and item.get("run_id"):
-                ids = personal_with(self.library, f"source.ingest.{item['run_id']}")
+                ids = personal_with(self.library, f"source.ingest.{item['run_id']}", chosen)
                 runs.update(sid.removeprefix("source.ingest.") for sid in ids)
         return {path: sorted(runs) for path, runs in marks.items()}
+
+    def _chosen_at(self, state: dict[str, Any]) -> float:
+        """The place of the stored choice of this collection in the shelf log. One from before a choice had a mark
+        (SAI-776) is placed by its time. Without a place, all that came in counts as before it."""
+        if state.get("confirmed_mark"):
+            return self._kept.places_now(state["workspace_id"]).get(str(state["confirmed_mark"]), math.inf)
+        if state["status"] != CONFIRMED or self.library is None:
+            return math.inf
+        end = instant(state.get("confirmed_at")).timestamp() + 1  # the stamp has whole seconds
+        rows = self.library._stored_rows()
+        return max((row["place"] for row in rows if instant(row.get("at")).timestamp() < end), default=0)
 
     def take_out_personal(self, collection_id: str, workspace_id: str) -> tuple[dict[str, set[str]], list[str]]:
         """The runs that leave for each marked path of this collection, no longer `activated` in any collection file,

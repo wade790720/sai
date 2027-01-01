@@ -9,7 +9,7 @@ from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
 from sai.knowledge.job_requests import _Counted
-from sai.knowledge.region_names import RegionNames, kept_regions
+from sai.knowledge.region_names import RegionNames
 
 
 class TakenAway(RuntimeError):
@@ -18,16 +18,19 @@ class TakenAway(RuntimeError):
 
 class StillInUse:
     """A router for one run over these sources. It asks again before each request, because the person can take one of
-    them away while the run is sending. `region`: the one whose name the requests hold."""
+    them away while the run is sending. `region` and `name`: the region whose name the requests hold."""
 
-    def __init__(self, router: Any, library: Any, source_ids: Iterable[str], region: str = "") -> None:
-        self._router, self._library, self._ids, self._region = router, library, list(source_ids), region
+    def __init__(self, router: Any, library: Any, source_ids: Iterable[str], region: str = "", name: str = "") -> None:
+        self._router, self._library, self._ids = router, library, list(source_ids)
+        self._region, self._name = region, name
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._router, name)
 
     def generate_request(self, *args: Any, **kwargs: Any) -> Any:
-        if self._library.taken_away(self._ids) or (self._region and self._region in kept_regions(self._library)):
+        if self._library.taken_away(self._ids):
+            raise TakenAway
+        if self._name and RegionNames(self._library).taken_back(self._region, self._name):
             raise TakenAway
         return self._router.generate_request(*args, **kwargs)
 

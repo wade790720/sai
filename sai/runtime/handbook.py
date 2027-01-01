@@ -36,7 +36,7 @@ from sai.cognition.grounding import MATERIAL_BUDGET_CHARS
 from sai.knowledge.auto_growth_guard import REFUSED, Stopped
 from sai.knowledge.library_reorg import consented_models
 from sai.knowledge.personal_only import SOURCE_PERSONAL, personal_only
-from sai.knowledge.region_names import kept_regions, names_for_models
+from sai.knowledge.region_names import RegionNames, names_for_models, not_theirs
 from sai.model_json import first_object, without_reasoning
 from sai.models.egress import egress_host, host_moved, stays_here
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json
@@ -346,6 +346,9 @@ def start(core: Any, route: tuple[str | None, str | None], body: dict[str, Any])
                    "subject": shown["subject"], "scope": shown["scope"], "room": shown["room"], "source_ids": ids,
                    "duplicates": shown["duplicates"], "calls": [], "lost": {}, "created_at": store.now(),
                    "restart": restart or bool(unmet), "after": [*stopped.get("after", []), stopped["id"]] if stopped else []}  # fmt: skip
+        # A subject that the person typed is not the name of the region.
+        typed, region = str(body.get("subject") or "").strip(), shown["key"].removeprefix("region:")
+        job["region_name"] = "" if typed else not_theirs(library, region, shown["subject"])
         job.update(state=RUNNING, step="write", done=0, total=None, error=None, provider=provider, models=models)
         run = _Run(core, job, router, shown, models)
         run.save()
@@ -432,8 +435,8 @@ class _Run:
             self.why = "egress_host_changed"
             raise Stopped(self.why)
         region = self.job["key"].removeprefix("region:")
-        named = self.library.region_index().names.get(region) == self.job["subject"]
-        if named and region in kept_regions(self.library):
+        named = self.job["region_name"]
+        if named and RegionNames(self.library).taken_back(region, named):
             self.why = "source_changed"
             raise Stopped(self.why)
         self.save(sent=self.job["step"])

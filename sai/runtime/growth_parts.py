@@ -73,14 +73,14 @@ def run_id_of(source_id: str) -> str:
 
 
 def answers_of(library: Any, source_id: str, rows: list[dict[str, Any]]) -> Held:
-    """The latest stored answer to each question about this version of the source, whichever model gave it. A good one
-    is not hidden by a later bad one."""
+    """The latest stored answer to each question about this text, whichever model gave it and whichever source with the
+    text was asked about: a copy is not paid for again, also when that request had another title. A good one is not
+    hidden by a later bad one."""
     content_hash = library.content_hash(source_id)
     out: Held = {}
     for row in rows:
         if (
             row.get("type") != "answer"
-            or row.get("source_id") != source_id
             or row.get("content_hash") != content_hash
             or row.get("pipeline") != understand.PIPELINE_VERSION
         ):
@@ -326,6 +326,10 @@ class Grown:
         done = [e for e in events if e.run_id and not e.metadata.get("partial")]
         self._any = {str(e.run_id) for e in done}
         self.reading = {str(e.run_id): e.metadata["reading"] for e in done if e.metadata.get("reading")}
+        self._content: dict[str, str] = auto.library._lineage_index()["content"]
+        self._copies: dict[str, list[str]] = {}
+        for sid in auto.library._active_ids() & self._content.keys():
+            self._copies.setdefault(self._content[sid], []).append(sid)
 
     def long(self, source_id: str) -> bool:
         """Read once per source: the text of a source never changes."""
@@ -338,7 +342,14 @@ class Grown:
         return memo[source_id]
 
     def of(self, source_id: str) -> tuple[bool, bool]:
-        """(whether nothing is left to read, whether only the first 12,000 characters were read)."""
+        """(whether nothing is left to read, whether only the first 12,000 characters were read). A source in use with
+        the same content was read for this one too: its concepts name the document that both belong to."""
+        same = self._copies.get(self._content.get(source_id, ""), ())
+        if any(self._own(one)[0] for one in same if one != source_id):
+            return True, False
+        return self._own(source_id)
+
+    def _own(self, source_id: str) -> tuple[bool, bool]:
         run = run_id_of(source_id)
         if run in self.reading:
             return True, False

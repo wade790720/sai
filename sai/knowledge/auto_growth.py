@@ -281,14 +281,13 @@ class AutoGrowth:
         def check(source_id: str) -> str | None:
             if source_id in withdrawn:
                 return "source_deleted"
-            meta = getattr(library._find_source(source_id), "metadata", None) or {}
             chain = index["chains"].get(index["lineage_of"].get(source_id)) or [{"id": source_id}]
             if chain[-1]["id"] != source_id and chain[-1]["id"] in active:
                 return "source_replaced"
             if source_id not in active or source_id in out:
                 return "source_not_active"
-            first = meta.get("same_bytes_as")
-            return "same_content" if first and first in active and first not in withdrawn else None
+            row = index["row_of"].get(index["content"].get(source_id))
+            return "same_content" if source_id in index["hidden"] and row != source_id and row in active else None
 
         return check
 
@@ -322,7 +321,7 @@ class AutoGrowth:
         answers, known = understand._rows(self.library), self.queue().items
         extra = PROMPT_ALLOWANCE + (CODEX_OVERHEAD if provider == "codex_subscription" else 0)
         out = []
-        for item in items:
+        for item in items:  # also one whose text another has: after an unusable answer both are asked
             segments, row = self.library.segments(item["source_id"]), known.get(str(item.get("id")), item)
             if item["step"] == GROWTH:
                 held = growth_parts.answers_of(self.library, item["source_id"], answers)
@@ -843,8 +842,8 @@ class AutoGrowth:
         return self.queue().items[item["id"]]
 
     def _fill_in(self, grant: dict[str, Any], unread: list[str]) -> None:
-        """Queue the sources of this grant of which growth read only the start. Under include all also those the queue
-        has never held: their collection file could not be read, or they were not in use, when the grant was given."""
+        """Queue the sources of this grant of which growth read only the start, or that were copies without a row. Under
+        include all also those the queue has never held: not readable, or not in use, when the grant was given."""
         active = frozenset(self.library._active_ids())
         seen = (grant["id"], tuple(unread), active)
         if grant.get("revoked_at") or seen == self._filled:
@@ -855,7 +854,8 @@ class AutoGrowth:
             for item in self._missing([s for s in sorted(active) if (came is None or s in came) and check(s) is None]):
                 row = known.get(item["id"])
                 start_only = row is not None and row["state"] == DONE
-                if start_only or came is None and (row is None or row["reason"] == "before_switch"):
+                shown = row is not None and row["reason"] == "same_content"  # a copy that got a row of its own since
+                if start_only or shown or came is None and (row is None or row["reason"] == "before_switch"):
                     self._set(item, PENDING, origin="backfill")
         self._filled = seen
 
@@ -947,6 +947,8 @@ class AutoGrowth:
         from sai.runtime import growth_parts
 
         sid = item["source_id"]
+        if growth_parts.Grown(self).of(sid)[0]:  # also by a source with the same content, since this one was queued
+            return DONE, None
         segments = self.library.segments(sid)
         text = self._text(segments)
         chain = route(self.core.router, prefer_mock=self.core.prefer_mock)[1][GROWTH] or guard.grant["chains"][GROWTH]

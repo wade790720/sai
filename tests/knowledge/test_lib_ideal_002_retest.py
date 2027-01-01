@@ -101,7 +101,7 @@ def test_b_explicit_two_copies_without_first_are_one_input(tmp_path: Path):
     assert library.one_per_document([_sid(c1), _sid(c2)]) == [_sid(c1)]
 
 
-def test_b_copy_of_old_version_with_latest_is_one_input(tmp_path: Path):
+def test_b_copy_of_an_old_version_is_a_file_of_its_own(tmp_path: Path):
     library, service = _setup(tmp_path)
     a = make_pdf(PAGES)
     v1 = _drop(service, {"d/r.pdf": a})["d/r.pdf"]
@@ -111,7 +111,7 @@ def test_b_copy_of_old_version_with_latest_is_one_input(tmp_path: Path):
     assert library.one_per_document([_sid(v2), _sid(back)]) == [_sid(back)]
     other = _drop(service, {"e/copy.pdf": a})["e/copy.pdf"]
     assert other["same_bytes_as"] == _sid(v1)
-    assert library.one_per_document([_sid(v2), _sid(other)]) == [_sid(v2)]
+    assert library.one_per_document([_sid(v2), _sid(other)]) == [_sid(v2), _sid(other)]
 
 
 def test_b_hidden_same_shelf_copy_is_reachable(tmp_path: Path):

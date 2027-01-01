@@ -652,21 +652,20 @@ class Library:
         return found
 
     def one_per_document(self, source_ids: list[str]) -> list[str]:
-        """Requested ids with one id per document root: the latest requested version (a copy
-        ranks as the version it copies); on a tie, the first requested. Order is kept."""
+        """Of the requested ids one for each file, its latest requested version, and then one for each content, the
+        first requested: what the list shows as two rows with two texts counts as two (ADR-159). Order is kept."""
         index = self._lineage_index()
-        best: dict[str, tuple[int, int, str]] = {}
-        for position, sid in enumerate(source_ids):
-            root = index["roots"].get(sid, sid)
-            rank = index["rank"].get(sid, 1)
-            if root not in best or (rank, -position) > best[root][:2]:
-                best[root] = (rank, -position, sid)
-        keep = {sid for _r, _p, sid in best.values()}
-        out: list[str] = []
+        newest: dict[str, str] = {}
         for sid in source_ids:
-            if sid in keep and sid not in out:
-                out.append(sid)
-        return out
+            last = newest.setdefault(index["lineage_of"].get(sid, sid), sid)
+            if index["rank"].get(sid, 0) > index["rank"].get(last, 0):
+                newest[index["lineage_of"].get(sid, sid)] = sid
+        kept = set(newest.values())
+        firsts: dict[str, str] = {}
+        for sid in source_ids:
+            if sid in kept:
+                firsts.setdefault(index["content"].get(sid, sid), sid)
+        return list(firsts.values())
 
     def document_root(self, source_id: str) -> str:
         """The first version of the document this id is a version or a same-bytes copy of."""

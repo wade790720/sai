@@ -3,6 +3,7 @@ newer version. `taken_away` says which version of a file is in use."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -102,13 +103,18 @@ def deleted_with(library: Any, source_id: str) -> list[str]:
     return _of_file(library, file, ids, _Originals(library))
 
 
-def personal_with(library: Any, source_id: str) -> list[str]:
+def personal_with(library: Any, source_id: str, chosen: float = math.inf) -> list[str]:
     """What leaves with a Personal: the whole document, the versions that came in under the path of this file and every
-    copy of their content (ADR-158)."""
+    copy of their content (ADR-158). `chosen`: the place of the choice in the shelf log, when a start finishes it. What
+    came in since is not part of it."""
     files = _file_versions(library, [source_id], by_path=True, back=[source_id], repeats=True)
     file, ids = _file_of(source_id, files), library.whole_document(source_id, personal=True)
     more = [one for sid in file if sid not in ids for one in library.whole_document(sid, personal=True)]
-    return [*dict.fromkeys([*ids, *_of_file(library, file, more, _Originals(library, scans_too=True))])]
+    came: dict[str, int] = {}
+    for row in library._stored_rows():
+        came.setdefault(str(row["source_id"]), row["place"])
+    ids = [*dict.fromkeys([*ids, *_of_file(library, file, more, _Originals(library, scans_too=True))])]
+    return [sid for sid in ids if sid == source_id or came.get(sid, 0) <= chosen]
 
 
 def _of_file(library: Any, file: list[str], ids: list[str], originals: _Originals) -> list[str]:

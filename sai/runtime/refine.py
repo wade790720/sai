@@ -301,10 +301,17 @@ def _extract(library: Any, router: Any, source_id: str, *, provider: str,
         "source_id": source_id, "content_hash": content_hash, "pipeline": PIPELINE_VERSION,
         "provider": provider,
     }
-    cached = {} if force else {
-        (r.get("phase"), r.get("hash")): r for r in _rows(library)
-        if r.get("type") == "answer" and not r.get("bad") and all(r.get(k) == v for k, v in key.items())
-    }
+    cached = (
+        {}
+        if force
+        else {
+            (r.get("phase"), r.get("hash")): r
+            for r in _rows(library)
+            if r.get("type") == "answer"
+            and not r.get("bad")
+            and all(r.get(k) == v for k, v in key.items() if k != "source_id")  # the request holds no source id
+        }
+    )
     calls: list[dict[str, Any]] = []
     answers: dict[int, dict[str, Any]] = {}
     lost: list[dict[str, Any]] = []

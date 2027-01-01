@@ -691,7 +691,7 @@
       "goLabel": "把「{{title}}」移過去"
     },
     "region": {
-      "nameFromPersonal": "這個名稱來自一份現在屬於個人的檔案。你改名之前，Sai 不會把它送給任何模型。",
+      "nameFromPersonal": "這個名稱可能來自一份現在屬於個人的檔案。你改名之前，Sai 不會把它送給任何模型。",
       "notFound": "找不到這個區域。它可能已經被拒絕了。",
       "back": "回檔案庫 →",
       "allActive": "全部已啟用",

@@ -14,6 +14,9 @@ from pypdf import PdfReader, PdfWriter
 
 import sai.knowledge.ingestion.collection as collections
 from sai.knowledge.taken_away import ARRIVED_OFF, last_marks
+from sai.runtime import refine
+from sai.runtime.domain_candidate import DomainObservation, SupportKind
+from tests.knowledge.test_auto_growth import drain, turn_on
 from tests.knowledge.test_intake_collection import http, post, put
 from tests.knowledge.test_sai725_sai_uses_it import add, server, sid_of
 from tests.knowledge.test_sai725_taken_away import drive
@@ -137,6 +140,78 @@ def test_two_names_with_one_content_count_as_one_source(world: World) -> None:
     assert summary["activated"] == len(runs) == sum(folder["activated"] for folder in summary["folders"])
 
 
+def test_two_rows_with_two_texts_count_as_two_everywhere(world: World) -> None:
+    """P changed after it came in, and Q has the earlier content of P."""
+    rows, core = Rows(world), world.core
+    core.auto_growth._queue_organize = lambda: None
+    grant = turn_on(world.base)
+    for step in ("put P A", "put P B"):
+        rows.do(step)
+        drain(core)
+    region = core.domain_candidates.form_or_reinforce(
+        workspace_id=core.workspace_id,
+        label="定價",
+        observation=DomainObservation(
+            support_kind=SupportKind.EXPLICIT_USER_NAMED, observation_ref="form:定價", explicit_user_named=True
+        ),
+    ).id
+    sent = core.router.providers["qwen"].calls
+    asked = len(sent)
+    rows.do("put Q A")
+    first, old, copy = rows.last("P", "B"), rows.last("P", "A"), rows.last("Q", "A")
+    for sid in (first, copy):
+        core.library.move_to_region(sid, region)
+    (group,) = (one for one in core.library.tree()["groups"] if one["region_id"] == region)
+    assert group["count"] == 2 and {one["id"] for one in group["sources"]} == {first, copy}
+    for ids in ([first, copy], [old, first, copy]):
+        assert core.library.one_per_document(ids) == [first, copy]
+    assert core.library.one_per_document([old, copy]) == [old]
+    for query in (f"region_id={region}", f"source_ids={first},{copy}"):
+        answer = http("GET", f"{world.base}/v1/library/handbook?{query}")[1]
+        assert answer.get("error") != "too_few_sources", answer
+    check = core.auto_growth._source_check()
+    assert [check(sid) for sid in (first, copy, old)] == [None, None, "source_replaced"]
+
+    drain(core)
+    assert len(sent) == asked, "the same content was sent twice"
+    refine.add_region_counts(core.library, [group])
+    assert group["refined"] == {"done": 2, "total": 2}
+
+    rows.do("put R A")
+    assert core.auto_growth._source_check()(rows.last("R", "A")) == "same_content"
+    for step in ("put S C", "put S A"):
+        rows.do(step)
+        drain(core)
+    asked += 2  # C is new, and A is not
+    last = rows.last("S", "A")
+    assert len(sent) == asked and core.auto_growth._source_check()(last) is None
+    assert last in {row["id"] for row in core.auto_growth._organize_rows(grant)}, "nobody asks for the region of S"
+    assert core.auto_growth.source_view(last)["organize"]["state"] == "pending"
+
+
+def test_a_copy_that_gets_a_row_later_is_refined_from_the_stored_answer(world: World) -> None:
+    rows, core = Rows(world), world.core
+    core.auto_growth._queue_organize = lambda: None
+    turn_on(world.base)
+    for step in ("put P A", "put Q A", "put P B"):
+        rows.do(step)
+        drain(core)
+    assert len(core.router.providers["qwen"].calls) == 4, "A and B, each grown and refined once"
+    view = core.auto_growth.source_view(rows.last("Q", "A"))
+    assert [view[step]["state"] for step in ("growth", "refine")] == ["done", "done"]
+
+
+def test_the_switch_never_sends_more_than_it_shows(world: World) -> None:
+    rows, core = Rows(world), world.core
+    core.auto_growth._queue_organize = lambda: None
+    for step in ("put P A", "put Q B", "put Q A", "put R C", "put S B", "put S C"):
+        rows.do(step)
+    shown = core.auto_growth.preview()["backfill"]["calls"]
+    turn_on(world.base, include="all")
+    drain(core)
+    assert len(core.router.providers["qwen"].calls) == 4 <= shown
+
+
 def test_a_read_in_the_middle_of_an_import_leaves_no_second_row(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """The folder copy plans from its own thread, between the shelf row and the save of the collection."""
     text = {"夾/一.txt": "讀在匯入中間。\n"}
@@ -210,6 +285,16 @@ def test_files_that_wait_for_the_next_start_come_in_as_they_were_added(
 
     monkeypatch.setattr(collections, "stored_collections", by_id)
     rows = run(world, steps)
+    assert {("".join(sorted(rows.at[sid])), rows.letter[sid]) for sid in rows.live()} == {("P", "B"), ("R", "B")}
+
+
+def test_a_clock_that_was_set_back_changes_no_order_of_the_files_that_wait(world: World) -> None:
+    """Q came in after P B, and the time of its import is before it."""
+    rows = Rows(world)
+    for step in ("put P A", "personal P A", "personal R B", "put P B", "put Q A", "knowledge R A", "knowledge R B"):
+        world.clock.seconds -= 5 * (step == "put Q A")
+        rows.do(step)
+    rows.do("restart")
     assert {("".join(sorted(rows.at[sid])), rows.letter[sid]) for sid in rows.live()} == {("P", "B"), ("R", "B")}
 
 

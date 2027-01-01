@@ -32,7 +32,7 @@ async function panel(name_from_personal: boolean) {
 
 it('says in the region panel that the name comes from a Personal file, and leads to the page with the rename', async () => {
   const side = await panel(true)
-  expect(side.textContent).toContain('這個名稱來自一份現在屬於個人的檔案。')
+  expect(side.textContent).toContain('這個名稱可能來自一份現在屬於個人的檔案。')
   const go = [...side.querySelectorAll('button')].find((one) => one.textContent === '去改名稱')
   expect(go?.dataset.go).toBe('shelf:dom_1')
 })

@@ -7,17 +7,19 @@ import json
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 
 from sai.cognition.candidates import CandidateKind
 from sai.knowledge.region_names import kept_regions
+from sai.runtime.domain_candidate import DomainObservation, SupportKind
 from sai.runtime.domain_formation import FormationResult
 from tests.knowledge import test_handbook as books
 from tests.knowledge.test_intake_collection import http, post
 from tests.knowledge.test_library_reorg import _region
 from tests.knowledge.test_sai721_whole_answers import SENDING, World, _letter, _organise, _routing, _weekly
-from tests.knowledge.test_sai725_sai_uses_it import add, server
+from tests.knowledge.test_sai725_sai_uses_it import add, server, sid_of
 from tests.knowledge.test_sai725_taken_away import sent, take
 
 __all__ = ["sent", "server"]
@@ -80,11 +82,11 @@ def _overview(named: Named) -> None:
     post(named.base, "/v1/essence", {"region_id": named.named, "language": "zh-TW"})
 
 
-def _handbook(named: Named) -> None:
-    of = f"{named.base}/v1/library/handbook"
-    shown = http("GET", f"{of}?region_id={named.named}")[1]["preview"]
+def _handbook(named: Named, **subject: str) -> dict[str, Any]:
+    of, asked = f"{named.base}/v1/library/handbook", {"region_id": named.named, **subject}
+    shown = http("GET", f"{of}?{urlencode(asked)}")[1]["preview"]
     consent = {key: shown[key] for key in ("purpose", "provider", "egress_host", "chain", "scope", "calls")}
-    books.wait(named.base, post(named.base, "/v1/library/handbook", {"region_id": named.named, "consent": consent}))
+    return books.wait(named.base, post(named.base, "/v1/library/handbook", {**asked, "consent": consent}))
 
 
 def _names(named: Named) -> None:
@@ -108,7 +110,7 @@ def _shadow(named: Named) -> None:
 
 
 #: Each request that holds the name of a region.
-NAMING: dict[str, Callable[[Any], None]] = {
+NAMING: dict[str, Callable[[Any], Any]] = {
     "organise": _organise,
     "names of an organise run": _names,
     "overview": _overview,
@@ -189,3 +191,119 @@ def test_a_label_the_person_gave_finds_its_region(named: Named) -> None:
     """The routing step reads the person's name, so an answer with that name is the region and no second one."""
     named.rename(MINE)
     assert _region(named.core, MINE).id == named.named
+
+
+def test_a_folder_key_of_an_earlier_sai_does_not_say_which_file_gave_the_name(named: Named) -> None:
+    of_folder = DomainObservation(SupportKind.SOURCE_GROUNDED_SIGNAL, "source:collection:col_1:夾")
+    domains, ws = named.core.domain_candidates, named.core.workspace_id
+    old = domains.form_or_reinforce(workspace_id=ws, label="舊區域", observation=of_folder).id
+    assert kept_regions(named.core.library) == set()
+    named.personal()
+    assert kept_regions(named.core.library) == {named.named, old}
+
+
+def _long_overview(named: Named) -> None:
+    """Of more sources than one request holds."""
+    _cid, items = add(named.base, {f"檔{n}.txt": f"第{n}份先列成本，再看第{n}位客人。\n" for n in range(9)})
+    for item in items.values():
+        named.core.library.move_to_region(sid_of(item), named.named)
+    named.model().grown = json.dumps({"summary": "一段", "logic": [], "stances": [], "conflicts": []})
+    _overview(named)
+
+
+def _second_opinions(named: Named) -> None:
+    """Two concepts wait in the queue of the second opinion."""
+    reflex, formation = named.core.reflex, named.core.domain_formation
+
+    def ask(_state: Any, questions: dict[str, Any]) -> dict[str, Any]:
+        named.model().generate_request(SimpleNamespace(system="", prompt=str(questions)))
+        return {one: {"noul": 0.5} for one in questions}
+
+    named.patch.setattr(reflex, "active", lambda *_a: True)
+    named.patch.setattr(reflex, "provider", SimpleNamespace(name="fake", ask=ask))
+    formation.enabled = True
+    found = [SimpleNamespace(kind=CandidateKind.CONCEPT, id=one, title=one, payload={}) for one in ("房租", "排班")]
+    formation.shadow_place(found, FormationResult(), run_id="run_1")
+    reflex.flush()
+
+
+def _organise_in_batches(named: Named) -> None:
+    add(named.base, {f"新{n}.txt": f"第{n}份寫房租和第{n}個定價。\n" for n in range(9)})
+    _organise(named)
+
+
+#: Each job that sends several requests with the name of a region.
+RUNNING: dict[str, Callable[[Any], Any]] = {
+    "overview": _long_overview,
+    "handbook": _handbook,
+    "second opinion": _second_opinions,
+    "organise": _organise_in_batches,
+}
+
+
+def while_running(named: Named, job: Callable[[Any], Any], meanwhile: Callable[[], None]) -> tuple[list[str], Any]:
+    """The prompts of a job, and how it ended. `meanwhile` happens while its first request is out. The file that gave
+    the name is no source of the job: a source taken away stops it in any case."""
+    named.core.growth.enabled = False
+    named.core.library.move_to_region(named.sid, _region(named.core, "別處").id)
+    if job is not _long_overview:
+        named.core.router.providers["qwen"] = books.Writer()
+    provider, prompts = named.model(), list[str]()
+    answer = provider.generate_request
+
+    def keep(request: Any, model: str | None = None) -> Any:
+        prompts.append(f"{request.system}\n{request.prompt}")
+        if len(prompts) == 1:
+            meanwhile()
+        return answer(request, model) if hasattr(request, "metadata") else None
+
+    provider.generate_request = keep
+    ended = job(named)
+    return prompts, ended
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+@pytest.mark.parametrize("job", RUNNING)
+def test_a_running_job_sends_the_name_no_more_once_its_file_is_personal(named: Named, job: str, renamed: bool) -> None:
+    def choose() -> None:
+        named.personal()
+        if renamed:
+            named.rename(MINE)
+
+    prompts, _ended = while_running(named, RUNNING[job], choose)
+    assert HERON in prompts[0]
+    assert not [prompt for prompt in prompts[1:] if HERON in prompt]
+
+
+@pytest.mark.parametrize("job", [one for one in RUNNING if one != "organise"])  # it reads the names for each request
+def test_a_rename_alone_stops_no_running_job(named: Named, job: str) -> None:
+    prompts, _ended = while_running(named, RUNNING[job], lambda: named.rename(MINE))
+    assert len([prompt for prompt in prompts if HERON in prompt]) > 1
+
+
+def test_a_running_handbook_goes_on_with_the_name_the_person_gave(named: Named) -> None:
+    named.rename(MINE)
+
+    def choose() -> None:
+        named.personal()
+        named.rename("街角小店")
+
+    prompts, ended = while_running(named, _handbook, choose)
+    assert (ended["state"], ended["lost"]) == ("DONE", []) and MINE in prompts[-1]
+
+
+@pytest.mark.parametrize("job", [one for one in RUNNING if one != "organise"])
+def test_a_rename_stops_no_job_when_the_person_had_saved_the_same_name(named: Named, job: str) -> None:
+    named.personal()
+    named.rename(HERON)
+    prompts, _ended = while_running(named, RUNNING[job], lambda: named.rename(MINE))
+    assert len([prompt for prompt in prompts if HERON in prompt]) > 1
+
+
+def test_a_subject_the_person_typed_is_not_the_name_of_the_region(named: Named) -> None:
+    def choose() -> None:
+        named.personal()
+        named.rename(MINE)
+
+    prompts, ended = while_running(named, lambda one: _handbook(one, subject=HERON), choose)
+    assert (ended["state"], ended["lost"]) == ("DONE", []) and HERON in prompts[-1]

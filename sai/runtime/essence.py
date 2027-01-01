@@ -18,7 +18,7 @@ from typing import Any
 
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
-from sai.knowledge.region_names import names_for_models
+from sai.knowledge.region_names import names_for_models, not_theirs
 from sai.knowledge.requests_in_use import StillInUse
 from sai.model_json import first_object
 from sai.models.egress import HostMoved, stays_here
@@ -780,8 +780,9 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
             not_read.append(_unread(source, "not_read" if full is None else "not_active"))
             continue
         sources.append({**source, "text": full, "chars_total": len(full)})
+    held = not_theirs(library, region_id, name) if name and not question else ""
     router = StillInUse(
-        router or getattr(core, "router", None), library, [src["id"] for src in sources], region_id if name else ""
+        router or getattr(core, "router", None), library, [src["id"] for src in sources], region_id, held
     )
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question, body.get("language"), region_name=name)

@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
+from sai.knowledge.independence import is_folder_key
 from sai.knowledge.personal_only import PersonalOnly, personal_only
 
 _PROPOSAL, _SOURCE = "proposal:", "source:"
@@ -60,6 +61,7 @@ class RegionNames:
             if row.get("id") in given or self._normal((row.get("to") or {}).get("new_region") or "") == label
         }
         keys = {ref.removeprefix(_SOURCE) for ref in seen if ref.startswith(_SOURCE)}
+        keys = {key for key in keys if not is_folder_key(key)}  # it names a folder, so not which file gave the name
         if not ids and not keys:
             return True
         gone: set[str] = self._library.withdrawn_refs(self._library.workspace_id) if keys else set()
@@ -79,6 +81,14 @@ class RegionNames:
             return None
         return self.for_models().get(region_id) or (None if region_id in self._theirs else name)
 
+    def taken_back(self, region_id: str, name: str) -> bool:
+        """Whether a run that began with this name of the region may not send it again: such a file gave it, and it is
+        not the name that a model may read now. The rename ends `kept`, and the run still holds the old name."""
+        row, held = self._theirs.get(region_id), self._normal(name)
+        if row is None or held not in map(self._normal, (row.label, *row.aliases)):
+            return False
+        return self._normal(self.for_models().get(region_id) or "") != held
+
     def tells(self, text: str) -> bool:
         """Whether this text of a change row holds a name that such a file gave, also of a region renamed since."""
         if not self._theirs:
@@ -89,6 +99,14 @@ class RegionNames:
 
 def names_for_models(library: Any) -> dict[str, str]:
     return RegionNames(library).for_models()
+
+
+def not_theirs(library: Any, region_id: str, name: str) -> str:
+    """`name` as a run hands it to `taken_back`: empty once the person named the region. A name the person gave, also
+    the same one, is theirs, and no choice about a file takes it back."""
+    store = getattr(library, "domains", None)
+    row = None if store is None else store.get(region_id, workspace_id=library.workspace_id)
+    return "" if row is None or row.display_name else name
 
 
 def kept_regions(library: Any) -> set[str]:

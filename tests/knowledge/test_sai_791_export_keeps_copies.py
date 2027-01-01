@@ -153,6 +153,28 @@ def test_a_damaged_record_asks_for_a_new_import_and_the_request_ends_with_it(exp
     assert _zip(base)[1] is None
 
 
+@pytest.mark.parametrize("since_start", [False, True], ids=["while running", "since the start"])
+def test_the_copy_of_a_damaged_record_stays_when_the_file_comes_in_changed(exported: Any, since_start: bool) -> None:
+    """The new version is no second copy of the damaged one, so the person is still asked for that one."""
+    core, base, record, root = exported
+    export, changed = core.library.archive_export, NOTE + b" v2"
+    export.sync()
+    record.write_bytes(b"\0" * 50)
+    core.collections._parsed.clear()
+    if since_start:
+        _forget(core)
+    _bring(base, {"甲/合約.txt": changed})
+    for _again in range(2):
+        export.sync()
+        status = export.status()
+        assert sorted(_files(root).values()) == sorted([NOTE, changed])
+        assert status["import_again"] == ["合約.txt"]
+        assert (status["last_error"]["file"], status["last_error"]["again"]) == (record.name, False)
+    _bring(base, {"甲/合約.txt": NOTE})
+    export.sync()
+    assert export.status()["import_again"] == [] and NOTE in _files(root).values()
+
+
 @pytest.mark.parametrize("name", ["甲/合約.txt", "合約.txt"], ids=["with its folder", "the file alone"])
 def test_after_a_start_the_unchanged_file_ends_the_request_and_a_changed_one_does_not(exported: Any, name: str) -> None:
     core, base, record, _root = exported
