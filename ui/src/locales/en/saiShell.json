@@ -256,7 +256,7 @@
     "rename": "Rename",
     "renameLabel": "New name",
     "renameSave": "Save",
-    "renameFailed": "The name did not change. It cannot be empty and has at most 80 characters.",
+    "renameFailed": "The name did not change. It cannot be empty and has at most {{max}} characters.",
     "cancel": "Cancel",
     "listSep": ", ",
     "quote": "\"{{text}}\"",
@@ -313,8 +313,10 @@
         "leftOutLines_other": "{{count}} lines of header, footer, page number or menu text"
       },
       "stagedNote": "This source was imported but could not be activated, so Sai does not use it in answers yet.",
+      "personalNote": "You marked the content of this file as personal, so Sai does not use it.",
       "activateThis": "Activate this",
       "offNote": "You turned this source off. Sai does not use it in answers and does not organize it.",
+      "sameTextInUse": "Another file has the same text and is still in use: ",
       "olderNote": "This is an older version. Sai does not use it.",
       "openNewest": "Open the newest version",
       "turnOn": "Turn on again",
@@ -688,6 +690,7 @@
       "goLabel": "Move \"{{title}}\""
     },
     "region": {
+      "nameFromPersonal": "This name comes from a file that is now personal. Until you rename the region, Sai sends the name to no model.",
       "notFound": "This region was not found. It may have been rejected.",
       "back": "Back to the archive →",
       "allActive": "All active",

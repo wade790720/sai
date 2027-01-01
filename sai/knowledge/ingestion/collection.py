@@ -67,6 +67,7 @@ from sai.knowledge.ingestion.intake import (
 from sai.knowledge.ingestion.models import IngestionRequest, IngestionRun, IngestionRunStatus, IngestionSourceType
 from sai.knowledge.ingestion.normalize import content_sha256, normalize_text, strip_boilerplate
 from sai.knowledge.ingestion.pipeline import IngestionError, default_staging_root, run_ingestion
+from sai.knowledge.ingestion.prior import prior_copies
 from sai.knowledge.ingestion.stored import (
     CONFIRMED,
     FIGURE,
@@ -88,7 +89,6 @@ from sai.knowledge.ingestion.stored import (
     independence,
     inherited_key,
     instant,
-    is_own_run,
     leaving_runs,
     new_collection,
     opened,
@@ -103,6 +103,7 @@ from sai.knowledge.ingestion.stored import (
 from sai.knowledge.ingestion.triage import triage_document, triage_image
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.personal_only import known_as
+from sai.knowledge.reach import personal_with
 from sai.knowledge.standing_grant import IMPORT_CONSENT
 from sai.knowledge.taken_away import called_personal, left_out, personal_shas
 
@@ -157,7 +158,7 @@ class CollectionService:
         self.library: Library | None = None
         self._kept = KeptFiles(self.root, lambda: self.staging_root, self._readable)
         self.unread, self.held, self.known = self._kept.unread, self._kept.held, self._kept.known
-        self.unplaced, self.paths = self._kept.unplaced, self._kept.paths
+        self.unplaced, self.paths, self.saves = self._kept.unplaced, self._kept.paths, self._kept.saves
         self._kept.places = lambda ws: marks.places() if (marks := self._shelf_marks(ws)) else {}
         self._kept.left_as_personal = lambda ws: called_personal(self.library, ws)
         self._parsed: dict[str, tuple[tuple[int, int, int], dict[str, Any]]] = {}
@@ -465,55 +466,7 @@ class CollectionService:
             return self.view(state)
 
     def _prior_copies(self, workspace_id: str, collection_id: str) -> dict[str, dict[str, Any]]:
-        """Maps each blob sha to {run_id, independence_key} of its first staged copy in this Workspace's other collections.
-
-        LIB-IDEAL-002: also maps "path:<uploaded path>" to the latest revision staged at that path ({run_id,
-        independence_key, revision, lineage, path}). The uploaded path is a source's identity across re-imports. "personal:<sha>" marks bytes the person last routed to Personal.
-        A copy or revision that is withdrawn is not in the map.
-        """
-        found: list[tuple[tuple[int, datetime], str, dict[str, str]]] = []
-        revisions: list[tuple[int, tuple[int, datetime], str, dict[str, Any]]] = []
-        places = self._kept.places_now(workspace_id)
-        gone: set[str] = set()
-        if self.library is not None:
-            try:
-                gone = self.library.withdrawn_ids(workspace_id)
-            except Exception:
-                _log.exception("library read before stage failed")
-        for state in stored_collections(self.root, workspace_id):
-            if state.get("id") == collection_id or state.get("status") == OPEN:
-                continue  # AUDIT-004: an interrupted inventory's saved items may still be restaged
-            files = state.get("files") or {}
-            for item in state.get("items") or []:
-                if not isinstance(item, dict) or item.get("status") != STAGED or not item.get("run_id"):
-                    continue
-                if f"source.ingest.{item['run_id']}" in gone:
-                    continue
-                if item.get("same_bytes_as"):
-                    continue
-                uploaded = str(item.get("original_path") or item.get("path") or "")
-                sha = (files.get(uploaded) or {}).get("sha")
-                at = (places.get(str(state.get("added_mark")), 0), instant(state.get("inventoried_at")))
-                if sha and not item.get("restored_from"):
-                    found.append((at, sha,
-                                  {"run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
-                                   "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
-                if uploaded and is_own_run(item["run_id"], str(state.get("id"))):  # else a source known by another path
-                    number = int(item.get("revision") or 1)
-                    revisions.append((number, at, item["run_id"], {
-                        "run_id": item["run_id"], "independence_key": str(item.get("independence_key") or ""),
-                        "revision": number, "path": _identity_path(str(state.get("id") or ""), uploaded, files.get(uploaded)),
-                        "sha": sha,
-                        "lineage": str(item.get("lineage") or f"source.ingest.{item['run_id']}")}))
-        chosen = self._kept.choices(workspace_id).routes
-        prior: dict[str, dict[str, Any]] = {f"personal:{sha}": {} for sha, to in chosen.items() if to == PERSONAL}
-        for _at, sha, copy in sorted(found, key=lambda row: row[0]):
-            prior.setdefault(sha, copy)
-        for _n, _at, _rid, latest in sorted(revisions, key=lambda row: row[:3]):
-            older = (prior.get(identity_key(latest["path"])) or {}).get("shas") or {}
-            prior[identity_key(latest["path"])] = latest | {"shas": older | ({latest["sha"]: latest["run_id"]}
-                                                                             if latest["sha"] and latest["sha"] not in older else {})}
-        return prior
+        return prior_copies(self.root, self._kept, self.library, workspace_id, collection_id)
 
     def read_images(self, collection_id: str, workspace_id: str, ocr: OcrReader) -> dict[str, Any]:
         """Stage each image no page uses, and each scanned PDF page by page, their text read by `ocr`.
@@ -795,7 +748,7 @@ class CollectionService:
 
     def _marks(self, state: dict[str, Any], paths: Iterable[str]) -> dict[str, list[str]]:
         """The collection's `leaving` mark with these paths added: for each file called Personal, every stored run with
-        its bytes, and the Library's versions and copies of it. It only grows: a source that already left is no longer
+        its bytes, and the Library's versions and copies of it (`personal_with`). It only grows: a source that already left is no longer
         linked to its document, so a second look would miss it."""
         held = self._kept.held(state["workspace_id"])
         marks = {path: set(runs) for path, runs in (state.get("leaving") or {}).items()}
@@ -805,7 +758,7 @@ class CollectionService:
             sha, runs = sha_of(item, state["files"]), marks.setdefault(item["path"], set())
             runs.update(run for run, other in held.items() if other == sha)
             if self.library is not None and item.get("run_id"):
-                ids = self.library.whole_document(f"source.ingest.{item['run_id']}", personal=True)
+                ids = personal_with(self.library, f"source.ingest.{item['run_id']}")
                 runs.update(sid.removeprefix("source.ingest.") for sid in ids)
         return {path: sorted(runs) for path, runs in marks.items()}
 
@@ -941,8 +894,14 @@ class CollectionService:
 
     def unfinished(self, workspace_id: str) -> list[str]:
         """The collections with a staged document that is not active, one whose inventory a stop cut off included. With
-        no file staged yet the person may still be uploading."""
-        return [s["id"] for s in stored_collections(self.root, workspace_id) if any(map(activates, s["items"]))]
+        no file staged yet the person may still be uploading. In the order the person added them: the later version of a
+        file is the one in use, and the ids say nothing about that."""
+        places = self._kept.places_now(workspace_id)
+        waiting = [s for s in stored_collections(self.root, workspace_id) if any(map(activates, s["items"]))]
+        return [
+            s["id"]
+            for s in sorted(waiting, key=lambda s: (places.get(str(s.get("added_mark")), 0), instant(s["created_at"])))
+        ]
 
     def activation_targets(self, collection_id: str, workspace_id: str, folder: str | None) -> list[dict[str, Any]]:
         state = self._load(collection_id, workspace_id)

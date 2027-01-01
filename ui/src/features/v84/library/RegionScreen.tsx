@@ -6,7 +6,7 @@ import { Checkbox } from '../../../components/Checkbox'
 import { Link } from '../../../components/Link'
 import { RowButton } from '../../../components/RowButton'
 import { whereTo } from '../../../lib/engineName'
-import { runtimeEssence, runtimeEssenceReach, runtimeEssenceSaved, runtimeStanding, RuntimeHttpError, type EssenceReach, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
+import { runtimeEssence, runtimeEssenceReach, runtimeEssenceSaved, runtimeRenameRegion, runtimeStanding, RuntimeHttpError, type EssenceReach, type EssenceResult, type StandingState } from '../../../lib/runtimeApi'
 import { arrivedAtEssence } from './arrival'
 import { ModelSwitchLines } from '../../sai-home/chat/ModelSwitchLines'
 import { quoteLocator, reasonKey } from '../../sai-home/knowledge/library/model'
@@ -15,6 +15,7 @@ import { EssenceProse } from './EssenceProse'
 import { Handbook } from './Handbook'
 import { SummaryVersions, TopicClaims } from './TopicReview'
 import type { LibraryContext } from './LibraryScreens'
+import { RenameTitle } from './RenameTitle'
 import { KeepPlaceAsIs, Loading, SourceRows } from './rows'
 import { StandingPaused } from './Standing'
 
@@ -33,7 +34,10 @@ export function RegionScreen({ placeKey, ctx }: { placeKey: string | null; ctx: 
 
   return (
     <div data-testid="v85-lib-region-page" data-region-id={place.region?.id ?? ''}>
-      <h1 className="ttl">{name}</h1>
+      {place.region
+        ? <RenameTitle key={place.region.id} name={name} maxLength={40} note={place.group.nameFromPersonal ? t('library.region.nameFromPersonal') : undefined}
+            save={(next) => runtimeRenameRegion(place.region?.id ?? '', next)} onRenamed={() => window.dispatchEvent(new Event('sai:library'))} />
+        : <h1 className="ttl">{name}</h1>}
       <div className="meta">{t('library.count.sourcesFull', { count: list.length })} · {active === list.length ? t('library.region.allActive') : t('library.region.someActive', { count: active })} · {t('library.region.cited', { count: cited })}</div>
       {place.region && atlas.has(place.region.id) && <div className="libacts"><Link data-testid="v85-region-on-map" data-go={`district:${place.region.id}`}>{t('library.region.onMap')}</Link></div>}
       {!place.region && list.length > 0 && <div className="libacts"><Link data-testid="v85-region-reorg-open" data-go="doc:reorg">{t('library.reorg')}</Link></div>}

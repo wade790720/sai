@@ -335,6 +335,8 @@ class ContextAssembler:
         self.taken_away: Callable[[list[str]], set[str]] = lambda _source_ids: set()
         #: Whether a concept may be named so (PersonalOnly.says).
         self.says: Callable[[str, str], bool] = lambda _concept_id, _name: True
+        #: What a model may call a region, or None (RegionNames.said).
+        self.region_name: Callable[[str, str], str | None] = lambda _region_id, name: name
         #: The name of a source on the screen (Library.display_title).
         self.source_name: Callable[[str, Any], str] = lambda _source_id, source: getattr(source, "title", "")
         self.retrieval_budget: Any | None = None
@@ -375,9 +377,12 @@ class ContextAssembler:
     def _format_selected(self, selected: SelectedContext | None) -> str:
         if selected is None or (selected.type == "source" and self.taken_away([selected.id])):
             return ""
+        label: str | None = selected.label
         if selected.type == "concept" and not self.says(selected.id, selected.label):
             return ""
-        about = f"label={selected.label}" + (f"\nSummary: {selected.summary}" if selected.summary else "")
+        if selected.type == "region" and (label := self.region_name(selected.id, selected.label)) is None:
+            return ""
+        about = f"label={label}" + (f"\nSummary: {selected.summary}" if selected.summary else "")
         return f"[SelectedContext type={selected.type} id={selected.id}] {FENCE_RULE}\n{fence('SELECTED', about)}"
 
     def _format_personal_context(self, items: list) -> str:

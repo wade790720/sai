@@ -4,8 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import { runtimeKnowledgeSearch, runtimeLibrary, runtimeLibrarySources, runtimeListThreads, runtimeUniverse, type ConversationThread, type KnowledgeCandidate } from '../../lib/runtimeApi'
 import { candidateLabel, candidateNames } from '../knowledge-universe/candidateReview'
 import { HOME_NEXT_PATH, threadHref } from '../sai-home/paths'
+import type { LibrarySource } from '../sai-home/knowledge/library/model'
 import { routeKey } from '../v84/library/model'
 import { proposalRoutes } from './proposalRoute'
+import { apartByDetail } from './sameTitle'
 import { DialogShell } from '../../components/layout'
 import { Button } from '../../components/Button'
 import { cx } from '../../components/cx'
@@ -15,7 +17,8 @@ import { DEV_MODE } from '../../lib/devMode'
 import './global-search.css'
 
 type Kind = 'page' | 'region' | 'source' | 'conversation' | 'concept' | 'candidate'
-type Hit = { key: string; label: string; kind: Kind; path: string; source?: string; editor?: string }
+/** `detail`: what tells this row from another with the same label. */
+type Hit = { key: string; label: string; detail?: string; kind: Kind; path: string; source?: string; editor?: string }
 
 const loadDocsIndex = DEV_MODE ? () => import('../dev-docs/docsIndex') : null
 
@@ -38,7 +41,7 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([])
   const [threads, setThreads] = useState<ConversationThread[]>([])
   const [regions, setRegions] = useState<{ id: string; name: string }[]>([])
-  const [sources, setSources] = useState<{ id: string; title: string }[]>([])
+  const [sources, setSources] = useState<LibrarySource[]>([])
   const [knowledge, setKnowledge] = useState<{ q: string; hits: Hit[] }>({ q: '', hits: [] })
   const [docs, setDocs] = useState<{ hits: Hit[]; hint: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -107,9 +110,11 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
       kind: 'region',
       path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`district:${r.id}`)}`,
     }))
+    const details = apartByDetail(sources, t('saiShell:library.unplaced'), i18n.language)
     const sourceHits: Hit[] = sources.map((s) => ({
       key: `source:${s.id}`,
       label: s.title,
+      detail: details.get(s.id),
       kind: 'source',
       path: `${HOME_NEXT_PATH}?go=${encodeURIComponent(`src:${routeKey(s.id)}`)}`,
     }))
@@ -197,8 +202,9 @@ export function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
         {hits.length ? hits.map((hit, index) => (
           <li key={hit.key} role="none">
             {hit.kind !== hits[index - 1]?.kind && <span className="sai-search__group" aria-hidden="true">{kindLabel(hit.kind)}</span>}
-            <RowButton id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex} className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActiveKey(hit.key)} onClick={() => openHit(hit)} aria-label={`${kindLabel(hit.kind)} · ${hit.label}`}>
+            <RowButton id={`sai-search-hit-${index}`} role="option" aria-selected={index === activeIndex} className={cx('sai-search__hit', index === activeIndex && 'is-active')} onMouseEnter={() => setActiveKey(hit.key)} onClick={() => openHit(hit)} aria-label={[kindLabel(hit.kind), hit.label, hit.detail].filter(Boolean).join(' · ')}>
               <span>{hit.label}</span>
+              {hit.detail && <small className="sai-search__detail">{hit.detail}</small>}
               {hit.source && <code className="sai-search__source">{hit.source}</code>}
             </RowButton>
           </li>

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from sai.attachments import AttachmentService
 from sai.knowledge.personal_only import personal_only
+from sai.knowledge.region_names import RegionNames, kept_regions
 from sai.knowledge.source_alias import SourceAliasStore
 from sai.knowledge.workspace_store import WorkspaceKnowledgeStore
 from sai.models.routing import ModelRouter
@@ -292,13 +293,14 @@ def wire(
     cast(Any, core.collections).library = core.library
     core.library.leaving = core.knowledge.leaving = core.collections.leaving_ids
     core.library.unread, core.library.held = core.collections.unread, core.collections.held
-    core.library.paths = core.collections.paths
+    core.library.paths, core.library.saves = core.collections.paths, core.collections.saves
     core.library.choices = core.collections.known
     originals = HeldOriginals(core.collections.blobs.blob_path, core.library._staged.file)
     core.library.drive_original, core.library.same_size = originals, originals.same_size
     core.library.aliases = core.source_aliases
     core.assembler.taken_away = core.library.taken_away
     core.assembler.says = lambda concept_id, name: personal_only(core.library).says(concept_id, name)
+    core.assembler.region_name = lambda region_id, name: RegionNames(core.library).said(region_id, name)
     core.assembler.source_name = core.library.display_title
     if getattr(core.assembler, "knowledge_retriever", None) is not None:
         retriever = cast(Any, core.assembler.knowledge_retriever)
@@ -326,6 +328,7 @@ def wire(
     core.library.notes = lambda ws: core.personal_context.list_all(workspace_id=ws)
     core.world_graph.shown = lambda rows: personal_only(core.library).candidates(rows)
     core.world.kept_notes = lambda: personal_only(core.library).kept_notes
+    core.world.kept_regions = core.domain_formation.kept_regions = lambda: kept_regions(core.library)
     if hasattr(core.growth, "key_resolver"):
         core.growth.key_resolver = core.key_resolver
         core.growth.withdrawn = core.library.withdrawn_refs

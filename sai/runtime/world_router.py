@@ -415,6 +415,8 @@ class PersonalWorldRouter:
         self.enabled = enabled
         #: The notes of Personal files that no model reads (PersonalOnly.kept_notes). Set by SaiCore.
         self.kept_notes: Callable[[], set[str]] = set
+        #: The regions whose name no model reads (region_names.kept_regions). Set by SaiCore.
+        self.kept_regions: Callable[[], set[str]] = set
 
     def route(self, routed_input: WorldRouterInput) -> WorldRouterOutcome:
         if not self.enabled:
@@ -431,15 +433,13 @@ class PersonalWorldRouter:
             known = [item for item in known if item.id not in kept]
             known.sort(key=lambda i: shared(f"{i.title} {i.content}"), reverse=True)
             existing_self_titles = [item.title for item in known]
-            existing_domain_labels = (
-                sorted(
-                    (c.label for c in self.domain_candidates.list_active(workspace_id=routed_input.workspace_id)),
-                    key=shared,
-                    reverse=True,
-                )
-                if self.domain_candidates is not None
-                else []
-            )
+            existing_domain_labels = []
+            if self.domain_candidates is not None:
+                unnamed = self.kept_regions()
+                regions = self.domain_candidates.list_active(workspace_id=routed_input.workspace_id)
+                # The name the person gave a region: its label can come from a Personal file.
+                names = (c.display_name or c.label for c in regions if c.id not in unnamed)
+                existing_domain_labels = sorted(names, key=shared, reverse=True)
             started = time.perf_counter()
             request = ModelRequest(
                 prompt=build_routing_prompt(

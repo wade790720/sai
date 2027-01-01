@@ -35,6 +35,8 @@ export type CollectionItem = {
   personal_context_id?: string
   /** Set when the Owner had moved these bytes to Personal before: the file is not activated and not on the shelf. */
   kept_personal?: boolean
+  /** The person deleted its source since. */
+  deleted?: boolean
   /** Set while the person has this file turned off: importing it again leaves it off. */
   off?: boolean
   /** The version in use of another file, when `off` and this file has the content of an older version of it. */

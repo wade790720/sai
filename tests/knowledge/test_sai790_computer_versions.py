@@ -382,7 +382,9 @@ class PathRule(Rule):
         return super()._bytes_are_off(letter) or self._held_off(Text(letter))
 
     def take(self, pressed: Text, state: str) -> None:
-        document = self.deleted_with(pressed) if state == DELETED else self.document(pressed)
+        document = self.document(pressed) if state != DELETED else self.deleted_with(pressed)
+        if state == OFF:  # no newer version of another file that only a copy ties to this one (ADR-159)
+            document = [one for one in document if one in self.deleted_with(pressed)]
         self.presses[self.step] = pressed
         stay = [
             one
@@ -413,7 +415,8 @@ class PathRule(Rule):
         self._replace_older()
 
     def turn_on(self, pressed: Text) -> None:
-        document = self.document(pressed)
+        reach = self.deleted_with(pressed)  # no file that only a copy ties to this one (ADR-159)
+        document = [one for one in self.document(pressed) if one in reach]
         files = [self.files[name] for name in {one.file for one in document} - {""}]
         back = [one for one in document if one.state == OFF]
         went: list[tuple[Text, list[Text]]] = []
@@ -740,7 +743,8 @@ class PathWorld(World):
             assert len(together) < 2, (done, "copies apart")
         listed = {row["id"]: row for row in library.list_sources()}
         for sid in live:
-            shown = [listed[one] for one in library.document_ids(sid) if one in listed]
+            there = [*library.document_ids(sid), *(one["id"] for one in library.revisions(sid))]
+            shown = [listed[one] for one in there if one in listed]
             assert any(row["active"] for row in shown), (done, sid, "in use and on no list")
 
 

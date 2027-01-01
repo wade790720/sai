@@ -1,0 +1,38 @@
+{
+  "id": "ADR-159",
+  "title": "Each file has one row in the Library, and 停用 and 重新啟用 stop at the file they were pressed on: a newer version of another file that only a copy ties to it stays as it is",
+  "status": "accepted",
+  "date": "2027-01-01",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-800. Sai links a copy to the source whose bytes it has, and a later version of that copy's file to the copy. So the links can join two files that only once had the same content. After ADR-155 a delete no longer followed them, but 停用 and the list did: the list could show an older version of a file beside its newest one, or no row for a version in use, and 停用 on a copy of an older version took the newer version of the other file out of use.",
+  "decision": "(1) The Library lists each file once, by its newest version. A file is what ADR-155 point 1 says: the versions the links join, and those that came in under one path. This holds also when its newest version, or the one before it, has the content of another file. Each version that is in use therefore has a row: its own, or that of the file with its content. The page of the file names the versions before it. (2) Of copies that are no newer version of a file of their own, one row stands for all: the first that no newer version replaced, and one in use before one that is off. (3) The number beside a region counts the rows below it. (4) 停用 takes what a delete takes of the document (ADR-155 point 9): every version of the file and every copy of their content. A newer version of another file, which only a copy of its older version ties to this one, stays in use. 重新啟用 brings back no source that 停用 on the same file would not take, so a file the person turned off by itself stays off. (5) When several files wait for the next start, they come in in the order the person added them: by the mark of the choice, then by time. The order in which their files are read from the disk decides nothing. (6) Two files with equal text and other bytes are two files. When one of them is off and another is in use, the page of the one that is off names the other with the date it came in, and links to it. (7) An import that cannot read shelves.jsonl, because another program holds it, stops with the answer 503 collection_busy that names the file, and adds nothing. (8) When two sources in quick search have one title, each row also says what differs: the folder, else the region, else the time of the import, else a number.",
+  "consequences": [
+    "The rule is in sai/knowledge/reach.py (off_with), taken_away.py (told_by_path) and library_lineage.py",
+    "A copy of an older version that stays off now has a row, marked 已停用, with 重新啟用 on its page",
+    "A file whose newest version is a copy of another file now has a row beside that other file, so the list of a library from before can be longer, and a region can show a higher number. No stored row changes",
+    "One file still has two rows while its newest version is out only because another file with its content is off (ADR-155 point 3): the version in use, and the one marked 已停用",
+    "A newer version of another file that an earlier 停用 took along stays off until the person turns it on. Sai cannot tell it from one the person wanted off",
+    "停用 on a Drive file still takes the copies of every version of it (ADR-155 point 9)",
+    "The note about equal text is on the page, after the press. The dialog of 停用 names a file before the press only when a scan is in question (ADR-175)"
+  ],
+  "checked_against": [
+    "ADR-086",
+    "ADR-116",
+    "ADR-126",
+    "ADR-138",
+    "ADR-149",
+    "ADR-150",
+    "ADR-155",
+    "ADR-156",
+    "ADR-158",
+    "ADR-175"
+  ],
+  "replaces": [
+    "ADR-155 consequence '停用 and Personal still take the whole linked document (Library.whole_document), so 停用 on a copy of an old version also takes the newer version of the other file out. 重新啟用 brings it back', for 停用: it takes the file and the copies of its content, by point 4. For Personal ADR-158 decides",
+    "ADR-155 consequence 'A copy of an old version that stays off is not a row in the Library list, because the list shows one row for each document': it is a row, by points 1 and 2",
+    "ADR-155 consequence 'When the newest version is a copy of another file, the Library lists that document, and the versions before it are no rows': the file has its own row, by point 1",
+    "ADR-155 consequence 'Of several sources with one content the Library lists the first one that is not turned off', by points 1 and 2"
+  ],
+  "acceptance_note": "The ticket asked for one row for each file, for a 停用 that leaves another file's newer version alone, and for the same result in every order of reading. The executor of SAI-800 set the details, and added the same limit for 重新啟用. For Owner review."
+}

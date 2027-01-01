@@ -12,9 +12,10 @@ import os
 import secrets
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from sai.knowledge.independence import is_folder_key
@@ -221,12 +222,14 @@ def sha_of(item: dict[str, Any], files: dict[str, Any]) -> str | None:
 class Choices(NamedTuple):
     """A choice belongs to the bytes: `routes` is the latest route the person chose for a SHA-256, in any collection
     of the Workspace, `held` is the SHA-256 of each stored run, `place` is where each choice stands in the shelf log
-    (`Kept.place`), and `at` is its time, for one from before it had a place."""
+    (`Kept.place`), and `at` is its time, for one from before it had a place. `brought` is the place of the Knowledge
+    choice in the collection that staged a run, for a file that came in with one."""
 
     routes: dict[str, str]
     held: dict[str, str]
     place: dict[str, float]
     at: dict[str, datetime]
+    brought: Mapping[str, float] = MappingProxyType({})
 
     def route(self, run_id: str) -> str | None:
         return self.routes.get(self.held.get(run_id, ""))
@@ -297,13 +300,16 @@ def choices_in(kept: Iterable[Kept]) -> Choices:
     Personal wins a tie."""
     chosen: list[tuple[float, datetime, bool, str]] = []
     held: dict[str, str] = {}
+    brought: dict[str, float] = {}
     for one in kept:
         chosen.extend((one.place(personal), at, personal, sha) for at, personal, sha in one.chosen)
         held.update(one.held)
+        knowledge = {sha for _at, personal, sha in one.chosen if not personal}
+        brought |= {run: one.place(False) for run, (own, _path) in one.paths.items() if own and held[run] in knowledge}
     chosen.sort()
     routes = {sha: PERSONAL if personal else KNOWLEDGE for _place, _at, personal, sha in chosen}
     places = {sha: place for place, _at, _personal, sha in chosen}
-    return Choices(routes, held, places, {sha: at for _place, at, _personal, sha in chosen})
+    return Choices(routes, held, places, {sha: at for _place, at, _personal, sha in chosen}, brought)
 
 
 def read_leaving(root: Path, workspace_id: str) -> dict[str, dict[str, list[str]]]:
@@ -366,6 +372,10 @@ class KeptFiles:
         self._kept[state["id"]] = kept_of(state)
         self._sign(state["id"], state["workspace_id"])
         self._saves += 1
+
+    def saves(self) -> int:
+        """Changes with every save of a collection, so an answer made from `paths` or `held` is known to be old."""
+        return self._saves
 
     def _learn(self, collection_id: str, state: dict[str, Any]) -> Kept:
         one = kept_of(state)
@@ -618,6 +628,10 @@ def summarize(items: list[dict[str, Any]]) -> dict[str, Any]:
             out[r[key]] = out.get(r[key], 0) + 1
         return dict(sorted(out.items()))
 
+    def in_use(rows: list[dict[str, Any]]) -> int:
+        """Two names with one content can be one source: a choice of Knowledge brought it back (`known_as`)."""
+        return len({i.get("run_id") or i["path"] for i in rows if i.get("activated")})
+
     folders = []
     for name in sorted({i["folder"] for i in items}):
         rows = [i for i in items if i["folder"] == name]
@@ -636,7 +650,7 @@ def summarize(items: list[dict[str, Any]]) -> dict[str, Any]:
                 "files": len(rows),
                 "readable": len(staged),
                 "knowledge": sum(1 for i in staged if i.get("route") == KNOWLEDGE),
-                "activated": sum(1 for i in staged if i.get("activated")),
+                "activated": in_use(staged),
                 "unreadable": sum(1 for i in rows if i["status"] == UNREADABLE),
                 "figures": sum(1 for i in rows if i["status"] == FIGURE),
                 "topics": topics,
@@ -651,6 +665,6 @@ def summarize(items: list[dict[str, Any]]) -> dict[str, Any]:
         "figures": sum(1 for i in items if i["status"] == FIGURE),
         "personal": [i["path"] for i in items if i.get("route") == PERSONAL],
         "problems": [{"path": i["path"], "reason": i["reason"]} for i in problems],
-        "activated": sum(1 for i in items if i.get("activated")),
+        "activated": in_use(items),
         "folders": folders,
     }

@@ -147,7 +147,9 @@ def test_a_damaged_record_asks_for_a_new_import_and_the_request_ends_with_it(exp
     assert status["last_error"]["file"] == record.name and status["last_error"]["waits"] is False
     _bring(base, {"甲/合約.txt": NOTE})
     export.sync()
-    assert export.status()["import_again"] == [] and export.status()["last_error"]["again"] is True
+    assert export.status()["import_again"] == [] and [*_files(root).values()] == [NOTE] * (1 + since_start)
+    # While Sai runs it still knows the path of the damaged one, which is then an older version that nobody misses.
+    assert bool((export.status()["last_error"] or {}).get("again")) == since_start
     assert _zip(base)[1] is None
 
 

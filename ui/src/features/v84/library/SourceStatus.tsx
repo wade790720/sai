@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Link } from '../../../components/Link'
@@ -30,14 +30,19 @@ function useSend(send: () => Promise<unknown>, onChanged: () => void) {
 
 /** The person turned it off, or it could not be taken into use when it arrived. */
 function NotInUse({ page, onChanged }: { page: LibraryPage; onChanged: () => void }) {
-  const { t } = useTranslation('saiShell')
+  const { t, i18n } = useTranslation('saiShell')
   const run = stagedRunId(page.id)
   const activate = useSend(() => runtimeActivateStaged(run ?? ''), onChanged)
   if (!run && !page.off) return null
+  if (page.personal) return <p className="why" data-testid="v85-source-personal">{t('library.src.personalNote')}</p>
   return <>
     {page.newer
       ? <p className="why" data-testid="v85-source-older">{t('library.src.olderNote')} <Link data-go={sourceRoute(page.newer)}>{t('library.src.openNewest')}</Link></p>
       : <p className="why">{t(page.off ? 'library.src.offNote' : 'library.src.stagedNote')}</p>}
+    {!page.newer && Boolean(page.same_text?.length) && <p className="why" data-testid="v85-source-same-text">{t('library.src.sameTextInUse')}{page.same_text?.map((one, n) => <Fragment key={one.id}>
+      {n > 0 && t('library.listSep')}<Link data-go={sourceRoute(one.id)}>{one.imported_at
+        ? t('library.src.copyRow', { title: one.title, date: new Date(one.imported_at).toLocaleDateString(i18n.language, { dateStyle: 'medium' }) })
+        : one.title}</Link></Fragment>)}</p>}
     {run && (!page.newer || page.beside) && <div className="opts"><Button variant={page.off ? 'primary' : undefined} data-testid="v85-activate-open" disabled={activate.busy} onClick={() => void activate.run()}>
       {t(page.off ? 'library.src.turnOn' : 'library.src.activateThis')}</Button></div>}
     {activate.failed && <p className="lerr" role="alert">{t('library.src.activateFailed')}</p>}

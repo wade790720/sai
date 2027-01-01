@@ -13,8 +13,10 @@ from sai.errors import PersistenceError
 from sai.knowledge.ingestion.damaged_records import damaged_records, remove_damaged
 from sai.knowledge.ingestion.intake import PDF_CUT, PDF_EMPTY_PAGES
 from sai.knowledge.ingestion.stored import CollectionBusy, CollectionError
+from sai.knowledge.library_concepts import grown
 from sai.knowledge.library_lineage import imported_at
-from sai.knowledge.same_file import CopiesChanged, possible_copies
+from sai.knowledge.region_names import kept_regions
+from sai.knowledge.same_file import CopiesChanged, possible_copies, same_text_in_use
 from sai.models.egress import host_stays_here
 from sai.runtime.core import SaiCore
 from sai.runtime.http_transport import IMAGE_TYPES
@@ -263,6 +265,10 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         from sai.runtime import refine as refine_mod
 
         refine_mod.add_region_counts(library, tree["groups"])
+        unnamed = kept_regions(library)
+        for group in tree["groups"]:
+            if group["region_id"] is not None:
+                group["name_from_personal"] = group["region_id"] in unnamed
         unread = library.unread(library.workspace_id).ids
         h._json(200, {"ok": True, **tree, "unread_files": [f"{cid}.json" for cid in unread]})
         return
@@ -305,7 +311,7 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
         if found is None or not library._visible(refined_source):
             h._json(404, {"ok": False, "error": "not_found"})
             return
-        concepts, _others = library._grown(refined_source, library._find_source(refined_source))
+        concepts, _others = grown(library, refined_source, library._find_source(refined_source))
         h._json(200, {"ok": True, "refined": {**found, "concepts": concepts}})
         return
     if path.startswith(
@@ -524,6 +530,14 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
                 "imported_at": imported_at(library._find_source(sid), library._current(sid)),
             }
             for sid in possible_copies(library, rest)
+        ]
+        detail["same_text"] = [
+            {
+                "id": sid,
+                "title": library.display_title(sid),
+                "imported_at": imported_at(library._find_source(sid), library._current(sid)),
+            }
+            for sid in same_text_in_use(library, rest)
         ]
         detail["aliases"] = h.srv._alias_names(core, rest)
         detail["auto_growth"] = core.auto_growth.source_view(rest)

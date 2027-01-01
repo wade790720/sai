@@ -19,27 +19,24 @@ from pathlib import Path
 from typing import Any
 
 from sai.changes import LIBRARY_RESTRUCTURED, record_change
-from sai.cognition.projection import display_title, merged_away
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.ingestion.stored import Choices, CollectionBusy, ShelfLogBusy, Unread, record_of
+from sai.knowledge.library_concepts import grown
 from sai.knowledge.library_fields import declared_workspace, kind_of, quality_of, refs, regions_of
 from sai.knowledge.library_lineage import WITHDRAWN_ROOT, build_lineage_index, imported_at, root_key
 from sai.knowledge.library_staging import StagedSources, read_bundle_source
 from sai.knowledge.models import Source
-from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
+from sai.knowledge.reach import deleted_with, newer_in_use, with_drive_copies
 from sai.knowledge.same_file import the_same_file
 from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks, read_shelf_log
 from sai.knowledge.taken_away import (
     ARRIVED_OFF,
     TURNED_OFF,
-    deleted_with,
     left_out,
     listed_apart,
-    newer_in_use,
-    older_elsewhere,
-    with_drive_copies,
+    told_by_path,
 )
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.runtime.source_passage import Headed, headed
@@ -116,6 +113,7 @@ class Library:
         self.held: Callable[[str], dict[str, str]] = lambda _workspace_id: {}
         #: Where each run came in, and where it came back after Personal (`KeptFiles.paths`).
         self.paths: Callable[[str], dict[str, tuple[str, str, float]]] = lambda _workspace_id: {}
+        self.saves: Callable[[], int] = lambda: 0  # `KeptFiles.saves`
         #: The route the person chose for each SHA-256, knowledge or personal, and its place here (`marks`).
         self.choices: Callable[[str], Choices] = lambda _workspace_id: Choices({}, {}, {}, {})
         #: Those of these SHA-256 whose file a Drive import without one can be made from, or None (HeldOriginals).
@@ -303,7 +301,7 @@ class Library:
         from sai.runtime import refine as refine_mod
 
         evidence_of = ClaimStore.for_library(self)._load().evidence_of
-        concepts = {c["id"] for sid in ids for c in self._grown(sid, self._find_source(sid))[0]}
+        concepts = {c["id"] for sid in ids for c in grown(self, sid, self._find_source(sid))[0]}
         return {
             "source_id": source_id,
             "already_deleted": False,
@@ -492,7 +490,7 @@ class Library:
         return ids, shelves, index, self.region_index(shelves)
 
     def tree(self) -> dict[str, Any]:
-        """Region groups, then the 未歸屬 group last. Counts are document roots (LIB-IDEAL-002).
+        """Region groups, then the 未歸屬 group last. Counts are the rows of the list, one for each file (ADR-159).
 
         Regions are ordered by how many documents they hold, then by creation. A region with no
         source still shows, so the Library and the star map list the same regions.
@@ -507,9 +505,12 @@ class Library:
 
         def group(region_id: str | None, name: str) -> dict[str, Any]:
             sids = members.get(region_id, [])
-            return {"region_id": region_id, "name": name,
-                    "count": len({index["roots"].get(sid, sid) for sid in sids}),
-                    "sources": [{"id": sid, "title": self.display_title(sid, titles=titles)} for sid in sids]}
+            return {
+                "region_id": region_id,
+                "name": name,
+                "count": len(sids),
+                "sources": [{"id": sid, "title": self.display_title(sid, titles=titles)} for sid in sids],
+            }
 
         rank = {dom_id: i for i, dom_id in enumerate(regions.names)}
         groups = sorted((group(dom_id, name) for dom_id, name in regions.names.items()),
@@ -533,7 +534,7 @@ class Library:
         aliases = self._alias_map() if query else {}
         found = []
         # LIB-IDEAL-002: the latest version of each document only; older versions open from its page.
-        # Search also finds a hidden same-bytes copy, by its own name or path only (its text is the
+        # Search also finds a same-bytes copy by its path, and a hidden one only by its name or path (its text is the
         # first copy's, which search already finds).
         rows = self._rows()
         ids, shelves, index, regions = self._catalog(rows)
@@ -548,9 +549,9 @@ class Library:
             item = self._list_item(source_id, shelves[source_id], source, active, shared)
             if query:
                 names = [item["title"], item["original_title"], *aliases.get(source_id, [])]
-                if source_id in index["hidden"]:
-                    names.append(str(((getattr(source, "metadata", None) or {}) if source is not None else {})
-                                     .get("collection_path") or ""))
+                meta = getattr(source, "metadata", None) or {}
+                if source_id in index["hidden"] or meta.get("same_bytes_as"):
+                    names.append(str(meta.get("collection_path") or ""))
                 by_name = any(query in fold_script(name).casefold() for name in names)
                 if source_id in index["hidden"] and not by_name:
                     continue
@@ -585,7 +586,7 @@ class Library:
         row = self._current(source_id)
         regions = self.region_index()
         text = self._text(source_id).strip()
-        concepts, candidates = self._grown(source_id, source)
+        concepts, candidates = grown(self, source_id, source)
         from sai.runtime.safe_source import safe_url
 
         raw_uri = getattr(source, "uri", None) if source is not None else None
@@ -674,14 +675,14 @@ class Library:
     def _lineage_index(self) -> dict[str, Any]:
         try:
             stat = self.file.stat()
-            key: Any = (stat.st_mtime_ns, stat.st_size, self.leaving(self.workspace_id))
+            key: Any = (stat.st_mtime_ns, stat.st_size, self.leaving(self.workspace_id), self.saves())
         except OSError:
             key = None
         cached = getattr(self, "_lineage_cache", None)
         if cached is not None and key is not None and cached[0] == (key, len(self._cache)):
             return cached[1]
-        apart, off, older = partial(listed_apart, self), self.off_ids(), older_elsewhere(self)
-        index = build_lineage_index(self._current_map(), self._find_source, apart, off, older)
+        apart, off = partial(listed_apart, self), self.off_ids()
+        index = build_lineage_index(self._current_map(), self._find_source, apart, off, *told_by_path(self))
         self._lineage_cache = ((key, len(self._cache)), index)
         return index
 
@@ -756,77 +757,6 @@ class Library:
             if cited:
                 out.append((message, cited))
         return out
-
-    def _linked_candidates(self, keys: set[str]) -> list[Any]:
-        if self.candidates is None or not keys:
-            return []
-        from sai.cognition.universe import UniverseRef
-
-        owner = UniverseRef.for_workspace(self.workspace_id)
-        resolver = KeyResolver(find=self._find_source)
-        rows = self.candidates.list(owner=owner, limit=100_000)
-        live = (c for c in rows if c.status != REJECTED_STATUS and not merged_away(c))
-        linked = [c for c in live if set(resolver.candidate_refs(c)) & keys]
-        return personal_only(self).candidates(linked)
-
-    def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        keys = set(refs(source_id, source))
-        concepts: list[dict[str, Any]] = []
-        candidates: list[dict[str, Any]] = []
-        linked = self._linked_candidates(keys)
-        names = self._concept_names() if any(c.kind.value == "RELATION" for c in linked) else {}
-        for candidate in linked:
-            item = {
-                "id": candidate.id,
-                "title": display_title(candidate),  # never the internal "reinforced: cand_…" label
-                "kind": candidate.kind.value,
-                "status": candidate.status,
-                "revision": int((candidate.metadata or {}).get("revision") or 0),
-            }
-            if candidate.kind.value == "RELATION":
-                # Owner 2026-10-28: a relation shows as two names and a type, never "concept.x RELATED_TO concept.y".
-                pay = candidate.payload or {}
-                item["relation"] = {
-                    "from": self._ref_name(pay.get("source_ref"), names),
-                    "to": self._ref_name(pay.get("target_ref"), names),
-                    "type": str(pay.get("relation_type") or "RELATED_TO"),
-                }
-            (concepts if candidate.kind.value == "CONCEPT" else candidates).append(item)
-        if self.knowledge is not None:
-            known = {item["id"] for item in concepts}
-            for bundle in self.knowledge.list_bundles(scope_id=self.workspace_id):
-                for concept in bundle.concepts:
-                    if (
-                        concept.id in known
-                        or concept.status == "MERGED"
-                        or source_id not in (concept.source_refs or [])
-                    ):
-                        continue
-                    concepts.append({
-                        "id": concept.id,
-                        "title": concept.canonical_name,
-                        "kind": "CONCEPT",
-                        "status": concept.status,
-                    })
-        return concepts, candidates
-
-    def _concept_names(self) -> dict[str, str]:
-        """Each concept's name by its own id (`concept.<slug>`), which is what a stored link names."""
-        from sai.cognition.candidates import CandidateKind
-        from sai.cognition.universe import UniverseRef
-
-        bundles = self.knowledge.list_bundles(scope_id=self.workspace_id) if self.knowledge is not None else []
-        names = {concept.id: concept.canonical_name for bundle in bundles for concept in bundle.concepts}
-        owner = UniverseRef.for_workspace(self.workspace_id)
-        rows = self.candidates.list(owner=owner, kind=CandidateKind.CONCEPT, limit=100_000)
-        return names | {str(row.payload["id"]): display_title(row) for row in rows if (row.payload or {}).get("id")}
-
-    def _ref_name(self, ref: Any, names: dict[str, str]) -> str:
-        text = str(ref or "")
-        if text.startswith("concept."):
-            return names.get(text) or text[len("concept.") :]
-        found = self.candidates.get(text) if self.candidates is not None and text else None
-        return found.title if found is not None else text
 
     def _visible(self, source_id: str, shelves: dict[str, dict[str, Any]] | None = None) -> bool:
         current = self._current(source_id) if shelves is None else shelves.get(source_id)

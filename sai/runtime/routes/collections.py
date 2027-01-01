@@ -13,19 +13,17 @@ from urllib.parse import unquote
 from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.personal_only import comes_with
+from sai.knowledge.reach import beside, off_in_document, off_with, replaced_by
 from sai.knowledge.same_file import the_same_file
 from sai.knowledge.standing_grant import consent_id
 from sai.knowledge.taken_away import (
     KNOWLEDGE_CHOSEN,
     RECLASSIFIED,
     TURNED_ON_BESIDE,
-    beside,
     file_is_off,
     list_drive_withdrawals,
-    off_in_document,
     older_versions,
     replace_older,
-    replaced_by,
     stay_off,
 )
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, archive_promoted_bundle, promote_bundle
@@ -66,11 +64,11 @@ def _shelve_activated(core: Any, *bundles: Any) -> None:
 
 
 def turn_off(core: Any, source_id: str, same: Iterable[str] = ()) -> None:
-    """停用 (ADR-138): every version and copy of the document leaves answers, growth and refining, and stays in the
-    Library. The marks come first: a stop before the archive is finished at the next start. `same` as in
-    `Library.delete`."""
+    """停用 (ADR-138): every version of the file and every copy of their content leaves answers, growth and refining, and
+    stays in the Library (ADR-159). The marks come first: a stop before the archive is finished at the next start.
+    `same` as in `Library.delete`."""
     with the_same_file(core.library, source_id, same):
-        ids = core.library.whole_document(source_id)
+        ids = off_with(core.library, source_id)
         for sid in ids:
             core.library.add(sid, reason="late")  # its import failed to: a mark as first row is one set on arrival
         # The pressed one first: 重新啟用 asks which one that was (`_taken_along`).
@@ -182,17 +180,17 @@ def _activate_collection(
     scope = KnowledgeScope(kind=KnowledgeScopeKind.WORKSPACE, id=core.workspace_id)
     known = getattr(core, "library", None) is not None
     bundles: list[tuple[str, Any]] = []
+    targets = list({i["run_id"]: i for i in targets}.values())  # two names with one content can be one source
     sids = [f"source.ingest.{i['run_id']}" for i in targets]
+    # Before the others come back: one that returns turned off says nothing about the file that the person chose now.
+    out = stay_off(core.library, sids) if known else set[str]()
     try:
         failed = _bring_back(core, sids) if known else []
     except OSError as exc:
         waiting = [{"path": item["path"], "error": str(exc)} for item in targets]
         view = core.collections.get(collection_id, core.workspace_id)
         return {"collection": view, "activated": [], "failed": waiting}
-    out = older = set[str]()
-    if known:
-        out = stay_off(core.library, sids)
-        older = older_versions(core.library, sids)
+    older = older_versions(core.library, sids) if known else set[str]()
     for item in targets:
         try:
             if f"source.ingest.{item['run_id']}" in out | older:
@@ -204,7 +202,8 @@ def _activate_collection(
         bundles = still_wanted(core, bundles, added)
         if known:
             for sid in older:
-                core.library.restore(sid, withdrawn_for=RECLASSIFIED, reason=KNOWLEDGE_CHOSEN)
+                if not core.library.restore(sid, withdrawn_for=RECLASSIFIED, reason=KNOWLEDGE_CHOSEN):
+                    core.library.add(sid, reason="late")  # the report then says which newer version is in use
             for run_id, _bundle in bundles:
                 if core.library.restore(f"source.ingest.{run_id}", withdrawn_for=RECLASSIFIED, reason=KNOWLEDGE_CHOSEN):
                     _mark_in_use(core, [run_id])
@@ -359,11 +358,14 @@ def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str
 def _shown(core: Any, view: dict[str, Any]) -> dict[str, Any]:
     """The collection, with `off` on each file whose source is turned off (`newest`: the version in use of the file
     whose older version it is, `same_as_off`: a new version that only another file with its content keeps out), and
-    every route its images could be sent to for reading, shown before anything is sent."""
+    every route its images could be sent to for reading, shown before anything is sent. `deleted`: the person deleted the
+    source, so no choice on this import brings it back."""
     vision = getattr(core.attachments, "vision", None)
     off = core.library.off_ids() if getattr(core, "library", None) is not None else set()
     off &= {f"source.ingest.{i.get('run_id')}" for i in view["items"]}
     newest = replaced_by(core.library, off) if off else {}
+    rows = core.library._current_map() if getattr(core, "library", None) is not None else {}
+    gone = {sid for sid, row in rows.items() if row.get("withdrawn") and row.get("reason") != RECLASSIFIED}
     items = [
         {
             **{key: value for key, value in i.items() if key != "kept_personal"},
@@ -372,6 +374,8 @@ def _shown(core: Any, view: dict[str, Any]) -> dict[str, Any]:
             "same_as_off": bool(i.get("revision_of")) and not file_is_off(core.library, sid),
         }
         if (sid := f"source.ingest.{i.get('run_id')}") in off
+        else {**i, "deleted": True}
+        if sid in gone
         else i
         for i in view["items"]
     ]
@@ -441,7 +445,7 @@ def _collection_route(h: Handler, core: Any, method: str, path: str, data: dict[
                 if core.collections.unplaced(parts[0], core.workspace_id):
                     raise CollectionBusy(core.library.marks.file.name)
                 view = core.collections.get(parts[0], core.workspace_id)
-            h._json(200, {"ok": True, "collection": view})
+            h._json(200, {"ok": True, "collection": _shown(core, view)})
         elif len(parts) == 2 and parts[1] == "reread":
             h._json(200, {"ok": True, **core.collections.reread(parts[0], core.workspace_id)})
         elif len(parts) == 2 and parts[1] == "release":

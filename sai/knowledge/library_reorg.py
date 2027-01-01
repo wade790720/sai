@@ -42,6 +42,7 @@ from sai.knowledge.ingestion.stored import PERSONAL
 from sai.knowledge.library import _one_label
 from sai.knowledge.library_lineage import build_lineage_index
 from sai.knowledge.primary_region import RegionIndex
+from sai.knowledge.region_names import names_for_models
 from sai.knowledge.taken_away import left_out
 from sai.models.egress import egress_host, stays_here
 from sai.vocabulary import REJECTED_STATUS
@@ -187,7 +188,7 @@ class LibraryReorg:
             return {"source_id": source_id, "cleared": len(rows)}
 
     def regions(self) -> dict[str, str]:
-        """The active regions shown to the model: id -> display name, in creation order."""
+        """The active regions: id -> display name, in creation order. A model reads those of `names_for_models`."""
         return dict(self.library.region_index().names)
 
     def _unplaced(self) -> list[dict[str, Any]]:
@@ -388,8 +389,7 @@ class LibraryReorg:
         from sai.models.schema import Capability, ModelRequest
         from sai.runtime.fence import FENCE_RULE, fence
 
-        regions = self.regions()
-        names = [*regions.values(), *self._suggested_without_region(regions)]
+        names = [*names_for_models(self.library).values(), *self._suggested_without_region(self.regions())]
         titles = [f"{row['title'][:RUN_TITLE_CHARS]} | {' '.join(row['head'].split())[:NAMING_HEAD_CHARS]}" for row in rows]
         return ModelRequest(
             prompt=(f"REGIONS:\n{fence('REGIONS', json.dumps(names, ensure_ascii=False))}\n\n"
@@ -498,7 +498,7 @@ class LibraryReorg:
         from sai.runtime.fence import FENCE_RULE, fence
 
         regions = self.regions()
-        shown = [{"id": dom_id, "name": name} for dom_id, name in regions.items()]
+        shown = [{"id": dom_id, "name": name} for dom_id, name in names_for_models(self.library).items()]
         names = self._names(regions)
         suggested = {normalize_label(name): name for name in self._suggested_without_region(regions)}
         for name in planned or []:

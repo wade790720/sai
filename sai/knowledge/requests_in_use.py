@@ -9,6 +9,7 @@ from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged, _Guard
 from sai.knowledge.job_requests import _Counted
+from sai.knowledge.region_names import RegionNames, kept_regions
 
 
 class TakenAway(RuntimeError):
@@ -17,16 +18,16 @@ class TakenAway(RuntimeError):
 
 class StillInUse:
     """A router for one run over these sources. It asks again before each request, because the person can take one of
-    them away while the run is sending."""
+    them away while the run is sending. `region`: the one whose name the requests hold."""
 
-    def __init__(self, router: Any, library: Any, source_ids: Iterable[str]) -> None:
-        self._router, self._library, self._ids = router, library, list(source_ids)
+    def __init__(self, router: Any, library: Any, source_ids: Iterable[str], region: str = "") -> None:
+        self._router, self._library, self._ids, self._region = router, library, list(source_ids), region
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._router, name)
 
     def generate_request(self, *args: Any, **kwargs: Any) -> Any:
-        if self._library.taken_away(self._ids):
+        if self._library.taken_away(self._ids) or (self._region and self._region in kept_regions(self._library)):
             raise TakenAway
         return self._router.generate_request(*args, **kwargs)
 
@@ -77,10 +78,14 @@ class RowsInUse(PromptInUse):
 
 def changes_in_use(library: Any, changes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The change-log rows a model may read: none about a source the person took away, and none about a concept that
-    only such sources gave, because its summary holds the title or the name."""
+    only such sources gave, because its summary holds the title or the name. Nor one that names a region after a
+    Personal file."""
     out, gone = library.all_taken_away() | library.gone_concepts(), library.withdrawn_refs(library.workspace_id)
+    regions = RegionNames(library)
     return [
         row
         for row in changes
-        if row.get("subject_id") not in out and not ((refs := set(row.get("refs") or [])) and refs <= gone)
+        if row.get("subject_id") not in out
+        and not ((refs := set(row.get("refs") or [])) and refs <= gone)
+        and not regions.tells(str(row.get("summary") or row.get("text") or ""))
     ]

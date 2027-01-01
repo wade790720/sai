@@ -330,6 +330,10 @@ describe('importOutcomes', () => {
     ], []).map((r) => r.outcome)).toEqual(['personal', 'personal', 'personal', 'personal'])
   })
 
+  it('a file the person deleted since is called deleted', () => {
+    expect(importOutcomes([{ path: 'a.md', status: 'STAGED', run_id: 'col_5-0000', deleted: true }], []).map((r) => r.outcome)).toEqual(['deleted'])
+  })
+
   it('a file that is turned off says so, with the way to the one in the library', () => {
     expect(importOutcomes([
       { path: 'a.md', status: 'STAGED', run_id: 'col_5-0000', same_bytes_as: 'source.ingest.col_3-0000', off: true },

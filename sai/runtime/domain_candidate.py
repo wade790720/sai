@@ -279,21 +279,19 @@ class DomainCandidateStore:
         return items[:limit]
 
     def _find_by_normalized_label(self, *, workspace_id: str, normalized_label: str) -> DomainCandidate | None:
-        """WORLD-001E: matches the normalized label or any normalized alias.
+        """WORLD-001E: matches the normalized label or any normalized alias, and after those the name the person gave.
         rename() appends the old label to `aliases`, so a signal under a
         pre-rename label reinforces the renamed domain instead of forming a
         duplicate. Exact match only."""
         with self._lock:
-            candidates = [
-                c
-                for c in self._current.values()
-                if c.workspace_id == workspace_id
-                and (
-                    c.normalized_label == normalized_label
-                    or any(normalize_label(a) == normalized_label for a in c.aliases)
-                )
-            ]
-        return candidates[0] if candidates else None
+            mine = [c for c in self._current.values() if c.workspace_id == workspace_id]
+        labelled = (
+            c
+            for c in mine
+            if c.normalized_label == normalized_label or any(normalize_label(a) == normalized_label for a in c.aliases)
+        )
+        renamed = (c for c in mine if c.display_name and normalize_label(c.display_name) == normalized_label)
+        return next(labelled, None) or next(renamed, None)
 
     def form_or_reinforce(
         self, *, workspace_id: str, label: str, observation: DomainObservation

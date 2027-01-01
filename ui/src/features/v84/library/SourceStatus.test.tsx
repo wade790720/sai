@@ -73,3 +73,17 @@ it('also offers 重新啟用 on an older version that came back under a path of 
   expect(el.querySelector('[data-testid="v85-source-older"]')?.textContent).toBe('這是舊版本，Sai 不會使用它。 打開最新版本')
   expect(el.querySelector('button[data-testid="v85-activate-open"]')?.textContent).toBe('重新啟用')
 })
+
+it('says that the content is personal, with no 重新啟用 that would fail', () => {
+  const el = draw({ active: false, personal: true })
+  expect(el.textContent).toBe('你把這份檔案的內容標為個人，所以 Sai 沒有使用它。')
+  expect(el.querySelector('button')).toBeNull()
+})
+
+it('names the file with the same text that 停用 left in use, and links to it', () => {
+  const same_text = [{ id: 'source.ingest.r2', title: '課本', imported_at: '2027-01-01T10:00:00+08:00' }]
+  const el = draw({ active: false, off: true, same_text }).querySelector('[data-testid="v85-source-same-text"]')
+  expect(el?.textContent).toBe('另有檔案的文字和它相同，仍在使用：課本（2027年1月1日 匯入）')
+  expect(el?.querySelector('a, button')?.getAttribute('data-go')).toBe('src:source.ingest.r2')
+  expect(draw({ active: false, off: true, same_text: [] }).querySelector('[data-testid="v85-source-same-text"]')).toBeNull()
+})

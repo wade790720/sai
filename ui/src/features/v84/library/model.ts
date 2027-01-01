@@ -365,7 +365,7 @@ export type ImportRow = { path: string; outcome: ImportOutcome; code?: string; m
 export function importOutcomes(
   items: readonly Pick<
     CollectionItem, 'path' | 'original_path' | 'status' | 'same_bytes_as' | 'revision_of' | 'reason' | 'run_id' | 'personal_context_id'
-    | 'kept_personal' | 'off' | 'newest' | 'same_as_off'
+    | 'kept_personal' | 'deleted' | 'off' | 'newest' | 'same_as_off'
   >[],
   failedUploads: readonly { path: string; code: string }[],
 ): ImportRow[] {
@@ -376,6 +376,7 @@ export function importOutcomes(
           : { path, outcome: 'failed' as const, code }))
   const outcome = (i: (typeof items)[number]): ImportOutcome => {
     if (i.kept_personal) return 'personal'
+    if (i.deleted) return 'deleted'
     if (i.off && i.newest) return 'off_older'
     if (i.off) return !i.revision_of || i.same_bytes_as ? 'off' : i.same_as_off ? 'off_same' : 'off_revised'
     if (i.status === 'STAGED') return i.same_bytes_as ? 'duplicate' : i.revision_of ? 'revised' : 'added'

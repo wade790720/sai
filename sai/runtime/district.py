@@ -13,6 +13,7 @@ from typing import Any
 
 from sai.knowledge.concept_key import concept_key
 from sai.knowledge.primary_region import region_one_tap_rejectable
+from sai.knowledge.region_names import kept_regions
 from sai.runtime import world_links
 from sai.runtime.letter import confirmed_context
 from sai.runtime.versions import _shape, concept_regions
@@ -66,6 +67,7 @@ def districts(core: Any) -> dict[str, dict[str, Any]]:
         p for p in core.domain_placements.list_all(workspace_id=core.workspace_id) if p.lifecycle != REJECTED_STATUS
     ]
 
+    unnamed = kept_regions(core.library)
     out: dict[str, dict[str, Any]] = {}
     for dom in graph.get("domains", []):
         did = str(dom["id"])
@@ -83,5 +85,6 @@ def districts(core: Any) -> dict[str, dict[str, Any]]:
             "opens": opens,
             "opens_more": more,
             "rejectable": region_one_tap_rejectable(stored, live),
+            "name_from_personal": did in unnamed,
         }
     return out

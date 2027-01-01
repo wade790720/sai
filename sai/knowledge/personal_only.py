@@ -4,6 +4,7 @@ called Knowledge again brings it all back. What the person made stays."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Container, Iterable
 from functools import cached_property
 from typing import Any
@@ -24,6 +25,7 @@ from sai.knowledge.taken_away import (
     drive_file,
     last_marks,
     left_out,
+    path_files,
 )
 from sai.knowledge.workspace_store import safe_scope_dir
 from sai.vocabulary import CONFIRMED_STATUS
@@ -111,6 +113,9 @@ class PersonalOnly:
         keys = {key for sid in self.sources for key in refs(sid, find(sid))}
         gone: set[str] = self._library.withdrawn_refs(self._library.workspace_id)
         return (keys & gone) | self._leaving
+
+    def gave(self, keys: set[str]) -> bool:
+        return not keys.isdisjoint(self._refs)
 
     def _only(self, keys: Iterable[str]) -> bool:
         found = set(keys)
@@ -340,13 +345,13 @@ class PersonalOnly:
         return [row for row in rows if personal.isdisjoint(row.get("source_ids") or [])]
 
 
-def _left(library: Any, files: Container[str] = ()) -> list[str]:
+def _left(library: Any, files: Container[str] = (), *, unused: bool = False) -> list[str]:
     """The files from the computer that left as Personal after they had been in use, in the order of the shelf log. Not
     one that a later file with its bytes took the place of: until SAI-721 a file came back under a new id. What the
     person did with that one since, 停用 and 刪除 too, does not bring the old one back. One that Sai keeps off, as an older
     version or for its bytes, took no place. Nor one whose collection file cannot be read: nothing could show it.
-    `files`: of these, by `_document_name`, every version and copy, also one whose bytes came in again since in another
-    file."""
+    `files`: these too when their bytes came in again since in another file. `unused`: also one that came in
+    off, so it was never in use, and a file whose bytes came in since under other paths only: those are other files."""
     folder = safe_scope_dir(library.knowledge.root, library.workspace_id)
     rows, held, unread = (
         library._stored_rows(),
@@ -360,21 +365,66 @@ def _left(library: Any, files: Container[str] = ()) -> list[str]:
             came.setdefault(row["source_id"], at)
         if row.get("reason") == RECLASSIFIED:
             went[row["source_id"]] = at
+    marks, now = last_marks(rows), library._current_map(rows)
     left = [
         sid
-        for sid, row in library._current_map(rows).items()
+        for sid, row in now.items()
         if row.get("withdrawn")
         and row.get("reason") == RECLASSIFIED
         and not unread.holds(sid.removeprefix(_PREFIX))
-        and (folder / f"bundle.workspace.{sid.removeprefix(_PREFIX)}.yaml.archived").is_file()
+        and (
+            (folder / f"bundle.workspace.{sid.removeprefix(_PREFIX)}.yaml.archived").is_file()
+            or (unused and marks.get(sid) == ARRIVED_OFF)
+        )
         and not drive_file(library._find_source(sid))
     ]
     sha = {sid: held.get(sid.removeprefix(_PREFIX)) for sid in came}
-    marks = last_marks(rows)
     waits = {sid for sid in library.off_ids(rows) if marks.get(sid) in (ARRIVED_OFF, REPLACED)}
     last = {sha[sid]: at for sid, at in came.items() if sha[sid] and sid not in waits}  # in the order of the log
-    find = library._find_source
-    return [sid for sid in left if went[sid] > last.get(sha.get(sid), -1) or _document_name(find(sid), find) in files]
+    other = _OtherFiles(library, rows) if unused else None
+    of_bytes: dict[Any, list[str]] = {}
+    for sid in came:
+        if sid not in waits:
+            of_bytes.setdefault(sha[sid], []).append(sid)
+
+    def replaced(sid: str) -> bool:
+        if went[sid] > last.get(sha.get(sid), -1):
+            return False
+        since = [one for one in of_bytes[sha[sid]] if came[one] > went[sid]]
+        return other is None or not other.all(sid, since)
+
+    return [sid for sid in left if sid in files or not replaced(sid)]
+
+
+class _OtherFiles:
+    """Which sources with the bytes of one that left as Personal are files of their own. The others took its place: until
+    SAI-721 a choice of Knowledge brought the file back as such a new source."""
+
+    def __init__(self, library: Any, rows: list[dict[str, Any]]) -> None:
+        self._now, self._paths = library._current_map(rows), library.paths(library.workspace_id)
+        self._choices = library.choices(library.workspace_id)
+        self._came: dict[str, float] = {}
+        for row in rows:
+            self._came.setdefault(row["source_id"], row["place"])
+
+    def all(self, source_id: str, others: Iterable[str]) -> bool:
+        """Whether nobody deleted any of these `others`, none came in at the path of this source, and none came in by a
+
+        choice of Knowledge. What Sai does not know counts as no."""
+
+        run, paths = source_id.removeprefix(_PREFIX), self._paths
+
+        def own_file(one: str) -> bool:
+
+            row, its = self._now.get(one, {}), one.removeprefix(_PREFIX)
+
+            deleted = row.get("withdrawn") and row.get("reason") != RECLASSIFIED
+
+            chosen = self._choices.brought.get(its, math.inf) < self._came.get(one, math.inf)
+
+            return not deleted and not chosen and its in paths and paths[its][0] != paths[run][0]
+
+        return run in paths and all(map(own_file, others))
 
 
 def known_as(library: Any, sha: str, run_id: str) -> Any:
@@ -397,21 +447,28 @@ def known_as(library: Any, sha: str, run_id: str) -> Any:
 
 def comes_with(library: Any, source_ids: Iterable[str]) -> list[str]:
     """What else comes back from the computer when these sources come into use: whatever left as Personal and whose
-    Personal has ended. Not one whose bytes another source in use has, which came back under a new id before SAI-721,
-    unless it is a version or a copy of the same file."""
+    Personal has ended, also one that came in off. Not one whose bytes another source in use has, which came back under a
+    new id before SAI-721: that one is at its path, or Sai does not know the path of one of them."""
     ids, find = set(source_ids), library._find_source
-    files = {_document_name(source, find) for sid in ids if (source := find(sid)) is not None}
-    left = [sid for sid in _left(library, files) if sid not in ids]
+    names = {_document_name(source, find) for sid in ids if (source := find(sid)) is not None}
+    rows = library._stored_rows()
+    same = {sid for sid in library._current_map(rows) if _document_name(find(sid), find) in names}
+    same = same.union(*(one for one in path_files(library) if not one.isdisjoint(ids)))
+    left = [sid for sid in _left(library, same, unused=True) if sid not in ids]
     if not left:
         return []
     originals, out = _Originals(library), left_out(library, left)
-    live = library._active_ids() - library.withdrawn_ids(library.workspace_id)
-    in_use = {sha for sid in live for sha in originals.shas(sid)}
-    return [
-        sid
-        for sid in left
-        if sid not in out and (originals.shas(sid).isdisjoint(in_use) or _document_name(find(sid), find) in files)
-    ]
+    other = _OtherFiles(library, rows)
+    in_use: dict[str, list[str]] = {}
+    for sid in library._active_ids() - library.withdrawn_ids(library.workspace_id):
+        for sha in originals.shas(sid):
+            in_use.setdefault(sha, []).append(sid)
+
+    def has_no_stand_in(sid: str) -> bool:
+        others = [one for sha in originals.shas(sid) for one in in_use.get(sha, ())]
+        return not others or sid in same or other.all(sid, others)
+
+    return [sid for sid in left if sid not in out and has_no_stand_in(sid)]
 
 
 def drive_files_back(library: Any) -> set[str]:

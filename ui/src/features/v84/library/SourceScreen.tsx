@@ -1,14 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pencil } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import { Button } from '../../../components/Button'
 import { Checkbox } from '../../../components/Checkbox'
 import { Dialog } from '../../../components/Dialog'
-import { IconButton } from '../../../components/IconButton'
-import { Input } from '../../../components/Input'
 import { Link } from '../../../components/Link'
 import { Menu, type MenuItem } from '../../../components/Menu'
-import { Tooltip } from '../../../components/Tooltip'
 import {
   RuntimeHttpError, runtimeStanding, runtimeEssenceSaved, runtimeLibraryDeactivate, runtimeLibraryDelete,
   runtimeLibraryOriginal, runtimeLibraryRefine, runtimeLibraryRefineGet, runtimeLibraryRename, runtimeLibrarySource,
@@ -23,6 +20,7 @@ import { isWorking, inPlace, kindLabel, placeName, placeOf, regionsOf, routeId, 
 import { QuotedPassage } from './QuotedPassage'
 import type { LibraryContext } from './LibraryScreens'
 import { RemoveRefined } from './RefinedScreen'
+import { RenameTitle } from './RenameTitle'
 import { SourceStatus } from './SourceStatus'
 import { StandingPaused } from './Standing'
 import { KeepAsIs, Loading, MoveToRegion, type RefinedFlag, SourceRow } from './rows'
@@ -178,7 +176,7 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
 
   return (
     <div data-testid="v85-lib-source-page" data-source-id={page.id}>
-      <RenameTitle page={page} onRenamed={reload} />
+      <RenameTitle name={page.title} maxLength={80} save={(name) => runtimeLibraryRename(page.id, name)} onRenamed={reload} />
       <div className="meta" data-testid="v85-source-meta">
         <span data-testid="v85-source-region" data-region-id={page.primary_region?.id ?? ''}>
           {place ? <Link data-go={`shelf:${place.key}`}>{placeName(t, place)}</Link> : placeName(t, { region: page.primary_region })}
@@ -186,10 +184,10 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
         {(page.off || !page.active) && ` · ${t(page.off ? 'library.off' : 'library.staged')}`}
       </div>
       <div className="libacts" data-n="lacts">
-        {!page.off && <Button variant="primary" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>}
+        {!page.off && !page.personal && <Button variant="primary" data-testid="v85-ask" onClick={() => ctx.onAsk({ id: page.id, title: page.title, summary: page.summary })}>{t('library.ask')}</Button>}
         {refined
           ? <Button data-testid="v85-open-refined" data-go={`refined:${refine.note?.id}`}>{t('library.src.openRefined')}</Button>
-          : !page.off && !refine.originalOnly && <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
+          : !page.off && !page.personal && !refine.originalOnly && <Button data-testid="v85-refine-open" disabled={refine.busy} onClick={refine.open}>{t('library.src.refine')}</Button>}
         <SourceMore page={page} regions={lib.tree ? regionsOf(lib.tree) : []} refine={refine} refined={refined}
           onChanged={reload} onDeleted={(impact) => { setDeleted(impact); refresh() }} />
       </div>
@@ -229,40 +227,6 @@ export function SourceScreen({ sourceKey: key, ctx }: { sourceKey: string | null
       </OriginalBody>
     </div>
   )
-}
-
-function RenameTitle({ page, onRenamed }: { page: LibraryPage; onRenamed: () => void }) {
-  const { t } = useTranslation('saiShell')
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const [renameError, setRenameError] = useState(false)
-  const rename = async () => {
-    if (renaming === null || !renaming.trim()) return
-    if (renaming.trim() === page.title) { setRenaming(null); return }
-    setRenameError(false)
-    try { await runtimeLibraryRename(page.id, renaming); setRenaming(null); onRenamed() } catch { setRenameError(true) }
-  }
-  return <>
-    {renaming !== null
-      ? (
-        <form onSubmit={(e) => { e.preventDefault(); void rename() }}>
-          <h1 className="ttl"><Input className="lrn" data-testid="v85-rename-input" aria-label={t('library.renameLabel')} value={renaming} maxLength={80} autoFocus
-            onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} /></h1>
-          <div className="opts opts--under-title">
-            <Button variant="primary" type="submit" data-testid="v85-rename-save" disabled={!renaming.trim()}>{t('library.renameSave')}</Button>
-            <Button variant="text" onClick={() => setRenaming(null)}>{t('library.cancel')}</Button>
-          </div>
-        </form>
-      )
-      : (
-        <h1 className="ttl">
-          {page.title}
-          <Tooltip label={t('library.rename')}>
-            <IconButton data-testid="v85-rename" label={t('library.rename')} onClick={() => setRenaming(page.title)}><Pencil size={16} aria-hidden="true" /></IconButton>
-          </Tooltip>
-        </h1>
-      )}
-    {renameError && <p className="lerr" role="alert">{t('library.renameFailed')}</p>}
-  </>
 }
 
 function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
@@ -333,7 +297,7 @@ function SourceMore({ page, regions, refine, refined, onChanged, onDeleted }: {
   if (uri) items.push({ key: 'original', label: t('library.openOriginal'), onSelect: () => { window.open(uri, '_blank', 'noopener') } })
   else if (file) items.push({ key: 'original', label: t('library.downloadOriginal'), onSelect: () => void downloadOriginal() })
   if (regions.some((r) => r.id !== page.primary_region?.id)) items.push({ key: 'move', label: t('library.move.menu'), onSelect: () => setMoving(true) })
-  if ((refined || refine.originalOnly) && !page.off) items.push({ key: 'refine', label: t(refined ? 'library.src.reRefine' : 'library.src.refine'), onSelect: refine.open, disabled: refine.busy })
+  if ((refined || refine.originalOnly) && !page.off && !page.personal) items.push({ key: 'refine', label: t(refined ? 'library.src.reRefine' : 'library.src.refine'), onSelect: refine.open, disabled: refine.busy })
   if (keep.shown) items.push({ key: keep.valid ? 'keep-as-is-undo' : 'keep-as-is', label: t(keep.label), onSelect: () => void keep.run(), disabled: keep.busy })
   if (page.active && !page.off) items.push({ key: 'off', label: t('library.src.turnOff'), onSelect: askOff })
   items.push({ key: 'delete', label: t('library.src.delete'), onSelect: () => { setCopiesChanged(false); void askDelete() }, danger: true, disabled: deleteBusy || deleteImpact !== null })

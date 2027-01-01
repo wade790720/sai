@@ -86,7 +86,7 @@ def regions_full(store: DomainCandidateStore, workspace_id: str, label: str) -> 
     """True when this label is no active region yet and every region slot (MAX_DOMAINS) is taken."""
     norm = normalize_label(label)
     active = store.list_active(workspace_id=workspace_id)
-    if any(d.normalized_label == norm or norm in {normalize_label(a) for a in d.aliases} for d in active):
+    if any(norm in {normalize_label(name) for name in (d.label, *d.aliases, d.display_name or "")} for d in active):
         return False
     return len(active) >= MAX_DOMAINS
 
@@ -144,6 +144,8 @@ class DomainFormationService:
         # LIB-IDEAL-004: builds a KeyResolver over this Workspace's sources, set by SaiCore.
         # None = keys are read as stored; a folder key is then one source of its own.
         self.key_resolver: Callable[[], KeyResolver] | None = None
+        #: The regions whose name no model reads (region_names.kept_regions). Set by SaiCore.
+        self.kept_regions: Callable[[], set[str]] = set
 
     def evaluate_turn(
         self,
@@ -271,7 +273,9 @@ class DomainFormationService:
         concepts = [c for c in created or [] if c.kind == CandidateKind.CONCEPT]
         if not concepts:
             return
-        domains = self.domain_candidates.list_active(workspace_id=self.workspace_id)
+        unnamed = self.kept_regions()
+        active = self.domain_candidates.list_active(workspace_id=self.workspace_id)
+        domains = [d for d in active if d.id not in unnamed]
         for concept in concepts:
             baseline = sorted({p.domain_ref for p in result.placements if p.knowledge_ref == concept.id})
             self.reflex.domain_placement(concept.title, str(concept.payload.get("summary") or ""), domains,

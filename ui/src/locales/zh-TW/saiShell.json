@@ -256,7 +256,7 @@
     "rename": "改名稱",
     "renameLabel": "新的名稱",
     "renameSave": "儲存",
-    "renameFailed": "名稱沒有改成。名稱不能空白，最多 80 字。",
+    "renameFailed": "名稱沒有改成。名稱不能空白，最多 {{max}} 字。",
     "cancel": "取消",
     "listSep": "、",
     "quote": "「{{text}}」",
@@ -313,8 +313,10 @@
         "leftOutLines_other": "{{count}} 行頁首、頁尾、頁碼或選單文字"
       },
       "stagedNote": "這份匯入後沒有啟用成功，所以 Sai 還不會在回答裡用它。",
+      "personalNote": "你把這份檔案的內容標為個人，所以 Sai 沒有使用它。",
       "activateThis": "啟用這份",
       "offNote": "你停用了這份。Sai 不會在回答裡用它，也不會整理它。",
+      "sameTextInUse": "另有檔案的文字和它相同，仍在使用：",
       "olderNote": "這是舊版本，Sai 不會使用它。",
       "openNewest": "打開最新版本",
       "turnOn": "重新啟用",
@@ -688,6 +690,7 @@
       "goLabel": "把「{{title}}」移過去"
     },
     "region": {
+      "nameFromPersonal": "這個名稱來自一份現在屬於個人的檔案。你改名之前，Sai 不會把它送給任何模型。",
       "notFound": "找不到這個區域。它可能已經被拒絕了。",
       "back": "回檔案庫 →",
       "allActive": "全部已啟用",

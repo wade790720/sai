@@ -113,13 +113,13 @@ def test_copy_counts_once_overall(tmp_path: Path):
     assert (_count(library, dom), _count(library)) == (1, 0)
 
 
-def test_r3_edge_copy_of_superseded_first_vanishes(tmp_path: Path):
+def test_a_copy_of_a_superseded_first_keeps_its_row(tmp_path: Path):
     library, service = _setup(tmp_path)
     _drop(service, {"d/r.pdf": A})
     copy = _drop(service, {"d/r2.pdf": A})["d/r2.pdf"]
     v2 = _drop(service, {"d/r.pdf": B})["d/r.pdf"]
     library.move_to_region(_sid(v2), _region(library, "Moved"))
-    assert _ids(library) == [_sid(v2)]
+    assert _ids(library) == [_sid(copy), _sid(v2)]  # a file of its own, in use (ADR-159)
     assert _sid(copy) in _ids(library, q="r2.pdf")
 
 

@@ -85,7 +85,7 @@ describe('GlobalSearchDialog 提案 results', () => {
 
   const open = async (search: Promise<unknown> = Promise.resolve({})) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
-      ok: true, status: 200, json: async () => (String(url).includes('/v1/universe') ? { candidates } : String(url).includes('/v1/knowledge/search') ? search : String(url).includes('/v1/library/sources') ? { sources: [{ id: 'src/1', title: '八角筆記' }] } : {}),
+      ok: true, status: 200, json: async () => (String(url).includes('/v1/universe') ? { candidates } : String(url).includes('/v1/knowledge/search') ? search : String(url).includes('/v1/library/sources') ? { sources: [{ id: 'src/1', title: '八角筆記' }, { id: 'src/2', title: '八角課', source_folder: '一月' }, { id: 'src/3', title: '八角課', source_folder: '二月' }] } : {}),
     })))
     const host = document.createElement('div')
     document.body.append(host)
@@ -118,6 +118,14 @@ describe('GlobalSearchDialog 提案 results', () => {
     const s = await open()
     await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="來源 · 八角筆記"]')!.click() })
     expect(new URLSearchParams(s.here.at.split('?')[1]).get('go')).toBe('src:src%2F1')
+    await s.done()
+  })
+
+  it('tells two sources of one title apart, on the screen and in the name of the row', async () => {
+    const s = await open()
+    const rows = [...document.querySelectorAll('#sai-search-results button')].filter((b) => b.textContent?.startsWith('八角課'))
+    expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['來源 · 八角課 · 一月', '來源 · 八角課 · 二月'])
+    expect(rows.map((b) => b.querySelector('small')?.textContent)).toEqual(['一月', '二月'])
     await s.done()
   })
 

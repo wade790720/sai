@@ -2274,6 +2274,17 @@
      {
       "count": "number",
       "name": "str",
+      "name_from_personal": "bool",
+      "refined": {
+       "done": "number",
+       "total": "number"
+      },
+      "region_id": "str",
+      "sources": []
+     },
+     {
+      "count": "number",
+      "name": "str",
       "refined": {
        "done": "number",
        "total": "number"
@@ -2285,16 +2296,6 @@
         "title": "str"
        }
       ]
-     },
-     {
-      "count": "number",
-      "name": "str",
-      "refined": {
-       "done": "number",
-       "total": "number"
-      },
-      "region_id": "str",
-      "sources": []
      }
     ],
     "ok": "bool",
@@ -2926,6 +2927,7 @@
      "revisions": [],
      "same_bytes_as": "null",
      "same_content": [],
+     "same_text": [],
      "source_folder": "str",
      "source_kind": "str",
      "summary": "str",
@@ -3887,6 +3889,7 @@
      "<key>": {
       "goals": [],
       "last_seen": "str",
+      "name_from_personal": "bool",
       "opens": [],
       "opens_more": "number",
       "rejectable": "bool",

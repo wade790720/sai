@@ -18,6 +18,7 @@ from typing import Any
 
 from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
+from sai.knowledge.region_names import names_for_models
 from sai.knowledge.requests_in_use import StillInUse
 from sai.model_json import first_object
 from sai.models.egress import HostMoved, stays_here
@@ -765,7 +766,7 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
         # LIB-IDEAL-002: two versions or two copies of one document are one input, never a conflict.
         wanted = library.one_per_document(wanted)
 
-    name = library.region_index().names.get(region_id, "") if library is not None and region_id and not has_ids else ""
+    name = names_for_models(library).get(region_id, "") if library is not None and region_id and not has_ids else ""
     sources: list[dict[str, Any]] = []
     not_read: list[dict[str, str]] = []
     out = library.taken_away(wanted) if library is not None else set()
@@ -779,7 +780,9 @@ def respond(core: Any, body: dict[str, Any], router: Any = None, only: set[str] 
             not_read.append(_unread(source, "not_read" if full is None else "not_active"))
             continue
         sources.append({**source, "text": full, "chars_total": len(full)})
-    router = StillInUse(router or getattr(core, "router", None), library, [source["id"] for source in sources])
+    router = StillInUse(
+        router or getattr(core, "router", None), library, [src["id"] for src in sources], region_id if name else ""
+    )
     if len(sources) <= MAX_SOURCES:
         result = synthesize(router, sources, question, body.get("language"), region_name=name)
         result["truncated"] = bool(result.get("truncated")) or len([sid for sid in wanted if sid]) > MAX_SOURCES

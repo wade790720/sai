@@ -25,6 +25,13 @@
   font-size: var(--sai-fs-meta);
 }
 
+.sai-search__detail {
+  margin-left: auto;
+  color: var(--sai-muted);
+  font-size: var(--sai-fs-meta);
+  text-align: right;
+}
+
 .sai-search__group {
   display: block;
   padding: var(--sai-space-12) var(--sai-space-10) var(--sai-space-4);

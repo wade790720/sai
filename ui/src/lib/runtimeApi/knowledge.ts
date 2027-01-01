@@ -158,6 +158,8 @@ export interface WorldDistrict {
   opens: DistrictOpen[]
   opens_more: number
   rejectable: boolean
+  /** The name comes from a Personal file, and the person has not renamed the region. */
+  name_from_personal?: boolean
 }
 
 export async function runtimeWorldDistricts(): Promise<Record<string, WorldDistrict>> {
@@ -202,6 +204,11 @@ export async function runtimeRejectRegion(id: string, reason = ''): Promise<void
     method: 'POST',
     body: JSON.stringify({ reason }),
   })
+}
+
+/** The name the person gives a region. Its label, its sources and its place on the map stay. */
+export async function runtimeRenameRegion(id: string, name: string): Promise<void> {
+  await fetchJson(`/v1/world/domains/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ display_name: name }) })
 }
 
 /** Confirms the wording the person saw: a stale `expectedRevision` answers 409 (RuntimeHttpError code 'revision_conflict'). */

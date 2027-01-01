@@ -122,7 +122,9 @@ class Paths:
         assert not {self.letter[sid] for sid in live} & self.off.keys(), (said, "turned off")
         rows = {row["id"]: row for row in library.list_sources()}
         for sid in live:
-            assert any(rows[one]["active"] for one in library.document_ids(sid) if one in rows), (
+            there = [*library.document_ids(sid), *(one["id"] for one in library.revisions(sid))]
+            there += [one for one in rows if self.letter.get(one) == self.letter[sid]]
+            assert any(rows[one]["active"] for one in there if one in rows), (
                 said,
                 sid,
                 "on no list",

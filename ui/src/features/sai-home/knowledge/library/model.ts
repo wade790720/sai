@@ -9,6 +9,8 @@ export interface LibraryGroup {
   count: number
   sourceIds: string[]
   refined: { done: number; total: number }
+  /** A region whose name comes from a Personal file, until the person renames it: no model reads the name. */
+  nameFromPersonal?: boolean
 }
 
 export interface RegionGroup extends LibraryGroup {
@@ -64,7 +66,7 @@ export function parseLibraryTree(body: unknown): LibraryTree {
       refined: { done: Number(refined.done) || 0, total: Number(refined.total) || 0 },
     }
     if (row.region_id === null || row.region_id === undefined) unplaced = group
-    else if (typeof row.region_id === 'string' && row.region_id) regions.push({ ...group, region: { id: row.region_id, name: String(row.name ?? row.region_id) } })
+    else if (typeof row.region_id === 'string' && row.region_id) regions.push({ ...group, region: { id: row.region_id, name: String(row.name ?? row.region_id) }, ...(row.name_from_personal === true && { nameFromPersonal: true }) })
     else throw new Error('library tree: bad region id')
   }
   const unread = Array.isArray(body.unread_files) ? body.unread_files.map(String) : []
@@ -135,8 +137,12 @@ export interface LibraryPage extends SourcePlace {
   newer?: string | null
   /** Set with `newer` when this one has a path of its own: 重新啟用 puts it in use as the file there. */
   beside?: boolean
+  /** The person called its content Personal. 重新啟用 cannot put it in use. */
+  personal?: boolean
   /** Files with the size or the text of this one, when one of the two came from Google Drive before Sai kept its SHA-256. Sai cannot tell whether they are the same file. */
   maybe_copies?: { id: string; title: string; off: boolean; imported_at: string | null }[]
+  /** On a source that is off: the files in use with the same text, which 停用 left because their bytes differ. */
+  same_text?: { id: string; title: string; imported_at: string | null }[]
   text_quality?: { low_quality: boolean } | null
   imported_at: string | null
   aliases?: string[]

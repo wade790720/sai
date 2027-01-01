@@ -1,0 +1,41 @@
+{
+  "id": "ADR-158",
+  "title": "個人 takes the whole file with its earlier versions and 知識 brings all of it back; a region name that only a Personal file gave stays on the screen and goes to no model until the person renames the region",
+  "status": "accepted",
+  "date": "2027-01-01",
+  "spec_version": "0.78",
+  "area": "knowledge",
+  "context": "SAI-793. Five cases were left open by ADR-155 and ADR-156. A region named from a Personal file kept its name in model requests, and no screen said so. 個人 on a version whose content another file has left the versions before it in use. A copy that came in turned off did not come back when the Personal of its file ended. 知識 on an earlier report of a deleted file answered without a word. The page of a copy of Personal content offered 重新啟用, and the press failed.",
+  "decision": "(1) 個人 is about the whole file it was pressed on. It takes every version of that file from the computer: those the links join, and those that came in under the same path, also when the pressed version has the content of another file. A file at another path goes only when it has content that was called Personal, or is linked to a file that has it (ADR-155 point 6). (2) When the Personal ends, everything that left because of it is in the Library again: every version and every copy, also one that came in turned off and was never in use. Only the newest version is used (ADR-155 point 1), and a copy the person had turned off stays off. Another source with its content that came in since does not keep it away, unless that one came in at the same path, or by a choice of Knowledge (until SAI-721 a file came back as such a new source), or the person deleted it, or Sai does not know one of the paths. A file that came in while its content was Personal is let in by the next start, as before. (3) A region name counts as taken from a Personal file when every source it was proposed from is Personal now, or is taken away in another way while at least one is Personal. The sources are read from the suggestions that led to the region (proposals.jsonl, the observations of the region). When nothing stored says from which sources the name came, it counts as taken from a Personal file as soon as the person has any Personal file. A name that the person chose never counts: a rename (display_name), a name they typed for a region, and a name that came from a conversation without a source. To save the same name again is a choice too. (4) The Library page of the region and the region panel of the star map keep showing the name, say beside it that it comes from a file that is now Personal, and offer the rename. Until the person renames the region, or calls the file Knowledge, no request to a model holds the name. One function answers for all senders: sai/knowledge/region_names.py (RegionNames). A request about that region is sent without the name; a request that lists regions leaves the region out, so Sai files nothing into it. Sai renames nothing itself and rewrites no stored row. (5) 知識 on the report of a source that the person deleted brings nothing back, and the report says that they deleted it. (6) The page of a source whose content is Personal says so and has no button to turn it on, to ask about it or to make notes of it.",
+  "consequences": [
+    "The senders that read a region name from RegionNames: organise (the region list, its naming call, an accept), the overview of a region, the handbook, a chat question on the region page, the routing of a chat turn and its second opinion, region formation, the daily letter and the weekly summary. The claim check, the self portrait, research and the answer of a chat about sources send no region name",
+    "A region from an earlier Sai with no record of its sources loses its name in every request as soon as one file is Personal, also when the name came from another file. A rename, also to the same name, ends that",
+    "Text that a model wrote before the choice can hold the name: an overview, a handbook, a letter. ADR-156 point 7 hides what was written from the file itself; other text stays as it is and is not searched for the name",
+    "While the name is kept back, a chat cannot file a new topic into that region and organise does not suggest it",
+    "The rename is offered on the page of every region",
+    "When the file that gave the name is turned off or deleted, and no Personal file gave it, the name is still sent"
+  ],
+  "checked_against": [
+    "ADR-072",
+    "ADR-081",
+    "ADR-086",
+    "ADR-116",
+    "ADR-126",
+    "ADR-134",
+    "ADR-138",
+    "ADR-141",
+    "ADR-149",
+    "ADR-150",
+    "ADR-155",
+    "ADR-156",
+    "ADR-157",
+    "ADR-175"
+  ],
+  "replaces": [
+    "ADR-155 consequence 'Personal on a version whose content another file has does not take the versions before it': it takes them, by point 1",
+    "ADR-156 consequence 'The name can still reach a model, and no screen says so': it reaches none, and the screen says it, by points 3 and 4",
+    "ADR-156 consequence 'A copy that came in turned off, while its file was not yet Personal, has no archived bundle and does not come back when that Personal ends (an exception to point 3)': it comes back, by point 2",
+    "ADR-157 consequence 'a call also reads the name of its region, and that name may once have come from a source that is gone', only for a source the person calls Personal: the call does not hold the name"
+  ],
+  "acceptance_note": "The Owner chose on 2027-01-01 that the screen keeps the name, says where it comes from and asks for a rename, and that no model gets it before that. The executor of SAI-793 set the details: what counts as the sources of a name, what happens with a region that has no record of them, and points 1, 2, 5 and 6 from the conditions of the ticket. For Owner review."
+}

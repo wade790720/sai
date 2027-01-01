@@ -44,6 +44,19 @@ def possible_copies(library: Any, source_id: str) -> dict[str, tuple[str, set[st
     return dict(found.values())
 
 
+def same_text_in_use(library: Any, source_id: str) -> list[str]:
+    """The files that 停用 on this source left in use although they have the text of it: their bytes are not the same,
+    so they are other files, and the person hears of them."""
+    if source_id not in library.off_ids():
+        return []
+    text = (getattr(library._find_source(source_id), "metadata", None) or {}).get("content_hash")
+    return [
+        sid
+        for sid in sorted(library._active_ids())
+        if text and library._find_source(sid).metadata.get("content_hash") == text
+    ]
+
+
 class CopiesChanged(ValueError):
     """One of the PDFs the person ticked is no longer in question."""
 

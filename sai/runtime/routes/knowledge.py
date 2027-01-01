@@ -10,7 +10,8 @@ from sai.knowledge.ingestion.stored import PERSONAL, CollectionError
 from sai.knowledge.models import KnowledgeScope, KnowledgeScopeKind
 from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import region_one_tap_rejectable
-from sai.knowledge.taken_away import DELETED, beside, newer_version
+from sai.knowledge.reach import beside
+from sai.knowledge.taken_away import DELETED, newer_version
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError
 from sai.runtime.core import SaiCore
 from sai.runtime.knowledge_retriever import DEFAULT_MAX_OBJECTS, MAX_CHAR_BUDGET

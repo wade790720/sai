@@ -36,6 +36,7 @@ from sai.cognition.grounding import MATERIAL_BUDGET_CHARS
 from sai.knowledge.auto_growth_guard import REFUSED, Stopped
 from sai.knowledge.library_reorg import consented_models
 from sai.knowledge.personal_only import SOURCE_PERSONAL, personal_only
+from sai.knowledge.region_names import kept_regions, names_for_models
 from sai.model_json import first_object, without_reasoning
 from sai.models.egress import egress_host, host_moved, stays_here
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json
@@ -151,10 +152,9 @@ def _target(core: Any, body: dict[str, Any]) -> dict[str, Any]:
     named = {"key": key, "subject": subject}
     kind, _, rest = key.partition(":")
     if kind == "region":
-        names = library.region_index().names
-        if rest not in names:
+        if rest not in library.region_index().names:
             return _error("region_not_found", **named)
-        subject = named["subject"] = subject or str(names[rest])
+        subject = named["subject"] = subject or names_for_models(library).get(rest, "")
         asked = essence.region_members(library, rest)
     else:
         raw = body["source_ids"].split(",") if isinstance(body["source_ids"], str) else body["source_ids"]
@@ -430,6 +430,11 @@ class _Run:
             raise Stopped(self.why)
         if host_moved(self._router, self.agreed):
             self.why = "egress_host_changed"
+            raise Stopped(self.why)
+        region = self.job["key"].removeprefix("region:")
+        named = self.library.region_index().names.get(region) == self.job["subject"]
+        if named and region in kept_regions(self.library):
+            self.why = "source_changed"
             raise Stopped(self.why)
         self.save(sent=self.job["step"])
         try:
