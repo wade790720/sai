@@ -81,7 +81,7 @@ jobs:
           python $E
           python $E --one-runtime
           python $E --scope erase
-          for b in marker-first no-hold no-start-lock; do python $E --scope erase --broken $b; done
+          for b in marker-first same-port-only no-start-lock; do python $E --scope erase --broken $b; done
           python $E --one-runtime --broken restore-no-lock
           python $E --broken restore-one-port
       - name: Full pytest suite
