@@ -361,6 +361,7 @@
         "CONSENT_INVALID": "搜尋授權和目前設定不符，這次沒有搜尋。",
         "MONTHLY_BUDGET": "已達本月搜尋上限，這次沒有搜尋。",
         "PRIVATE_TERMS_UNAVAILABLE": "Sai 讀不到你的私人資料，無法確保它不被送出，這次沒有搜尋。",
+        "RESEARCH_RECORD_UNREADABLE": "Sai 讀不到以前的研究紀錄，不知道裡面有哪些私人的字詞。為了不把它們送出去，修好之前 Sai 都不會搜尋網路。請找安裝 Sai 的人修好 data/research/runs.jsonl，或從備份還原這個檔案，再重新啟動 Sai。",
         "CERTIFICATE_FILE": "Sai 讀不到這台電腦設定的憑證檔，這次沒有搜尋。",
         "OTHER": "這次沒有搜尋。"
       },

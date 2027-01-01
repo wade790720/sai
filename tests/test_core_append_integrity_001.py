@@ -317,7 +317,7 @@ MIGRATED = [
     "sai/runtime/integrity.py",
     "sai/runtime/personal_context.py",
     "sai/runtime/read_now.py",
-    "sai/runtime/research.py",
+    "sai/runtime/research_store.py",
     "sai/runtime/search.py",
     "sai/runtime/world_reset.py",
     "sai/runtime/outcome.py",

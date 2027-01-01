@@ -110,11 +110,11 @@ def json_safe(value: Any) -> Any:
     return safe_text(repr(value))
 
 
-def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
+def read_jsonl_safe(path: Path, skipped_raw: list[bytes] | None = None) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Parse a JSONL file line by line. A malformed line is skipped, never raised.
 
     Returns (valid_dict_rows_in_file_order, stats) where stats has
-    total_lines / valid_lines / skipped_lines. A missing file is no data; any
+    total_lines / valid_lines / skipped_lines. `skipped_raw` receives each skipped line. A missing file is no data; any
     other OSError propagates, so a file that could not be read never looks empty.
     Code that rewrites a file in place must hold the store's lock against readers:
     on Windows a read beside an os.replace of the same file raises.
@@ -141,6 +141,8 @@ def read_jsonl_safe(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
             rows.append(obj)
         except (ValueError, RecursionError):  # bad UTF-8, bad JSON, a non-object, or nesting too deep
             skipped += 1
+            if skipped_raw is not None:
+                skipped_raw.append(raw_line)
     return rows, {
         "total_lines": total,
         "valid_lines": len(rows),

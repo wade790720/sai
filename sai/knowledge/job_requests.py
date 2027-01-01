@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from sai.knowledge.auto_growth_guard import PromptChanged
+from sai.models.egress import host_moved
 
 
 def estimate_tokens(request: Any) -> int:
@@ -36,6 +37,11 @@ def grant_problem(grant: dict[str, Any] | None, *, now: datetime | None = None, 
     if not paid and int(grant.get("used_calls") or 0) >= int(grant.get("max_calls") or 0):
         return "calls_used_up"
     return None
+
+
+def host_problem(router: Any, grant: dict[str, Any] | None) -> str | None:
+    """Why the service of this grant may not get another call, or None."""
+    return "egress_host_changed" if grant and host_moved(router, grant) else None
 
 
 def budget_problem(grant: dict[str, Any], tokens: int) -> str | None:

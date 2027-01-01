@@ -207,7 +207,7 @@ def test_a_missing_source_needs_review_and_an_empty_revision_is_unknown(tmp_path
 def test_one_listing_reads_the_shelves_as_often_for_any_number_of_quotes_and_checks_each_as_before(
     tmp_path: Path, monkeypatch
 ):
-    from sai.knowledge import library as library_module
+    from sai.knowledge import shelf_marks
     from sai.knowledge.claims import derive_source_check
 
     library, service = _setup(tmp_path)
@@ -229,20 +229,20 @@ def test_one_listing_reads_the_shelves_as_often_for_any_number_of_quotes_and_che
     store.list(scope="library")
 
     reads: list[Path] = []
-    real = library_module.read_jsonl_safe
+    real = shelf_marks.read_jsonl_safe
 
     def counted(path, *args, **kwargs):
         reads.append(Path(path))
         return real(path, *args, **kwargs)
 
-    monkeypatch.setattr(library_module, "read_jsonl_safe", counted)
+    monkeypatch.setattr(shelf_marks, "read_jsonl_safe", counted)
     listed = store.list(scope="library")
     # Once for the list, and three times to ask which files are Personal (ADR-156).
     assert reads.count(library.file) == 4
     store.propose("第二條也寫了預算。", refs, [{"label": "SUPPORTED"}] * len(refs))
     reads.clear()
     assert len(store.list(scope="library")) == 2 and reads.count(library.file) == 4
-    monkeypatch.setattr(library_module, "read_jsonl_safe", real)
+    monkeypatch.setattr(shelf_marks, "read_jsonl_safe", real)
     views = listed[0].support
     assert [v.source_check for v in views] == [
         derive_source_check(library, v.ref.source_id, v.ref.source_rev) for v in views

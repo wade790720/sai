@@ -42,7 +42,6 @@
   "mypy:union-attr sai/runtime/world_reset.py": 2,
   "mypy:union-attr scripts/validate_docs.py": 2,
   "mypy:valid-type sai/knowledge/claims.py": 4,
-  "mypy:valid-type sai/runtime/research.py": 1,
   "mypy:var-annotated sai/knowledge/claims.py": 5,
   "ruff:B023 sai/connectors/web/script_data.py": 3,
   "ruff:B023 sai/runtime/research.py": 3,

@@ -32,7 +32,7 @@ from sai.knowledge.auto_growth import (
 )
 from sai.knowledge.library_reorg import ReorgError
 from sai.knowledge.standing_grant import period_start
-from sai.models.egress import egress_host
+from sai.models.egress import host_moved
 from sai.models.provider_chain import NOT_JSON
 
 HANDBOOK = "handbook"
@@ -279,7 +279,7 @@ def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[s
     if gone:
         raise ReorgError("standing_uncovered", 409)
     provider = preview.get("provider")
-    if provider != grant["provider"] or egress_host(core.router, provider) != grant["egress_host"]:
+    if provider != grant["provider"] or host_moved(core.router, grant):
         raise ReorgError("provider_changed", 409)
     row: dict[str, Any] = jobs.grant(
         consent={"purpose": REORG, **{k: grant[k] for k in ("provider", "egress_host")}, "scope": consent.get("scope")},

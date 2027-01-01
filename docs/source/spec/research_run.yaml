@@ -2,7 +2,7 @@
 research_run:
   status: implemented
   source_task: LIVING-004B
-  module: sai/runtime/research.py (ResearchStore, ResearchCoordinator, ledger helpers); wired in sai/runtime/core.py
+  module: sai/runtime/research.py (ResearchCoordinator, ledger helpers), sai/runtime/research_store.py (ResearchStore); wired in sai/runtime/core.py
   trigger: >
     Only the person starts a run, for one turn: an explicit instruction (zh 「幫我研究/查證/調查」「深入研究」,
     en research / investigate / fact-check; quoted text ignored) -> EXPLICIT_INSTRUCTION, or the one-shot UI

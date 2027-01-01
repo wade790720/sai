@@ -537,7 +537,7 @@ def test_9k_research_requests_that_cannot_be_read_send_no_search(tmp_path: Path,
 
     monkeypatch.setattr(core.research.store, "requests", broken)
     run = _turn(core, "k-srch-runs-locked")
-    assert brave.queries == [] and run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+    assert brave.queries == [] and run["search"]["refused"] == "RESEARCH_RECORD_UNREADABLE"
     assert "research requests" in caplog.text and "secret-body" not in caplog.text
 
 
@@ -640,7 +640,7 @@ def test_9q_words_that_cannot_be_read_send_no_search(tmp_path: Path, damage: dic
     core.research.store.save({**kept, **damage})
     run = _turn(core, "k-srch-broken-words")
     assert brave.queries == []
-    assert run["search"]["refused"] == "PRIVATE_TERMS_UNAVAILABLE"
+    assert run["search"]["refused"] == "RESEARCH_RECORD_UNREADABLE"
     assert run["state"] == "COMPLETED"
 
 

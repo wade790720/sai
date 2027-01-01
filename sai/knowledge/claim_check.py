@@ -9,9 +9,10 @@ stands then, without a source the person took away meanwhile (taken_away.py).
 
 A call that brought no label failed. Its rows stay unchecked and are not sent again in this run. After an empty or
 unreadable answer the next batches are still asked, so one batch a model cannot answer does not hold back the rest.
-The same goes for an answer that names too many pairs. Any other failure stops the run. Either way the
-check ends as failed and says how many items are `not_checked`. After a check without one label the next preview names
-the next service in the Settings order (`route`, ADR-153).
+The same goes for an answer that names too many pairs. Any other failure stops the run, as does another host or an
+import record that another program holds. Either way the check ends as failed, is kept, and says how many items are
+`not_checked`. After a check without one label the next preview names the next service in the Settings order (`route`,
+ADR-153).
 
 The support check also asks which claims of the region say the same (claim_wordings.py, ADR-137) under the same consent.
 Its first calls show the claims together and get back which ones may; the pairs named there join the rows to ask, at most
@@ -42,7 +43,8 @@ from sai.knowledge import contradictions
 from sai.knowledge.claim_state import shown
 from sai.knowledge.claim_wordings import NAME_SYSTEM, TOO_MANY, name_prompt, name_same, to_compare
 from sai.knowledge.claims import Askable, ClaimError, ClaimStore
-from sai.models.egress import egress_host, stays_here
+from sai.knowledge.ingestion.stored import CollectionBusy
+from sai.models.egress import egress_host, host_moved, stays_here
 from sai.models.provider_chain import NOT_JSON
 from sai.models.schema import ProviderErrorCode
 from sai.runtime import support, understand
@@ -54,7 +56,7 @@ RESULT_VERSION = 1
 SUPPORTS, NOT_SUPPORTED, OPPOSITE, UNCLEAR, NO_ANSWER = "supports", "not_supported", "opposite", "unclear", "no_answer"
 SAME, DIFFERENT = "same", "different"
 RUNNING, DONE, FAILED, CANCELLED = "running", "done", "failed", "cancelled"
-CHANGED = "changed"
+CHANGED, HOST_CHANGED, BUSY = "changed", "host_changed", "collection_busy"
 NO_LABEL = (ProviderErrorCode.EMPTY_ANSWER.value, NOT_JSON)
 
 
@@ -89,14 +91,29 @@ def _still_asked(
 
 
 def _unless_changed(
-    store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]]
+    router: Any, agreed: dict[str, Any], is_as_sent: Callable[[], bool]
 ) -> Callable[[str | None], str | None]:
-    """Stops the walk before a model when one of these rows may not be asked any more, or would say something else."""
+    """Stops the walk before a model when its host is not the agreed one, when what this call would send changed, or when
+    an import record that says so cannot be read."""
+
+    def problem(_model: str | None) -> str | None:
+        if host_moved(router, agreed):
+            return HOST_CHANGED
+        try:
+            return None if is_as_sent() else CHANGED
+        except CollectionBusy:
+            return BUSY
+
+    return problem
+
+
+def _same_rows(store: ClaimStore, region_id: str, kind: str, rows: list[dict[str, Any]]) -> Callable[[], bool]:
+    """Whether each of these rows may still be asked, and would say the same."""
 
     def sent(some: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
         return [(r["id"], r["text"], r["citations"]) for r in some]
 
-    return lambda _model: None if sent(_still_asked(store, region_id, kind, rows)) == sent(rows) else CHANGED
+    return lambda: sent(_still_asked(store, region_id, kind, rows)) == sent(rows)
 
 
 def _split(asked: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
@@ -114,8 +131,8 @@ def _name(
         now = to_compare(store.askable(), shown["region_id"])
         return {key: text for key, text in now.items() if key in own}
 
-    def unless_changed(named: dict[str, str]) -> Callable[[str | None], str | None]:
-        return lambda _model: None if left() == named else CHANGED
+    def same(named: dict[str, str]) -> Callable[[], bool]:
+        return lambda: left() == named
 
     while len(own := left()) > 1:
         texts = list(own.values())
@@ -126,7 +143,7 @@ def _name(
             models=shown["models"],
             purpose=PURPOSE,
             metadata=metadata,
-            before=unless_changed(own),
+            before=_unless_changed(router, shown, same(own)),
         )
         if record.get("error") == CHANGED:
             continue
@@ -139,9 +156,21 @@ def _name(
     return set(), None
 
 
+def _went_out(record: dict[str, Any]) -> bool:
+    """Whether a call left. A record without `attempts` is of a call that raised, and that may have left."""
+    return bool(record.get("attempts", True))
+
+
 def _items(rows: list[dict[str, Any]], lists: list[dict[str, str]]) -> int:
     """A quote, a pair or a claim to compare with the others is one item; a pair of wordings is two rows."""
     return len({r.get("wording") or r["id"] for r in rows}) + len({key for own in lists for key in own})
+
+
+def _held_back(asking: Askable, region_id: str, kind: str) -> int:
+    """How many claims of this region are left out. The support check counts only those that wait for an answer."""
+    there = (c for c in asking.held if region_id in c.region_ids)
+    waits = (c for c in there if kind != "support" or any(e.counted == "quote_only" for e in c.support))
+    return len({c.fold_into or c.id for c in waits})
 
 
 def _plan(
@@ -175,7 +204,7 @@ def _plan(
         "models": models,
         "evidence": _items(asked, lists),
         "asked_again": sum(1 for r in asked if r.get("again")),
-        "held_back": len({c.fold_into or c.id for c in asking.held if region_id in c.region_ids}),
+        "held_back": _held_back(asking, region_id, kind),
         "calls": len(lists) + len(batches),
         "tokens_est": tokens,
         "price": None,
@@ -252,89 +281,106 @@ def _execute(
     named = store.wordings().big_groups_of(asked)
     sent_ids: set[str] = set()
     unnamed = list(lists)
-    for own in lists:
-        if stop and stop():
-            cancelled = True
-            break
-        if progress:
-            progress(calls)
-        pairs_named, sent = _name(store, router, shown, own, metadata)
-        calls += sent is not None
-        failed = sent and sent.get("error")
-        if not failed:
-            named |= pairs_named
-            unnamed.remove(own)
-        elif failed in (*NO_LABEL, TOO_MANY):
-            unread = unread or failed
-        else:
-            error = failed
-            break
-    waiting = [] if error or cancelled else _still_asked(store, region_id, kind, asked, named)
-    while waiting and calls < shown["calls"]:
-        if stop and stop():
-            cancelled = True
-            break
-        batch, waiting = waiting[:BATCH], waiting[BATCH:]
-        if progress:
-            progress(calls)
-        while True:
-            labels, record = support.model_check(
-                router,
-                batch,
-                provider=provider,
-                models=shown["models"],
-                purpose=PURPOSE,
-                metadata=metadata,
-                before=_unless_changed(store, region_id, kind, batch),
-            )
-            if record.get("error") != CHANGED:
+    settled: set[str] = set()  # the items of _items that have their answer
+    planned = asked
+    try:
+        for own in lists:
+            if stop and stop():
+                cancelled = True
                 break
-            batch = _still_asked(store, region_id, kind, batch)
+            if progress:
+                progress(calls)
+            pairs_named, sent = _name(store, router, shown, own, metadata)
+            calls += sent is not None and _went_out(sent)
+            failed = sent and sent.get("error")
+            if not failed:
+                named |= pairs_named
+                unnamed.remove(own)
+            elif failed in (*NO_LABEL, TOO_MANY):
+                unread = unread or failed
+            else:
+                error = failed
+                break
+        waiting = [] if error or cancelled else _still_asked(store, region_id, kind, asked, named)
+        planned = [*asked, *waiting]
+        while waiting and calls < shown["calls"]:
+            if stop and stop():
+                cancelled = True
+                break
+            batch, waiting = waiting[:BATCH], waiting[BATCH:]
+            if progress:
+                progress(calls)
+            while True:
+                labels, record = support.model_check(
+                    router,
+                    batch,
+                    provider=provider,
+                    models=shown["models"],
+                    purpose=PURPOSE,
+                    metadata=metadata,
+                    before=_unless_changed(router, shown, _same_rows(store, region_id, kind, batch)),
+                )
+                if record.get("error") != CHANGED:
+                    break
+                batch = _still_asked(store, region_id, kind, batch)
+                if not batch:
+                    break
             if not batch:
-                break
-        if not batch:
-            continue
-        calls += 1
-        sent_ids |= {r["id"] for r in batch}
-        if record.get("error") in NO_LABEL:
-            unread = unread or record["error"]
-        elif record.get("error"):
-            error = record["error"]
-            break
-        name = record.get("answered_model") or model or (shown["models"][0] if shown["models"] else "")
-        if not name:
-            error = "no_model_name"
-            break
-        answered = name
-        wordings = store.wordings()
-        if not write:
-            quotes = {r["id"]: labels[r["id"]] for r in batch if r["id"] in labels and not r.get("wording")}
-            store.set_supports(quotes, f"{provider}/{name}", support.SUPPORT_VERSION)
-        for row in batch:
-            label = labels.get(row["id"])
-            if row.get("wording"):
-                a, b = row["text"], row["citations"][0]["quote"]
-                if label:
-                    wordings.add(a, b, label, f"{provider}/{name}")
-                same = wordings.same(a, b)
-                if label and same is None:
-                    continue  # the other direction comes later, or waits for the next check
-                pairs[frozenset((a, b))] = {
-                    "claim_id": row["claim_id"],
-                    "text": a,
-                    "quote": b[:200],
-                    "model_label": label,
-                    "outcome": NO_ANSWER if same is None else SAME if same else DIFFERENT,
-                }
                 continue
-            if label and write:
-                write(row, label, f"{provider}/{name}")
-            results.append(_result(row, label, kind))
-        # `before` reads every batch again, so the whole rest is read only when an answer can settle other pairs, or
-        # give the next one to ask.
-        if any(r.get("wording") for r in batch):
-            waiting = [r for r in _still_asked(store, region_id, kind, waiting, named) if r["id"] not in sent_ids]
+            if not _went_out(record):
+                error = record["error"]
+                break
+            calls += 1
+            sent_ids |= {r["id"] for r in batch}
+            if record.get("error") in NO_LABEL:
+                unread = unread or record["error"]
+            elif record.get("error"):
+                error = record["error"]
+                break
+            name = record.get("answered_model") or model or (shown["models"][0] if shown["models"] else "")
+            if not name:
+                error = "no_model_name"
+                break
+            answered = name
+            wordings = store.wordings()
+            if not write:
+                quotes = {r["id"]: labels[r["id"]] for r in batch if r["id"] in labels and not r.get("wording")}
+                store.set_supports(quotes, f"{provider}/{name}", support.SUPPORT_VERSION)
+            for row in batch:
+                label = labels.get(row["id"])
+                if row.get("wording"):
+                    a, b = row["text"], row["citations"][0]["quote"]
+                    if label:
+                        wordings.add(a, b, label, f"{provider}/{name}")
+                    same = wordings.same(a, b)
+                    if same is not None:
+                        settled.add(row["wording"])
+                    elif label:
+                        continue  # the other direction comes later, or waits for the next check
+                    pairs[frozenset((a, b))] = {
+                        "claim_id": row["claim_id"],
+                        "text": a,
+                        "quote": b[:200],
+                        "model_label": label,
+                        "outcome": NO_ANSWER if same is None else SAME if same else DIFFERENT,
+                    }
+                    continue
+                if label and write:
+                    write(row, label, f"{provider}/{name}")
+                if label:
+                    settled.add(row["id"])
+                results.append(_result(row, label, kind))
+            # `before` reads every batch again, so the whole rest is read only when an answer can settle other pairs, or
+            # give the next one to ask.
+            if any(r.get("wording") for r in batch):
+                waiting = [r for r in _still_asked(store, region_id, kind, waiting, named) if r["id"] not in sent_ids]
+    except CollectionBusy:
+        error = BUSY
     results.extend(pairs.values())
+    try:
+        left = _still_asked(store, region_id, kind, asked, named)
+    except CollectionBusy:
+        left = [r for r in planned if (r.get("wording") or r["id"]) not in settled]
     if progress:
         progress(calls)
     row = {
@@ -351,7 +397,7 @@ def _execute(
         "labelled": sum(1 for r in results if r["model_label"]),
         "results": results,
         "error": error or unread,
-        "not_checked": _items(_still_asked(store, region_id, kind, asked, named), unnamed),
+        "not_checked": _items(left, unnamed),
         "cancelled": cancelled,
         "passed_over": _no_label_from(last(store, region_id, kind)),
     }

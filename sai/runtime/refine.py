@@ -29,7 +29,7 @@ from sai.jsonl_store import safe_text as _safe_text
 from sai.knowledge.library_reorg import consented_models
 from sai.knowledge.requests_in_use import StillInUse
 from sai.model_json import first_object
-from sai.models.egress import egress_host, stays_here
+from sai.models.egress import OnAgreedHosts, egress_host, stays_here
 from sai.models.schema import Capability, ModelRequest
 from sai.runtime import essence, understand
 from sai.runtime import refine_structure as structure
@@ -638,6 +638,7 @@ def respond(
             return {"ok": False, "error": "consent_mismatch", "reason": "sources_changed"}
         if sources != shown["sources"]:
             return {"ok": False, "error": "consent_mismatch", "reason": "sources_changed"}
+    router = OnAgreedHosts(router, {shown["provider"]: shown["egress_host"]})
     return extract(library, router, source_id, provider=str(shown["provider"]), models=models,
                    force=bool(body.get("force")), override=override, window_chars=shown["window_chars"])
 

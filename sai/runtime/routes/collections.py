@@ -259,18 +259,24 @@ def finish_withdrawals(core: Any) -> None:
             log.exception("withdrawal of %s not finished", collection_id)
 
 
+def _names_the_collection(exc: Exception) -> bool:
+    """Whether the request itself is refused. A held shelf log is not about the collection: its files are stored, so
+    the activation failed like any other (SAI-683)."""
+    from sai.knowledge.ingestion.stored import CollectionError, ShelfLogBusy
+
+    return isinstance(exc, CollectionError) and not isinstance(exc, ShelfLogBusy)
+
+
 def _imported(core: Any, collection_id: str, targets: Any) -> dict[str, Any]:
     """SAI-474: shelving an import is a background job the orb reports when it ends. With nothing to
     shelve no job ran, so nothing is reported; a first-run Instagram export leaves no Knowledge."""
-    from sai.knowledge.ingestion.collection import CollectionError
-
     if not targets:
         return _activate_collection(core, collection_id, targets)
     try:
         out = _activate_collection(core, collection_id, targets)
-    except CollectionError:
-        raise
-    except Exception:
+    except Exception as exc:
+        if _names_the_collection(exc):
+            raise
         core.note_job("import", False, collection_id, {"view": "lib"})
         raise
     core.note_job("import", not out["failed"], collection_id, {"view": "lib"})
@@ -330,8 +336,6 @@ def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str
     """ADR-134 point 10: a Library import is active on arrival, through the release path. The files are
     stored by then, so an activation that fails is `activation_error` beside the collection, not a failed request;
     the next inventory of the collection tries it again."""
-    from sai.knowledge.ingestion.collection import CollectionError
-
     if not core.collections.active_on_arrival(collection_id, core.workspace_id):
         return {"collection": view}
     try:
@@ -340,9 +344,9 @@ def _on_arrival(core: Any, collection_id: str, view: dict[str, Any]) -> dict[str
             if not targets:
                 return {"collection": view}
             out = _imported(core, collection_id, targets)
-    except CollectionError:
-        raise
-    except Exception:
+    except Exception as exc:
+        if _names_the_collection(exc):
+            raise
         logging.getLogger("sai.runtime.server").exception("%s was stored but not activated", collection_id)
         out = {"collection": core.collections.get(collection_id, core.workspace_id), "failed": []}
     else:

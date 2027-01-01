@@ -60,6 +60,7 @@ from sai.knowledge.job_requests import (
     estimate_tokens,
     grant_models,
     grant_problem,
+    host_problem,
 )
 from sai.knowledge.job_rows import (
     AMBIGUOUS,
@@ -98,7 +99,6 @@ from sai.knowledge.library_reorg import (
     parse,
 )
 from sai.knowledge.requests_in_use import RowsInUse, TakenAway
-from sai.models.egress import egress_host
 from sai.models.provider_chain import (
     CHAIN_USED_UP,
     NOT_JSON,
@@ -678,7 +678,7 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
         eligible = router.eligible_providers() if router is not None else []
         if provider not in (eligible or []):
             return grant, "provider_unavailable"
-        return grant, "egress_host_changed" if egress_host(router, provider) != grant["egress_host"] else None
+        return grant, host_problem(router, grant)
 
     def _all_refused(self, provider: str, models: builtins.list[str]) -> builtins.list[dict[str, Any]]:
         """The attempts row of each model when none may be called now, else []."""
@@ -739,7 +739,7 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
                 provider=grant["provider"],
                 models=grant_models(grant),
                 task_type=NAMING_PURPOSE,
-                before=lambda _model: self.grant_problem(self.get_grant(job["grant_id"]), paid=True),
+                before=lambda _model: self._next_model_problem(job),
             )
         except TakenAway:
             return end(reason="not_needed")
@@ -897,14 +897,14 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             if not started:
                 started.append(True)
                 return None
-            return self.grant_problem(self.get_grant(job["grant_id"]), paid=True)
+            return self._next_model_problem(job)
 
         def charge() -> str | None:
             with self._lock:
                 if counted.calls >= 1 + RETRIES_PER_BATCH:
                     return "calls_used_up"
                 g = self.get_grant(job["grant_id"])
-                problem = self.grant_problem(g) or budget_problem(g, tokens)
+                problem = self.grant_problem(g) or host_problem(router, g) or budget_problem(g, tokens)
                 counted.due = problem is None
             return problem
 

@@ -499,9 +499,8 @@ class GrowthService:
         REINFORCEMENT and other growth-event records never become nodes.
         """
         rows = self.candidates.list(owner=self.ref, status=status, limit=100_000)
-        live = [c for c in rows if not (c.metadata or {}).get("merged_into")]
-        nodes = project_knowledge_nodes(live)[:limit]
-        resolver, by_id = self._resolver(), {c.id: c for c in live}
+        nodes = project_knowledge_nodes(rows)[:limit]
+        resolver, by_id = self._resolver(), {c.id: c for c in rows}
         for node in nodes:
             if node.get("id") in by_id:
                 node["independent_source_count"] = len(resolver.candidate_refs(by_id[node["id"]]))

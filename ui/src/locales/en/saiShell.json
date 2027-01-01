@@ -42,6 +42,7 @@
       "rate_limited": "What was sent is over this service's size limit, so nothing was made. Try one source, or switch to an engine with a larger limit in Settings.",
       "failed": "Nothing came back. Try again in a moment.",
       "consent_mismatch": "The model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
+      "host_changed": "The address of the model service changed on the way, so Sai stopped and nothing was put together. Press again, read the new description and agree again.",
       "standing_stopped": "Automatic organizing cannot send now, so nothing was made this time.",
       "uncertain": "This request may have gone out and its outcome is unknown; its tokens were counted. Sai does not resend it; press again to send it once more."
     },
@@ -633,10 +634,12 @@
       "error": {
         "model_failed": "The model did not answer, so the labels stay as they were. Try again later.",
         "named_too_many": "The model picked out too many claims that may mean the same, so Sai did not use its answer. You can run the check again. If this keeps happening, use another model.",
+        "host_changed": "The address of the model service changed during the check, so Sai stopped and did not send the rest. The results so far are kept. Read the new preview and agree again.",
+        "record_taken": "Another program was using a file of the Archive during the check. Sai could not tell whether it may send the rest, so it stopped. The results so far are kept. Close that program, then press again.",
         "consent_mismatch": "The content or the model service changed after the preview, so nothing was sent. Read the new preview and agree again.",
         "failed": "The check did not finish. Try again.",
         "check_running": "This check is already running. Showing its progress instead.",
-        "collection_busy": "Another program is using Sai's import record, so Sai cannot tell which sources it may send. Nothing can be checked now. Close that program, or wait and press again.",
+        "collection_busy": "Another program is using a file of the Archive, so Sai cannot tell which sources it may send. Nothing can be checked now. Close that program, or wait and press again.",
         "cancelFailed": "The check was not cancelled. It is still running; try again."
       },
       "preparing": "Preparing the preview…",
@@ -918,6 +921,7 @@
       "no_answer": "No answer arrived.",
       "calls_used_up": "The calls of this run are used up.",
       "provider_mismatch": "Another service answered than the one you agreed to, so it was not used.",
+      "egress_host_changed": "The address of the model service changed during the run, so this was not sent.",
       "source_deleted": "A source was deleted during the run.",
       "source_changed": "A source or an answer changed during the run.",
       "internal_error": "Sai itself failed.",

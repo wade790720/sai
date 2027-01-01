@@ -567,8 +567,8 @@ it('a check whose service moved asks again on the new description, without the o
 })
 
 it.each([
-  ['zh-TW', '另一個程式正在使用 Sai 的匯入紀錄檔'],
-  ['en', "Another program is using Sai's import record"],
+  ['zh-TW', '另一個程式正在使用檔案庫的檔案'],
+  ['en', 'Another program is using a file of the Archive'],
 ] as const)('says why nothing can be checked while another program holds the import record (%s)', async (locale, why) => {
   await setAppLocale(locale)
   try {
@@ -887,6 +887,22 @@ describe('check buttons, progress and the kept result', () => {
     const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
     expect(el.querySelector('[data-testid="v85-support-result"] [role="alert"]')?.textContent).toContain('Sai 沒有採用')
     expect(el.querySelector('[data-testid="v85-support-not-checked"]')?.textContent).toContain('還有 3 項')
+  })
+
+  it.each([
+    ['zh-TW', 'host_changed', '位址在檢查途中變了'], ['en', 'host_changed', 'The address of the model service changed during the check'],
+    ['zh-TW', 'collection_busy', '檢查途中，另一個程式正在使用檔案庫的檔案'], ['en', 'collection_busy', 'Another program was using a file of the Archive during the check'],
+  ] as const)('a check in %s that stopped with %s says why, and keeps its results', async (language, error, said) => {
+    await setAppLocale(language)
+    try {
+      stub([], { claims: [claim({})], last: { support: record({ error, not_checked: 3 }) } })
+      const el = await draw(<TopicClaims regionId="dom_1" title={title} />)
+      const shown = el.querySelector('[data-testid="v85-support-result"]')!
+      expect(shown.querySelector('[role="alert"]')?.textContent).toContain(said)
+      expect(shown.querySelectorAll('[data-testid="v85-support-row"]')).toHaveLength(1)
+    } finally {
+      await setAppLocale('zh-TW')
+    }
   })
 
   it.each(['EMPTY_ANSWER', 'not_json'])('a check with a %s answer says how many were not checked, and never that it found nothing', async (error) => {

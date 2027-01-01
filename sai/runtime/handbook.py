@@ -37,7 +37,7 @@ from sai.knowledge.auto_growth_guard import REFUSED, Stopped
 from sai.knowledge.library_reorg import consented_models
 from sai.knowledge.personal_only import SOURCE_PERSONAL, personal_only
 from sai.model_json import first_object, without_reasoning
-from sai.models.egress import egress_host, stays_here
+from sai.models.egress import egress_host, host_moved, stays_here
 from sai.models.provider_chain import MAY_HAVE_BEEN_SERVED, provider_chain, walk_json
 from sai.models.route_health import LostCalls
 from sai.models.schema import Capability, ModelRequest
@@ -347,7 +347,7 @@ def start(core: Any, route: tuple[str | None, str | None], body: dict[str, Any])
                    "duplicates": shown["duplicates"], "calls": [], "lost": {}, "created_at": store.now(),
                    "restart": restart or bool(unmet), "after": [*stopped.get("after", []), stopped["id"]] if stopped else []}  # fmt: skip
         job.update(state=RUNNING, step="write", done=0, total=None, error=None, provider=provider, models=models)
-        run = _Run(core, job, router, provider, models)
+        run = _Run(core, job, router, shown, models)
         run.save()
         _LIVE.add(job["id"])
         try:
@@ -397,9 +397,9 @@ class _Run:
     """One job in its thread. It stands between the steps and the router: every request is written on the job before
     it leaves, so a restart knows which one may be charged."""
 
-    def __init__(self, core: Any, job: dict[str, Any], router: Any, provider: str, models: list[str]) -> None:
+    def __init__(self, core: Any, job: dict[str, Any], router: Any, agreed: dict[str, Any], models: list[str]) -> None:
         self.core, self.library, self.job = core, core.library, job
-        self._router, self.provider, self.models = router, provider, models
+        self._router, self.agreed, self.provider, self.models = router, agreed, str(agreed["provider"]), models
         same = [
             j["id"]
             for j in store.jobs(core.library).values()
@@ -427,6 +427,9 @@ class _Run:
         ids = self.job["source_ids"]
         if self.library.taken_away(ids) or any(self.library.head(sid) is None for sid in ids):
             self.why = "source_deleted"
+            raise Stopped(self.why)
+        if host_moved(self._router, self.agreed):
+            self.why = "egress_host_changed"
             raise Stopped(self.why)
         self.save(sent=self.job["step"])
         try:

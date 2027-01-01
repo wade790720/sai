@@ -361,6 +361,7 @@
         "CONSENT_INVALID": "The search permission didn't match the current setup, so nothing was searched.",
         "MONTHLY_BUDGET": "This month's search limit is reached, so nothing was searched.",
         "PRIVATE_TERMS_UNAVAILABLE": "Sai couldn't read your private data to keep it out of searches, so nothing was searched.",
+        "RESEARCH_RECORD_UNREADABLE": "Sai can't read a record of your earlier research, so it doesn't know which private words are in it. To keep them from being sent, Sai won't search the web until this is fixed. Ask whoever installed Sai to repair data/research/runs.jsonl or restore that file from a backup, then restart Sai.",
         "CERTIFICATE_FILE": "Sai cannot read the certificate file set on this computer, so nothing was searched.",
         "OTHER": "Nothing was searched this time."
       },

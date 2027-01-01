@@ -12,11 +12,20 @@ from typing import Any
 from uuid import uuid4
 
 from sai.jsonl_store import append_jsonl_lines, read_jsonl_safe
+from sai.knowledge.ingestion.stored import ShelfLogBusy
 
 _log = logging.getLogger(__name__)
 #: Version of a shelves.jsonl row. Rows without `v` are version 1 and still load; their
 #: `domain` and `topic` are no longer read by the library.
 SHELF_VERSION = 2
+
+
+def read_shelf_log(file: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """`read_jsonl_safe` of shelves.jsonl. ShelfLogBusy when another program holds it."""
+    try:
+        return read_jsonl_safe(file)
+    except PermissionError as exc:
+        raise ShelfLogBusy(file.name) from exc
 
 
 class ShelfMarks:
@@ -32,7 +41,7 @@ class ShelfMarks:
             return {}
         key, read = (stat.st_mtime_ns, stat.st_size), self._read
         if read[0] != key:
-            rows, _stats = read_jsonl_safe(self.file)
+            rows, _stats = read_shelf_log(self.file)
             read = self._read = (key, {str(row["mark"]): n for n, row in enumerate(rows, 1) if row.get("mark")})
         return read[1]
 

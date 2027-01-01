@@ -267,8 +267,8 @@ def test_an_answer_counts_only_for_the_sources_it_cites_not_for_all_in_its_promp
 
 
 def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch):
-    import sai.knowledge.library as library_module
     import sai.knowledge.library_reorg as reorg_module
+    import sai.knowledge.shelf_marks as marks_module
 
     library, _service, _cid, staged = _stage(tmp_path)
     library.conversations = ConversationStore(persist=False)
@@ -282,13 +282,13 @@ def test_the_source_list_reads_each_shelf_file_once(tmp_path: Path, monkeypatch)
     library.list_sources()
 
     reads: dict[str, int] = {}
-    real = library_module.read_jsonl_safe
+    real = marks_module.read_jsonl_safe
 
     def counting(path):
         reads[Path(path).name] = reads.get(Path(path).name, 0) + 1
         return real(path)
 
-    monkeypatch.setattr(library_module, "read_jsonl_safe", counting)
+    monkeypatch.setattr(marks_module, "read_jsonl_safe", counting)
     monkeypatch.setattr(reorg_module, "read_jsonl_safe", counting)
     items = {item["id"]: item for item in library.list_sources()}
 

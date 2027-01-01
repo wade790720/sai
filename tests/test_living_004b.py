@@ -21,6 +21,7 @@ from sai.models.call_log import CallLog
 from sai.models.routing import ModelRouter
 from sai.models.schema import ModelResponse
 from sai.runtime import research as R
+from sai.runtime import research_store
 from sai.runtime.core import SaiCore
 from sai.runtime.read_now import ReadNowService, ReadNowStore
 from sai.runtime.research import ResearchStore, detect_research_instruction
@@ -454,7 +455,7 @@ def test_a_cancel_never_overwrites_a_run_that_finishes_at_the_same_time(tmp_path
             "state": "FETCHING",
         }
     )
-    real = R._now
+    real = research_store.utc_now
     workers: list[threading.Thread] = []
 
     def finish_first() -> str:
@@ -464,7 +465,7 @@ def test_a_cancel_never_overwrites_a_run_that_finishes_at_the_same_time(tmp_path
             workers[0].join(0.5)
         return real()
 
-    monkeypatch.setattr(R, "_now", finish_first)
+    monkeypatch.setattr(research_store, "utc_now", finish_first)
     store.request_cancel(run["research_run_id"])
     workers[0].join(10)
     for seen in (store, ResearchStore(persist=True, persist_dir=tmp_path)):

@@ -52,7 +52,7 @@ class CollectionBusy(CollectionError):
 
 
 class ShelfLogBusy(CollectionBusy, PermissionError):
-    """Another program holds the shelf log, so no row was added."""
+    """Another program holds the shelf log, so no row was read or added."""
 
     def __init__(self, file: str) -> None:
         super().__init__(file)

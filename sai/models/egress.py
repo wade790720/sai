@@ -23,6 +23,31 @@ def egress_host(router: Any, provider: str) -> str:
     return host_of(base)
 
 
+def host_moved(router: Any, agreed: dict[str, Any]) -> bool:
+    """Whether the service of `agreed`, a preview or a grant, answers on another host than the person agreed to.
+    A job asks this before each call: the address can change while it runs."""
+    return bool(egress_host(router, agreed["provider"]) != agreed["egress_host"])
+
+
+class HostMoved(RuntimeError):
+    """No request leaves: the service answers on another host than the person agreed to."""
+
+
+class OnAgreedHosts:
+    """A router for one run that sends only to these services, {provider: host}, each while it is on its host."""
+
+    def __init__(self, router: Any, hosts: dict[str, str]) -> None:
+        self._router, self._hosts = router, hosts
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._router, name)
+
+    def generate_request(self, request: Any, *, provider: str, **kwargs: Any) -> Any:
+        if host_moved(self._router, {"provider": provider, "egress_host": self._hosts.get(provider)}):
+            raise HostMoved
+        return self._router.generate_request(request, provider=provider, **kwargs)
+
+
 def host_stays_here(provider: str | None, host: str | None) -> bool:
     """Text sent to this host stays on this computer. An unknown host is away."""
     return provider == "mock" or host in LOOPBACK

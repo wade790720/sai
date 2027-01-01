@@ -97,15 +97,6 @@ def _counter(library: Any, ev: EvidenceView) -> tuple[Any, dict[str, Any]] | Non
     return (ref, check) if check["label"] == SUPPORTED else None
 
 
-def _add(store: ClaimStore, library: Any, claim_id: str, ev: EvidenceView) -> str | None:
-    got = _counter(library, ev)
-    if got is None:
-        return None
-    claim = store.add_evidence(claim_id, "counter", *got)
-    return next((c.id for c in claim.counter if c.current and (c.ref.source_id, c.ref.segment_id, c.ref.quote) ==
-                 (got[0].source_id, got[0].segment_id, got[0].quote[:MAX_QUOTE])), None)
-
-
 def _pair_id(claim: Claim, evidence_id: str) -> str:
     text_key, _guard, guard_key = claim_keys(claim.text)
     return hashlib.sha256(f"{claim.id}|{text_key}|{guard_key}|{evidence_id}".encode("utf-8")).hexdigest()[:16]
@@ -118,14 +109,20 @@ def to_ask(
     claims: Sequence[Claim] | None = None,
 ) -> list[dict[str, Any]]:
     """The pairs touching this region that a consented model may judge, in support.model_check's shape. No cap: claim_check
-    sends them in batches, as it does the support check. `again` are rows of an earlier call: only their pairs are read.
+    sends them in batches, as it does the support check. Claims that share a quote give one pair: one answer settles all
+    of them (`_has`). `again` are rows of an earlier call: only their pairs are read.
     `claims` are the askable ones of just now."""
     rows = []
     around: dict[str, str | None] = {}
+    said: set[tuple[str, ...]] = set()
     read = support.source_texts(store.library)
     for _near, a, b, ev in _pairs(store.askable() if claims is None else claims, region_id, again):
         if differs(a.text, b.text):
             continue
+        question = (a.id, ev.ref.source_id, ev.ref.segment_id or "", ev.ref.quote[:MAX_QUOTE])
+        if again is None and question in said:
+            continue
+        said.add(question)
         if ev.id not in around:
             around[ev.id] = support.context_of(store.library, ev.ref, read)
         rows.append(
@@ -144,9 +141,9 @@ def writer(store: ClaimStore, library: Any):
     """Writes one model answer: the quote as counter evidence on the claim, then the model's label on it."""
     def write(row: dict[str, Any], label: str, model: str) -> None:
         claim_id, ev = row["pair"]
-        evidence_id = _add(store, library, claim_id, ev)
-        if evidence_id:
-            store.set_support(evidence_id, label, model, support.SUPPORT_VERSION)
+        if got := _counter(library, ev):
+            store.answer_counter(claim_id, *got, label, model)
+
     return write
 
 

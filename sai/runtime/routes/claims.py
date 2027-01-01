@@ -8,6 +8,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from sai.errors import PersistenceError
+from sai.models.egress import OnAgreedHosts
 from sai.models.provider_chain import LIBRARY_ROUTE
 from sai.runtime.core import SaiCore
 from sai.runtime.routes._handler import Body, Handler, Qs
@@ -218,10 +219,11 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
                 if not agreed:
                     core.router.local_came_up()
                 # Read before the hosts: a service that comes up in between fails the check.
-                router = _Named(core.router, frozenset(core.router._answering_providers(LIBRARY_ROUTE)))
+                named = list(core.router._answering_providers(LIBRARY_ROUTE))
                 if agreed != core.router.answer_reach(LIBRARY_ROUTE)["egress_hosts"]:
                     h._json(409, {"ok": False, "error": "consent_mismatch", "reason": "egress_host_changed"})
                     return
+                router = _Named(core.router, dict(zip(named, agreed, strict=False)))
             result = essence(core, body) if body.get("standing") is True else respond(core, body, router)
             status = 400 if result.get("error") in ("target_required", "topic_retired") else 200
             h._json(status, result)
@@ -230,14 +232,9 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
     h._json(404, {"ok": False, "error": "not_found"})
 
 
-class _Named:
+class _Named(OnAgreedHosts):
     """The router with only the services whose hosts the person saw: one that comes up during the run is not called."""
 
-    def __init__(self, router: Any, named: frozenset[str]) -> None:
-        self._router, self._others = router, frozenset(router.providers) - named
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._router, name)
-
     def active_answer_route(self, *, exclude: frozenset[str] = frozenset(), **kw: Any) -> Any:
-        return self._router.active_answer_route(exclude=exclude | self._others, **kw)
+        others = frozenset(self._router.providers) - self._hosts.keys()
+        return self._router.active_answer_route(exclude=exclude | others, **kw)

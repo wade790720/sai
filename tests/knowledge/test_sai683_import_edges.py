@@ -3,6 +3,7 @@ imports it can matter to."""
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +92,54 @@ def test_an_import_names_each_file_it_could_not_activate(server: Any, monkeypatc
         "failed": [{"path": path, "error": "bundle_invalid"}],
     }
     assert [i["path"] for i in items if i.get("activated")] == [i["path"] for i in items if i["path"] != path]
+
+
+@pytest.mark.parametrize(("step", "during"), [("inventory", "_on_arrival"), ("release", "_imported")])
+def test_a_short_hold_of_the_shelf_log_while_an_import_is_activated_is_a_failed_activation(
+    server: Any, monkeypatch: pytest.MonkeyPatch, step: str, during: str
+) -> None:
+    core, base = server
+    log, ws = core.library.file, core.workspace_id
+    activate, real = getattr(routes, during), Path.read_bytes
+    here: list[int] = []
+    reads, held = 0, 0
+
+    def activation(*args: Any) -> Any:
+        here.append(threading.get_ident())
+        try:
+            return activate(*args)
+        finally:
+            here.clear()
+
+    def read_bytes(self: Path) -> bytes:
+        nonlocal reads
+        if self == log and threading.get_ident() in here:
+            reads += 1
+            if reads == held:
+                raise PermissionError(13, "held by another program", str(self))
+        return real(self)
+
+    monkeypatch.setattr(routes, during, activation)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    ended: list[bool] = []
+    monkeypatch.setattr(core, "note_job", lambda _kind, ok, *_args: ended.append(ok))
+    failures = 0
+    while reads == held:
+        reads, held = 0, held + 1
+        ended.clear()
+        cid = str(core.collections.create(ws, "", loose_is_new=True)["id"])
+        core.collections.add_file(cid, ws, "定價.txt", feed(NOTE + str(held).encode()))
+        status, body = post(base, f"/v1/collections/{cid}/{step}", {})
+        said = body.get("activation_error") or body.get("failed") or body.get("error")
+        failures += bool(said)
+        if step == "inventory":
+            assert status == 200 and (not said or said["error"] == "activation_failed"), (held, body)
+        else:
+            assert said == "collection_busy" if status == 503 else status == 200, (held, body)
+        assert said or by_path(body["collection"])["定價.txt"]["activated"] is True, held
+        # No job has started while the targets are still looked up.
+        assert ended == [not said] or (step == "inventory" and said and not ended), (held, body)
+    assert held > 10 and failures > 10 and not said, "the last round meets no hold"
 
 
 def test_a_busy_import_record_is_named(monkeypatch: pytest.MonkeyPatch) -> None:

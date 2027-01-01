@@ -498,7 +498,8 @@ class ClaimStore:
         claim was taken away, the claim is askable only if another one is left and its wording is known not to come from
         the one that is gone (ADR-157): the person wrote it, it stands whole in a quote that is left, or the call that
         wrote it read only sources that are left. One that no screen lists because of a Personal file is
-        not askable (ADR-156)."""
+        not askable (ADR-156). A claim folded into a held one stands for itself, so it is still compared (SAI-799). A held
+        claim without a source that is left keeps its support, which says whether it has its answer."""
         with self._lock:
             state = self._load()
             read = self._read_shelves()
@@ -513,17 +514,22 @@ class ClaimStore:
         for c in live:
             if c.id not in short:
                 continue
-            c.support = [e for e in c.support if readable(e)]
-            quotes = [e.ref.quote for e in c.support if e.quote_check.get("label") == SUPPORTED]
+            left = [e for e in c.support if readable(e)]
+            c.support = left or c.support
+            quotes = [e.ref.quote for e in left if e.quote_check.get("label") == SUPPORTED]
             known = (
                 self._by_the_person(c, state)
                 or stands_in(c.text, quotes)
                 or (wordings is not None and wordings.written_without(c.text, gone))
             )
-            if not c.support or not known or c.id not in listed:
+            if not left or not known or c.id not in listed:
                 held.append(c)
         kept = {c.id for c in held}
-        return Askable(state, [c for c in live if c.id not in kept], held)
+        claims = [c for c in live if c.id not in kept]
+        for c in claims:
+            if c.fold_into in kept:
+                c.fold_into = None
+        return Askable(state, claims, held)
 
     def askable(self) -> Sequence[Claim]:
         return self.read_askable().claims
@@ -821,6 +827,17 @@ class ClaimStore:
                     at=_now(),
                 )
                 self._commit("set_support", op_id, supports=[row])
+
+    def answer_counter(
+        self, claim_id: str, ref: EvidenceRef, quote_check: dict[str, Any], label: str, model: str
+    ) -> None:
+        """`add_evidence` of a counter quote and `set_support` of its label. It reads no shelf, so an answer that was
+        paid for is kept while another program holds the shelf log."""
+        with self._lock:
+            self.add_evidence_many([(claim_id, "counter", ref, quote_check)])
+            cur = self._load().versions[claim_id][-1]
+            evidence_id = self._evidence_id(claim_id, "counter", (cur.text_key, cur.guard_key), ref)
+            self.set_supports({evidence_id: label}, model, support.SUPPORT_VERSION)
 
     def act(self, claim_id: str, action: str, version: int, text: Optional[str] = None, *,
             by: Literal["sai", "owner"] = "owner") -> Claim:

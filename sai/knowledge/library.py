@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from sai.changes import LIBRARY_RESTRUCTURED, record_change
-from sai.cognition.projection import display_title
+from sai.cognition.projection import display_title, merged_away
 from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.knowledge.independence import KeyResolver, source_independence_key
 from sai.knowledge.ingestion.stored import Choices, CollectionBusy, ShelfLogBusy, Unread, record_of
@@ -30,7 +30,7 @@ from sai.knowledge.models import Source
 from sai.knowledge.personal_only import personal_only
 from sai.knowledge.primary_region import UNPLACED, RegionIndex, build_region_index
 from sai.knowledge.same_file import the_same_file
-from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks
+from sai.knowledge.shelf_marks import SHELF_VERSION, ShelfMarks, read_shelf_log
 from sai.knowledge.taken_away import (
     ARRIVED_OFF,
     TURNED_OFF,
@@ -765,7 +765,8 @@ class Library:
         owner = UniverseRef.for_workspace(self.workspace_id)
         resolver = KeyResolver(find=self._find_source)
         rows = self.candidates.list(owner=owner, limit=100_000)
-        linked = [c for c in rows if c.status != REJECTED_STATUS and set(resolver.candidate_refs(c)) & keys]
+        live = (c for c in rows if c.status != REJECTED_STATUS and not merged_away(c))
+        linked = [c for c in live if set(resolver.candidate_refs(c)) & keys]
         return personal_only(self).candidates(linked)
 
     def _grown(self, source_id: str, source: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -795,7 +796,11 @@ class Library:
             known = {item["id"] for item in concepts}
             for bundle in self.knowledge.list_bundles(scope_id=self.workspace_id):
                 for concept in bundle.concepts:
-                    if concept.id in known or source_id not in (concept.source_refs or []):
+                    if (
+                        concept.id in known
+                        or concept.status == "MERGED"
+                        or source_id not in (concept.source_refs or [])
+                    ):
                         continue
                     concepts.append({
                         "id": concept.id,
@@ -896,7 +901,7 @@ class Library:
         """`place` is where a row stands in the log now, from 1. Never store it: it changes when the log loses a row.
         A delete or a turn-off has a row for each copy, and each row counts for all of its `copies`: with one row lost,
         that copy would bring the document back."""
-        rows, _stats = read_jsonl_safe(self.file)
+        rows, _stats = read_shelf_log(self.file)
         return [
             {**row, "source_id": sid, "place": n}
             for n, row in enumerate(rows, 1)
@@ -906,7 +911,7 @@ class Library:
 
     def skipped_lines(self) -> int:
         """shelves.jsonl rows nothing reads: not JSON, or with neither a source_id nor a mark."""
-        rows, stats = read_jsonl_safe(self.file)
+        rows, stats = read_shelf_log(self.file)
         return stats["skipped_lines"] + sum(not (row.get("source_id") or row.get("mark")) for row in rows)
 
     def _current(self, source_id: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:

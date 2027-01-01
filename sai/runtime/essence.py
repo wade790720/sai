@@ -20,7 +20,7 @@ from sai.connectors.web.script_data import page_heading
 from sai.jsonl_store import append_jsonl_line, json_safe, read_jsonl_safe
 from sai.knowledge.requests_in_use import StillInUse
 from sai.model_json import first_object
-from sai.models.egress import stays_here
+from sai.models.egress import HostMoved, stays_here
 from sai.models.provider_chain import Refusals
 from sai.models.schema import DEFAULT_MAX_OUTPUT_TOKENS, Capability, ModelRequest
 from sai.runtime.fence import FENCE_RULE, fence
@@ -536,6 +536,8 @@ def synthesize(
                     models=bound_models or None,
                     refusals=refusals,
                 )
+            except HostMoved:
+                return finish(_empty("host_changed", used))
             except Exception:
                 return finish(_empty("no_model", used))
             calls += 1

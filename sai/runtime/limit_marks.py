@@ -26,7 +26,7 @@ from sai.errors import PersistenceError
 from sai.knowledge.claims import ClaimError
 from sai.model_json import first_object
 from sai.models.call_log import call_scope
-from sai.models.egress import egress_host, stays_here
+from sai.models.egress import egress_host, host_moved, stays_here
 from sai.models.provider_chain import NOT_JSON, answer_route, provider_chain, used_up, walk
 from sai.models.schema import Capability, ModelRequest, ProviderErrorCode
 from sai.models.secrets import scrub_secrets
@@ -291,7 +291,7 @@ def _ask(
         def stop(_model: str | None) -> str | None:
             if run.stop:
                 return CANCELLED
-            if egress_host(router, run.provider) != shown["egress_host"]:
+            if host_moved(router, shown):
                 return HOST_CHANGED
             return None if len(_still(store, keys, rows)) == len(rows) else CHANGED
 

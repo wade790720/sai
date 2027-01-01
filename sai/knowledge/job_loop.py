@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Any
 
-from sai.knowledge.job_requests import grant_models
+from sai.knowledge.job_requests import grant_models, host_problem
 from sai.knowledge.job_rows import (
     ANSWERED,
     BATCH_PENDING,
@@ -47,6 +47,7 @@ class _JobLoop:
     #: For each of these whose answer came and could not be saved: its row with that answer.
     _unsaved: dict[str, dict[str, Any]]
     get_grant: Any
+    reorg: Any
     grant_problem: Any
     _answer_waits: Any
     _usable_grant: Any
@@ -83,6 +84,12 @@ class _JobLoop:
         if still:
             self._look_later(job["id"])
         return bool(still)
+
+    def _next_model_problem(self, job: dict[str, Any]) -> str | None:
+        """Why the next model of a request that is already paid for may not be asked, or None."""
+        grant = self.get_grant(job["grant_id"])
+        problem: str | None = self.grant_problem(grant, paid=True) or host_problem(self.reorg.router, grant)
+        return problem
 
     def _look_later(self, job_id: str) -> None:
         looks = self._looks[job_id][0] + 1 if job_id in self._looks else 0

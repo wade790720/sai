@@ -91,12 +91,12 @@ class Shown:
         return again
 
     def names(self) -> dict[str, str]:
-        """The concepts of the concept list. The star map shows each of them, and one that was merged away as well."""
+        """The concepts of the concept list. The star map shows the same ones."""
         nodes = self.get("/v1/world/graph")["graph"]["knowledge_nodes"]
         listed = {
             str(n["id"]): str(n["title"]) for n in self.get("/v1/universe")["candidates"] if n["kind"] == "CONCEPT"
         }
-        assert {str(node["title"]) for node in nodes if node["kind"] == "CONCEPT"} >= set(listed.values())
+        assert {str(node["title"]) for node in nodes if node["kind"] == "CONCEPT"} == set(listed.values())
         return listed
 
     def write(self, _system: str, prompt: str) -> tuple[str, str, dict[str, Any]]:

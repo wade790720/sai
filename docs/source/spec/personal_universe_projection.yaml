@@ -3,7 +3,7 @@ personal_universe_projection:
   source_task: LIVING-003-LIVE-002
   core_rule: "CONFIRM = SAME ROW, NEW LIFECYCLE, NEVER A NEW OBJECT, NEVER A NEW GROWTH EVENT"
   lifecycle_field: "display grouping only (PROVISIONAL | CONFIRMED); `status` on the candidate stays the source of truth"
-  visibility_rule: "REJECTED excluded at the projection layer (project_knowledge_nodes), not only in the UI"
+  visibility_rule: "REJECTED, and a concept that was merged into another one (metadata.merged_into, SAI-799), excluded at the projection layer (project_knowledge_nodes), not only in the UI. So GET /v1/universe, GET /v1/world/graph, its counts, the links and the daily snapshot agree. The page of a source leaves out a merged concept too"
   placement:
     seam: "DomainPlacement (many-to-many). KnowledgeCandidate.galaxy_id still loads and is ignored"
     growth_engine: "never sets galaxy_id; the extractor is not given the word 'galaxy' (asserted by test)"

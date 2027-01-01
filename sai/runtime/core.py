@@ -34,6 +34,7 @@ from sai.runtime.personal_context import DEFAULT_WORKSPACE_ID, PersonalContextSt
 from sai.runtime.post_turn import PostTurn
 from sai.runtime.read_now import ReadNowService
 from sai.runtime.research_service import ResearchService, research_summary
+from sai.runtime.research_store import ResearchStore
 from sai.runtime.run_ledger import RunLedger
 from sai.runtime.schema import RuntimeState, SaiRequest, SaiResponse, SaiRun, _utcnow
 from sai.runtime.self_document import SelfNarrativeStore
@@ -183,7 +184,7 @@ class SaiCore:
         persist_reflex: bool = False,
         attachments: AttachmentService | None = None,
         persist_attachments: bool = False,
-        research_store: research_mod.ResearchStore | None = None,
+        research_store: ResearchStore | None = None,
         persist_research: bool = False,
         search_adapter: Any | None = None,
         search_config: dict[str, Any] | None = None,

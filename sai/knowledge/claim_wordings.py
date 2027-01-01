@@ -119,7 +119,7 @@ def name_same(
         )
     except Exception as exc:
         return [], {"error": type(exc).__name__}
-    record: dict[str, Any] = {"answered_model": getattr(response, "model", None)}
+    record: dict[str, Any] = {"attempts": attempts, "answered_model": getattr(response, "model", None)}
     if stop:
         return [], {**record, "error": stop}
     if response.status != "ok" or getattr(response, "error", None) or response.provider != provider:

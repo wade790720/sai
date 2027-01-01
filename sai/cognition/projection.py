@@ -149,10 +149,18 @@ def lifecycle_of(candidate: CandidateLike) -> str:
 
 
 def is_visible_universe_node(candidate: CandidateLike) -> bool:
-    """Knowledge kind and not rejected (rule 7: REJECTED never appears as a
-    live node). `is_knowledge_node` stays kind-only because it also gates
-    `governable`."""
-    return is_knowledge_node(candidate) and _status_of(candidate) != REJECTED_STATUS
+    """Knowledge kind, not rejected (rule 7: REJECTED never appears as a
+    live node) and not merged into another concept, which stands for it.
+    `is_knowledge_node` stays kind-only because it also gates `governable`."""
+    if merged_away(candidate) or _status_of(candidate) == REJECTED_STATUS:
+        return False
+    return is_knowledge_node(candidate)
+
+
+def merged_away(candidate: CandidateLike) -> bool:
+    """A merge keeps the row of the dropped concept and names the one that stands for it."""
+    metadata = candidate.metadata if isinstance(candidate, KnowledgeCandidate) else candidate.get("metadata")
+    return bool((metadata or {}).get("merged_into"))
 
 
 def object_ref(candidate: CandidateLike) -> str | None:
@@ -310,6 +318,7 @@ __all__ = [
     "is_knowledge_node",
     "is_visible_universe_node",
     "lifecycle_of",
+    "merged_away",
     "object_ref",
     "project_knowledge_node",
     "project_knowledge_nodes",

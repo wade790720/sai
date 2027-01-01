@@ -168,7 +168,7 @@ class ResearchService:
                 coord.stop_reason = stop.reason
                 self._research_record(coord, **base, failure_code=stop.reason)
                 continue
-            now = research_mod._now()
+            now = research_mod.utc_now()
             if kind == "reinclude":
                 src = self._research_reinclude(item)
                 if src is None:
@@ -396,18 +396,20 @@ class ResearchService:
         except Exception as exc:
             _log.warning("claim store unreadable; no web search this run: %s", type(exc).__name__)
             return None
-        try:
-            texts += self.core.research.store.requests(
-                workspace_id=self.core.workspace_id, except_turn=(request.metadata or {}).get("_client_turn_id")
-            )
-        except Exception as exc:
-            _log.warning("research requests unreadable; no web search this run: %s", type(exc).__name__)
-            return None
         for fr in file_reads:
             snap = getattr(fr, "snapshot", None)
             if snap is not None:
                 texts.append(f"{getattr(snap, 'text', '')} {getattr(snap, 'description', '')}")
         return texts
+
+    def _earlier_requests(self, request: SaiRequest) -> list[search_mod.PrivateText] | None:
+        """The rest of `_private_search_texts`, apart because only a repair of the file brings it back."""
+        turn = (request.metadata or {}).get("_client_turn_id")
+        try:
+            return [*self.core.research.store.requests(workspace_id=self.core.workspace_id, except_turn=turn)]
+        except Exception as exc:
+            _log.warning("research requests unreadable; no web search this run: %s", type(exc).__name__)
+            return None
 
     def _research_search(self, coord: Any, run: SaiRun, request: SaiRequest, file_reads: list) -> list:
         s = coord.run["search"]
@@ -430,14 +432,15 @@ class ResearchService:
                 raise search_mod.Abandoned() from None
 
         rid = coord.run["research_run_id"]
-        texts = self._private_search_texts(request, file_reads)
-        if texts is None:
-            s["refused"] = "PRIVATE_TERMS_UNAVAILABLE"
-            self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid,
-                                reason="PRIVATE_TERMS_UNAVAILABLE")
+        texts, earlier = self._private_search_texts(request, file_reads), self._earlier_requests(request)
+        if texts is None or earlier is None:
+            s["refused"] = "RESEARCH_RECORD_UNREADABLE" if earlier is None else "PRIVATE_TERMS_UNAVAILABLE"
+            self._research_emit(run, RuntimeEventType.RESEARCH_SEARCH_REFUSED, research_run_id=rid, reason=s["refused"])
             coord.save()
             return []
-        denied = search_mod.private_terms(texts, request.input or "", [q for q, _ in coord.planned_queries])
+        denied = search_mod.private_terms(
+            [*texts, *earlier], request.input or "", [q for q, _ in coord.planned_queries]
+        )
         session = search_mod.SearchSession(consent=consent, budget=self.core.search_budget, stop=stop, invoke=invoke,
                                            audit=s["audit"], denied_terms=denied)
         candidates = []
@@ -554,10 +557,21 @@ class ResearchService:
                                     via="search", failure_code=getattr(src, "failure_code", None) or "TIME_BUDGET")
                 continue
             final = src.final_url or src.url
-            self._research_record(coord, url=final, host=_host_of(final), acquisition_mode="SEARCH_DISCOVERY",
-                                  state="ACQUIRED_CURRENT_RUN", kind=src.kind, title=src.title, source_ref=src.ref,
-                                  authority=src.authority, content_hash=src.content_hash, fetched_at=src.fetched_at,
-                                  included_at=research_mod._now(), read_status=src.status)
+            self._research_record(
+                coord,
+                url=final,
+                host=_host_of(final),
+                acquisition_mode="SEARCH_DISCOVERY",
+                state="ACQUIRED_CURRENT_RUN",
+                kind=src.kind,
+                title=src.title,
+                source_ref=src.ref,
+                authority=src.authority,
+                content_hash=src.content_hash,
+                fetched_at=src.fetched_at,
+                included_at=research_mod.utc_now(),
+                read_status=src.status,
+            )
             row["source_refs"].append(src.ref or src.content_hash)
             out.append(src)
             self._research_emit(run, RuntimeEventType.RESEARCH_SOURCE_ACQUIRE_COMPLETED, research_run_id=rid,
@@ -581,7 +595,7 @@ class ResearchService:
 
         rec = coord.run
         catalog = list(run.citation_catalog or [])
-        now = research_mod._now()
+        now = research_mod.utc_now()
         by_hash = {s.get("content_hash"): s for s in rec["sources"] if s.get("content_hash")}
         included: dict[str, str] = {}
         for entry in catalog:
@@ -701,7 +715,7 @@ class ResearchService:
             terminal, stop = "COMPLETED", "COMPLETED"
         rec["stop_reason"] = stop
         rec["state"] = terminal
-        rec["terminal_at"] = research_mod._now()
+        rec["terminal_at"] = research_mod.utc_now()
         if model_resp.status == "ok" and not model_resp.error:
             model_resp.text = (model_resp.text or "") + research_mod.limitation_footer(
                 rec, research_mod.answer_is_zh(request.input or ""), include_stop=synthesized)

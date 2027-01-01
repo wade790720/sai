@@ -7,7 +7,7 @@ from typing import Any
 
 from sai.jsonl_store import read_jsonl_safe
 from sai.knowledge.workspace_store import WorkspaceKnowledgeError, default_workspace_root, safe_scope_dir
-from sai.models.egress import egress_host, host_stays_here
+from sai.models.egress import host_moved, host_stays_here
 from sai.models.provider_keys import billing
 
 PURPOSE = "library_auto_growth"
@@ -262,7 +262,7 @@ def grant_ask(router: Any, grant: dict[str, Any], *, prefer_mock: bool = False) 
         if not first_standing_provider(router, prefer_mock=prefer_mock):
             return "no_model"
         return "provider_changed"
-    if egress_host(router, provider) != grant["egress_host"]:
+    if host_moved(router, grant):
         return "engine_changed"
     lasting = _lasting_refusal(router, provider)
     if lasting == "invalid_chain":

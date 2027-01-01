@@ -31,18 +31,15 @@ import json
 import re
 import threading
 import time
-from collections.abc import Callable, Iterable
-from datetime import datetime, timezone
-from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
-from sai.errors import PersistenceError
-from sai.jsonl_store import append_jsonl_line, read_jsonl_safe
 from sai.model_json import first_object
 from sai.runtime.fence import FENCE_RULE, fence
 from sai.runtime.publisher import publisher_domain
-from sai.runtime.search import PrivateText, no_search_yet, stored_request
+from sai.runtime.research_store import TERMINAL, ResearchStore, utc_now
+from sai.runtime.search import no_search_yet, stored_request
 
 #: SafeFetcher's own limits (timeout, bytes, redirects, addresses, content types)
 #: still apply to every link.
@@ -54,7 +51,6 @@ BUDGET: dict[str, int] = {
     "search_calls": 0,
 }
 MAX_LEDGER_ENTRIES = 12
-TERMINAL = frozenset({"COMPLETED", "PARTIAL", "CANCELLED", "TIMED_OUT", "FAILED"})
 NO_USAGE = {"model_calls": 0, "repairs": 0, "search_calls": 0, "seconds": 0.0, "input_tokens": 0, "output_tokens": 0}
 HARD_STOPS = frozenset({"CANCELLED", "TIME_BUDGET", "MODEL_CALL_LIMIT"})
 
@@ -168,10 +164,6 @@ def _monotonic() -> float:
     return time.monotonic()
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
 _QUOTED = re.compile(r"「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"]*\"")
 _ZH_CUE = re.compile(r"^\s*(?:請|麻煩)?\s*(?:(?:幫我|替我|幫忙)\s*(?:深入)?|深入)\s*(?:研究|查證|調查)")
 _EN_CUE = re.compile(
@@ -242,97 +234,6 @@ def candidate_trust(candidate: Any) -> str:
     if origin in ("ASSISTANT_INFERENCE", "INFERENCE"):
         return "MODEL_INFERENCE"
     return "UNKNOWN"
-
-
-class ResearchStore:
-    """Append-only JSONL, one row per state change, last row per id wins
-    (the Candidate store's discipline). References and hashes only, never
-    source bodies (they live content-addressed in the Read-Now store)."""
-
-    def __init__(self, *, persist: bool = False, persist_dir: Path | None = None) -> None:
-        self._lock = threading.RLock()
-        self._persist = persist
-        self._dir = persist_dir
-        self._by_id: dict[str, dict[str, Any]] = {}
-        if persist:
-            rows, _ = read_jsonl_safe(self._file())
-            self._by_id = {row["research_run_id"]: row for row in rows if row.get("research_run_id")}
-
-    def _file(self) -> Path:
-        from sai.paths import get_data_dir
-
-        d = self._dir if self._dir is not None else get_data_dir() / "research"
-        d.mkdir(parents=True, exist_ok=True)
-        return d / "runs.jsonl"
-
-    def save(self, run: dict[str, Any]) -> dict[str, Any]:
-        with self._lock:
-            rid = run["research_run_id"]
-            cur = self._by_id.get(rid) or {}
-            if cur.get("cancellation_requested_at") and not run.get("cancellation_requested_at"):
-                run["cancellation_requested_at"] = cur["cancellation_requested_at"]
-            run["updated_at"] = _now()
-            row = json.loads(json.dumps(run, ensure_ascii=False, default=str))
-            if self._persist:
-                try:
-                    append_jsonl_line(self._file(), json.dumps(row, ensure_ascii=False))
-                except OSError as exc:
-                    raise PersistenceError(subsystem="research_store", operation="append",
-                                           path_category="research", cause=exc) from exc
-            self._by_id[rid] = row
-            return dict(row)
-
-    def get(self, research_run_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            row = self._by_id.get(research_run_id)
-            return json.loads(json.dumps(row)) if row else None
-
-    def list(self, *, workspace_id: str, limit: int = 50) -> list[dict[str, Any]]:
-        with self._lock:
-            rows = [r for r in reversed(self._by_id.values()) if r.get("workspace_id") == workspace_id]
-        return [json.loads(json.dumps(r)) for r in rows[:limit]]
-
-    def requests(self, *, workspace_id: str, except_turn: str | None) -> Iterable[PrivateText]:
-        """What every run in the Workspace but one turn's own keeps of its request (stored_request), not copied."""
-        with self._lock:
-            rows = [r for r in self._by_id.values() if r.get("workspace_id") == workspace_id]
-        rows = [r for r in rows if r.get("client_turn_id") != except_turn]
-        terms = [r["request_terms"] for r in rows if "request_schema" in r or "request_terms" in r]
-        # A word out of place would not be found. Sorting fails on a mix of kinds, so the first word tells the kind.
-        if not all(isinstance(t, list) and t == sorted(t) and (not t or isinstance(t[0], str)) for t in terms):
-            raise TypeError("request_terms is not a sorted list of words")
-        return [*{str(r.get("request") or "") for r in rows}, *terms]
-
-    def by_turn(self, *, workspace_id: str, client_turn_id: str) -> dict[str, Any] | None:
-        rows = self.list(workspace_id=workspace_id, limit=100_000)
-        return next((r for r in rows if r.get("client_turn_id") == client_turn_id), None)
-
-    def request_cancel(self, research_run_id: str) -> dict[str, Any] | None:
-        """Idempotent: the first request's timestamp stands; a terminal run is left exactly as it is."""
-        with self._lock:  # the worker may finish the run at any moment; a stale row must not land after its last one
-            run = self.get(research_run_id)
-            if run is None or run.get("state") in TERMINAL or run.get("cancellation_requested_at"):
-                return run
-            run["cancellation_requested_at"] = _now()
-            return self.save(run)
-
-    def cancel_requested(self, research_run_id: str) -> bool:
-        run = self.get(research_run_id)
-        return bool(run and run.get("cancellation_requested_at"))
-
-    def interrupt_open(self) -> list[str]:
-        """After a restart nothing resumes: each unfinished run ends as FAILED with RUNTIME_RESTART."""
-        closed = []
-        with self._lock:
-            open_rows = [dict(r) for r in self._by_id.values() if r.get("state") not in TERMINAL]
-        for row in open_rows:
-            if row.get("state") not in TERMINAL:
-                row = dict(row, state="FAILED", stop_reason="RUNTIME_RESTART", terminal_at=_now(),
-                           cancellation_outcome=row.get("cancellation_outcome")
-                           or ("INTERRUPTED" if row.get("cancellation_requested_at") else None))
-                self.save(row)
-                closed.append(row["research_run_id"])
-        return closed
 
 
 PLAN_SYSTEM = (
@@ -800,7 +701,7 @@ def new_run(
     ui_mode: bool,
     request_text: str,
 ) -> dict[str, Any]:
-    now = _now()
+    now = utc_now()
     return {
         "research_run_id": f"rr_{uuid4().hex[:12]}",
         "workspace_id": workspace_id,

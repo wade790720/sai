@@ -35,6 +35,7 @@ from sai.runtime.personal_context import PersonalContextStore
 from sai.runtime.query_rewrite import QueryRewriter
 from sai.runtime.read_now import ReadNowService, cached_transcript, read_now_config, youtube_transcript_setting
 from sai.runtime.research_service import ResearchService
+from sai.runtime.research_store import ResearchStore
 from sai.runtime.schema import RuntimeState
 from sai.runtime.self_document import SelfNarrativeStore
 from sai.runtime.self_portrait import PortraitService, PortraitStore
@@ -85,7 +86,7 @@ def wire(
     persist_reflex: bool = False,
     attachments: AttachmentService | None = None,
     persist_attachments: bool = False,
-    research_store: research_mod.ResearchStore | None = None,
+    research_store: ResearchStore | None = None,
     persist_research: bool = False,
     search_adapter: Any | None = None,
     search_config: dict[str, Any] | None = None,
