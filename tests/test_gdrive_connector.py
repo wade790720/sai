@@ -8,16 +8,21 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import os
+import subprocess
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from pypdf import PdfReader, PdfWriter
 
+from sai.attachments import extract
 from sai.cognition.source import SourceProvider
 from sai.connectors.gdrive import SCOPE, DriveAdapter, DriveClient, DriveError, DriveOAuth
 from sai.connectors.gdrive import adapter as adapter_mod
@@ -236,6 +241,79 @@ def test_pdf_and_text_are_read(tmp_path):
     assert "Patient investors win" in adapter.fetch("pdfFile12345").text
     assert adapter.fetch("txtFile12345").text == "plain words"
     assert adapter.import_file("pdfFile12345")["status"] == "STAGED"
+
+
+def _pages(*texts: str) -> bytes:
+    writer, out = PdfWriter(), io.BytesIO()
+    for text in texts:
+        writer.add_page(PdfReader(io.BytesIO(_pdf(text))).pages[0])
+    writer.write(out)
+    return out.getvalue()
+
+
+def test_a_drive_pdf_of_any_length_keeps_the_text_an_earlier_import_got(tmp_path):
+    """The Library knows an earlier import by the hash of this text. An attached PDF ends at 200 pages."""
+    body = _pages(
+        "First page", "", ") Tj 0 -40 Td (  Second line) Tj 0 -40 Td (", *(f"Page {n}" for n in range(4, 221))
+    )
+    fake = FakeDrive()
+    fake.add("longFile12345", adapter_mod.PDF, body)
+    pages = [(page.extract_text() or "").strip() for page in PdfReader(io.BytesIO(body)).pages]
+    assert _adapter(tmp_path, fake).fetch("longFile12345").text == "\n\n".join(p for p in pages if p)
+
+
+@pytest.mark.parametrize("seconds, outcome", [(58, "STAGED"), (301, "pdf_timeout")])
+def test_a_whole_book_gets_the_time_that_the_pages_of_a_scan_get(tmp_path, monkeypatch, seconds, outcome):
+    class Slow(subprocess.Popen):
+        def communicate(self, input=None, timeout=None):
+            if timeout is not None and timeout < seconds:
+                raise subprocess.TimeoutExpired(self.args, timeout)
+            return super().communicate(input)
+
+    fake = FakeDrive()
+    fake.add("bookFile1234", adapter_mod.PDF, _pdf("Patient investors win"))
+    monkeypatch.setattr(extract.subprocess, "Popen", Slow)
+    try:
+        got = _adapter(tmp_path, fake).import_file("bookFile1234")["status"]
+    except DriveError as exc:
+        got = exc.code
+    assert got == outcome
+
+
+@pytest.mark.parametrize("algorithm", ["RC4-128", "AES-128", "AES-256"])
+def test_a_drive_pdf_that_only_forbids_printing_or_copying_is_read_and_one_with_a_password_is_not(tmp_path, algorithm):
+    fake = FakeDrive()
+    for file_id, password in (("noPrinting12", ""), ("locked123456", "secret")):
+        writer, out = PdfWriter(clone_from=io.BytesIO(_pdf("Patient investors win"))), io.BytesIO()
+        writer.encrypt(password, owner_password="owner", algorithm=algorithm)
+        writer.write(out)
+        fake.add(file_id, adapter_mod.PDF, out.getvalue())
+    adapter = _adapter(tmp_path, fake)
+    assert adapter.fetch("noPrinting12").text == adapter_mod.pdf_text(_pdf("Patient investors win"))
+    with pytest.raises(DriveError) as err:
+        adapter.fetch("locked123456")
+    assert err.value.code == "pdf_encrypted"
+
+
+@pytest.mark.parametrize("code", ["pdf_timeout", "pdf_too_complex", "pdf_worker_failed"])
+def test_a_drive_pdf_over_a_limit_is_refused_with_its_reason_and_the_next_one_is_imported(tmp_path, monkeypatch, code):
+    read = extract.run_pdf_worker
+    many = ") Tj (a" * 900_000
+    fake = FakeDrive()
+    fake.add("bigFile123456", adapter_mod.PDF, _pdf(f"Harbour log {many if code == 'pdf_too_complex' else ''}"))
+    fake.add("goodFile12345", adapter_mod.PDF, _pdf("Patient investors win"))
+    adapter = _adapter(tmp_path, fake)
+    small = {"pdf_timeout": {"pdf_timeout_s": 0.01}, "pdf_too_complex": {"pdf_worker_memory_bytes": 256 << 20}}
+    with monkeypatch.context() as m:
+        if code == "pdf_worker_failed":  # the memory limit cannot be set
+            m.setattr(extract, "_windows_job", lambda *_a: None)
+        few = small.get(code, {"pdf_worker_memory_bytes": 2**70})
+        m.setattr(extract, "run_pdf_worker", lambda blob, limits: read(blob, replace(limits, **few)))
+        with pytest.raises(DriveError) as err:
+            adapter.import_file("bigFile123456")
+    assert err.value.code == code
+    assert not (tmp_path / "staging").exists() and adapter.imports() == []
+    assert adapter.import_file("goodFile12345")["status"] == "STAGED"
 
 
 @pytest.mark.parametrize("mime,body,meta,code", [

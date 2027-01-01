@@ -240,40 +240,47 @@ def _windows_job(name: str, memory: int):
 
 
 def run_pdf_worker(
-    blob: Path, limits: AttachmentLimits = LIMITS, render: tuple[Path, int] | None = None
+    blob: Path | bytes, limits: AttachmentLimits = LIMITS, render: tuple[Path, int] | None = None
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """(worker result, what isolation was enforced). One child per document,
-    killed on timeout; never raises. `render` (folder, long side px) renders the pages to PNG instead."""
+    killed on timeout; never raises. Bytes go to it by stdin and are never a file.
+    `render` (folder, long side px) renders the pages to PNG instead."""
     posix = os.name != "nt"
-    job_name = "" if posix else f"sai-pdf-{secrets.token_hex(16)}"
+    data = blob if isinstance(blob, bytes) else None
+    owner = str(os.getpid()) if posix else f"sai-pdf-{secrets.token_hex(16)}"
     cmd = [
         sys.executable,
         "-I",
         str(WORKER),
-        str(blob),
+        "-" if data is not None else str(blob),
         str(limits.pdf_max_pages),
         str(limits.extract_max_chars),
         str(limits.pdf_worker_memory_bytes),
-        job_name,
+        owner,
     ]
     timeout = limits.pdf_timeout_s
     if render is not None:
         cmd += [str(render[0]), str(render[1])]
         timeout = limits.pdf_render_timeout_s
     isolation = {"process": True, "timeout_s": timeout, "memory_limit": False}
-    job = None if posix else _windows_job(job_name, limits.pdf_worker_memory_bytes)
+    job = None if posix else _windows_job(owner, limits.pdf_worker_memory_bytes)
     if not posix and job is None:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
     try:
         proc = subprocess.Popen(
-            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            cmd,
+            stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            # On Linux the thread that watches Sai would else take 64 to 128 MiB of the memory cap for its own heap.
+            env={**os.environ, "MALLOC_ARENA_MAX": "1"},
             creationflags=0 if posix else subprocess.CREATE_NO_WINDOW,
         )
     except OSError:
         return {"ok": False, "code": "WORKER_FAILED"}, isolation
     timed_out = False
     try:
-        out, _ = proc.communicate(timeout=timeout)
+        out, _ = proc.communicate(data, timeout=timeout)
     except subprocess.TimeoutExpired:
         timed_out = True
         proc.kill()

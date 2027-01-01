@@ -34,10 +34,15 @@ _PLACE = re.compile(
     re.IGNORECASE,
 )
 #: A line that starts with one of these points at another place and does not say where the record comes from. A word that
-#: can also begin a title (參照組, 參考價格, 見習) needs an end, a colon or an opening bracket after it.
+#: can also begin a title (參照組, 參考價格, 見習) needs an end, a colon or an opening bracket after it. Only 參考 and
+#: 參照 may have a number (1.參考：) and any bracket after them: 見〈桃花源記〉 and See (film) are titles. So is
+#: 2 參考(書): a number with no mark after it counts only before a colon.
 _ELSEWHERE = re.compile(
-    r"\W*請?(?:參[見閱]|[另詳]見|see also\b"
-    r"|(?:參照|參考(?:資料|書目|文獻)?|見|延伸閱讀|see|cf\.?|references?|further reading)\s*(?:$|[:：《「]))",
+    r"\W*(?:請?(?:參[見閱]|[另詳]見|see also\b"
+    r"|(?:見|延伸閱讀|see|cf\.?|references?|further reading)\s*(?:$|[:：《「]))"
+    r"|(?:註\W+)?(?:(?:(?:[\d一二三四五六七八九十]+[^\w\s])+[\d一二三四五六七八九十]*|[①-⑳])\W*)?"
+    r"請?參(?:照|考(?:資料|書目|文獻)?)\s*(?:$|[:：《〈「『【〔［＜（<(\[])"
+    r"|[\d一二三四五六七八九十][\d一二三四五六七八九十\W]*請?參(?:照|考(?:資料|書目|文獻)?)\s*[:：])",
     re.IGNORECASE,
 )
 #: Script text read per page. Hostile code takes up to 9 s per million characters and an import reads a page

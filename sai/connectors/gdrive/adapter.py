@@ -6,21 +6,25 @@ As in the Notion connector (LIVING-002A), everything Drive-shaped stops here,
 provider detail lives in `metadata`, and the adapter grows no Knowledge. The
 import route activates the staged run (ADR-138).
 
-Reads Google Docs (exported as Markdown), PDF (text via pypdf, no OCR), plain
-text and Markdown. Any other type fails with an error that names it.
+Reads Google Docs (exported as Markdown), PDF (text via the PDF reader of the
+attachments, in its own process with a memory and a time limit, no OCR), plain text
+and Markdown. Any other type fails with an error that names it.
 """
 
 from __future__ import annotations
 
 import hashlib
-import io
+import sys
+import time
 from collections.abc import Callable, Iterable
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import accumulate
 from pathlib import Path
 from typing import Any
 
+from sai.attachments import extract
+from sai.attachments.models import LIMITS
 from sai.cognition.source import SourceEnvelope, SourceProvider
 from sai.cognition.universe import UniverseRef
 from sai.connectors.cache import ConnectorCache
@@ -36,6 +40,14 @@ GOOGLE_DOC = "application/vnd.google-apps.document"
 PDF = "application/pdf"
 TEXT_TYPES = frozenset({"text/plain", "text/markdown", "text/x-markdown"})
 SUPPORTED_TYPES = frozenset({GOOGLE_DOC, PDF, *TEXT_TYPES})
+#: The memory limit of every PDF. Pages are not counted and text is never cut: `HeldOriginals` compares the whole text.
+#: So a whole book gets the time that the pages of a scan get: 1,000 pages of Chinese take about a minute. More text
+#: than this does not go into the memory of Sai, and the file is refused.
+PDF_LIMITS = replace(
+    LIMITS, pdf_max_pages=sys.maxsize, pdf_timeout_s=LIMITS.pdf_render_timeout_s, extract_max_chars=10_000_000
+)
+#: The reader did not run to its end for a reason outside the file. Another try can end well.
+WORKER_FAILED = "pdf_worker_failed"
 
 
 @dataclass
@@ -62,19 +74,25 @@ def parse_file_id(value: str) -> str:
     return raw
 
 
-def pdf_text(data: bytes) -> str:
-    from pypdf import PdfReader
+def _pdf_error(code: str) -> DriveError:
+    name = {
+        "PDF_INVALID": "pdf_unreadable",
+        "PDF_ENCRYPTED": "pdf_encrypted",
+        "PDF_TIMEOUT": "pdf_timeout",
+        "PDF_TOO_COMPLEX": "pdf_too_complex",
+    }.get(code, WORKER_FAILED)
+    return DriveError(name, extract.REASONS.get(code, "the PDF could not be read"))
 
-    try:
-        reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted:
-            raise DriveError("pdf_encrypted", "this PDF is password-protected", hint="remove the password, then import again")
-        pages = [(page.extract_text() or "").strip() for page in reader.pages]
-    except (DriveError, MemoryError):
-        raise
-    except Exception as exc:  # a damaged file makes pypdf raise KeyError, RecursionError and others too
-        raise DriveError("pdf_unreadable", f"this PDF could not be read: {exc}") from exc
-    text = "\n\n".join(p for p in pages if p)
+
+def pdf_text(data: bytes) -> str:
+    result, _ = extract.run_pdf_worker(data, PDF_LIMITS)
+    if not result.get("ok"):
+        raise _pdf_error(str(result.get("code")))
+    if result["out_of_memory"] or result["truncated"]:
+        raise _pdf_error("PDF_TOO_COMPLEX")
+    if result["failed_pages"]:
+        raise _pdf_error("PDF_INVALID")
+    text = "\n\n".join(p for page in result["pages"] if (p := page.strip()))
     if not text.strip():
         raise DriveError("pdf_no_text", "this PDF has no text layer (a scan?)", hint="Sai does not run OCR")
     return text
@@ -107,6 +125,8 @@ class HeldOriginals:
         self._kept_file = kept_file
         self._sizes: dict[str, str] = {}
         self._texts: dict[tuple[str, str], str] = {}
+        #: When a file whose reading took too long is read again. Nothing waits for it twice in one request.
+        self._again: dict[tuple[str, str], float] = {}
 
     def __call__(self, source: Any, shas: Iterable[str]) -> set[str]:
         metadata = source.metadata
@@ -156,10 +176,17 @@ class HeldOriginals:
 
     def _text(self, sha: str, mime: str) -> str:
         if (sha, mime) not in self._texts:
+            if time.monotonic() < self._again.get((sha, mime), 0):
+                return ""
             raw = self._blob_path(sha).read_bytes()
             try:
                 self._texts[sha, mime] = normalize_text(read_text(mime, raw))
-            except DriveError:
+            except DriveError as exc:
+                if exc.code == WORKER_FAILED:  # tried again the next time
+                    return ""
+                if exc.code == "pdf_timeout":  # a busy computer, maybe: this says nothing about the file
+                    self._again[sha, mime] = time.monotonic() + PDF_LIMITS.pdf_timeout_s
+                    return ""
                 self._texts[sha, mime] = ""
         return self._texts[sha, mime]
 

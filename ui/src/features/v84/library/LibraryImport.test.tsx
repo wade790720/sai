@@ -113,7 +113,7 @@ describe('reading the text of imported images', () => {
     expect([...el.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'slow.pdf 沒有讀完（vision_timeout）。在下面按「讀取圖片文字」再讀一次。',
       'render.pdf 沒有讀完（pdf_render_timeout）。在下面按「讀取圖片文字」再讀一次。',
-      'text.pdf 讀不出文字，請確認檔案沒有損壞或加密，或另存成 PDF 或純文字檔再匯入。',
+      'text.pdf 沒有匯入，因為讀這份 PDF 的時間超過上限。請分成較小的檔案再匯入。',
       'blank.pdf 掃描檔的每一頁都讀不到文字，所以沒有放進檔案庫。',
       'dense.pdf 這一頁字太多，超過讀取上限。這份掃描檔沒有放進檔案庫，再讀一次也一樣。',
       'dense.png 這張圖片字太多，超過讀取上限。它沒有放進檔案庫，再讀一次也一樣。',

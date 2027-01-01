@@ -17,14 +17,17 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from typing import NamedTuple
+from math import inf
+from typing import Any, NamedTuple
 
 from sai.connectors.web.script_data import ScriptText, read_scripts
 
 MAX_TEXT_CHARS = 60_000
 
-_ALWAYS_SKIP = frozenset({"script", "style", "noscript", "svg", "template", "canvas", "object", "embed", "math"})
-_LAYOUT_SKIP = frozenset({"nav", "header", "footer", "aside", "form", "button", "select", "iframe", "dialog", "menu"})
+_ALWAYS_SKIP = frozenset(
+    {"script", "style", "noscript", "iframe", "svg", "template", "canvas", "object", "embed", "math"}
+)
+_LAYOUT_SKIP = frozenset({"nav", "header", "footer", "aside", "form", "button", "select", "dialog", "menu"})
 _VOID = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"})
 _BLOCK = frozenset(
     {
@@ -86,8 +89,9 @@ class _Parser(HTMLParser):
         self.row: list[bool] | None = None
         self.table_rows = 0
         self.skip_stack: list[str] = []
+        self.skip_places: list[int] = []
         self.skipping: Counter[str] = Counter()
-        self.drawings = 0
+        self.open_tags = _OpenTags()
         self.main_depth = 0
         self.main_tag: str | None = None
         self.in_title = False
@@ -111,13 +115,30 @@ class _Parser(HTMLParser):
 
     def _skip(self, tag: str) -> None:
         self.skip_stack.append(tag)
+        self.skip_places.append(self.open_tags.place(tag))
         self.skipping[tag] += 1
+
+    def _end_skip(self) -> str:
+        self.skip_places.pop()
+        closed = self.skip_stack.pop()
+        self.skipping[closed] -= 1
+        return closed
+
+    def _leave_drawings(self) -> None:
+        """A tag that ends a drawing ends everything that was left open in it."""
+        while self.skip_places and self.skip_places[-1] >= self.open_tags.drawing_end:
+            self._end_skip()
+
+    def set_cdata_mode(self, elem: str, **kw: Any) -> None:
+        # In a drawing a browser reads tags inside <style>, <iframe> and the like too.
+        if not self.open_tags.in_drawing():
+            super().set_cdata_mode(elem, **kw)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """In HTML the slash of <script /> means nothing: up to </script> is code. Only a drawing closes it at once.
-        The same goes for <noscript />."""
+        The same goes for <noscript /> and <iframe />."""
         self.handle_starttag(tag, attrs)
-        if self._in_drawing() or tag not in ("script", "noscript"):
+        if self.open_tags.in_drawing() or tag not in ("script", "noscript", "iframe"):
             self.handle_endtag(tag)
         elif tag == "script":
             self.set_cdata_mode(tag)
@@ -125,8 +146,28 @@ class _Parser(HTMLParser):
                 # A browser runs the file src names and never the code between the tags.
                 self.scripts[-1] = ("src", [])
 
-    def _in_drawing(self) -> bool:
-        return bool(self.drawings or self.skipping["svg"])
+    def _hides(self, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
+        """Whether a browser does not draw this element at first. Only the whole page asks."""
+        return False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.open_tags.start(tag, attrs, self._hides(tag, attrs))
+        self._leave_drawings()
+        if tag in ("noscript", "iframe"):
+            # A browser that runs scripts reads no tags in here: the first </noscript> ends it, whatever is open.
+            self.set_cdata_mode(tag)
+        self._start(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        was_skipped = bool(self.skipping[tag])
+        while self.skipping[tag] and self._end_skip() != tag:
+            pass
+        self.open_tags.end(tag)
+        self._leave_drawings()
+        if tag == "title":
+            self.in_title = False
+        elif not (was_skipped or self.skip_stack):
+            self._end(tag)
 
     def _open_container(self, tag: str) -> None:
         start = len(self.blocks)
@@ -206,10 +247,7 @@ class _Parser(HTMLParser):
             self.blocks.append((row, self.main_depth > 0))
         self.table_rows += 1
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "noscript" and not self._in_drawing():
-            # A browser that runs scripts reads no tags in here: the first </noscript> ends it, whatever is open.
-            self.set_cdata_mode(tag)
+    def _start(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k.lower(): (v or "") for k, v in attrs}
         if tag == "html" and a.get("lang"):
             self.lang = a["lang"].strip()[:16]
@@ -240,7 +278,6 @@ class _Parser(HTMLParser):
             self._flush()
             self._skip(tag)
             return
-        self.drawings += tag == "svg"
         if self.document:
             if tag == "img":
                 src, alt = a.get("src", "").strip(), _WS.sub(" ", a.get("alt", "")).strip()
@@ -292,19 +329,7 @@ class _Parser(HTMLParser):
             if tag == self.main_tag:
                 self.main_depth += 1
 
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "title":
-            self.in_title = False
-            return
-        if tag == "svg" and self.drawings and not self.skipping[tag]:
-            self.drawings -= 1
-        if self.skip_stack:
-            while self.skipping[tag]:
-                closed = self.skip_stack.pop()
-                self.skipping[closed] -= 1
-                if closed == tag:
-                    break
-            return
+    def _end(self, tag: str) -> None:
         if self.row is not None and tag in _BLOCK:
             if tag in ("tr", "table"):
                 self._end_row()
@@ -372,8 +397,9 @@ def _script_text(parser: _Parser, html: str, page_blocks: list[str]) -> ScriptTe
     return read_scripts(scripts, page_blocks, parser.ids, _plain, dict(_KEY_BUTTON.findall(html)))
 
 
-#: Never text on the page. Everything else is part of the original, menus and hidden parts too.
-_NOT_TEXT = frozenset({"script", "style", "noscript", "iframe"})
+#: Their content is no text on the page and has no tags. Everything else is part of the original, menus and hidden
+#: parts too.
+_NO_TAGS_INSIDE = frozenset({"script", "style", "noscript", "iframe"})
 #: Start a line of their own, besides _BLOCK. The import reader skips or joins them.
 _OWN_LINE = frozenset(
     {
@@ -420,12 +446,24 @@ _ENDED_BY = {
     "tr": (_ROWS, ("table",)),
     **dict.fromkeys(_ROW_GROUPS, ((*_ROW_GROUPS, *_ROWS), ("table",))),
 }
+#: _OpenTags writes this before the name of an element in a drawing or a formula, so that the <td> of an <svg> is no cell.
+_DRAWS = {"svg": ":", "math": "="}
+#: Elements of a drawing or a formula that hold HTML again.
+_HTML_IN_DRAWING = (":foreignobject", ":desc", ":title", "=mi", "=mo", "=mn", "=ms", "=mtext")
+#: A start tag with one of these names ends the drawing it stands in (HTML standard, "in foreign content").
+_ENDS_DRAWING = _HEADINGS | {
+    "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "head", "hr",
+    "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong",
+    "strike", "sub", "sup", "table", "tt", "u", "ul", "var",
+}  # fmt: skip
+#: End tags that leave a drawing inside them open.
+_LEAVES_DRAWING_OPEN = frozenset({"html", "head", "body", "form"})
 #: An end tag does not reach out of one of these, except the tags in _REACHES.
-_CLOSED_OFF = ("table", *_CELLS, "object", "template")
+_CLOSED_OFF = ("table", *_CELLS, "object", "template", *_HTML_IN_DRAWING)
 _REACHES = {"template": (), **dict.fromkeys(("table", *_ROW_GROUPS, *_ROWS), ("table",))}
 _ENDS_P = (_BLOCK | _OWN_LINE) - {"br", *_ROWS, "button", "select", "option", "legend", "text"}
 #: The end tag of a word, such as </b>, does not end these.
-_NOT_IN_A_LINE = _BLOCK | _OWN_LINE | {*_ROW_GROUPS, "object", "template"}
+_NOT_IN_A_LINE = _BLOCK | _OWN_LINE | {*_ROW_GROUPS, "object", "template", *_HTML_IN_DRAWING}
 _ROMAN = (
     (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"),
     (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
@@ -452,21 +490,37 @@ class _Link:
 
 
 class _OpenTags:
-    """The elements that are open, by the rules of HTML for end tags that are left out, and whether one of them is
-    hidden. Each element is closed once and each search is a look at the last place of a tag, so it stays linear."""
+    """The elements that are open, by the rules of HTML for end tags that are left out, whether one of them is hidden,
+    and where the last tag that ended a drawing left the stack. Each element is closed once and each search is a look at
+    the last place of a tag, so it stays linear."""
 
     def __init__(self) -> None:
         self.stack: list[str] = []
         self.places: defaultdict[str, list[int]] = defaultdict(list)
         self.blocks: list[int] = []
         self.hidden: int | None = None
+        #: Where each run of drawing elements starts.
+        self.drawings: list[int] = []
+        self.drawing_end: float = inf
+
+    def in_drawing(self) -> bool:
+        return bool(self.stack) and self.stack[-1][0] in ":=" and self.stack[-1] not in _HTML_IN_DRAWING
+
+    def place(self, tag: str) -> int:
+        """Where the element that was just opened stands. The text of a <script> is no element here."""
+        return len(self.stack) - (bool(self.stack) and self.stack[-1].lstrip(":=") == tag)
 
     def _last(self, tags: Iterable[str]) -> int:
         return max((self.places[tag][-1] for tag in tags if self.places[tag]), default=-1)
 
     def _close(self, place: int) -> None:
         while len(self.stack) > place:
-            self.places[self.stack.pop()].pop()
+            tag = self.stack.pop()
+            self.places[tag].pop()
+            if tag[0] in ":=":
+                self.drawing_end = place
+        while self.drawings and self.drawings[-1] >= place:
+            self.drawings.pop()
         while self.blocks and self.blocks[-1] >= place:
             self.blocks.pop()
         if self.hidden is not None and self.hidden >= place:
@@ -476,13 +530,31 @@ class _OpenTags:
         outer = self._last(unless_inside)
         self._close(min((p for tag in tags if (p := self._last((tag,))) > outer), default=len(self.stack)))
 
-    def start(self, tag: str, hides: bool) -> None:
+    def _leave_drawing(self) -> None:
+        """Back to the HTML around the drawing, or to the HTML in it."""
+        self._close(max(self.drawings[-1], self._last(_HTML_IN_DRAWING) + 1))
+
+    def start(self, tag: str, attrs: list[tuple[str, str | None]], hides: bool) -> None:
+        self.drawing_end = inf
+        if self.in_drawing():
+            if tag in _ENDS_DRAWING or (tag == "font" and {"color", "face", "size"} & dict(attrs).keys()):
+                self._leave_drawing()
+            else:
+                self._push(self.stack[-1][0] + tag, hides)
+                return
+        if tag in _NO_TAGS_INSIDE or tag == "head":
+            return
         if tag in _ENDED_BY:
             self._end_all(*_ENDED_BY[tag])
         if tag in _ENDS_P:
             self._end_all(("p",), (*_CLOSED_OFF, "button"))
-        if tag in _VOID:
-            return
+        if tag in _DRAWS:
+            self.drawings.append(len(self.stack))
+            tag = _DRAWS[tag] + tag
+        if tag not in _VOID:
+            self._push(tag, hides)
+
+    def _push(self, tag: str, hides: bool) -> None:
         if hides and self.hidden is None:
             self.hidden = len(self.stack)
         if tag in _NOT_IN_A_LINE:
@@ -491,6 +563,20 @@ class _OpenTags:
         self.stack.append(tag)
 
     def end(self, tag: str) -> None:
+        self.drawing_end = inf
+        if tag == "svg" and self.places[":svg"]:
+            # Stricter than a browser, which ignores </svg> while HTML is open in the drawing and loses what follows.
+            self._close(self.places[":svg"][-1])
+            return
+        if self.drawings and self.stack[-1][0] in ":=":
+            place = self._last((self.stack[-1][0] + tag,))
+            if place >= self.drawings[-1]:
+                self._close(place)
+                return
+            if tag in ("p", "br"):
+                self._leave_drawing()
+        if self.drawings and tag in _LEAVES_DRAWING_OPEN:
+            return
         if tag not in _NOT_IN_A_LINE:
             outer = self.blocks[-1] if self.blocks else -1
         else:
@@ -505,14 +591,13 @@ class _WholePage(_Parser):
     marks written here are formatting."""
 
     def __init__(self) -> None:
-        super().__init__(_NOT_TEXT, True)
+        super().__init__(_NO_TAGS_INSIDE, True)
         self.in_pre = False
         self.lists: list[_Numbered | None] = []
         self.numbers: list[tuple[int, _Numbered | None, str]] = []
         self.link: _Link | None = None
         self.links_in_code: list[str] = []
         self.picture = ""
-        self.open_tags = _OpenTags()
         self.hidden_text = False
 
     def _take_labels(self, level: int) -> None:
@@ -571,14 +656,12 @@ class _WholePage(_Parser):
 
         return re.sub("\0([0-9]+)\0", mark, text)
 
-    def _watch_hidden(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        """Whether the page has text a browser does not draw at first: hidden, display:none on the tag itself, a
-        template or a closed dialog. What a style sheet or a script hides cannot be told from here."""
-        if tag in _NOT_TEXT:
-            return
+    def _hides(self, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
+        """Hidden, display:none on the tag itself, a template or a closed dialog. What a style sheet or a script hides
+        cannot be told from here."""
         a = dict(attrs)
         hides = "hidden" in a or tag == "template" or (tag == "dialog" and "open" not in a)
-        self.open_tags.start(tag, hides or bool(_NOT_DRAWN.search(a.get("style") or "")))
+        return hides or bool(_NOT_DRAWN.search(a.get("style") or ""))
 
     def _own_line(self, tag: str) -> None:
         if self.in_pre:
@@ -589,12 +672,10 @@ class _WholePage(_Parser):
         else:
             self._flush()
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if not self.skip_stack:
-            self._watch_hidden(tag, attrs)
+    def _start(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attrs = [(k, v) for k, v in attrs if k not in ("hidden", "aria-hidden", "role")]
         if self.skip_stack:
-            super().handle_starttag(tag, attrs)
+            super()._start(tag, attrs)
             return
         if tag == "source":
             self.picture = self.picture or _first_picture(attrs)
@@ -609,7 +690,7 @@ class _WholePage(_Parser):
         if tag == "pre" and self.row is not None:
             self._end_row()
         at = len(self.buf)
-        super().handle_starttag(tag, attrs)
+        super()._start(tag, attrs)
         if tag == "img" and not self.in_pre:
             self.buf[at:] = [_escape(t) for t in self.buf[at:]]
         elif tag == "a":
@@ -631,17 +712,13 @@ class _WholePage(_Parser):
             else:
                 self.buf.append(mark)
 
-    def handle_endtag(self, tag: str) -> None:
-        if not self.skip_stack:
-            self.open_tags.end(tag)
-            if tag == "a" or (tag in ("td", "th", "tr", "table") and self.link and self.link.in_row):
-                self._end_link()
-        if not self.skip_stack and self.in_pre and tag in _BLOCK and tag != "pre":
+    def _end(self, tag: str) -> None:
+        if tag == "a" or (tag in ("td", "th", "tr", "table") and self.link and self.link.in_row):
+            self._end_link()
+        if self.in_pre and tag in _BLOCK and tag != "pre":
             self._own_line(tag)
             return
-        super().handle_endtag(tag)
-        if self.skip_stack:
-            return
+        super()._end(tag)
         if tag == "pre":
             self.in_pre = False
         elif tag == "picture":

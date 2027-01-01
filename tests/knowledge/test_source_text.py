@@ -440,6 +440,67 @@ def test_the_text_after_a_noscript_is_kept_whatever_the_noscript_leaves_open(hid
         assert text == "前面的一段。\n\n後面的一段。"
 
 
+@pytest.mark.parametrize(
+    "page",
+    [
+        "<p>前面</p><svg><path d=M0/><p>後面</p>",
+        "<p>前面</p><svg><g><text>圖說</text><div>後面</div>",
+        "<p>前面</p><div><svg><g></div>後面",
+        "<p>前面</p><b><svg></b>後面",
+        "<p>前面</p><svg><font color=red>後面</font>",
+        "<p>前面</p><math><mi>x</math><p>後面</p>",
+        "<p>前面</p><math><mrow><p>後面</p>",
+        "<p>前面</p><table><tr><td><svg><td>圖</td></table><p>後面</p>",
+        "<p>前面</p><svg><style>.a{}<p>後面</p>",
+        "<p>前面</p><form><svg></form><iframe/><p>後面</p>",
+    ],
+)
+def test_the_text_after_a_drawing_left_open_is_kept_as_in_a_browser(page: str):
+    for text in (extract_page(page, document=True).text, extract_page(page).text, whole_page(page)[1]):
+        assert text.startswith("前面") and text.endswith("後面"), text
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "<p>前面</p><svg><section>圖說</section>",
+        "<p>前面</p><svg><foreignObject><p>圖說</p>",
+        "<p>前面</p><svg></body>圖說",
+    ],
+)
+def test_a_drawing_left_open_goes_on_where_a_browser_draws_on(page: str):
+    for text in (extract_page(page, document=True).text, extract_page(page).text):
+        assert text == "前面"
+
+
+@pytest.mark.parametrize("frame", ["<iframe src=x>", "<iframe/>", "<iframe><!-- ", "<div><iframe></div>"])
+def test_the_text_in_an_iframe_is_not_imported(frame: str):
+    page = f"<p>前面</p>{frame}<p>瀏覽器不顯示的字</p>"
+    for read in (
+        lambda p: extract_page(p, document=True).text,
+        lambda p: extract_page(p).text,
+        lambda p: whole_page(p)[1],
+    ):
+        assert read(page) == "前面"
+        assert read(f"{page}</iframe><p>後面</p>") == "前面\n\n後面"
+
+
+@pytest.mark.parametrize(
+    "drawing",
+    [
+        "<svg><noscript>",
+        "<svg><g><noscript><path/></g>",
+        "<div><svg><noscript></div>",
+        "<svg><iframe>",
+        "<math><noscript>",
+    ],
+)
+def test_a_noscript_left_open_in_a_drawing_hides_nothing_after_the_drawing(drawing: str):
+    page = f"<p>前面</p>{drawing}<p>中間</p><p>後面</p>"
+    for text in (extract_page(page, document=True).text, extract_page(page).text, whole_page(page)[1]):
+        assert text == "前面\n\n中間\n\n後面"
+
+
 @pytest.mark.parametrize("before", ["\x01", " \x01\t", "\x1f \x0b", "&#9;\x02"])
 def test_a_link_to_code_behind_control_characters_shows_no_address(before: str):
     page = f'<p><a href="{before}javascript:go()">鈕</a><a href="{before}https://example.com/">站</a></p>'
@@ -477,6 +538,8 @@ DEEP = 20_000
         pytest.param("<p hidden>甲" * DEEP + "<b hidden><td>" * DEEP + "</p>" * DEEP, id="hidden-paragraphs"),
         pytest.param("<img srcset='" + "," * DEEP + "'>" + "<picture><source srcset='a 1x'>" * DEEP, id="srcset"),
         pytest.param("<script src=x />" * DEEP, id="scripts"),
+        pytest.param("<svg><p>" * DEEP + "</p>" * DEEP, id="drawings-left-open"),
+        pytest.param("<svg><foreignObject><div>" * DEEP + "</g>" * DEEP + "</svg>" * DEEP, id="html-in-drawings"),
     ],
 )
 def test_twenty_thousand_nested_tags_are_read_in_linear_time(page: str):

@@ -139,6 +139,17 @@ it('says what to do about a file Google Drive did not hand over, never a code', 
   ])
 })
 
+it.each([
+  ['zh-TW', '沒有匯入，因為讀這份 PDF 的時間超過上限。請分成較小的檔案再匯入。', '沒有匯入，因為這份 PDF 的文字太多，或讀它要用的記憶體超過上限。請分成較小的檔案再匯入。', '沒有匯入，因為讀 PDF 的程式停止了。請再匯入一次；如果還是一樣，請重新啟動 Sai。'],
+  ['en', 'Not imported, because reading this PDF took longer than the time limit. Split it into smaller files and import again.', 'Not imported, because this PDF has too much text or needs more memory than the limit. Split it into smaller files and import again.', 'Not imported, because the program that reads PDFs stopped. Import it again; if that does not help, restart Sai.'],
+] as const)('says why a PDF was not read to its end (%s)', async (locale, ...said) => {
+  const codes = ['pdf_timeout', 'pdf_too_complex', 'pdf_worker_failed']
+  const host = await draw({}, Object.fromEntries(codes.map((error) => [error, [400, { ok: false, error }]])))
+  await pick(host, codes)
+  await act(async () => { await setAppLocale(locale) })
+  expect([...host.querySelectorAll('li')].map((li) => li.textContent)).toEqual(said.map((text, i) => `${codes[i]}.pdf ${text}`))
+})
+
 it('says that the certificate file cannot be read when the picker does not open', async () => {
   const host = await draw({}, {}, [502, { ok: false, error: 'certificate_file' }])
   await act(async () => { button(host)!.click() })

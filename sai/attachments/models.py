@@ -35,7 +35,8 @@ class AttachmentLimits:
     pdf_max_pages: int = 200
     extract_max_chars: int = 200_000
     pdf_timeout_s: float = 30.0
-    #: Rendering every page of a scanned PDF to an image for OCR (SAI-589) takes longer than reading text.
+    #: Rendering every page of a scanned PDF to an image for OCR (SAI-589) takes longer than reading text. The text of a
+    #: whole book from Google Drive gets the same time.
     pdf_render_timeout_s: float = 300.0
     pdf_worker_memory_bytes: int = 768 * MB
     pdf_workers: int = 2

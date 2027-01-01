@@ -304,6 +304,11 @@ describe('importOutcomes', () => {
     ])
   })
 
+  it('says why the reader gave up on a PDF, for a file from the computer as for one from Google Drive', () => {
+    const codes = ['pdf_timeout', 'pdf_too_complex', 'pdf_worker_failed']
+    expect(importOutcomes(codes.map((reason) => ({ path: 'a.pdf', status: 'UNREADABLE', reason })), []).map((r) => r.outcome)).toEqual(codes)
+  })
+
   it('tells a new original, a new version of an earlier original and the same bytes again apart', () => {
     expect(importOutcomes([
       { path: 'proj/new.md', status: 'STAGED', run_id: 'col_3-0000' },

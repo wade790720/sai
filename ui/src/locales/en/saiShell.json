@@ -767,6 +767,9 @@
         "scanned": "The scanned PDF has no text layer and no service that reads text in images is set up, so it was not added.",
         "scannedUnread": "The scanned PDF is not read yet. Tick a service below to read its text page by page and add it to the archive.",
         "unreadable": "Sai could not read text from it, so check that the file is not damaged or encrypted, or save it as PDF or plain text and import again.",
+        "pdf_timeout": "Not imported, because reading this PDF took longer than the time limit. Split it into smaller files and import again.",
+        "pdf_too_complex": "Not imported, because this PDF has too much text or needs more memory than the limit. Split it into smaller files and import again.",
+        "pdf_worker_failed": "Not imported, because the program that reads PDFs stopped. Import it again; if that does not help, restart Sai.",
         "offline": "The runtime did not respond. Check that Sai is running, then import again.",
         "busy": "Not imported, because another program is using the import record.",
         "failed": "Not imported ({{code}}), so import it again."

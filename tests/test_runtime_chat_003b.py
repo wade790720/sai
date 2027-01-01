@@ -347,31 +347,43 @@ def test_a_pdf_worker_of_a_venv_ends_at_the_timeout(tmp_path: Path, monkeypatch,
     assert not _pid_alive(int(pidfile.read_text()))
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Job Objects are Windows only")
-def test_a_capped_pdf_worker_ends_when_sai_is_killed(tmp_path: Path) -> None:
-    pidfile, hang = tmp_path / "pid", tmp_path / "hang.py"
+@pytest.mark.parametrize("stop", ["kill"] if os.name == "nt" else ["terminate", "kill"])
+@pytest.mark.parametrize("source", ["Drive", "attachment"])
+def test_when_sai_is_stopped_during_a_read_the_worker_ends_and_no_file_is_left(
+    tmp_path: Path, source: str, stop: str
+) -> None:
+    pidfile, hang, temp = tmp_path / "pid", tmp_path / "hang.py", tmp_path / "temp"
+    temp.mkdir()
+    blob = tmp_path / "a.pdf"
+    blob.write_bytes(make_pdf(PAGES))
     hang.write_text(
-        f"import os, runpy, sys, time\nworker = runpy.run_path({str(ex.WORKER)!r})\n"
-        "worker['_memory_limit'](int(sys.argv[4]), sys.argv[5])\n"
-        f"open({str(pidfile)!r}, 'w').write(str(os.getpid()))\ntime.sleep(60)\n",
+        "import os, pathlib, runpy, time\nimport pypdf\n\ndef read(*_a, **_k):\n"
+        f"    pathlib.Path({str(pidfile)!r}).write_text(str(os.getpid()))\n    time.sleep(60)\n\n"
+        f"pypdf.PdfReader = read\nrunpy.run_path({str(ex.WORKER)!r}, run_name='__main__')\n",
         encoding="utf-8",
+    )
+    read = (
+        f"pdf_text(Path({str(blob)!r}).read_bytes())"
+        if source == "Drive"
+        else f"extract.run_pdf_worker(Path({str(blob)!r}))"
     )
     code = (
         f"import sys\nsys.path.insert(0, {str(Path(ex.__file__).parents[2])!r})\nfrom pathlib import Path\n"
-        f"from sai.attachments import extract\nextract.WORKER = Path({str(hang)!r})\n"
-        f"extract.run_pdf_worker(Path({str(tmp_path / 'a.pdf')!r}))\n"
+        "from sai.attachments import extract\nfrom sai.connectors.gdrive.adapter import pdf_text\n"
+        f"sys.executable = {sys.executable!r}\nextract.WORKER = Path({str(hang)!r})\n{read}\n"
     )
     base = vars(sys)["_base_executable"]  # the python.exe of a venv is a launcher, and the kill would end only that
-    hidden = vars(subprocess)["CREATE_NO_WINDOW"]  # Windows only
-    sai = subprocess.Popen([base, "-c", code], creationflags=hidden, env=_env())
+    env = {**_env(), **dict.fromkeys(("TEMP", "TMP", "TMPDIR"), str(temp))}
+    sai = subprocess.Popen([base, "-c", code], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=env)
     try:
-        assert _soon(lambda: pidfile.exists() and pidfile.read_text()), "the worker started"
+        assert _soon(lambda: pidfile.exists() and pidfile.read_text()), "the worker reads"
         pid = int(pidfile.read_text())
         assert _pid_alive(pid)
     finally:
-        sai.kill()
+        getattr(sai, stop)()
         sai.wait()
-    assert _soon(lambda: not _pid_alive(pid))
+    assert _soon(lambda: not _pid_alive(pid)), "the worker goes on without Sai"
+    assert not list(temp.rglob("*")), "a copy of the PDF is left"
 
 
 def test_11_12_shared_blob_one_snapshot_distinct_handles_and_restart(tmp_path: Path) -> None:

@@ -338,11 +338,13 @@ export function refIndex(sources: readonly Pick<LibrarySource, 'id' | 'refs'>[])
   return out
 }
 
+/** Why the PDF reader gave up: its time limit, its memory limit, or the reader itself. Each has its own sentence. */
+const PDF_STOPPED = ['pdf_timeout', 'pdf_too_complex', 'pdf_worker_failed'] as const
 const RETRY_RENDER: ReadonlySet<string> = new Set(['pdf_render_timeout', 'pdf_render_failed'])
 
 export type ImportOutcome = 'added' | 'revised' | 'duplicate' | 'off' | 'off_older' | 'off_revised' | 'off_same' | 'deleted' | 'drive_gone' | 'drive_trashed' | 'drive_no_access' | 'drive_unsupported' | 'drive_failed' | 'drive_certificate' | 'figure' | 'personal' | 'image' | 'image_no_text' | 'image_over_cap'
   | 'scanned' | 'scan_no_text' | 'scan_over_cap' | 'read_failed' | 'renderer_missing' | 'too_large' | 'unsupported'
-  | 'unreadable' | 'offline' | 'busy' | 'failed'
+  | 'unreadable' | 'pdf_timeout' | 'pdf_too_complex' | 'pdf_worker_failed' | 'offline' | 'busy' | 'failed'
 
 export type ImportRow = { path: string; outcome: ImportOutcome; code?: string; maxMb?: number; sourceId?: string }
 
@@ -387,7 +389,7 @@ export function importOutcomes(
     if (i.reason === 'pdf_renderer_unavailable') return 'renderer_missing'
     if (i.reason?.startsWith('vision_') || RETRY_RENDER.has(i.reason ?? '')) return 'read_failed'
     if (i.reason === 'file_too_large') return 'too_large'
-    return i.status === 'UNREADABLE' ? 'unreadable' : 'unsupported'
+    return PDF_STOPPED.find((code) => code === i.reason) ?? (i.status === 'UNREADABLE' ? 'unreadable' : 'unsupported')
   }
   return [...failed, ...items.map((i) => {
     const o = outcome(i)
@@ -406,6 +408,7 @@ const DRIVE_REFUSED: Readonly<Record<string, ImportOutcome>> = {
   pdf_encrypted: 'unreadable', pdf_unreadable: 'unreadable', pdf_no_text: 'unreadable', empty: 'unreadable',
   trashed: 'drive_trashed', not_found: 'drive_no_access', forbidden: 'drive_no_access', bad_file_id: 'drive_no_access',
   unsupported_type: 'drive_unsupported', certificate_file: 'drive_certificate',
+  ...Object.fromEntries(PDF_STOPPED.map((code) => [code, code])),
 }
 
 /** The same rows for files picked in Google Drive. One the person turned off, deleted or called Personal stays that way;

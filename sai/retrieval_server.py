@@ -24,6 +24,7 @@ import socket
 import threading
 import time
 import traceback
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -160,7 +161,8 @@ def _exit_with(parent: int) -> None:
         # Not os.kill(parent, 0): it succeeds on a dead parent nobody has reaped yet (a zombie), and on a
         # reused PID. A dead parent's child is reparented at once, so getppid() changes.
         if os.getppid() != parent:
-            print(f"--parent-pid {parent} is not this server's parent ({os.getppid()}); exiting", flush=True)
+            with suppress(OSError):  # the reader of stdout can be the parent that is gone
+                print(f"--parent-pid {parent} is not this server's parent ({os.getppid()}); exiting", flush=True)
         while os.getppid() == parent:
             time.sleep(2)
     os._exit(0)

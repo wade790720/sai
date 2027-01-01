@@ -5,12 +5,14 @@ point 7). The tests read the text that was sent."""
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import time
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -775,22 +777,33 @@ def test_picking_again_a_drive_file_that_waited_takes_it_into_use_and_keeps_its_
     assert reachable(core) == set() and core.library.taken_away([old]) == {old}
 
 
-@pytest.mark.parametrize("error", [KeyError("/Root"), RecursionError(), TypeError(), AssertionError()])
+@pytest.mark.parametrize("code", ["PDF_INVALID", "PDF_TIMEOUT", "PDF_TOO_COMPLEX", "WORKER_FAILED"])
 def test_a_held_pdf_that_breaks_the_reader_is_no_copy_and_stops_no_check(
-    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, error: Exception
+    server: Any, drive: FakeDrive, monkeypatch: pytest.MonkeyPatch, code: str
 ) -> None:
-    import pypdf
+    from sai.attachments import extract
 
     core, base = server
     old = _older_pick(base, drive, size=str(len(NUMBERED)))
     cid, mine = _by_hand(base)
+    now, reads = 1000.0, list[int]()
+    monkeypatch.setattr(adapter, "time", SimpleNamespace(monotonic=lambda: now), raising=False)
 
-    def broken(*_a: Any, **_kw: Any) -> Any:
-        raise error
+    def broken(*_a: Any) -> Any:
+        reads.append(1)
+        return {"ok": False, "code": code}, {}
 
-    monkeypatch.setattr(pypdf, "PdfReader", broken)
-    _take_book(server, "deleted", cid, mine)
-    assert reachable(core) == {old}
+    with monkeypatch.context() as m:
+        m.setattr(extract, "run_pdf_worker", broken)
+        _take_book(server, "deleted", cid, mine)
+        assert reachable(core) == {old}
+    # Each read that takes too long holds the Library for minutes, so one request never waits for a second one.
+    assert len(reads) == 1 or code == "WORKER_FAILED"
+    # A file the reader cannot read is not asked again. One that took too long is, after a pause.
+    source, sha = core.library._staged.source(old), hashlib.sha256(NUMBERED).hexdigest()
+    assert core.library.drive_original(source, [sha]) == ({sha} if code == "WORKER_FAILED" else set())
+    now += extract.LIMITS.pdf_render_timeout_s
+    assert core.library.drive_original(source, [sha]) == ({sha} if code in ("WORKER_FAILED", "PDF_TIMEOUT") else set())
 
 
 def test_a_read_error_in_the_check_after_the_lock_wait_gives_the_reserved_tokens_back(
