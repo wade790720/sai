@@ -7,7 +7,7 @@ use std::{
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use uuid::Uuid;
 
@@ -16,6 +16,8 @@ const STARTUP_TIMEOUT: Duration = Duration::from_secs(60);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_millis(100);
 const MAX_STATUS_BYTES: u64 = 1024 * 1024;
+/// sai/erase.py EXIT_ALREADY_OPEN: another Sai has this data open, and `data.runtimes/refused-by.txt` holds its port.
+const EXIT_ALREADY_OPEN: i32 = 17;
 
 pub(crate) enum Notice {
     Ready(String),
@@ -249,6 +251,7 @@ fn wait_ready(
     stop: &Receiver<()>,
     timeout: Duration,
 ) -> Startup {
+    let started = SystemTime::now();
     let deadline = Instant::now() + timeout;
     loop {
         if stopped(stop, Duration::ZERO) {
@@ -256,6 +259,9 @@ fn wait_ready(
         }
         match owned.child.try_wait() {
             Ok(None) => {}
+            Ok(Some(status)) if status.code() == Some(EXIT_ALREADY_OPEN) => {
+                return Startup::Failed(already_open(config, started))
+            }
             Ok(Some(status)) => return Startup::Failed(format!("本機服務啟動後立即結束（{status}）。請確認 Python 已安裝 Sai 相依套件，以及 working_directory 設定正確。")),
             Err(_) => return Startup::Failed("無法讀取子程序狀態。請關閉 Sai 並檢查執行權限。".into()),
         }
@@ -283,6 +289,22 @@ fn wait_ready(
         if stopped(stop, POLL) {
             return Startup::Cancelled;
         }
+    }
+}
+
+fn already_open(config: &LaunchConfig, started: SystemTime) -> String {
+    let file = config.sai_root.join("data.runtimes").join("refused-by.txt");
+    // A file from before this start is of another one: this start could not replace it.
+    let fresh = std::fs::metadata(&file)
+        .and_then(|meta| meta.modified())
+        .is_ok_and(|at| at >= started);
+    let port = std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| text.trim().parse::<u16>().ok())
+        .filter(|port| fresh && *port != 0);
+    match port {
+        Some(port) => format!("Sai 已經在執行。另一個 Sai 正在使用這份資料（連接埠 {port}），所以這一個沒有啟動。請先關閉那一個，再重新開啟。找不到它的視窗或瀏覽器分頁時，重新啟動電腦，再打開 Sai。重新啟動後還是一樣時，請確認 Sai 可以寫入資料旁邊的資料夾 data.runtimes。\n\nSai is already running. Another Sai is using this data (port {port}), so this one did not start. Close that one, then open Sai again. If you cannot find its window or browser tab, restart the computer, then open Sai. If this is still here after that, check that Sai can write to the folder data.runtimes beside your data."),
+        None => "Sai 沒有啟動。另一個 Sai 可能正在使用這份資料，但看不出它的連接埠。請先關閉那一個，再重新開啟。找不到它的視窗或瀏覽器分頁時，重新啟動電腦，再打開 Sai。重新啟動後還是一樣時，請確認 Sai 可以寫入資料旁邊的資料夾 data.runtimes。\n\nSai did not start. Another Sai may be using this data, but its port is not known. Close that one, then open Sai again. If you cannot find its window or browser tab, restart the computer, then open Sai. If this is still here after that, check that Sai can write to the folder data.runtimes beside your data.".into(),
     }
 }
 
@@ -359,6 +381,10 @@ a = p.parse_args()
 root = pathlib.Path(os.environ['SAI_ROOT'])
 (root / 'pid').write_text(str(os.getpid()))
 if a.mode == 'exit': raise SystemExit(7)
+if a.mode == 'refused':
+    (root / 'data.runtimes').mkdir()
+    (root / 'data.runtimes' / 'refused-by.txt').write_text('18851')
+    raise SystemExit(17)
 if a.mode == 'never': time.sleep(120)
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
@@ -657,6 +683,32 @@ httpd.server_close()
         }
         stop.send(()).unwrap();
         assert!(matches!(next(&receive), Notice::Stopped));
+    }
+
+    #[test]
+    fn a_start_refused_by_a_running_sai_names_its_port() {
+        let fixture = Fixture::new("refused");
+        let (stop, receive) = notices(fixture.config.clone());
+        match next(&receive) {
+            Notice::Failed(message) => {
+                assert!(message.contains("另一個 Sai 正在使用這份資料（連接埠 18851）"));
+                assert!(message.contains("Another Sai is using this data (port 18851)"));
+            }
+            _ => panic!("expected the port of the running Sai"),
+        }
+        stop.send(()).unwrap();
+        assert!(matches!(next(&receive), Notice::Stopped));
+    }
+
+    #[test]
+    fn a_note_of_an_earlier_refusal_names_no_port() {
+        let fixture = Fixture::new("refused");
+        let folder = fixture.config.sai_root.join("data.runtimes");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("refused-by.txt"), "18851").unwrap();
+        let later = SystemTime::now() + Duration::from_secs(60);
+        assert!(already_open(&fixture.config, later).contains("its port is not known"));
+        assert!(already_open(&fixture.config, SystemTime::UNIX_EPOCH).contains("port 18851"));
     }
 
     #[test]

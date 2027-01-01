@@ -108,16 +108,16 @@ function prepare(node: ElementContent, sizes: Map<ElementContent, number>): numb
 
 const TABLE = new Set(['table', 'thead', 'tbody', 'tr'])
 
-/** The elements in groups of about `PART`, in the order of the document. */
-function* placed(root: ElementContent[], sizes: Map<ElementContent, number>): Generator<{ place: number; nodes: ElementContent[] }, void> {
+/** The elements in groups of about `limit`, in the order of the document. */
+function* placed(root: ElementContent[], sizes: Map<ElementContent, number>, limit: number): Generator<{ place: number; nodes: ElementContent[] }, void> {
   let places = 0
   function* fill(place: number, children: ElementContent[]): Generator<{ place: number; nodes: ElementContent[] }, void> {
     let nodes: ElementContent[] = []
     let size = 0
     for (const node of children) {
       const own = sizes.get(node) ?? 0
-      const large = own > PART && node.type === 'element'
-      if (size > 0 && !large && size + own > PART) { yield { place, nodes }; nodes = []; size = 0 }
+      const large = own > limit && node.type === 'element'
+      if (size > 0 && !large && size + own > limit) { yield { place, nodes }; nodes = []; size = 0 }
       size += own
       if (!large) { nodes.push(node); continue }
       const id = ++places
@@ -134,7 +134,7 @@ function* placed(root: ElementContent[], sizes: Map<ElementContent, number>): Ge
 }
 
 /** The Markdown of a source as the elements to draw, a part at a time. Runs in a worker, because a parser can take minutes on a small file. */
-export function* partsOf(markdown: string): Generator<Part, void> {
+export function* partsOf(markdown: string, limit = PART): Generator<Part, void> {
   if (markdown.replace(/data:image\/[^\s)>]+/g, '').length > MAX_CHARS) { yield { plain: 'length' }; return }
   let cells = 0
   let root: Root = { type: 'root', children: [] }
@@ -159,7 +159,7 @@ export function* partsOf(markdown: string): Generator<Part, void> {
   }
   for (const block of blocks) prepare(block, sizes)
   let held: { place: number; nodes: ElementContent[] } = { place: 0, nodes: [] }
-  for (const part of placed(blocks, sizes)) {
+  for (const part of placed(blocks, sizes, limit)) {
     if (held.nodes.length) yield { ...held, deep, last: false }
     held = part
   }

@@ -40,7 +40,7 @@ The installed `launch.json` sits beside the executable. `SAI_DESKTOP_CONFIG` sel
 
 `executable` and `args` run directly without a shell. Use the Python executable itself, not `cmd`, PowerShell, or a process wrapper. The launcher appends `--host 127.0.0.1 --port <port>`. Do not repeat those flags in `args`. Future packaged runtimes can replace the executable and arguments through the same configuration.
 
-The shell attaches only after a valid `/v1/status` response. Only connection refusal permits a new child. A timeout, malformed response, occupied non-Sai port, missing executable, or failed startup stays visible with a correction and the selected configuration path. There is no automatic retry. Close the window, correct the configuration, and reopen Sai.
+The shell attaches only after a valid `/v1/status` response. Only connection refusal permits a new child. A timeout, malformed response, occupied non-Sai port, missing executable, or failed startup stays visible with a correction and the selected configuration path. When a Sai on another port already has the same data open, the new runtime does not start and the window names that port, or says that the port is not known. There is no automatic retry. Close the window, correct the configuration, and reopen Sai.
 
 Closing an attached window leaves its runtime running. Closing an owned window requests authenticated shutdown, then uses a bounded kill and wait on the retained child handle if needed. Normal close waits for cleanup. Forced termination or a native crash has no child-cleanup guarantee. A second launch focuses the existing window and does not read its new configuration.
 

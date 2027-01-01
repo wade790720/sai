@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """BFS model of delete-all-data (sai/erase.py) and live restore (sai/backup.py), as of the sync commit in SKILL.md.
 
-Two runtimes share one data folder: A on 8787 (the default port) and B on another port.
+Two starts share one data folder, by any name (erase.real): A on 8787 (the default port) and B on another port.
 Each action is one step in the code, named in brackets; a crash can fall between any two.
-A runtime holds its lock in data.runtimes/ from its first step until it stops or crashes,
-and every start holds start.lock while it checks the marker and deletes, one at a time.
+A start holds start.lock while it looks for another Sai, takes its own lock in data.runtimes/,
+checks the marker and deletes. It is refused when another Sai holds a lock. The one that runs
+keeps its lock until it stops or crashes.
 A live restore holds start.lock from its check of the runtime locks until data/ is replaced.
 """
 
@@ -18,8 +19,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 PORTS = {"A": 8787, "B": 18850}
-DOWN, HELD, CHECKING, ERASING, UP = "down", "held", "checking", "erasing", "up"
-# HELD: erase.hold took the runtime's lock; CHECKING and ERASING also hold start.lock.
+DOWN, LOOKING, CLEAR, HELD, ERASING, UP = "down", "looking", "clear", "held", "erasing", "up"
+# LOOKING: start.lock taken. CLEAR: erase.hold saw no other lock. HELD: it took its own. ERASING: the marker was there.
+STARTING = (LOOKING, CLEAR, HELD, ERASING)
 # run_pending order: children of data/, then the before-restore copies, then the restoring copies, then the marker.
 ERASE_STEPS = ("live", "aside", "staging", "marker")
 # restore_backup(replace_live=True) order after verify_backup; every step after "lock" holds start.lock.
@@ -38,9 +40,9 @@ class State:
     restores: int = 0
 
 
-def holders(s: State, but: str | None) -> set[str]:
-    """What erase.runtimes(data_dir, but=port) sees: every other runtime whose lock is held."""
-    return {n for n, st, _ in s.rt if st != DOWN and n != but}
+def holders(s: State) -> set[str]:
+    """What erase.runtimes(data_dir) sees: every runtime whose lock is held."""
+    return {n for n, st, _ in s.rt if st in (HELD, ERASING, UP)}
 
 
 def restore_holds_start_lock(s: State, broken: str | None) -> bool:
@@ -48,7 +50,7 @@ def restore_holds_start_lock(s: State, broken: str | None) -> bool:
 
 
 def start_lock_free(s: State, broken: str | None) -> bool:
-    return all(st not in (CHECKING, ERASING) for _, st, _ in s.rt) and not restore_holds_start_lock(s, broken)
+    return all(st not in STARTING for _, st, _ in s.rt) and not restore_holds_start_lock(s, broken)
 
 
 def set_rt(s: State, name: str, status: str, step: int = 0) -> State:
@@ -58,25 +60,25 @@ def set_rt(s: State, name: str, status: str, step: int = 0) -> State:
 def successors(s: State, *, broken: str | None, scope: str = "all") -> Iterable[tuple[str, State]]:
     for name, status, step in s.rt:
         if status == DOWN:
-            if broken == "no-hold":
-                yield (f"{name}:start without a lock [serve]", set_rt(s, name, HELD))
-            else:
-                yield (f"{name}:start, lock taken [serve -> erase.hold]", set_rt(s, name, HELD))
-        elif status == HELD:
             if start_lock_free(s, broken) or broken == "no-start-lock":
-                yield (f"{name}:start.lock taken [_erase_if_requested -> erase.starting]", set_rt(s, name, CHECKING))
-            yield (f"{name}:crash while starting", set_rt(s, name, DOWN))
-        elif status == CHECKING:
-            others = set() if broken == "no-hold" else holders(s, name)
-            if not s.marker:
-                yield (f"{name}:nothing pending, stores open [_erase_if_requested]", set_rt(s, name, UP))
-            elif others:
-                yield (
-                    f"{name}:{sorted(others)} in the way, marker kept, stores open [erase.runtimes]",
-                    set_rt(s, name, UP),
-                )
+                yield (f"{name}:start.lock taken [_open_data -> erase.starting]", set_rt(s, name, LOOKING))
+        elif status == LOOKING:
+            others = holders(s)
+            if broken == "same-port-only":
+                others = set()
+            if others:
+                yield (f"{name}:refused, {sorted(others)} runs [erase.hold -> AlreadyOpen]", set_rt(s, name, DOWN))
             else:
-                yield (f"{name}:no other runtime holds a lock [erase.runtimes]", set_rt(s, name, ERASING, 0))
+                yield (f"{name}:no other runtime holds a lock [erase.hold -> runtimes]", set_rt(s, name, CLEAR))
+            yield (f"{name}:crash while looking", set_rt(s, name, DOWN))
+        elif status == CLEAR:
+            yield (f"{name}:lock taken [erase.hold -> _take]", set_rt(s, name, HELD))
+            yield (f"{name}:crash before its lock", set_rt(s, name, DOWN))
+        elif status == HELD:
+            if s.marker:
+                yield (f"{name}:marker found [run_pending]", set_rt(s, name, ERASING, 0))
+            else:
+                yield (f"{name}:nothing pending, stores open [_erase_if_requested]", set_rt(s, name, UP))
             yield (f"{name}:crash while checking", set_rt(s, name, DOWN))
         elif status == ERASING:
             what = ERASE_STEPS[step]
@@ -92,7 +94,11 @@ def successors(s: State, *, broken: str | None, scope: str = "all") -> Iterable[
             else:
                 nxt = replace(s, marker=False)
             done = step + 1 == len(ERASE_STEPS)
-            yield (f"{name}:erase {what} [run_pending]", set_rt(nxt, name, UP if done else ERASING, step + 1))
+            yield (
+                f"{name}:erase {what} [run_pending]",
+                set_rt(nxt, name, UP if done else ERASING, 0 if done else step + 1),
+            )
+            yield (f"{name}:a file is in use, marker kept, stores open [_erase_if_requested]", set_rt(s, name, UP))
             yield (f"{name}:crash while erasing", set_rt(s, name, DOWN))
         else:
             yield (
@@ -124,7 +130,7 @@ def restore_steps(s: State, *, broken: str | None) -> Iterable[tuple[str, State]
         yield ("restore: process stops", replace(s, restore=-1))
         return
     if step == "check":
-        live = holders(s, None)
+        live = holders(s)
         if broken == "restore-one-port":
             live = {n for n in live if PORTS[n] == 8787}
         if live:
@@ -150,6 +156,11 @@ def changed_under(prev: State, nxt: State, name: str) -> str | None:
     if prev.live and not nxt.live and others:
         return f"DELETED_UNDER_RUNTIME: data/ changed while {sorted(others)} had it open"
     return None
+
+
+def two_open(nxt: State) -> str | None:
+    open_ = [n for n, st, _ in nxt.rt if st in (ERASING, UP)]
+    return f"TWO_OPEN: {open_} have the same data open" if len(open_) > 1 else None
 
 
 def erase_incomplete(prev: State, nxt: State, name: str) -> str | None:
@@ -178,20 +189,19 @@ SOURCE_ORDER = [
     (
         "sai/runtime/server.py",
         "def serve(",
-        ["erase.hold(get_data_dir(), port)", "_erase_if_requested(port)", "_build_core("],
+        ["_open_data(port)", "_build_core("],
     ),
     (
         "sai/runtime/server.py",
-        "def _erase_if_requested",
-        [
-            "with erase.starting(data_dir)",
-            "erase.is_pending(data_dir)",
-            "erase.runtimes(data_dir, but=port)",
-            "erase.run_pending(data_dir)",
-        ],
+        "def _open_data",
+        ["with erase.starting(data_dir)", "erase.hold(data_dir, port)", "_erase_if_requested()", "sys.exit("],
     ),
+    ("sai/erase.py", "def hold", ["runtimes(data_dir)", "_take(", "raise AlreadyOpen("]),
+    ("sai/erase.py", "def _take", ["try_lock("]),
 ]
 SOURCE_INSIDE = [
+    ("sai/runtime/server.py", "with erase.starting(data_dir)", "erase.hold(data_dir, port)"),
+    ("sai/runtime/server.py", "with erase.starting(data_dir)", "_erase_if_requested()"),
     ("sai/backup.py", "with erase.starting(target)", "_unpack(archive, target, replace_live=True"),
 ]
 
@@ -236,7 +246,7 @@ def explore(*, broken: str | None, scope: str = "all", one_runtime: bool = False
     while q:
         cur, path = q.popleft()
         for name, nxt in successors(cur, broken=broken, scope=scope):
-            if (bad := changed_under(cur, nxt, name) or erase_incomplete(cur, nxt, name)) is not None:
+            if (bad := changed_under(cur, nxt, name) or two_open(nxt) or erase_incomplete(cur, nxt, name)) is not None:
                 return False, len(seen), path + [name, bad]
             if nxt not in seen:
                 seen.add(nxt)
@@ -248,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--broken",
-        choices=["marker-first", "no-hold", "no-start-lock", "restore-no-lock", "restore-one-port"],
+        choices=["marker-first", "same-port-only", "no-start-lock", "restore-no-lock", "restore-one-port"],
         help="Break the code; the check must catch it",
     )
     p.add_argument("--scope", choices=["all", "erase"], default="all", help="erase: leave restore out")

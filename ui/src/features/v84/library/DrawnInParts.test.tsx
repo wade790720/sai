@@ -38,17 +38,19 @@ const drawn = () => host.querySelector('.lmd')
 const plain = () => host.querySelector('.lplain')
 const why = () => host.querySelector('[data-testid="v85-original-plain"]')?.textContent
 
-const LONG = `前言[^late]，見 [文件][far]。\n\n${Array.from({ length: 250 }, (_, i) => `## 節 ${i}\n\n第 *${i}* 段。\n\n- 甲 ${i}\n  - 乙\n`).join('\n')}\n<b>原樣</b>\n\n| 欄 | 值 |\n| --- | --- |\n| 甲 | 乙 |\n\n[far]: https://a.example/far\n[^late]: 註在最後。\n`
+const long = (sections: number) => `前言[^late]，見 [文件][far]。\n\n${Array.from({ length: sections }, (_, i) => `## 節 ${i}\n\n第 *${i}* 段。\n\n- 甲 ${i}\n  - 乙\n`).join('\n')}\n<b>原樣</b>\n\n| 欄 | 值 |\n| --- | --- |\n| 甲 | 乙 |\n\n[far]: https://a.example/far\n[^late]: 註在最後。\n`
 
 it.each([
-  ['a long file with a link and a footnote defined at its end', LONG],
-  ['one list longer than a part', Array.from({ length: 1500 }, (_, i) => `- 第 ${i} 箱`).join('\n')],
-  ['one table longer than a part', `| 欄 | 值 |\n| --- | --- |\n${'| 甲 | 乙 |\n'.repeat(700)}`],
-  ['a long list in a quote in a list', `- 前\n\n  > 引\n${'  > - 甲\n'.repeat(1500)}\n- 後\n`],
+  ['a long file with a link and a footnote defined at its end', long(16)],
+  ['one list longer than a part', Array.from({ length: 110 }, (_, i) => `- 第 ${i} 箱`).join('\n')],
+  ['one table longer than a part', `| 欄 | 值 |\n| --- | --- |\n${'| 甲 | 乙 |\n'.repeat(40)}`],
+  ['a long list in a quote in a list', `- 前\n\n  > 引\n${'  > - 甲\n'.repeat(110)}\n- 後\n`],
   ['code, HTML, pictures and unsafe links', '```js\nlet a\n```\n\n<i>x</i>\n\n![圖](https://a.example/a.png)\n\n[壞](javascript:alert(1)) https://a.example\n\n1. 一\n\n   二\n\n---\n\n> 引用\n'],
   ['an empty file', ''],
-])('%s is drawn as in one piece', async (_, content) => {
+])('%s is drawn as in one piece', async (name, content) => {
+  vi.stubGlobal('Worker', class extends PartsWorker { limit = 100 })
   await draw(content)
+  if (name.includes('long')) expect([...partsOf(content, 100)].length).toBeGreaterThan(1)
   for (const part of host.querySelectorAll('.lpart')) part.replaceWith(...part.childNodes)
   const inParts = drawn()?.innerHTML
   act(() => root.render(<OriginalMarkdown content={content} />))
@@ -57,11 +59,11 @@ it.each([
 
 const count = (nodes: ElementContent[]): number => nodes.reduce((sum, n) => sum + ('children' in n ? 1 + count(n.children) : 0), 0)
 it.each([
-  ['a long file', LONG],
-  ['one list', '- 甲\n'.repeat(5000)],
-  ['one table', `| 欄 | 值 |\n| --- | --- |\n${'| 甲 | 乙 |\n'.repeat(3000)}`],
-  ['one paragraph', '**甲** 乙\n'.repeat(3000)],
-  ['a list in a quote in a list', `- 前\n\n  > 引\n${'  > - 甲\n'.repeat(3000)}\n- 後\n`],
+  ['a long file', long(160)],
+  ['one list', '- 甲\n'.repeat(1100)],
+  ['one table', `| 欄 | 值 |\n| --- | --- |\n${'| 甲 | 乙 |\n'.repeat(400)}`],
+  ['one paragraph', '**甲** 乙\n'.repeat(1100)],
+  ['a list in a quote in a list', `- 前\n\n  > 引\n${'  > - 甲\n'.repeat(1100)}\n- 後\n`],
 ])('%s reaches the page in parts of a limited size', (_, content) => {
   const parts = [...partsOf(content)]
   expect(parts.length).toBeGreaterThan(1)
@@ -71,14 +73,14 @@ it.each([
 
 it.each([
   ['quotes', '>'.repeat(2000) + ' 甲'],
-  ['lists on one line', '- '.repeat(1000) + '甲'],
-  ['a list in steps', Array.from({ length: 500 }, (_, i) => `${'  '.repeat(i)}- 甲`).join('\n')],
+  ['lists on one line', '- '.repeat(200) + '甲'],
+  ['a list in steps', Array.from({ length: 60 }, (_, i) => `${'  '.repeat(i)}- 甲`).join('\n')],
 ])('%s too deep for a page show as their text, and the rest keeps its layout', async (_, deep) => {
   await draw(`# 前\n\n${deep}\n\n# 後\n`)
   expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['前', '後'])
   expect(plain()?.textContent?.trim()).toBe(deep)
   expect(why()).toContain('層數太多')
-}, 60_000)
+})
 
 it.each([
   ['很長', '字'.repeat(300_001)],
@@ -91,7 +93,7 @@ it.each([
 })
 
 it('the data of a picture is not counted as length', () => {
-  const [part] = partsOf(`# 圖\n\n![圖](data:image/png;base64,${'A'.repeat(400_000)})\n`)
+  const [part] = partsOf(`# 圖\n\n![圖](data:image/png;base64,${'A'.repeat(300_001)})\n`)
   expect('nodes' in part!).toBe(true)
 })
 
@@ -148,6 +150,7 @@ it('leaving the page stops the parser', async () => {
 })
 
 const MIXED = '甲a '
+const LONG_RUN = MIXED.repeat(5000)
 it.each([
   ['a paragraph', (long: string) => long, 'p'],
   ['one bold line', (long: string) => `**${long.trim()}**`, 'strong'],
@@ -156,15 +159,15 @@ it.each([
   ['code of a language', (long: string) => '```js\n' + long + '\n```', 'pre'],
   ['HTML left as text', (long: string) => `<b>${long}</b>\n\n<i>${long}</i>`, '.lmd'],
 ])('no run of text is longer than the browser can lay out: %s', async (_, wrap, where) => {
-  await draw(wrap(MIXED.repeat(20_000)))
+  await draw(wrap(LONG_RUN))
   const pieces = [...host.querySelectorAll('.lpiece')]
-  expect(pieces.length).toBeGreaterThan(10)
+  expect(pieces.length).toBeGreaterThan(2)
   for (const piece of pieces) expect(piece.textContent!.length).toBeLessThanOrEqual(5000)
   expect(pieces.every((piece) => piece.closest(where) || piece.querySelector(where))).toBe(true)
   const inPieces = drawn()?.textContent
-  act(() => root.render(<OriginalMarkdown content={wrap(MIXED.repeat(20_000))} />))
+  act(() => root.render(<OriginalMarkdown content={wrap(LONG_RUN)} />))
   expect(inPieces).toBe(drawn()?.textContent)
-}, 30_000)
+})
 
 it.each([20_000, 400_000])('a plain text of %i characters shows every one of them, in pieces', async (size) => {
   const text = `${MIXED.repeat(size / 6)}\n${'第一行。\r\n\r\n'.repeat(size / 16)}`

@@ -14,6 +14,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..')
 const REAL_PORT = 8787
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]']
+/** sai/erase.py EXIT_ALREADY_OPEN: another Sai has this data open, and `data.runtimes/refused-by.txt` holds its port. */
+const EXIT_ALREADY_OPEN = 17
 
 function portInUse(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -152,6 +154,16 @@ function autostartPolicy(env: NodeJS.ProcessEnv, api: string | undefined): Autos
   return off(`SAI_AUTOSTART=${want} is not one of: real, isolated`)
 }
 
+/** What the start refused since `since` wrote, or 0. An older file is from another start: this one could not replace it. */
+function portOfTheOtherSai(root: string, since: number): number {
+  const file = path.join(root, 'data.runtimes', 'refused-by.txt')
+  try {
+    return fs.statSync(file).mtimeMs < since ? 0 : Number(fs.readFileSync(file, 'utf8')) || 0
+  } catch {
+    return 0
+  }
+}
+
 function saiAutoStartPlugin(policy: Autostart): Plugin {
   let runtime: ChildProcess | null = null
   let runtimeStarting = false
@@ -159,6 +171,8 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
   const volumesOn = policy.mode === 'isolated' && process.env.SAI_DATA_VOLUMES === '1'
   let activeRoot = policy.mode === 'off' ? '' : policy.root
   let switching = false
+  /** The port of the Sai that already runs on this data, 0 when a refused start could not tell it, null when none was refused. */
+  let refusedBy: number | null = null
 
   type Result = { ok: boolean; detail: string }
 
@@ -169,6 +183,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
     }
     if (runtimeStarting) return { ok: true, detail: 'starting' }
     runtimeStarting = true
+    refusedBy = null
     try {
       // One retry: after a volume switch the port can still be half-closed on Windows.
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -177,6 +192,7 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
           env.SAI_REQUIRE_ISOLATED_ROOT = '1'
           env.SAI_REAL_ROOT = REPO_ROOT
         }
+        const spawnedAt = Date.now()
         const child = spawn('python', ['-m', 'sai.runtime.server', '--port', String(port)], {
           cwd: REPO_ROOT,
           env,
@@ -189,13 +205,21 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
         }
         child.on('exit', forget)
         child.on('error', forget)
-        for (let i = 0; i < (policy.mode === 'isolated' ? 900 : 40) && !(await portInUse(port)); i++) {
+        // A refused start takes up to 6 seconds to say so (sai/erase.py GRACE), and killed earlier it would say nothing.
+        for (let i = 0; i < 900 && !(await portInUse(port)); i++) {
           if (child.exitCode != null) break
           await new Promise((r) => setTimeout(r, 200))
         }
         if (await portInUse(port)) {
           runtimeStarting = false
           return { ok: true, detail: 'spawned' }
+        }
+        if (child.exitCode === EXIT_ALREADY_OPEN) {
+          runtimeStarting = false
+          refusedBy = portOfTheOtherSai(activeRoot, spawnedAt)
+          const detail = `Sai already runs on ${refusedBy ? `port ${refusedBy}` : 'a port it could not tell'}`
+          console.log(`[sai-auto-start] ${detail} with the data in ${activeRoot}`)
+          return { ok: false, detail }
         }
         if (!child.killed) child.kill()
         if (runtime === child) runtime = null
@@ -251,13 +275,17 @@ function saiAutoStartPlugin(policy: Autostart): Plugin {
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/__sai/')) return next()
 
-        if (!req.url.startsWith('/__sai/volume')) {
+        if (!req.url.startsWith('/__sai/volume') && req.url !== '/__sai/refused-by') {
           res.statusCode = 404
           return res.end()
         }
         if (!fromThisServer(req, (server.httpServer?.address() as AddressInfo | null)?.port ?? 0)) {
           res.statusCode = 403
           return res.end()
+        }
+        if (req.url === '/__sai/refused-by') {
+          res.setHeader('Content-Type', 'application/json')
+          return res.end(JSON.stringify({ port: refusedBy }))
         }
         if (!volumesOn) return refuse(res, 'data volumes are off')
         const id = req.url.split('/')[3]

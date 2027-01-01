@@ -239,6 +239,14 @@
     "title": "Settings",
     "replay": "Show first-run setup again"
   },
+  "refused": {
+    "title": "Sai is already running",
+    "titleUnknown": "Sai did not start",
+    "lead": "Another Sai is using this data (port {{port}}), so this one did not start. Go back to its window or browser tab to keep working. To use this one instead, close that one completely and start this one again.",
+    "leadUnknown": "Another Sai may be using this data, but its port is not known, so this one did not start. Go back to its window or browser tab to keep working.",
+    "noWindow": "If you cannot find that window or tab, restart the computer, then open Sai.",
+    "stillHere": "If this page is still here after that, check that Sai can write to the folder data.runtimes beside your data."
+  },
   "erase": {
     "title": "Delete all data",
     "lead": "Deletes all Sai data on this computer: chats, the Archive, the star map, personal context, settings and usage records. Sai deletes it the next time it opens, and you can cancel until then. Deleted data cannot be recovered.",
@@ -274,7 +282,39 @@
     "missingAdvice": "If another program is using these files, close it and download again. If they are still missing, the files may be damaged or gone: import the originals below into Sai again. Missing:",
     "missingUnknown": "The zip you just downloaded is incomplete. The file 缺少的檔案.txt in the zip lists what is missing.",
     "missingMore": "{{count}} more. The file 缺少的檔案.txt in the zip lists them all.",
-    "listMark": ", "
+    "listMark": ", ",
+    "error": {
+      "record": "Sai cannot read the import record {{file}}. {{then}}",
+      "original": "Sai cannot read its stored original of {{file}}. {{then}}",
+      "path_long": "The path is too long, so this file was not written: {{file}}. Choose an export folder with a shorter path.",
+      "outside": "The path of a file would leave the export folder, so it was not written.",
+      "not_folder": "This path is not a folder: {{file}}.",
+      "full": "The disk is full, so this was not written: {{file}}.",
+      "denied": "The file is in use, or Sai may not write there: {{file}}.",
+      "disk": "Writing failed ({{detail}}): {{file}}.",
+      "stopped": "The archive folder was not written. Sai will try again.",
+      "ledger": "The archive record could not be read, so the export stopped. The damaged record was saved as {{file}}. Turning the export on again starts an empty record. It deletes and overwrites nothing in the folder.",
+      "ledger_not_kept": "The archive record could not be read, so the export stopped. Sai could not save a copy of it. Back up archive.json before you turn the export on again.",
+      "old": "The last export did not finish."
+    },
+    "errorThen": {
+      "held": "Its files are not updated for now.",
+      "heldWaits": "Its files are not updated for now. Sai will try again.",
+      "again": "Its files were imported again, and the old copies stay as they are.",
+      "againWaits": "Its files were imported again, and the old copies stay as they are. Sai will try again."
+    },
+    "errorMany": "{{count}} problems. The first: {{first}}",
+    "damaged": {
+      "lead": "These import records are damaged. If you no longer have the original files to import again, remove the record to end these messages:",
+      "remove": "Remove record",
+      "ask": "Remove this import record?",
+      "record": "Removes the damaged import record {{file}}.",
+      "documents": "Deletes its documents from the Archive ({{count}}): {{names}}.",
+      "stays": "What stays: the originals that Sai stores, and the copies already exported to your archive folder. Sai no longer updates or deletes those copies, unless you import the same file again.",
+      "undo": "You cannot undo this. If you find the original files later, you can import them again.",
+      "cancel": "Cancel",
+      "failed": "The record was not removed. Try again."
+    }
   },
   "drive": {
     "title": "Google Drive",

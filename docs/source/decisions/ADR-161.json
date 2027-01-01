@@ -1,0 +1,33 @@
+{
+  "id": "ADR-161",
+  "title": "One data folder has one running Sai: a second one does not start, on any port, and says on which port the first one runs",
+  "status": "accepted",
+  "date": "2027-01-01",
+  "spec_version": "0.78",
+  "area": "runtime",
+  "context": "SAI-794. Two Sai processes could have the same data open when their ports differed. Each keeps rows in memory, so what the person turned off, deleted or called Personal in one was still used in the other until its next start, and both wrote to the same files. The Owner decided on 2027-01-01 that the second one does not start.",
+  "decision": "(1) A data folder has one running Sai at most. A start that finds another one ends before it opens any store or deletes anything, whatever the two ports are. (2) The look at the other locks and the lock of the start itself are one step under data.runtimes/start.lock, so of two that start at the same moment one runs and one is refused, never both of the same. (3) The lock is a lock of the operating system on data.runtimes/<port>.lock, held for the life of the process. After a crash or a kill it is free at once. A start waits up to 6 seconds for a Sai that is still ending, because its workers get 5 seconds to stop. (4) A refused start writes the port of the first Sai to data.runtimes/refused-by.txt, prints one sentence to stderr and exits with code 17. The desktop app and vite discard the output of the runtime. They know the code, read the file and show the reason with the port on the screen they opened, and what to do when the other Sai has no window: restart the computer. (5) Several browser tabs of one Sai, and a Sai on other data, are not affected. (6) The data folder is the one behind a junction, a symlink or a substituted drive. The locks, the delete marker and the folders a restore sets aside stand beside that one, so two roots that share it by a link share them too. When nothing can be made there, they stand beside the name given. (7) A lock file that cannot be opened does not stop a start. Whether a Sai runs is asked of the lock; a read-only file takes one too. Where a file cannot be opened at all, the start asks the port in its name, on this computer only, with no proxy and no redirect, for at most 2 seconds. It counts as a running Sai only when the answer to GET /v1/status has the runtime_identity of a Sai on that port, and that identity does not name other data. Any other program, silence or a broken answer is no Sai. The start itself locks a file with a 0 in front of the name. (8) A start that cannot use the folder data.runtimes at all is refused, because it cannot tell whether another Sai runs. It exits with 17 too. Then, and when refused-by.txt cannot be written, the screen says that the port is not known. Every refusal names the folder data.runtimes as the next thing to check after a restart of the computer.",
+  "consequences": [
+    "The desktop app still attaches to a Sai that answers on its own configured port. It is refused only when the Sai on this data has another port",
+    "The refused one does not start by itself when the first one ends: the person starts it again",
+    "A Sai from before this rule holds its lock the same way, so a new one is refused beside it. An old one that starts on another port beside a new one is not stopped",
+    "Beside a lock file that cannot be opened, two cases stay open. A Sai that is still starting does not answer yet, and one that needs more than 2 seconds to answer is taken for none, so neither is seen and both would run. A Sai from before this rule does not say which data it has, so it counts also when it has other data",
+    "runtime_identity in GET /v1/status has data: the volume and file number of the data folder, and no path",
+    "A delete asked for through one root is done by the next start on that data, whatever root it has. A delete that was asked for through a link before this rule and not yet done is not done after the update, because its marker names no folder and a delete cannot be undone; the person asks for it again",
+    "Commands that write to data/ without a running Sai keep their own check of the port (sai.backup.require_runtime_stopped)",
+    "SPEC persistence.one_sai and persistence.erase_all, and desktop.lifecycle.preflight"
+  ],
+  "checked_against": [
+    "ADR-052",
+    "ADR-103",
+    "ADR-111",
+    "ADR-118",
+    "ADR-128",
+    "ADR-156"
+  ],
+  "replaces": [
+    "ADR-128 point 3, in part: a start with a pending delete no longer runs beside another Sai and names it on the page; it does not start. A file in use is still named on the page",
+    "ADR-156 consequence 'Two runtimes on the same data are not covered': there are no two"
+  ],
+  "acceptance_note": "The Owner chose on 2027-01-01 that the second Sai does not start and names the port of the first. The executor of SAI-794 set the wait, the exit code and the file, for Owner review."
+}

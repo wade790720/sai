@@ -4,11 +4,18 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { documentOutline } from '../docs/headingIds'
 import type { DocsBundle } from '../docs/types'
 import { DevDocsView } from './DevDocsView'
 import { docsHits } from './docsIndex'
+
+// The real bundle with five of each list that grows with every ticket, so the pages do not get slower to draw.
+vi.mock('../../generated/docs.bundle.json', async (original) => {
+  const { default: real } = await original<{ default: DocsBundle & { decisions: unknown[]; lessons: unknown[]; roadmap: { nodes: unknown[] } } }>()
+  const few = <T,>(list: T[]) => list.slice(0, 5)
+  return { default: { ...real, decisions: few(real.decisions), lessons: few(real.lessons), roadmap: { ...real.roadmap, nodes: few(real.roadmap.nodes) } } }
+})
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

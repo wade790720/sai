@@ -283,7 +283,7 @@ def test_http_toggle_stays_off_and_zip_is_this_workspace(monkeypatch, tmp_path: 
         assert status == 200 and body["enabled"] is False and body["path_is_default"] is True
         assert body["kept"] == []
         status, turned = _post(f"{base}/v1/library/archive", {"enabled": True, "path": str(tmp_path / "out")})
-        assert status == 200 and turned["enabled"] is True and turned["last_error"] == ""
+        assert status == 200 and turned["enabled"] is True and turned["last_error"] is None
         status, refused = _post(f"{base}/v1/library/archive", {"path": "not-absolute"})
         assert status == 400 and refused["error"] == "path"
         request = urllib.request.Request(f"{base}/v1/library/archive.zip", headers={"Origin": "http://localhost:5173"})
@@ -346,7 +346,7 @@ def test_a_path_that_cannot_fit_under_the_root_is_an_error_not_a_partial_write(t
     _put(library, _in("s-ok", "短"), "S")
     root = tmp_path / ("d" * pad)
     export.update(enabled=True, path=str(root))
-    assert "路徑太長" in export.status()["last_error"]
+    assert export.status()["last_error"] == {"code": "path_long", "file": f"{'R' * 60}/{'y' * 76}.txt", "count": 1}
     assert _files(root) == {"S/a.txt": b"ok"}
 
 
@@ -650,7 +650,8 @@ def test_a_crash_while_writing_leaves_a_temp_file_that_the_next_sync_removes(tmp
     export, root = _start(tmp_path, {"a": "A/a.txt"})
     export.plan = {"a": "B/a.txt"}
     with monkeypatch.context() as patch:
-        patch.setattr(archive_module.os, "fsync", lambda fd: (_ for _ in ()).throw(_Crash()))
+        real = os.fsync
+        patch.setattr(os, "fsync", lambda fd: (_ for _ in ()).throw(_Crash()) if (root / "B").is_dir() else real(fd))
         with pytest.raises(_Crash):
             export.sync()
     assert [p.name for p in (root / "B").iterdir() if archive_module._TEMP_NAME.match(p.name)]
@@ -782,7 +783,7 @@ def test_a_damaged_ledger_stops_export_visibly_and_is_kept(tmp_path: Path):
     (root / "A" / "a.txt").write_bytes(b"edited")
     export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
     status = export.status()
-    assert status["enabled"] is False and "無法讀取" in status["last_error"]
+    assert status["enabled"] is False and status["last_error"]["code"] == "ledger"
     copies = list(export.ledger_path.parent.glob("archive.damaged-*.json"))
     assert [c.read_text(encoding="utf-8") for c in copies] == ['{"v": 1, "enabled": tr']
     export.sync()
@@ -816,8 +817,7 @@ def test_a_torn_ledger_without_a_readable_folder_asks_for_one(tmp_path: Path):
     export.ledger_path.parent.mkdir(parents=True, exist_ok=True)
     export.ledger_path.write_text('{"v": 1, "enabled": tr', encoding="utf-8")
     assert export.status()["needs_path"] is True
-    status = export.update(enabled=True)
-    assert status["enabled"] is False and "重新選擇" in status["last_error"]
+    assert {"enabled": False, "needs_path": True}.items() <= export.update(enabled=True).items()
     assert export.update(enabled=True, path="")["enabled"] is False
     assert export.update(enabled=True, path=str(tmp_path / "chosen"))["enabled"] is True
 
@@ -980,7 +980,7 @@ def test_a_sync_with_nothing_changed_reads_and_hashes_nothing(tmp_path: Path, mo
     assert _files(root) == {f"區/s{n}.txt": f"original {n}".encode() for n in range(3)}
     _forbid_reads(monkeypatch, originals)
     export.sync()
-    assert export.status()["last_error"] == ""
+    assert export.status()["last_error"] is None
     assert _files(root) == {f"區/s{n}.txt": f"original {n}".encode() for n in range(3)}
 
 
@@ -1072,7 +1072,7 @@ def test_a_region_rename_writes_the_ledger_once_per_round(tmp_path: Path, monkey
     library.domains.rename(region, workspace_id=WS, new_label="新區")
     export.sync()
     assert _files(root) == {f"新區/s{n}.txt": f"original {n}".encode() for n in range(6)}
-    assert writes.count("archive.json") == 2
+    assert writes.count("archive.json") == 3
 
 
 def test_a_crash_mid_round_leaves_at_most_save_every_copies_the_ledger_does_not_name(tmp_path: Path, monkeypatch):

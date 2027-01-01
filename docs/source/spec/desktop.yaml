@@ -12,7 +12,7 @@ desktop:
     boundary: No runtime repository guessing, worktree paths, secrets, data copies, dotenv loading, or migration in the shell.
   lifecycle:
     instance: Register single-instance first. A second launch focuses the existing window without reconfiguration.
-    preflight: Probe 127.0.0.1 at the configured port. Only an actual refused connection permits spawn. Reject malformed, non-Sai, timed-out, or occupied endpoints visibly.
+    preflight: Probe 127.0.0.1 at the configured port. Only an actual refused connection permits spawn. Reject malformed, non-Sai, timed-out, or occupied endpoints visibly. When the runtime is refused because a Sai on another port has the same data open (persistence.one_sai), the error page names that port in Chinese and English.
     identity: Require ok, positive PID, matching port, started_at and workspace_id. Git commit and SPEC version are nullable metadata for valid isolated roots.
     owned: One worker retains the direct Child handle. Readiness must match Child.id. A ready response alone never grants process ownership.
     attached: Closing never sends shutdown and never kills the attached runtime. Its served UI and data remain authoritative.

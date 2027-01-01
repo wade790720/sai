@@ -148,9 +148,9 @@ def test_a_record_that_breaks_while_sai_runs_leaves_the_copy_as_it_is(tmp_path: 
         after = _files(root)
         assert before.items() <= after.items() and len(after) == 3
         assert {rel: (root / rel).stat().st_mtime_ns for rel in before} == times
-        assert record.name in export.status()["last_error"]
+        assert export.status()["last_error"]["file"] == record.name
     export.sync()
-    assert export.status()["last_error"] == "" and before.items() <= _files(root).items()
+    assert export.status()["last_error"] is None and before.items() <= _files(root).items()
 
 
 def _each(state: dict[str, Any], entry: Any) -> dict[str, Any]:
@@ -209,10 +209,10 @@ def test_a_source_whose_original_cannot_be_found_keeps_its_copy_and_is_named(
             export.sync()
             assert _files(root) == before
             blamed = "定價.txt" if fault == "original gone" else f"{cid}.json"
-            assert blamed in export.status()["last_error"]
+            assert export.status()["last_error"]["file"] == blamed
             files, told, saved_as = _zip(base)
         export.sync()
-        assert _files(root) == before and export.status()["last_error"] == ""
+        assert _files(root) == before and export.status()["last_error"] is None
         assert _zip(base)[1] is None
     finally:
         httpd.shutdown()
@@ -258,7 +258,7 @@ def test_a_source_the_person_took_away_leaves_the_folder_also_without_its_origin
             if choice == "deleted":
                 core.library.delete(f"source.ingest.{run}")
             export.sync()
-            assert list(_files(root).values()) == [OTHER] and export.status()["last_error"] == ""
+            assert list(_files(root).values()) == [OTHER] and export.status()["last_error"] is None
             files, told, _saved_as = _zip(base)
         assert list(files.values()) == [OTHER] and told is None
     finally:
@@ -279,7 +279,10 @@ def test_a_copy_whose_record_is_gone_goes_with_the_same_bytes_imported_again(tmp
         core.collections._parsed.clear()
         _forget(core)
         export.sync()
-        assert sorted(_files(root).values()) == sorted([NOTE, OTHER]) and f"{cid}.json" in export.status()["last_error"]
+        assert (
+            sorted(_files(root).values()) == sorted([NOTE, OTHER])
+            and export.status()["last_error"]["file"] == f"{cid}.json"
+        )
         again, new = _active(core, NOTE)
         if choice == "personal":
             _confirm(base, again, {"定價.txt": "personal"})
@@ -294,7 +297,7 @@ def test_a_copy_whose_record_is_gone_goes_with_the_same_bytes_imported_again(tmp
         httpd.shutdown()
     kept = [NOTE, OTHER] if choice in ("none", "turned off") else [OTHER]
     assert sorted(_files(root).values()) == sorted(files.values()) == sorted(kept)
-    assert told is None and export.status()["last_error"] == ""
+    assert told is None and export.status()["last_error"] is None
     assert len(out) == (0 if choice == "none" else 2)
 
 
@@ -360,9 +363,9 @@ def test_a_copy_whose_record_cannot_be_read_for_a_while_stays_beside_the_same_by
             core.collections._parsed.clear()
             export.sync()
             assert _files(root) == before
-            assert f"{cid}.json" in export.status()["last_error"] and export._again is not None
+            assert export.status()["last_error"]["file"] == f"{cid}.json" and export._again is not None
         export.sync()
-        assert _files(root) == before and export.status()["last_error"] == ""
+        assert _files(root) == before and export.status()["last_error"] is None
     finally:
         httpd.shutdown()
 
@@ -403,7 +406,7 @@ def test_a_lost_file_that_has_a_newer_version_by_now_is_not_missing(tmp_path: Pa
     finally:
         httpd.shutdown()
     assert list(files.values()) == [GOAL] and told is None
-    assert export.status()["last_error"] == ""
+    assert export.status()["last_error"] is None
 
 
 @pytest.mark.parametrize("again", ["甲/合約.txt", "合約.txt", "乙/報價.txt", "乙/合約.txt"])
@@ -429,9 +432,9 @@ def test_a_lost_file_is_only_there_again_under_its_own_name_and_folder(tmp_path:
     finally:
         httpd.shutdown()
     if again.startswith("乙"):
-        assert kept and "合約.txt" in str(told) and cid in error
+        assert kept and "合約.txt" in str(told) and error["file"] == f"{cid}.json"
     else:
-        assert told is None and error == ""
+        assert told is None and error is None
 
 
 def test_a_lost_run_is_read_once_and_one_staged_later_is_seen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -505,12 +508,12 @@ def test_a_damaged_original_replaces_no_copy_and_the_same_file_imported_again_re
             domain_ref=_region(core.library, "R"),
         )
         export.sync()
-        assert _files(root) == before and "定價.txt" in export.status()["last_error"]
+        assert _files(root) == before and export.status()["last_error"]["file"] == "定價.txt"
         files, told, saved_as = _zip(base)
         _active(core, NOTE)
         export.sync()
         assert _files(root).items() >= {"R/定價.txt": NOTE}.items() and len(_files(root)) == 2
-        assert export.status()["last_error"] == "" and _zip(base)[1] is None
+        assert export.status()["last_error"] is None and _zip(base)[1] is None
     finally:
         httpd.shutdown()
     assert "定價.txt" in files.pop(LIST).decode("utf-8-sig") and list(files.values()) == [OTHER]
@@ -531,7 +534,7 @@ def test_sources_that_swap_paths_keep_the_copy_of_a_damaged_original(tmp_path: P
     names = {"s-a": "y.txt", "s-b": "x.txt"}
     stored["s-a"].write_bytes(b"")
     export.sync()
-    assert _files(root) == {"R/x.txt": b"s-a", "R/x (2).txt": b"s-b"} and "s-a" in export.status()["last_error"]
+    assert _files(root) == {"R/x.txt": b"s-a", "R/x (2).txt": b"s-b"} and export.status()["last_error"]["file"] == "s-a"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a Windows file lock")
@@ -559,7 +562,7 @@ def test_a_record_that_is_readable_again_in_the_middle_of_a_sync_leaves_its_copy
     )
     monkeypatch.setattr(core.library, "hidden_rows", lambda: {held: {}})
     export.sync()
-    assert _files(tmp_path / "out") == before and export.status()["last_error"] == ""
+    assert _files(tmp_path / "out") == before and export.status()["last_error"] is None
 
 
 def _timers(monkeypatch: pytest.MonkeyPatch) -> list[Callable[[], None]]:
@@ -597,7 +600,7 @@ def test_a_sync_that_stops_says_so_and_is_tried_again(
     asked[0]()
     if export._worker is not None:
         export._worker.join(10)
-    assert _files(root) == {"R/a.txt": b"aaa"} and export.status()["last_error"] == ""
+    assert _files(root) == {"R/a.txt": b"aaa"} and export.status()["last_error"] is None
 
 
 @pytest.mark.parametrize("fault", ["no folder can be made", "a file is there", "no file can be written"])
@@ -627,7 +630,7 @@ def test_the_folder_is_filled_by_itself_when_it_can_be_used_again(
     asked[0]()
     if export._worker is not None:
         export._worker.join(10)
-    assert _files(root) == {"R/a.txt": b"aaa"} and export.status()["last_error"] == ""
+    assert _files(root) == {"R/a.txt": b"aaa"} and export.status()["last_error"] is None
     assert len(asked) == 1
 
 

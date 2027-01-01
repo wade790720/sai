@@ -16,7 +16,11 @@ def handle(h: Handler, core: SaiCore, method: str, path: str, qs: Qs, data: Body
     if method == "GET":
         if path == "/v1/status":
             status = core.safe_status()
-            status["runtime_identity"] = {**status.get("runtime_identity", {}), "port": h.srv._BOUND_PORT}
+            status["runtime_identity"] = {
+                **status.get("runtime_identity", {}),
+                "port": h.srv._BOUND_PORT,
+                "data": erase.identity(get_data_dir()),
+            }
             h._json(200, {"ok": True, **status})
             return
 

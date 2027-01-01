@@ -141,6 +141,8 @@ REQUESTS: list[tuple[str, str, Any]] = [
     ("GET", "/v1/library/archive", None),
     ("POST", "/v1/library/archive", {"path": 1}),
     ("GET", "/v1/library/archive.zip", None),
+    ("GET", "/v1/library/damaged-records", None),
+    ("POST", "/v1/library/damaged-records", {}),
     ("GET", f"/v1/library/refined/{REFINED_ID}", None),
     ("POST", "/v1/library/refined/as-is", {}),
     ("GET", f"/v1/library/handbook?source_ids={SOURCE_ID}", None),

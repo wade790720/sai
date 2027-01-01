@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from sai import erase
 from tests.ports import free_port
 from tests.test_test_isolation_002 import REPO, UI, _env, _listening
 
@@ -195,6 +196,35 @@ def test_sai_routes_answer_only_this_dev_server(tmp_path: Path) -> None:
             assert code == 409 and json.loads(body)["disabled"] is True, (method, headers, body)
     finally:
         vite.close()
+
+
+@needs_vite
+@pytest.mark.serial
+@pytest.mark.parametrize("told", [True, False], ids=["port known", "port not known"])
+def test_a_refused_runtime_start_gives_the_page_the_port_of_the_running_sai(tmp_path: Path, told: bool) -> None:
+    """SAI-794: vite discards the output of the runtime, so the page asks vite why nothing answers."""
+    root, first, port = tmp_path / "iso", free_port(), free_port()
+    if not told:
+        (root / "data.runtimes" / "refused-by.txt").mkdir(parents=True)
+    with erase.starting(root / "data"):
+        running = erase.hold(root / "data", first)
+    with running:
+        vite = Vite(
+            tmp_path / "vite.log",
+            SAI_AUTOSTART="isolated",
+            SAI_ROOT=str(root),
+            SAI_RUNTIME_PORT=str(port),
+            VITE_SAI_API=f"http://127.0.0.1:{port}",
+        )
+        try:
+            said, deadline = {"port": None}, time.time() + 60
+            while said["port"] is None and time.time() < deadline:
+                time.sleep(0.3)
+                said = json.loads(_ask(vite.url("/__sai/refused-by"), headers={"Sec-Fetch-Site": "same-origin"})[1])
+            assert said == {"port": first if told else 0}
+            assert not _listening(port) and not (root / "data").exists()
+        finally:
+            vite.close()
 
 
 @needs_vite

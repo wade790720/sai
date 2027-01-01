@@ -422,6 +422,7 @@
   --sai-map-domain-fill: var(--v-surface);
   --sai-map-hl-card: rgb(255 248 230 / 0.94);
   --sai-map-error: var(--v-red);
+  --sai-rose-1: var(--v-red);
   --sai-map-note: var(--v-attn);
 }
 

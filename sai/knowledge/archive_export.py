@@ -14,6 +14,7 @@ worst case is one extra copy.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -29,7 +30,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sai.knowledge.archive_ledger import VERSION, clean_root, damaged_ledger, fresh_ledger, ledger_entries, ledger_row
+from sai.knowledge import archive_ledger
+from sai.knowledge.archive_ledger import VERSION, clean_root, damaged_ledger, disk_error, fresh_ledger, stored_ledger
 from sai.knowledge.archive_original import DamagedOriginal, Original, http_url, sha, stand_in
 from sai.knowledge.ingestion.stored import CollectionBroken, CollectionBusy, CollectionGone, record_of
 from sai.knowledge.library_lineage import build_lineage_index, imported_at
@@ -256,7 +258,7 @@ class ArchiveExport:
         self._again: threading.Timer | None = None
         self._again_after = _AGAIN_FIRST
         #: The error of a sync that stopped before it could store one, until a later sync ends.
-        self._stopped = ""
+        self._stopped: dict[str, Any] | None = None
 
     @property
     def ledger_path(self) -> Path:
@@ -274,7 +276,7 @@ class ArchiveExport:
             "default_path": default,
             "path_is_default": not stored and not needs_path,
             "needs_path": needs_path,
-            "last_error": self._stopped or str(state.get("last_error") or ""),
+            "last_error": self._stopped or state["last_error"],
             "import_again": list(state["import_again"]),
             "modified": [str(row["rel"]) for row in held if row.get("reason") == "modified"],
             "kept": list(state["kept"]),
@@ -285,15 +287,15 @@ class ArchiveExport:
         with self._lock:
             state = self._load()
             if path is not None:
-                cleaned = clean_root(path)
+                cleaned, before = clean_root(path), _root_of(state)
                 if cleaned or not state.get("needs_path"):
-                    state["path"] = cleaned
-                    state["needs_path"] = False
+                    state.update(path=cleaned, needs_path=False)
+                if _root_of(state) != before:
+                    state["moved"] = True
             if enabled is not None:
                 state["enabled"] = bool(enabled)
             if state["enabled"] and state.get("needs_path"):
                 state["enabled"] = False
-                state["last_error"] = "檔案庫紀錄損壞，看不出原本的匯出資料夾。請重新選擇匯出資料夾。"
             self._save(state)
         self.sync()
         return self.status()
@@ -307,13 +309,13 @@ class ArchiveExport:
                     self._library_changed = False
                 try:
                     self._sync_locked()
-                    self._stopped = ""
+                    self._stopped = None
                 finally:
                     with self._requests:
                         self._covered = max(self._covered, wanted)
         except Exception:
             log.exception("archive export")
-            self._stopped = "檔案庫資料夾沒有寫入。Sai 會自己再試。"
+            self._stopped = {"code": "stopped"}
             self._ask_again(True)
 
     def request_sync(self, *, library_changed: bool = False) -> None:
@@ -416,7 +418,7 @@ class ArchiveExport:
         files = {file[s] for s in same if file[s][0]}
         return {s for s in unread if s in index["hidden"] or files & {file[s], (*file[s][:2], "")}}
 
-    def _failed(self, state: dict[str, Any], error: str) -> None:
+    def _failed(self, state: dict[str, Any], error: dict[str, Any]) -> None:
         state["last_error"] = error
         self._save(state)
         self._ask_again(True)
@@ -424,10 +426,8 @@ class ArchiveExport:
     def _sync_locked(self) -> None:
         for leftover in self.ledger_path.parent.glob("archive.*.tmp"):
             if _LEDGER_TMP.match(leftover.name) and leftover.is_file():
-                try:
+                with contextlib.suppress(OSError):
                     leftover.unlink()
-                except OSError:
-                    pass
         self._regions_used = None
         state = self._load()
         if not state.get("enabled"):
@@ -436,40 +436,44 @@ class ArchiveExport:
         try:
             root.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            self._failed(state, str(exc))
+            self._failed(state, disk_error(exc, str(root)))
             return
         if not root.is_dir():
-            self._failed(state, "檔案庫路徑不是資料夾")
+            self._failed(state, {"code": "not_folder", "file": str(root)})
             return
+        archive_ledger.leave_folder(state, root)
         root_units = _root_units(root)
         try:
             unread = self._hidden()
             found, lost = self._planned(root_units, state["entries"], unread, root)
             planned = {source_id: (rel, original) for source_id, rel, original in found}
         except (OSError, UnsafePath) as exc:
-            self._failed(state, "路徑不能離開檔案庫根目錄" if isinstance(exc, UnsafePath) else str(exc))
+            self._failed(state, {"code": "outside"} if isinstance(exc, UnsafePath) else disk_error(exc, str(root)))
             return
         sync = _Sync(root, root_units, state, lambda: self._save(state))
         again = self._doubles(planned, lost) if lost else set()
         doubles = {source_id for source_id in again if lost[source_id]}
         state["import_again"] = sorted(self._name(source_id) for source_id in lost if source_id not in again)
         missed = {
-            f"讀不到{f'匯入紀錄 {record}' if record else f' Sai 存的原始檔 {self._name(source_id)}'}，它的檔案"
-            + ("已經重新匯入，舊的副本不動。" if source_id in again else "先不更新。")
-            + ("" if source_id in lost else "Sai 會自己再試。")
+            (
+                record or self._name(source_id),
+                "record" if record else "original",
+                source_id in again,
+                source_id not in lost,
+            )
             for source_id, record in unread.items()
             if source_id not in doubles
         }
-        sync.errors += sorted(missed)
+        sync.errors += [dict(zip(("file", "code", "again", "waits"), one, strict=True)) for one in sorted(missed)]
         try:
             sync.run(planned, unread, doubles)
         except OSError as exc:
-            sync.errors.append(str(exc))
+            sync.errors.append(disk_error(exc, str(root)))
         errors = sync.errors
         if not errors and not any(row["reason"] == "occupied" for row in sync.held):
             self._regions_used = self._regions_planned
         state["held"] = sorted(sync.held, key=lambda row: (row["rel"], row["reason"], row["source_id"]))
-        state["last_error"] = (errors[0] if len(errors) == 1 else f"共 {len(errors)} 個問題，第一個：{errors[0]}") if errors else ""
+        state["last_error"] = {**errors[0], "count": len(errors)} if errors else None
         self._save(state)
         self._ask_again(bool(errors))
 
@@ -564,14 +568,7 @@ class ArchiveExport:
         if not isinstance(raw, dict) or raw.get("v") != VERSION:
             log.warning("archive ledger unreadable: %s", path)
             return damaged_ledger(path, text)
-        state = fresh_ledger()
-        state.update({key: raw[key] for key in ("enabled", "path", "last_error", "held") if key in raw})
-        state["needs_path"] = bool(raw.get("needs_path"))
-        state["entries"] = ledger_entries(raw.get("entries"))
-        state["cleanup"] = [row for row in (ledger_row(item) for item in raw.get("cleanup") or []) if row]
-        for key in ("kept", "import_again"):
-            state[key] = [item for item in raw.get(key) or [] if isinstance(item, str) and item]
-        return state
+        return stored_ledger(raw)
 
     def _save(self, state: dict[str, Any]) -> None:
         path = self.ledger_path
@@ -582,9 +579,11 @@ class ArchiveExport:
                 "enabled": bool(state.get("enabled")),
                 "path": str(state.get("path") or ""),
                 "needs_path": bool(state.get("needs_path")),
-                "last_error": str(state.get("last_error") or ""),
+                "moved": bool(state.get("moved")),
+                "last_error": state.get("last_error"),
                 "entries": state.get("entries") or {},
                 "cleanup": state.get("cleanup") or [],
+                "making": state.get("making") or [],
                 "kept": state.get("kept") or [],
                 "held": state.get("held") or [],
                 "import_again": state.get("import_again") or [],
@@ -611,10 +610,11 @@ class _Sync:
         self.ledger: dict[str, dict[str, str]] = state["entries"]
         self.cleanup: list[dict[str, str]] = state["cleanup"]
         self.kept: list[str] = state["kept"]
+        self.making: list[str] = state["making"]
         self._save_ledger = save
         self.unsaved = 0
         self.held: list[dict[str, str]] = []
-        self.errors: list[str] = []
+        self.errors: list[dict[str, Any]] = []
         self.touched: set[str] = set()
         self.claimed_files: set[str] = set()
         self.claimed_folders: set[str] = set()
@@ -623,7 +623,13 @@ class _Sync:
         """`stays`: sources outside the plan whose copies are neither removed nor written, except those in `doubles`:
         such a copy goes once the plan has its bytes in the folder too."""
         tracked = [row["rel"] for row in self.ledger.values()] + [row["rel"] for row in self.cleanup]
-        _remove_temp_files(self.root, tracked + [rel for rel, _original in planned.values()])
+        paths = [rel for rel, _original in planned.values()]
+        made = [f"{folder}/*" for folder in self.making]  # by a sync that did not end
+        _remove_temp_files(self.root, [*tracked, *made, *paths])
+        self._drop_empty_dirs(self.making)
+        parents = {parent for rel in paths if fits(self.root_units, rel) for parent in PurePosixPath(rel).parents}
+        folders = {parent.as_posix() for parent in parents if parent.name}
+        self.making[:] = sorted(folder for folder in folders if not (self.root / folder).is_dir())
         self.kept[:] = [rel for rel in self.kept if self._file(rel) is not None]
         for source_id in sorted(self.ledger):
             if source_id not in planned and source_id not in stays:
@@ -637,6 +643,8 @@ class _Sync:
             for row in list(self.ledger.values()) + self.cleanup:
                 self._claim(row["rel"])
             waiting = [sid for sid in pending if not self._step(sid, *planned[sid])]
+            if not waiting and not self.errors:
+                self.making.clear()
             self.save()
             self._clean()
             if len(waiting) < len(pending):
@@ -650,7 +658,6 @@ class _Sync:
                 break
             self.save()
             self._clean()
-            self._drop_empty_dirs()
         there = {
             row["sha256"]
             for sid, row in self.ledger.items()
@@ -659,7 +666,8 @@ class _Sync:
         for sid in [sid for sid in doubles if sid in self.ledger and self.ledger[sid]["sha256"] in there]:
             self.cleanup.append(self.ledger.pop(sid))
         self._clean()
-        self._drop_empty_dirs()
+        if not self.errors:
+            self.making.clear()
         recorded = {row["rel"].lower() for row in self.ledger.values()}
         self.kept[:] = sorted({rel for rel in self.kept if rel.lower() not in recorded})
 
@@ -674,7 +682,7 @@ class _Sync:
 
     def _step(self, source_id: str, rel: str, original: Original) -> bool:
         if not fits(self.root_units, rel):
-            self.errors.append(f"路徑太長，沒有寫出：{rel}。請選一個較短的匯出資料夾路徑。")
+            self.errors.append({"code": "path_long", "file": rel})
             self._note_if_edited(source_id)
             return True
         previous = self.ledger.get(source_id)
@@ -688,9 +696,9 @@ class _Sync:
                 return False
             self._write_new(source_id, rel, original)
         except UnsafePath:
-            self.errors.append("路徑不能離開檔案庫根目錄")
+            self.errors.append({"code": "outside"})
         except OSError as exc:
-            self.errors.append(str(exc))
+            self.errors.append(disk_error(exc, rel))
             self._note_if_edited(source_id)
         return True
 
@@ -744,6 +752,7 @@ class _Sync:
             except UnsafePath:
                 continue
             if not path.exists() and not path.is_symlink():
+                self.touched.add(row["rel"])
                 continue
             if not path.is_file() or path.is_symlink() or _sha_file(path) != row["sha256"]:
                 if row["rel"] not in self.kept:
@@ -752,10 +761,11 @@ class _Sync:
             try:
                 path.unlink()
             except OSError as exc:
-                self.errors.append(str(exc))
+                self.errors.append(disk_error(exc, row["rel"]))
                 remaining.append(row)
                 continue
             self.touched.add(row["rel"])
+        self._drop_empty_dirs()  # before the ledger forgets the rows: after a crash they name these folders
         self.cleanup[:] = remaining
         self.save()
 
@@ -786,10 +796,24 @@ class _Sync:
         if old is None or _sha_file(old) != previous["sha256"]:
             self.cleanup.append(self.ledger.pop(source_id))
             return True
-        name = rel.rpartition("/")[2]
-        stem, ext = os.path.splitext(name)
-        self._write_new(source_id, _suffixed(stem, f" ({sha(source_id.encode())[:8]}){ext}", len(name)), original)
+        name = self._parked_name(source_id, rel.rpartition("/")[2])
+        if not (self.root / name).exists():
+            # A crash before the ledger names this copy leaves it to the next sync, which removes it.
+            self.cleanup.append({"rel": name, "sha256": sha(original.data)})
+            self.save()
+        self._write_new(source_id, name, original)
+        self.cleanup[:] = [row for row in self.cleanup if row["rel"] != name]
         return self.ledger[source_id] is not previous
+
+    def _parked_name(self, source_id: str, name: str) -> str:
+        """The name of the copy in the root. What follows a dot can be most of `name`, so it goes when it has no room."""
+        mark, room, limit = f" ({sha(source_id.encode())[:8]})", _MAX_FILE - self.root_units - 1, len(name)
+        stem, ext = os.path.splitext(name)
+        if units(mark + ext) + 2 > room:
+            stem, ext = name, ""
+        while units(made := _suffixed(stem, mark + ext, limit)) > room:
+            limit -= 1
+        return made
 
     def _claimed(self, rel: str) -> bool:
         key = rel.lower()
@@ -827,19 +851,17 @@ class _Sync:
         if not any(row["source_id"] == source_id and row["reason"] == "modified" for row in self.held):
             self.held.append({"source_id": source_id, "rel": entry["rel"], "reason": "modified"})
 
-    def _drop_empty_dirs(self) -> None:
-        folders = {"/".join(PurePosixPath(rel).parts[:index])
-                   for rel in self.touched for index in range(1, len(PurePosixPath(rel).parts))}
+    def _drop_empty_dirs(self, made: Iterable[str] = ()) -> None:
+        folders = {parent.as_posix() for rel in self.touched for parent in PurePosixPath(rel).parents if parent.name}
+        folders.update(made)
         for folder in sorted(folders, key=lambda rel: -rel.count("/")):
             try:
                 path = contained(self.root, folder)
             except UnsafePath:
                 continue
             if path.is_dir() and not path.is_symlink():
-                try:
+                with contextlib.suppress(OSError):
                     path.rmdir()
-                except OSError:
-                    pass
 
 
 def _overlaps(a: str, b: str) -> bool:
@@ -973,7 +995,5 @@ def _remove_temp_files(root: Path, rels: Iterable[str]) -> None:
             continue
         for item in path.iterdir():
             if _TEMP_NAME.match(item.name) and item.is_file() and not item.is_symlink():
-                try:
+                with contextlib.suppress(OSError):
                     item.unlink()
-                except OSError:
-                    pass

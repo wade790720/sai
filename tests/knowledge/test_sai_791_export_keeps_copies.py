@@ -50,10 +50,14 @@ def test_sources_that_swap_paths_keep_both_copies_while_one_original_is_locked(
         export.sync()
         assert sorted(_files(root).values()) == [b"s-a", b"s-b"]
         status = export.status()
-        assert locked in status["last_error"] and "再試" in status["last_error"]
+        assert (status["last_error"]["code"], status["last_error"]["file"], status["last_error"]["waits"]) == (
+            "original",
+            locked,
+            True,
+        )
         assert status["import_again"] == [] and status["blocked"] == []
     export.sync()
-    assert _files(root) == {"R/y.txt": b"s-a", "R/x.txt": b"s-b"} and export.status()["last_error"] == ""
+    assert _files(root) == {"R/y.txt": b"s-a", "R/x.txt": b"s-b"} and export.status()["last_error"] is None
 
 
 _SWAPS = {
@@ -98,7 +102,7 @@ def test_a_swap_keeps_every_copy_when_any_of_its_writes_fails(
         assert _all_there(root, after), failing
         export.sync()
         assert _all_files(root) == {rel: f"sai {sid}".encode() for sid, rel in after.items()}
-        assert (export.status()["last_error"], export.status()["blocked"]) == ("", [])
+        assert (export.status()["last_error"], export.status()["blocked"]) == (None, [])
     assert failing > len(after)
 
 
@@ -140,10 +144,10 @@ def test_a_damaged_record_asks_for_a_new_import_and_the_request_ends_with_it(exp
     export.sync()
     status = export.status()
     assert status["import_again"] == ["合約.txt"] and list(_files(root).values()) == [NOTE]
-    assert record.name in status["last_error"] and "再試" not in status["last_error"]
+    assert status["last_error"]["file"] == record.name and status["last_error"]["waits"] is False
     _bring(base, {"甲/合約.txt": NOTE})
     export.sync()
-    assert export.status()["import_again"] == [] and "重新匯入" in export.status()["last_error"]
+    assert export.status()["import_again"] == [] and export.status()["last_error"]["again"] is True
     assert _zip(base)[1] is None
 
 
@@ -173,7 +177,7 @@ def test_deleting_the_document_and_importing_it_again_ends_every_message(exporte
     _bring(base, {"甲/合約.txt": NOTE})
     export.sync()
     status = export.status()
-    assert (status["import_again"], status["last_error"]) == ([], "") and list(_files(root).values()) == [NOTE]
+    assert (status["import_again"], status["last_error"]) == ([], None) and list(_files(root).values()) == [NOTE]
 
 
 def test_a_record_that_another_program_holds_asks_for_nothing(exported: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -185,13 +189,13 @@ def test_a_record_that_another_program_holds_asks_for_nothing(exported: Any, mon
         _forget(core)
         export.sync()
         status = export.status()
-        assert status["import_again"] == [] and "再試" in status["last_error"]
+        assert status["import_again"] == [] and status["last_error"]["waits"] is True
     with _broken(record):
         core.collections._parsed.clear()
         export.sync()
         assert export.status()["import_again"] == ["合約.txt"]
     export.sync()
-    assert (export.status()["import_again"], export.status()["last_error"]) == ([], "")
+    assert (export.status()["import_again"], export.status()["last_error"]) == ([], None)
 
 
 def test_an_original_that_is_gone_asks_for_a_new_import(exported: Any) -> None:
@@ -202,7 +206,7 @@ def test_an_original_that_is_gone_asks_for_a_new_import(exported: Any) -> None:
     assert export.status()["import_again"] == ["合約.txt"]
     _bring(base, {"甲/合約.txt": NOTE})
     export.sync()
-    assert (export.status()["import_again"], export.status()["last_error"]) == ([], "")
+    assert (export.status()["import_again"], export.status()["last_error"]) == ([], None)
 
 
 def test_a_ledger_from_before_this_list_still_loads(exported: Any) -> None:

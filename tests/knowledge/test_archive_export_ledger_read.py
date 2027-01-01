@@ -56,6 +56,6 @@ def test_a_ledger_that_cannot_be_read_for_now_is_not_damage(tmp_path: Path, monk
     assert export.ledger_path.read_bytes() == before
     assert not list(export.ledger_path.parent.glob("archive.damaged-*.json"))
     status = export.status()
-    assert status["enabled"] is True and "沒有寫入" in status["last_error"] and status["path"] == str(root)
+    assert status["enabled"] is True and status["last_error"] == {"code": "stopped"} and status["path"] == str(root)
     export.sync()
-    assert export.status()["last_error"] == "" and export.ledger_path.read_bytes() == before
+    assert export.status()["last_error"] is None and export.ledger_path.read_bytes() == before

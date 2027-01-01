@@ -42,6 +42,9 @@ from sai.models.secrets import redact
 
 E = ProviderErrorCode
 
+#: Windows opens a console for a console program when Sai has none of its own, as in the desktop app.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 _desktop_seen: tuple[float, str | None] | None = None
 
@@ -68,7 +71,10 @@ def _ask_windows_for_desktop_codex() -> str | None:
     try:
         proc = subprocess.run(
             ["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            creationflags=NO_WINDOW,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -154,6 +160,7 @@ def _end_tree(proc: subprocess.Popen[bytes]) -> None:
                 stderr=subprocess.DEVNULL,
                 timeout=10,
                 check=False,
+                creationflags=NO_WINDOW,
             )
     else:
         with suppress(OSError):
@@ -185,6 +192,7 @@ def _run_cli(
             env=_child_env(),
             cwd=cwd,
             start_new_session=sys.platform != "win32",
+            creationflags=NO_WINDOW,
         )
         try:
             while cut is None:
@@ -324,8 +332,12 @@ class CodexCliProvider(ModelProvider):
         if not cmd:
             return "not_found"
         self._login_proc = subprocess.Popen(
-            [cmd, "login"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, env=_child_env(),
+            [cmd, "login"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=_child_env(),
+            creationflags=NO_WINDOW,
         )
         return "started"
 
@@ -342,6 +354,7 @@ class CodexCliProvider(ModelProvider):
                         stderr=subprocess.DEVNULL,
                         timeout=20,
                         env=_child_env(),
+                        creationflags=NO_WINDOW,
                     )
                 except (OSError, subprocess.SubprocessError):
                     pass
@@ -385,8 +398,13 @@ class CodexCliProvider(ModelProvider):
             # grandchild (an npm codex.cmd's node) lets go, which would outlast the timeout.
             with tempfile.TemporaryFile() as out:
                 proc = subprocess.run(
-                    [cmd, "debug", "models"], stdin=subprocess.DEVNULL, stdout=out,
-                    stderr=subprocess.DEVNULL, timeout=timeout, env=_child_env(),
+                    [cmd, "debug", "models"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=subprocess.DEVNULL,
+                    timeout=timeout,
+                    env=_child_env(),
+                    creationflags=NO_WINDOW,
                 )
                 out.seek(0)
                 text = out.read().decode("utf-8", errors="replace")

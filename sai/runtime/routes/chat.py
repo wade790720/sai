@@ -101,7 +101,7 @@ def _get(h: Handler, core: SaiCore, path: str, qs: Qs, data: Body) -> None:
         used = [core.personal_context.get(item_id) for item_id in summary.get("personal_context_used") or []]
         # Read now and never stored with the run: one that the person took away since is None.
         summary["personal_context_titles"] = [
-            (i.title or clip(i.content, 40))
+            (i.title.strip() or clip(i.content, 40))
             if i and i.status == "active" and i.workspace_id == core.workspace_id
             else None
             for i in used

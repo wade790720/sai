@@ -109,7 +109,7 @@ def _row_to_thread(row: dict[str, Any]) -> ConversationThread | None:
         return ConversationThread(
             id=str(row["id"]),
             workspace_id=str(row.get("workspace_id") or DEFAULT_WORKSPACE_ID),
-            title=str(row.get("title") or ""),
+            title=str(row.get("title") or "").strip(),
             created_at=str(row["created_at"]),
             updated_at=str(row["updated_at"]),
             status=str(row["status"]),
@@ -233,7 +233,7 @@ class ConversationStore:
     ) -> ConversationThread:
         thread = ConversationThread(
             workspace_id=workspace_id,
-            title=title or "New conversation",
+            title=title.strip() or "New conversation",
             metadata=dict(metadata or {}),
         )
         # AUDIT-CORR-001 F04: persist before publishing to the index.

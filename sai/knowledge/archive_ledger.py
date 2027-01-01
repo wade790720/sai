@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import re
 import shutil
@@ -10,6 +11,20 @@ from typing import Any
 
 VERSION = 1
 _PATH_TEXT = re.compile(r'"path"\s*:\s*("(?:[^"\\]|\\.)*")')
+
+
+def disk_error(exc: OSError, file: str) -> dict[str, Any]:
+    """Without the text of the system, which is in the language of Windows and not in that of the screen."""
+    code = {errno.ENOSPC: "full", errno.EDQUOT: "full", errno.EACCES: "denied", errno.EPERM: "denied"}
+    name = errno.errorcode.get(exc.errno or 0, type(exc).__name__)
+    return {"code": code.get(exc.errno or 0, "disk"), "file": file, "detail": name}
+
+
+def _error_of(raw: Any) -> dict[str, Any] | None:
+    """A ledger from before SAI-801 has a sentence here, and it stands in Chinese on every screen."""
+    if isinstance(raw, dict) and isinstance(raw.get("code"), str):
+        return dict(raw)
+    return {"code": "old"} if raw else None
 
 
 def clean_root(text: str) -> str:
@@ -30,13 +45,31 @@ def fresh_ledger() -> dict[str, Any]:
         "enabled": False,
         "path": "",
         "needs_path": False,
-        "last_error": "",
+        #: The path changed and no sync has seen the new folder yet, so the rows can still be of the old one.
+        "moved": False,
+        #: Why the last sync left something out: a code and its values. The screen has the words.
+        "last_error": None,
         "entries": {},
         "cleanup": [],
+        #: The folders that this sync makes in `path`, each level of its own, until it ends. After a crash the next
+        #: one takes the empty ones away.
+        "making": [],
         "kept": [],
         "held": [],
         "import_again": [],
     }
+
+
+def leave_folder(state: dict[str, Any], root: Path) -> None:
+    """The export goes to `root` from now on. Only the copies that are there, as in a folder the person moved, are still
+    Sai's: a row or a folder name from the old place would take an empty folder of the person here. Call it when `root`
+    is there. Before that every row looks gone, and a copy whose document left meanwhile would stay for good."""
+    if not state["moved"]:
+        return
+    state["moved"] = False
+    state["making"] = []
+    state["cleanup"] = [row for row in state["cleanup"] if (root / row["rel"]).is_file()]
+    state["entries"] = {sid: row for sid, row in state["entries"].items() if (root / row["rel"]).is_file()}
 
 
 def damaged_ledger(path: Path, text: str) -> dict[str, Any]:
@@ -49,18 +82,30 @@ def damaged_ledger(path: Path, text: str) -> dict[str, Any]:
         found = None
     if found is None:
         state["needs_path"] = True
-        state["last_error"] += " 也看不出原本的匯出資料夾，請重新選擇。"
     return state
 
 
-def keep_damaged(path: Path) -> str:
+def stored_ledger(raw: dict[str, Any]) -> dict[str, Any]:
+    state = fresh_ledger()
+    state.update({key: raw[key] for key in ("enabled", "path", "held") if key in raw})
+    state["last_error"] = _error_of(raw.get("last_error"))
+    state["needs_path"] = bool(raw.get("needs_path"))
+    state["moved"] = bool(raw.get("moved"))
+    state["entries"] = ledger_entries(raw.get("entries"))
+    state["cleanup"] = [row for row in (ledger_row(item) for item in raw.get("cleanup") or []) if row]
+    for key in ("kept", "import_again", "making"):
+        state[key] = [item for item in raw.get(key) or [] if isinstance(item, str) and item]
+    return state
+
+
+def keep_damaged(path: Path) -> dict[str, Any]:
     try:
         copy = path.with_name(f"archive.damaged-{path.stat().st_mtime_ns}.json")
         if not copy.exists():
             shutil.copyfile(path, copy)
     except OSError:
-        return "檔案庫紀錄無法讀取，匯出已停止，也沒能留下副本。請先備份 archive.json 再重新開啟匯出。"
-    return f"檔案庫紀錄無法讀取，匯出已停止。損壞的紀錄另存為 {copy.name}；重新開啟匯出會從空的紀錄開始，不刪除也不覆蓋資料夾裡的檔案。"
+        return {"code": "ledger_not_kept"}
+    return {"code": "ledger", "file": copy.name}
 
 
 def ledger_row(raw: Any) -> dict[str, Any] | None:

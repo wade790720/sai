@@ -468,13 +468,6 @@
   color: #b7c4c8;
 }
 
-.handbook__banner {
-  padding: var(--sai-space-10) var(--sai-space-12);
-  border: 1px solid rgb(var(--sai-alert-rgb) / 0.4);
-  color: var(--sai-rose-1);
-  font-size: var(--sai-fs-13);
-}
-
 .handbook-code {
   overflow: auto;
   padding: var(--sai-space-12) var(--sai-space-14);
@@ -551,12 +544,6 @@
   border: 1px solid rgb(var(--sai-text-rgb) / 0.06);
   max-width: 100%;
   overflow-x: auto;
-}
-
-.handbook-mermaid-error {
-  display: block;
-  margin-top: var(--sai-space-8);
-  color: var(--sai-rose-1);
 }
 
 @media (max-width: 900px) {

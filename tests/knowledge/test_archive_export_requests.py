@@ -75,11 +75,11 @@ def test_a_held_import_record_keeps_its_own_copy_and_stops_no_other_source(tmp_p
         during = _files(tmp_path / "out")
         assert during.pop(kept) == NOTE and list(during.values()) == [GOAL]
         assert row in export._load()["entries"].values()
-        assert record.name in export.status()["last_error"]
+        assert export.status()["last_error"]["file"] == record.name
         assert export.zip_bytes()[1] == [("定價.txt", record.name)]
     export.sync()
     assert sorted(_files(tmp_path / "out").values()) == sorted([NOTE, GOAL])
-    assert export.status()["last_error"] == ""
+    assert export.status()["last_error"] is None
 
 
 @pytest.mark.parametrize("restarted", [False, True])
@@ -107,13 +107,13 @@ def test_the_folder_is_tried_again_until_a_held_record_can_be_read(tmp_path: Pat
         )
         export.sync()
         export.sync()
-        assert len(waits) == 1 and record.name in export.status()["last_error"]
+        assert len(waits) == 1 and export.status()["last_error"]["file"] == record.name
         assert _files(tmp_path / "out") == before
         again = export._again
     released.set()
     again.join(20)
     _settle(export)
-    assert export.status()["last_error"] == "" and _files(tmp_path / "out") == before
+    assert export.status()["last_error"] is None and _files(tmp_path / "out") == before
     assert export._again is None
 
 

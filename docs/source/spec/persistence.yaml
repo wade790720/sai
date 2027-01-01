@@ -13,8 +13,15 @@ persistence:
   erase_all:
     decision: ADR-128
     request: "POST /v1/data/erase {confirm: ERASE_ALL} writes data.erase-pending beside data/ and deletes nothing; GET returns pending and problem (what stopped the last start); DELETE cancels"
-    delete: "the next start, before any store opens; refused while the runtime that took the request, or another on the same port, still listens"
+    delete: "the next start, before any store opens; a start beside another Sai on the same data ends before it deletes (one_sai)"
     scope: "everything under data/, data.before-restore-* and data.restoring-*; kept: data/dev, knowledge/examples, knowledge/fixtures, the checkout's .gitkeep files"
     not_deleted: "backups outside the repository, an exported Archive folder, .env.local, browser storage"
+  one_sai:
+    decision: ADR-161
+    rule: "one running Sai per data folder, whatever the ports; a second start ends before it opens a store"
+    lock: "data.runtimes/<port>.lock, an operating-system lock for the life of the process; taken under data.runtimes/start.lock in one step with the look at the others; a start waits up to 6 seconds for a Sai that is ending"
+    place: "beside the folder that data/ really is (junction, symlink, substituted drive); the delete marker and a live restore use the same place; beside the name given when nothing can be made there. A delete asked for through a link before ADR-161 and not yet done is not done after the update; the person asks for it again"
+    broken_lock_file: "a read-only one is locked as it is; one that cannot be opened counts as a running Sai only when GET /v1/status on its port at 127.0.0.1 answers within 2 seconds with the runtime_identity of a Sai on that port whose data (the file number of the folder) is the same or not told; a start locks 0<port>.lock (0start.lock) in place of its own"
+    refused: "exit code 17, one sentence on stderr, and the port of the first Sai in data.runtimes/refused-by.txt; the desktop app and vite (GET /__sai/refused-by) show it, with data.runtimes as the folder to check when a restart of the computer does not help. Port 0, no file, or one older than the start: the port is not known, and the screen says so. A folder data.runtimes that cannot be used is refused the same way"
   principle: do_not_build_infrastructure_before_need
 

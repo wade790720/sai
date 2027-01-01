@@ -341,31 +341,48 @@ class _ExclusiveHTTPServer(ThreadingHTTPServer):
         super().server_bind()
 
 
-def _erase_if_requested(port: int) -> str:
+def _erase_if_requested() -> str:
     """Delete before any store opens. Returns what is in the way, or "".
 
     Sai starts either way: the desktop app and vite discard this process's output,
     so the waiting page is the only place where the person can read the reason."""
-    data_dir = get_data_dir()
     try:
-        with erase.starting(data_dir):
-            if not erase.is_pending(data_dir):
-                return ""
-            if live := erase.runtimes(data_dir, but=port):
-                return f"127.0.0.1:{live[0]}"
-            erase.run_pending(data_dir)
+        if erase.run_pending(get_data_dir()):
+            print("All data was deleted, as requested in Settings.")
     except OSError as exc:
         return str(exc.filename or exc)
-    print("All data was deleted, as requested in Settings.")
     return ""
 
 
+def _open_data(port: int) -> None:
+    """Makes this process the one Sai on its data, or ends it (ADR-161)."""
+    global _ERASE_PROBLEM, _DATA_HOLD
+    data_dir = get_data_dir()
+    try:
+        with erase.starting(data_dir):
+            _DATA_HOLD = erase.hold(data_dir, port)
+            _ERASE_PROBLEM = _erase_if_requested()
+        return
+    except erase.AlreadyOpen as first:
+        port = first.port
+        why = (
+            f"Sai is already running on port {port} with the data in {data_dir}. "
+            "Use that one, or close it and start Sai again. If it has no window, restart the computer. "
+            f"If that does not help, check that Sai can write to the folder {data_dir.name}.runtimes beside the data."
+        )
+    except OSError as exc:
+        port = 0
+        why = f"Sai cannot tell whether another Sai uses the data in {data_dir}. In the way: {exc.filename or exc}"
+    erase.say_refused(data_dir, port)
+    print(why, file=sys.stderr)
+    sys.exit(erase.EXIT_ALREADY_OPEN)
+
+
 def serve(host: str = "127.0.0.1", port: int = 8787, *, prefer_mock: bool = False) -> None:
-    global _CORE, _BOUND_PORT, _ERASE_PROBLEM, _DATA_HOLD
+    global _CORE, _BOUND_PORT
     _BOUND_PORT = port
     load_dotenv_once()  # .env.local can set SAI_ROOT, which says where the data is
-    _DATA_HOLD = erase.hold(get_data_dir(), port) or sys.exit(f"Another Sai has this data open on port {port}.")
-    _ERASE_PROBLEM = _erase_if_requested(port)
+    _open_data(port)
     if _ERASE_PROBLEM:
         print(f"The data was not deleted. In the way: {_ERASE_PROBLEM}")
     _CORE = _build_core(prefer_mock)

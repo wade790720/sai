@@ -56,4 +56,26 @@ describe('delete all data', () => {
     expect(cancel).toHaveBeenCalledOnce()
     expect(host.querySelector('#app')).not.toBeNull()
   })
+
+  it('names the port of the Sai that already has the data open, in both languages', async () => {
+    vi.spyOn(api, 'runtimeEraseStatus').mockRejectedValue(new Error('offline'))
+    vi.spyOn(api, 'devServerRefusedBy').mockResolvedValue(18851)
+    await act(async () => root.render(<EraseGate><i id="app" /></EraseGate>))
+    expect(host.querySelector('#app')).toBeNull()
+    expect(host.textContent).toContain('另一個 Sai 正在使用這份資料（連接埠 18851）')
+    for (const part of ['重新啟動電腦', 'data.runtimes']) expect(host.textContent).toContain(part)
+    await act(async () => { await i18n.changeLanguage('en') })
+    expect(host.textContent).toContain('Another Sai is using this data (port 18851)')
+    for (const part of ['restart the computer', 'data.runtimes']) expect(host.textContent).toContain(part)
+  })
+
+  it('says so when the port of the other Sai is not known', async () => {
+    vi.spyOn(api, 'runtimeEraseStatus').mockRejectedValue(new Error('offline'))
+    vi.spyOn(api, 'devServerRefusedBy').mockResolvedValue(0)
+    await act(async () => root.render(<EraseGate><i id="app" /></EraseGate>))
+    expect(host.querySelector('#app')).toBeNull()
+    for (const part of ['看不出它的連接埠', '重新啟動電腦', 'data.runtimes']) expect(host.textContent).toContain(part)
+    await act(async () => { await i18n.changeLanguage('en') })
+    for (const part of ['its port is not known', 'restart the computer', 'data.runtimes']) expect(host.textContent).toContain(part)
+  })
 })

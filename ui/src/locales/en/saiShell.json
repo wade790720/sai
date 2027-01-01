@@ -457,7 +457,7 @@
       "searchFailed": "The search did not finish. Check that Sai is running.",
       "noHits": "No source matches. Try other words, or a sentence from the text.",
       "needHeading": "Needs you",
-      "unreadFiles": "Sai cannot read the import record {{files}}, so its documents are not shown for now. If another program is using the file, close that program. The documents come back by themselves once the file can be read.",
+      "unreadFiles": "Sai cannot read the import record {{files}}, so its documents are not shown for now. If another program is using the file, close that program. The documents come back by themselves once the file can be read. If the record is damaged, you can remove it in Settings, under Archive folder.",
       "onMap": "On the star map →",
       "recent": "Recently added",
       "greet": "Your originals are all here.",

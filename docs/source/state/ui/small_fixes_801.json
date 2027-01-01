@@ -1,0 +1,5 @@
+{
+  "status": "IMPLEMENTED 2027-01-01 (SAI-801)",
+  "what": "The last error of the folder export is a code that Settings shows in the language of the screen. Settings lists the damaged import records, and the person can remove one after one question; the stored originals and the exported copies stay. A crash during an export leaves no empty folder or temporary file that stops a later one, also under a very long path. The failure text of a docs page passes WCAG AA on the light theme. A conversation whose title is only spaces shows the default name. Every start of the Codex CLI is hidden on Windows. The slow tests of the docs index and of long documents have smaller input and no longer limits.",
+  "evidence": ".audit/sai-793-801/evidence/sai-801/ (new tests failing on the code before and passing after; the slow tests on one busy processor; pictures at 768, 1024 and 1440 wide)."
+}

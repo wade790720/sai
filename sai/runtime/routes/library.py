@@ -10,8 +10,9 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from sai.connectors.web.extract import import_text_as_markdown, whole_page
 from sai.errors import PersistenceError
+from sai.knowledge.ingestion.damaged_records import damaged_records, remove_damaged
 from sai.knowledge.ingestion.intake import PDF_CUT, PDF_EMPTY_PAGES
-from sai.knowledge.ingestion.stored import CollectionBusy
+from sai.knowledge.ingestion.stored import CollectionBusy, CollectionError
 from sai.knowledge.library_lineage import imported_at
 from sai.knowledge.same_file import CopiesChanged, possible_copies
 from sai.models.egress import host_stays_here
@@ -194,6 +195,25 @@ def _library_archive_zip(h: Handler, export: Any) -> None:
     )
 
 
+def _damaged_records(h: Handler, core: SaiCore, library: Any, method: str, data: Body) -> None:
+    """GET names them. POST {file, confirm: true} removes one with its documents."""
+    if method == "POST":
+        if data.get("confirm") is not True:
+            h._json(400, {"ok": False, "error": "confirm_required"})
+            return
+        try:
+            if not remove_damaged(core.collections, library, str(data.get("file") or "")):
+                h._json(404, {"ok": False, "error": "not_found"})
+                return
+        except CollectionError as exc:
+            h._json(exc.status, exc.payload())
+            return
+    elif method != "GET":
+        h._json(405, {"ok": False, "error": "method"})
+        return
+    h._json(200, {"ok": True, "records": damaged_records(core.collections, library)})
+
+
 def _ticked(data: Body | None) -> list[str]:
     """`same` in the body of a delete or a 停用: the PDFs from Google Drive that the person says are the same file."""
     same = (data or {}).get("same") or []
@@ -234,6 +254,9 @@ def _library_route(h: Handler, core: Any, method: str, path: str, data: dict[str
             h._json(200, {"ok": True, **status})
             return
         h._json(405, {"ok": False, "error": "method"})
+        return
+    if path == "/v1/library/damaged-records":
+        _damaged_records(h, core, library, method, data or {})
         return
     if method == "GET" and path == "/v1/library":
         tree = library.tree()

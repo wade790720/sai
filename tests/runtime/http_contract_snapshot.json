@@ -770,6 +770,7 @@
      "unknown_runs": "number"
     },
     "runtime_identity": {
+     "data": "str",
      "git_commit": "null",
      "pid": "number",
      "port": "null",
@@ -2309,7 +2310,7 @@
     "enabled": "bool",
     "import_again": [],
     "kept": [],
-    "last_error": "str",
+    "last_error": "null",
     "modified": [],
     "needs_path": "bool",
     "ok": "bool",
@@ -2331,6 +2332,22 @@
    "content_type": "application/zip",
    "request": "GET /v1/library/archive.zip",
    "status": 200
+  },
+  {
+   "body": {
+    "ok": "bool",
+    "records": []
+   },
+   "request": "GET /v1/library/damaged-records",
+   "status": 200
+  },
+  {
+   "body": {
+    "error": "=confirm_required",
+    "ok": "bool"
+   },
+   "request": "POST /v1/library/damaged-records",
+   "status": 400
   },
   {
    "body": {

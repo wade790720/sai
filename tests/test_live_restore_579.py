@@ -139,12 +139,12 @@ def test_a_waiting_start_says_why(data, start, capsys):
     with erase.starting(data):
         runtime.start()
         deadline = time.monotonic() + 10
-        while "Waiting: a restore or a delete of all data" not in said and time.monotonic() < deadline:
+        while "Waiting: a restore, a delete of all data" not in said and time.monotonic() < deadline:
             time.sleep(0.05)
             said += capsys.readouterr().out
         assert not start.opened.is_set()
     runtime.join(10)
-    assert "Waiting: a restore or a delete of all data" in said
+    assert "Waiting: a restore, a delete of all data" in said
 
 
 def test_a_restore_that_dies_mid_unpack_does_not_block_the_next_start(data, archive, start):

@@ -103,10 +103,10 @@ def test_a_failed_delete_names_the_file_and_the_next_start_finishes(root, monkey
         return real(self, *a, **kw)
 
     monkeypatch.setattr(Path, "unlink", refuse)
-    assert srv._erase_if_requested(1).endswith("messages.jsonl")
+    assert srv._erase_if_requested().endswith("messages.jsonl")
     assert erase.is_pending(root / "data")
     monkeypatch.setattr(Path, "unlink", real)
-    assert srv._erase_if_requested(1) == ""
+    assert srv._erase_if_requested() == ""
     assert not erase.is_pending(root / "data") and not (root / "data/conversations/messages.jsonl").exists()
 
 
@@ -114,10 +114,11 @@ class _StoresWouldOpen(Exception):
     pass
 
 
-def test_a_start_does_not_delete_under_a_sai_that_never_asked(root, monkeypatch):
+def test_a_start_does_not_delete_under_a_sai_that_never_asked(root, monkeypatch, capsys):
     def stop_before_the_stores(_prefer_mock):
         raise _StoresWouldOpen
 
+    monkeypatch.setattr(erase, "GRACE", 0.1)
     monkeypatch.setattr(srv, "load_dotenv_once", lambda: None)
     monkeypatch.setattr(srv, "_build_core", stop_before_the_stores)
     for name in ("_DATA_HOLD", "_BOUND_PORT", "_ERASE_PROBLEM"):
@@ -128,25 +129,30 @@ def test_a_start_does_not_delete_under_a_sai_that_never_asked(root, monkeypatch)
         with pytest.raises(_StoresWouldOpen):
             srv.serve(port=b)
         erase.request(root / "data")
-        assert srv._erase_if_requested(a) == f"127.0.0.1:{b}"
+        for port in (a, b):
+            with pytest.raises(SystemExit, match=str(erase.EXIT_ALREADY_OPEN)):
+                srv.serve(port=port)
+            assert f"already running on port {b}" in capsys.readouterr().err
         assert (root / "data/conversations/messages.jsonl").exists() and erase.is_pending(root / "data")
-        with pytest.raises(SystemExit, match=str(b)):
-            srv.serve(port=b)
+        srv._DATA_HOLD.close()
+        with pytest.raises(_StoresWouldOpen):
+            srv.serve(port=a)
+        assert not (root / "data/conversations/messages.jsonl").exists()
     finally:
-        if getattr(srv, "_DATA_HOLD", None) is not None:
+        if srv._DATA_HOLD is not None:
             srv._DATA_HOLD.close()
-    assert srv._erase_if_requested(a) == ""
-    assert not (root / "data/conversations/messages.jsonl").exists()
 
 
-def test_a_start_with_nothing_pending_waits_for_whoever_holds_start_lock(root):
-    start = threading.Thread(target=srv._erase_if_requested, args=(1,), daemon=True)
+def test_a_start_with_nothing_pending_waits_for_whoever_holds_start_lock(root, monkeypatch):
+    monkeypatch.setattr(srv, "_DATA_HOLD", None)
+    start = threading.Thread(target=srv._open_data, args=(1,), daemon=True)
     with erase.starting(root / "data"):
         start.start()
         start.join(0.3)
         assert start.is_alive(), "the start went on to open its stores while start.lock was held"
     start.join(5)
     assert not start.is_alive()
+    srv._DATA_HOLD.close()
 
 
 def test_a_backup_never_carries_the_request_and_a_restore_drops_it(root, tmp_path):

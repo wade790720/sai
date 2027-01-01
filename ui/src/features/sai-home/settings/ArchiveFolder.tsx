@@ -3,7 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/Button'
 import { Input } from '../../../components/Input'
 import { Switch } from '../../../components/Switch'
-import { runtimeArchive, runtimeArchiveZip, runtimeSetArchive, type ArchiveMissing, type ArchiveStatus } from '../../../lib/runtimeApi'
+import { runtimeArchive, runtimeArchiveZip, runtimeSetArchive, type ArchiveError, type ArchiveMissing, type ArchiveStatus } from '../../../lib/runtimeApi'
+import { DamagedRecords } from './DamagedRecords'
+
+function ErrorText({ error }: { error: ArchiveError }) {
+  const { t } = useTranslation('saiSetup')
+  const then = `${error.again ? 'again' : 'held'}${error.waits ? 'Waits' : ''}` as const
+  const first = t(`archive.error.${error.code}`, { file: error.file, detail: error.detail, then: t(`archive.errorThen.${then}`) })
+  return (error.count ?? 1) > 1 ? t('archive.errorMany', { count: error.count, first }) : first
+}
 
 export function ArchiveFolder() {
   const { t } = useTranslation('saiSetup')
@@ -39,6 +47,8 @@ export function ArchiveFolder() {
       setBusy(false)
     }
   }
+
+  const reread = () => void runtimeArchive().then(setStatus).catch(() => setUnread(true))
 
   const download = async () => {
     setBusy(true)
@@ -95,7 +105,7 @@ export function ArchiveFolder() {
         />
         <Button type="submit" disabled={!pathDirty || busy}>{busy ? t('archive.saving') : t('archive.save')}</Button>
       </form>
-      {status?.last_error && <p className="sn-set-reason">{status.last_error}</p>}
+      {status?.last_error && <p className="sn-set-reason"><ErrorText error={status.last_error} /></p>}
       {on && importAgain.length > 0 && (
         <div data-testid="archive-import-again">
           <p>{t('archive.importAgain')}</p>
@@ -104,6 +114,7 @@ export function ArchiveFolder() {
           </ul>
         </div>
       )}
+      <DamagedRecords onRemoved={reread} />
       {modified.length > 0 && (
         <div>
           <p>{t('archive.modified')}</p>

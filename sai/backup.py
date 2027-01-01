@@ -258,7 +258,7 @@ def restore_backup(
         return _unpack(archive, target, replace_live=False, now=now)
     if data_dir is None:
         raise BackupError("replace_live needs data_dir")
-    target = Path(data_dir)
+    target = erase.real(Path(data_dir))
     with erase.starting(target):
         if live := erase.runtimes(target):
             where = ", ".join(f"127.0.0.1:{port}" for port in live)

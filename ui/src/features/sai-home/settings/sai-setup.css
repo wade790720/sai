@@ -147,6 +147,7 @@
 }
 
 .sn-set-archive__download,
+.sn-set-archive__damaged,
 .sn-set-archive__missing:not(:empty) {
   margin-top: var(--sai-space-12);
 }
@@ -170,6 +171,8 @@
 
 .sn-set-row > div {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--sai-space-3);
