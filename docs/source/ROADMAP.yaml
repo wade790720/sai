@@ -208,6 +208,7 @@ nodes:
       - {text: "Sai 無法確定 Google Drive 的 PDF 是不是同一份時，刪除與停用會列出它讓人選；沒改過的 Drive PDF 再挑一次不會多存", state: done, ticket: SAI-779, version: "v2.5"}
       - {text: "停用、刪除或改成個人的內容，不會從舊版本或另一個位置的副本再被使用。從電腦加入的檔案和 Google Drive 檔案照同一條規則", state: done, ticket: SAI-790, version: "v2.5"}
       - {text: "兩份掃描檔只有一行相同的字時，不再被當成同一份檔案", state: done, ticket: SAI-760, version: "v2.5"}
+      - {text: "讀 Google Drive 的 PDF 也有時間和記憶體的上限，讀不完時說明原因", state: done, ticket: SAI-798, version: "v2.5"}
   - id: capture
     title: 擷取與瀏覽器擴充
     layer: intake
@@ -434,6 +435,7 @@ nodes:
       - {text: "網路搜尋避開每一筆研究要求和「關於你」條目裡的私人用詞，不再只看最近幾百筆", state: done, ticket: SAI-748, version: "v2.5"}
       - {text: "Owner 真實驗收", state: todo}
       - {text: "很長的要求，後段的私人用詞也不會進到網路搜尋。一般對話的用詞維持不納入", state: done, ticket: SAI-762, version: "v2.5"}
+      - {text: "以前的研究紀錄少了一筆要求時，不做網路搜尋，並說明原因", state: done, ticket: SAI-795, version: "v2.5"}
   - id: triggered-discovery
     title: 觸發式發現
     layer: reasoning
@@ -601,6 +603,7 @@ nodes:
       - {text: "沒用到的候選要不要淡出：調查完成，真資料上 0 次召回，建議先不做，錯的候選先靠「不對」", state: done, ticket: SAI-682, version: "v2.5"}
       - {text: "概念和歸屬的先後看寫入的順序，不看時鐘；時鐘往回調、資料夾複製過之後，後來的選擇仍然算數", state: done, ticket: SAI-776, version: "v2.5"}
       - {text: "複製或還原過的資料夾裡，概念不會因為檔案時間相同而消失", state: done, ticket: SAI-755, version: "v2.5"}
+      - {text: "主張檢查：匯入紀錄被占用時不會弄丟已付費的答案；合併過的概念不再顯示在星圖和來源頁", state: done, ticket: SAI-799, version: "v2.5"}
   - id: citations
     title: 引用範圍
     layer: knowledge
@@ -709,6 +712,7 @@ nodes:
       - {text: "每筆條目存著是不是身體的限制：模型先標，你確認條目時一起確認，之後也能改；確認過的限制優先帶進回答。別人的限制，模型不標", state: done, ticket: SAI-754, version: "v2.5"}
       - {text: "換個說法寫的身體限制也認得出來。「關於你」可以按一次，請雲端模型標記還沒標的條目，你同意才送出，標完由你確認。沒標記的條目仍可能漏掉", state: done, ticket: SAI-787, version: "v2.5"}
       - {text: "問題沒有寫明是吃的或和身體有關時，也會帶出相關的限制", state: done, ticket: SAI-788, version: "v2.5"}
+      - {text: "身體的限制很多時，再補上最多兩條和問題有關的限制。沒有標記的條目仍可能漏掉", state: done, ticket: SAI-797, version: "v2.5"}
   - id: memory
     title: 記憶紀錄
     layer: self
@@ -974,6 +978,7 @@ nodes:
       - {text: "重置或還原之前先停下整理，舊工作不會寫進新的資料", state: done, ticket: SAI-759, version: "v2.5"}
       - {text: "請求等太久或中途出錯時一定會收到回應；同時最多 128 個連線排隊，以前是 5 個", state: done, ticket: SAI-765, version: "v2.5"}
       - {text: "Windows 設不了記憶體上限時，不讀那份 PDF；清除資料被中斷時，會還原或列出改了哪些", state: done, ticket: SAI-783, version: "v2.5"}
+      - {text: "同一份資料一次只能有一個 Sai 在執行。第二個不啟動，並說明第一個在哪個連接埠", state: done, ticket: SAI-794, version: "v2.5"}
   - id: permissions
     title: 權限與 Guardian
     layer: platform
@@ -1041,7 +1046,7 @@ nodes:
       - {text: "CI 固定工具版本，三條 Semgrep 規則補上漏抓的寫法", state: done, ticket: SAI-784, version: "v2.5"}
       - {text: "電腦忙的時候，測試和畫面驗證的結果仍然一樣", state: done, ticket: SAI-792, version: "v2.5"}
       - {text: "三年份的測試資料有測試，每一條主張都不同", state: done, ticket: SAI-750, version: "v2.5"}
-      - {text: "查出 CI 那台 WSL 時鐘跳動的原因：Windows 和 WSL 各自校時，互相拉扯。做法等 Owner 選", state: half, ticket: SAI-778, version: "v2.5"}
+      - {text: "查出 CI 那台 WSL 時鐘跳動的原因：Windows 和 WSL 各自校時，互相拉扯。Owner 同意後關掉 WSL 的自動校時，量 61 分鐘沒有再跳", state: done, ticket: SAI-778, version: "v2.5"}
   - id: kernel-workspace
     title: Kernel／Workspace／Pack 邊界
     layer: platform
@@ -1257,6 +1262,7 @@ nodes:
       - {text: "自訂引擎的位址在這台電腦上時，顯示「模型名稱（本機）」；ChatGPT 訂閱抽屜不出現環境變數名稱", state: done, ticket: SAI-673, version: "v2.5"}
       - {text: "每個同意畫面依服務的主機寫明文字會不會離開這台電腦；主機換了就要重新同意", state: done, ticket: SAI-761, version: "v2.5"}
       - {text: "狀態說明寫清楚：「Sai 認識的你」的文字送到哪裡、哪一個匯入紀錄損壞、該怎麼處理", state: done, ticket: SAI-791, version: "v2.5"}
+      - {text: "匯出檔案庫的錯誤照畫面的語言顯示；損壞的匯入紀錄可以移除", state: done, ticket: SAI-801, version: "v2.5"}
   - id: i18n
     title: 介面多語
     layer: surface
@@ -1383,6 +1389,9 @@ nodes:
       - {text: "檔案改成個人後，檔名和只有它支持的概念都不再顯示，也不送給模型；改回知識就全部恢復", state: done, ticket: SAI-721, version: "v2.5"}
       - {text: "主張檢查：刪掉其中一份來源後，寫法確定來自其他來源的主張仍可檢查；沒檢查的會寫明數量和原因", state: done, ticket: SAI-741, version: "v2.5"}
       - {text: "整理檔案庫的同意畫面寫明是哪一份來源、呼叫幾次、還剩幾份沒有列入", state: done, ticket: SAI-786, version: "v2.5"}
+      - {text: "檔案改成個人時，每個舊版本一起離開，改回知識就全部回來。從個人檔案取的區域名稱照樣顯示並提醒改名，改名之前不送給模型", state: done, ticket: SAI-793, version: "v2.5"}
+      - {text: "按整理時，如果另一個視窗已經整理過，會請人再看一次，不會為同一份來源付兩次費用", state: done, ticket: SAI-796, version: "v2.5"}
+      - {text: "清單裡每份檔案一列；停用只處理按下的那份檔案；快速搜尋分得出同名的來源", state: done, ticket: SAI-800, version: "v2.5"}
   - id: essence-synthesis
     title: 跨書整理
     layer: reasoning
