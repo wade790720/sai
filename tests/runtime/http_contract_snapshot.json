@@ -3103,6 +3103,7 @@
   {
    "body": {
     "asked_before": "number",
+    "asked_times": "number",
     "batch_size": "number",
     "batches": "number",
     "busy": "number",

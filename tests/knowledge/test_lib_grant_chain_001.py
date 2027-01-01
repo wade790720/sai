@@ -101,6 +101,7 @@ def _consent(reorg: LibraryReorg, **extra: Any) -> dict[str, Any]:
         "provider": view["provider"],
         "egress_host": view["egress_host"],
         "scope": view["scope"],
+        "asked_times": view["asked_times"],
         **extra,
     }
 
@@ -181,16 +182,14 @@ def test_calls_tokens_and_money_are_counted_once_per_request(tmp_path):
 
     r = _router({"qwen-a": "QUOTA_EXHAUSTED", "qwen-b": "RATE_LIMITED"})
     jobs, reorg = _setup(tmp_path, r)
-    r.providers["qwen"].reply = '{"proposals": []}'  # a source with a suggestion would not be sent a second time
+    r.providers["qwen"].reply = "not JSON"  # an answer that cannot be read makes the job ask once more
     tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
     grant = jobs.grant(consent=_consent(reorg, chain=CHAIN), max_calls=2, max_tokens=tokens + 10,
                        max_cost_usd=tokens * 1.5 / 1_000_000, price_per_mtok_usd=1.0)
     first = jobs.process(jobs.create(grant["id"])["id"])
-    assert first["state"] == SUCCEEDED and first["batches"][0]["model"] == "qwen-c"
+    assert first["state"] == WAITING_APPROVAL and first["reason"].startswith("token_budget")
     paid = jobs.get_grant(grant["id"])
     assert (paid["used_calls"], paid["used_tokens_est"]) == (1, tokens)
-    second = jobs.process(jobs.create(grant["id"])["id"])
-    assert second["state"] == WAITING_APPROVAL and second["reason"].startswith("token_budget")
     assert r.providers["qwen"].calls == CHAIN
     _others_untouched(r)
 

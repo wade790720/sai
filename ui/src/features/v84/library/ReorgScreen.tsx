@@ -25,7 +25,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const [consent, setConsent] = useState(false)
   const [calls, setCalls] = useState('')
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<'failed' | 'consent' | 'changed' | 'nomodel' | 'held' | null>(null)
+  const [note, setNote] = useState<'failed' | 'consent' | 'changed' | 'nomodel' | 'held' | 'elsewhere' | null>(null)
   const [job, setJob] = useState<LibraryJob | null>(null)
   const [joined, setJoined] = useState(false)
   const standing = useStanding()
@@ -116,10 +116,17 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
     if (!job) return
     try { setJob(await runtimeLibraryJobCancel(job.id)) } catch { setNote('failed') }
   }
-  const retry = async (id: string) => {
+  const retry = async (id: string, askedTimes?: number) => {
     setBusy(true); setNote(null); setJoined(false)
-    try { setJob(await runtimeLibraryJobRetry(id)) } catch (err) {
-      setNote(err instanceof RuntimeHttpError && err.code === 'sources_held' ? 'held' : 'failed')
+    try { setJob(await runtimeLibraryJobRetry(id, askedTimes)) } catch (err) {
+      const code = err instanceof RuntimeHttpError ? err.code : null
+      // Another window already retried this job: it runs, or it ended.
+      const elsewhere = code === 'not_retryable'
+      setNote(elsewhere ? 'elsewhere' : code === 'consent_mismatch' ? 'changed' : code === 'sources_held' ? 'held' : 'failed')
+      if (elsewhere || code === 'consent_mismatch') {
+        await loadPreview()
+        if (elsewhere || id === job?.id) await runtimeLibraryJob(id).then(setJob, () => setNote('failed'))
+      }
     } finally { setBusy(false) }
   }
   const models = (preview?.chain ?? []).map(modelName).filter(Boolean)
@@ -145,16 +152,18 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
   const callsValid = Number.isInteger(Number(calls)) && Number(calls) >= 1 && Number(calls) <= (preview?.max_calls ?? 0)
   const titleOf = (id: string) => lib.source(id)?.title ?? job?.titles?.[id] ?? t('library.reorgNoTitle')
   const waits = job !== null && held.some((h) => h.job_id === job.id)
-  const retryOffer = (id: string, { resend_batches: resend, asked_before: asked }: { resend_batches?: number; asked_before?: number }, testId: string, label: string) => (
+  const sentBefore = (times: number | undefined, testId: string, text: 'library.reorgAskedTimes' | 'library.reorgJobAskedTimes') => (times ?? 0) > 0 && <p className="why" data-testid={testId} data-count={times}>{t(text, { count: times })}</p>
+  const retryOffer = (id: string, { resend_batches: resend, asked_before: asked, asked_times: times }: { resend_batches?: number; asked_before?: number; asked_times?: number }, testId: string, label: string) => (
     <div key={id} className="opts opts--before">
       {(asked ?? 0) > 0 && <p className="why" data-testid={`${testId}-asked`} data-count={asked}>{t('library.reorgAskedBefore', { count: asked })}</p>}
       {(resend ?? 0) > 0 && <p className="why" data-testid={`${testId}-resend`} data-count={resend}>{t('library.reorgResend', { count: resend })}</p>}
-      <Button data-testid={testId} disabled={busy || active} onClick={() => void retry(id)}>{label}</Button>
+      {sentBefore(times, `${testId}-times`, 'library.reorgJobAskedTimes')}
+      <Button data-testid={testId} disabled={busy || active} onClick={() => void retry(id, times)}>{label}</Button>
     </div>
   )
   const saved = preview?.saved_job
   const start = saved ? job?.id !== saved && (
-    <div className="lconsent" data-testid="v85-reorg-saved"><p>{t('library.job.saved')}</p>{retryOffer(saved, {}, 'v85-reorg-saved-retry', t('library.job.retry'))}</div>
+    <div className="lconsent" data-testid="v85-reorg-saved"><p>{t('library.job.saved')}</p>{retryOffer(saved, { asked_times: preview?.asked_times }, 'v85-reorg-saved-retry', t('library.job.retry'))}</div>
   ) : (
     <div className="lconsent" data-testid="v85-reorg-consent">
       {preview?.provider && <small data-testid="v85-reorg-where-to">{whereTo(preview.local)}</small>}
@@ -177,6 +186,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       )}
       {plan && (preview?.resend_batches ?? 0) > 0 && <p data-testid="v85-reorg-resend" data-count={preview?.resend_batches}>{t('library.reorgResend', { count: preview?.resend_batches })}</p>}
       {plan && (preview?.asked_before ?? 0) > 0 && <p data-testid="v85-reorg-asked" data-count={preview?.asked_before}>{t('library.reorgAskedBefore', { count: preview?.asked_before })}</p>}
+      {plan && sentBefore(preview?.asked_times, 'v85-reorg-times', 'library.reorgAskedTimes')}
       {plan && (preview?.unread ?? 0) > 0 && <p data-testid="v85-reorg-unread" data-count={preview?.unread}>{t('library.reorgUnread', { count: preview?.unread })}</p>}
       {plan && (preview?.over ?? 0) > 0 && <p data-testid="v85-reorg-over" data-count={preview?.over}>{t('library.reorgOver', { sent: preview?.count, count: preview?.over })}</p>}
       {plan && (preview?.later ?? 0) > 0 && <p data-testid="v85-reorg-later" data-count={preview?.later}>{t('library.reorgLater', { count: preview?.later })}</p>}
@@ -234,6 +244,7 @@ export function ReorgScreen({ ctx }: { ctx: LibraryContext }) {
       {note === 'consent' && <p className="lerr" role="alert">{t('library.reorgConsentNeeded')}</p>}
       {note === 'changed' && <p className="lerr" role="alert">{t('library.reorgChanged')}</p>}
       {note === 'held' && <p className="lerr" role="alert">{t('library.job.retryRefused')}</p>}
+      {note === 'elsewhere' && <p className="lerr" role="alert">{t('library.job.retryElsewhere')}</p>}
       {note === 'nomodel' && <p className="lerr" role="alert">{t('library.reorgNoModel')}</p>}
       {start}
       {excluded.length > 0 && (

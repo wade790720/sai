@@ -121,7 +121,7 @@
     "reorgOverLimit": "有 {{count}} 筆建議要開新的區域，但區域已經滿了，所以沒有列出。區域最多 8 個。",
     "reorgFailed": "這次沒有取得提議，沒有寫入任何東西。",
     "reorgConsentNeeded": "要先同意送出，才能取得提議。",
-    "reorgChanged": "來源清單或模型服務在你同意之後變了，所以沒有送出。請看過新的說明，再同意一次。",
+    "reorgChanged": "來源清單、模型服務或送出過的次數在你看過之後變了，所以沒有送出。請看過新的說明，再決定一次。",
     "reorgNoModel": "目前沒有可用的模型服務，所以不能整理。",
     "unread": "內容不完整：這個網頁還有約 {{n}} 字寫在程式裡，Sai 沒有讀到。完整內容請開原檔。",
     "locator": {
@@ -209,6 +209,7 @@
       "retry": "重試",
       "retryHeld": "重試整理工作 {{job}}",
       "retryRefused": "另一個整理工作正在處理這些來源，所以沒有重試。",
+      "retryElsewhere": "這個工作已經在別的視窗接著跑或結束了，所以沒有再重試。畫面已經換成它現在的狀態。",
       "joined": "這次按下接上了進行中的整理，不會重複計費。",
       "cancel": "取消",
       "progress": "已完成 {{done}}／{{total}} 批",
@@ -710,6 +711,8 @@
     "reorgHeld": "另外 {{count}} 份來源在別的整理工作裡，這次不送，上面的批數和呼叫次數都不含它們：",
     "reorgHeldBy": "由整理工作 {{job}} 處理（{{state}}）",
     "reorgAskedBefore": "有 {{count}} 份來源之前問過，模型沒有給建議。再送一次會再計費。",
+    "reorgAskedTimes": "這次的來源之前已經送出 {{count}} 次（一批算一次）。",
+    "reorgJobAskedTimes": "這個工作的來源之前已經送出 {{count}} 次（一批算一次）。",
     "reorgHeldLater": "停下的工作會在這次的來源都問過一次之後，下一次按整理時接著跑。",
     "import": {
       "pick": "匯入檔案",

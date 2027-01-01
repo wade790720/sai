@@ -604,7 +604,7 @@ def test_the_persons_retry_of_a_failed_organise_leaves_out_what_was_taken_away_s
     sent.clear()
     shown = core.library_jobs.preview()
     grant = core.library_jobs.grant(
-        consent={k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+        consent={k: shown[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "asked_times")}
     )
     core.library_jobs.create(grant["id"])
     assert core.library_jobs.process(job["id"])["state"] == "SUCCEEDED"

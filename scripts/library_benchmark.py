@@ -646,7 +646,7 @@ def press_organise(rt: Runtime, poll: float = 3.0) -> dict[str, Any]:
     _, view = rt.call("GET", "/v1/library/reorganize/preview")
     if not view.get("count") or not view.get("provider"):
         return {"preview_error": view.get("error"), "catalogue": view.get("count")}
-    keys = ("purpose", "provider", "egress_host", "scope", "chain" if view.get("chain") else "model")
+    keys = ("purpose", "provider", "egress_host", "scope", "asked_times", "chain" if view.get("chain") else "model")
     consent = {k: view.get(k) for k in keys}
     start = time.perf_counter()
     status, made = rt.call("POST", "/v1/library/grants", {"consent": consent, "max_calls": view["max_calls"],

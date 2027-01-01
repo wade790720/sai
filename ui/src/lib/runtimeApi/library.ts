@@ -344,6 +344,8 @@ export interface ReorgPreview {
   resend_batches?: number
   /** How many of the sources this press sends a model was asked about before without giving a suggestion. */
   asked_before?: number
+  /** How many requests left before with a source of this press. The consent names it: a larger number refuses the press. */
+  asked_times?: number
   /** Unassigned sources no run can send now: a request with them is out, or the file of their collection cannot be read. */
   busy?: number
   /** Sources of this run whose file cannot be read now. The same job sends them later. */
@@ -355,7 +357,7 @@ export interface ReorgPreview {
   /** The stopped job whose saved answers only have to be written: a press or its retry sends nothing. */
   saved_job?: string | null
   /** Sources another unfinished organise job holds. This run leaves them out, and every count above covers only the rest. */
-  held?: { source_id: string; job_id: string; job_state: LibraryJob['state']; retryable?: boolean; resend_batches?: number; asked_before?: number }[]
+  held?: { source_id: string; job_id: string; job_state: LibraryJob['state']; retryable?: boolean; resend_batches?: number; asked_before?: number; asked_times?: number }[]
   /** Sources whose suggestion the Owner rejected: organise runs leave them out until asked again or changed. */
   excluded_ids?: string[]
 }
@@ -369,16 +371,16 @@ export async function runtimeLibraryAskAgain(sourceId: string): Promise<void> {
   await fetchJson('/v1/library/reorganize/ask-again', { method: 'POST', body: JSON.stringify({ source_id: sourceId }) })
 }
 
-/** ADR-087: the consent names the purpose, the provider, its model chain and the exact source set. */
+/** ADR-087: the consent names the purpose, the provider, its model chain, the exact source set and how often it was sent before. */
 function libraryConsent(preview: ReorgPreview) {
   const engine = preview.chain ? { chain: preview.chain } : { model: preview.model ?? null }
-  return { purpose: preview.purpose, provider: preview.provider, egress_host: preview.egress_host, ...engine, scope: preview.scope }
+  return { purpose: preview.purpose, provider: preview.provider, egress_host: preview.egress_host, ...engine, scope: preview.scope, asked_times: preview.asked_times }
 }
 
 /** LIBRARY-JOBS-001: an Owner grant for one organize run, from the preview the Owner saw, for at most `maxCalls` calls.
  * `standing`: the standing grant gives it, so no consent for this run is sent. */
 export async function runtimeLibraryGrant(preview: ReorgPreview, maxCalls: number, standing = false): Promise<{ id: string }> {
-  const consent = standing ? { standing: true, scope: preview.scope } : libraryConsent(preview)
+  const consent = standing ? { standing: true, scope: preview.scope, asked_times: preview.asked_times } : libraryConsent(preview)
   const body = await fetchJson<{ grant: { id: string } }>('/v1/library/grants', {
     method: 'POST', body: JSON.stringify({ consent, max_calls: maxCalls, ttl_hours: 24 }),
   })
@@ -405,9 +407,10 @@ export async function runtimeLibraryJobCancel(id: string): Promise<LibraryJob> {
   return body.job
 }
 
-/** Goes on with a stopped job under its own grant. A batch whose outcome is unknown is sent, and charged, again. */
-export async function runtimeLibraryJobRetry(id: string): Promise<LibraryJob> {
-  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: '{}' })
+/** Goes on with a stopped job under its own grant. A batch whose outcome is unknown is sent, and charged, again.
+ * `askedTimes`: the number the screen showed; 409 consent_mismatch when it grew since. */
+export async function runtimeLibraryJobRetry(id: string, askedTimes?: number): Promise<LibraryJob> {
+  const body = await fetchJson<{ job: LibraryJob }>(`/v1/library/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: JSON.stringify({ asked_times: askedTimes }) })
   return body.job
 }
 

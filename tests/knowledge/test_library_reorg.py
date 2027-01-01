@@ -53,7 +53,7 @@ class FakeRouter:
 
 def _ok(reorg) -> dict:
     view = LibraryJobs(reorg).preview()
-    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "asked_times")}
 
 
 def _html(title: str, body: str) -> bytes:
@@ -546,7 +546,7 @@ def test_http_suggest_group_accept_and_search(monkeypatch, tmp_path):
         assert _post(f"{base}/v1/library/reorganize", {})[0] == 404
         view = get("/v1/library/reorganize/preview")
         assert view["provider"] == "fakeprov" and view["source_ids"] == [sid] and view["head_chars"] == 300
-        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
+        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "asked_times")}
         assert _post(f"{base}/v1/library/grants", {"consent": {**consent, "scope": "x"}})[0] == 409
         status, body = _post(f"{base}/v1/library/grants", {"consent": consent})
         assert status == 201

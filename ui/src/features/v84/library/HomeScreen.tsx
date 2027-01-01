@@ -74,7 +74,7 @@ export function HomeScreen({ ctx, domain }: { ctx: LibraryContext; domain: strin
         return (
           <RegionBlock key={g.region.id} dom={key} name={g.region.name} count={g.count} testId="v85-lib-region" regionId={g.region.id}
             actions={<>
-              <RegionEssenceTag essence={lib.essences.get(g.region.id)} placeKey={key} title={(id) => lib.source(id)?.title ?? id} />
+              <RegionEssenceTag essence={lib.essences.get(g.region.id)} placeKey={key} title={(id) => lib.source(id)?.title} />
               {atlas.has(g.region.id) && <Link data-go={`district:${g.region.id}`}>{t('library.home.onMap')}</Link>}
             </>}>
             {list.length
@@ -147,11 +147,11 @@ function LibrarySearch() {
 }
 
 /** 有矛盾 opens the region at its essence, where the conflicts come first; the tooltip names each pair. */
-function RegionEssenceTag({ essence, placeKey, title }: { essence: EssenceResult | null | undefined; placeKey: string; title: (id: string) => string }) {
+function RegionEssenceTag({ essence, placeKey, title }: { essence: EssenceResult | null | undefined; placeKey: string; title: (id: string) => string | undefined }) {
   const { t } = useTranslation('saiShell')
   if (essenceState(essence) !== 'conflict') return <EssenceTag essence={essence} />
   // shortcut: a title is cut at 24 characters so the tooltip stays a few lines; the region page shows it whole.
-  const name = (id: string) => { const full = title(id); return full.length > 24 ? `${full.slice(0, 23)}…` : full }
+  const name = (id: string) => { const full = title(id); return !full ? t('library.reorgNoTitle') : full.length > 24 ? `${full.slice(0, 23)}…` : full }
   const pairs = (essence?.conflicts ?? []).filter((c) => c.status === 'CONFLICTED')
     .map((c) => t('library.ess.conflictPair', { a: name(c.sides[0]?.source_id ?? ''), b: name(c.sides[1]?.source_id ?? ''), about: c.about }))
   return (

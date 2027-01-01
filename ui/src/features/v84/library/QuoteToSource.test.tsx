@@ -113,6 +113,14 @@ describe('an evidence title', () => {
     expect(el.querySelector('[data-testid="v85-claim-evidence"] b')?.textContent).toContain('https://site.test/a')
   })
 
+  it('never shows the internal code of research evidence that has no web address', async () => {
+    stub({ claims: [claim({ support: [ev({ source_check: { state: 'unknown', reason: null }, ref: ref({ source_id: 'rr_0123456789ab', origin: 'research', segment_id: null }) })] })] })
+    const el = await review()
+    await press(evidenceButton(el))
+    expect(el.querySelector('[data-testid="v85-claim-evidence"] b')?.textContent).toMatch(/^來源 · /)
+    expect(el.textContent).not.toContain('rr_0123')
+  })
+
   it('opens the version the evidence recorded when a newer one exists', async () => {
     stub({ claims: [claim({ support: [ev({ ref: ref({ source_id: 'v1' }), source_check: { state: 'needs_review', reason: 'not_latest' } })] })] })
     const el = await review()

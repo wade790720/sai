@@ -370,7 +370,7 @@ def test_a_lost_batch_whose_source_the_person_placed_is_not_announced(
     jobs = core.library_jobs
     _record(router, region, _cut_off)
     lost = jobs.process(_new_job(core)["id"])
-    assert jobs.retry_offer(lost) == {"retryable": True, "resend_batches": 1, "asked_before": 0}
+    assert jobs.retry_offer(lost) == {"retryable": True, "resend_batches": 1, "asked_before": 0, "asked_times": 1}
 
     core.library.move_to_region(sid, region.id)
 

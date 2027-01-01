@@ -119,7 +119,7 @@ def _library_jobs_route(h: Handler, core: Any, method: str, path: str, data: dic
         h._json(200, {"ok": True, "job": public(jobs.cancel(ident))[0]})
     elif method == "POST" and ident and action == "retry":
         grant_id = data.get("grant_id")
-        job = jobs.retry(ident, grant_id=str(grant_id) if grant_id else None)
+        job = jobs.retry(ident, grant_id=str(grant_id) if grant_id else None, asked_times=data.get("asked_times"))
         jobs.wake()
         h._json(200, {"ok": True, "job": public(job)[0]})
     else:

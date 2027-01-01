@@ -36,7 +36,8 @@ def test_a_held_job_says_what_its_retry_sends_again_and_whether_its_grant_can_pa
     assert offers() == {(stopped["id"], True, 1)}
     jobs.revoke(grant["id"])
     assert offers() == {(stopped["id"], False, 0)}, "the person revoked the grant"
-    assert jobs.retry_offer(jobs.get(stopped["id"])) == {"retryable": False, "resend_batches": 0, "asked_before": 0}
+    nothing = {"resend_batches": 0, "asked_before": 0, "asked_times": 0}
+    assert jobs.retry_offer(jobs.get(stopped["id"])) == {"retryable": False, **nothing}
 
 
 def test_the_retry_offer_is_worked_out_once_for_a_job_that_holds_several_sources(

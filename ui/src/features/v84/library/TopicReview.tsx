@@ -123,8 +123,8 @@ function EvidenceSource({ e, title }: { e: ClaimEvidenceView; title: (id: string
   const { t } = useTranslation('saiShell')
   const key = useKeptKey(e.id)
   const found = title(e.ref.source_id)
-  // Research evidence names a web page, not a source of the Library.
-  if (e.ref.origin === 'research') return found
+  // Research evidence names a web page, not a source of the Library. Without an address it holds an internal code.
+  if (e.ref.origin === 'research') return /^https?:/.test(found) ? found : t('library.crumb.source')
   const listed = found !== e.ref.source_id
   const name = listed ? found : t('library.crumb.source')
   // Without a recorded version the runtime cannot say that a source is gone, so only a listed one is a link.

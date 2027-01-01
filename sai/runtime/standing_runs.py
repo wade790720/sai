@@ -282,7 +282,11 @@ def organize_grant(core: Any, consent: dict[str, Any], **options: Any) -> dict[s
     if provider != grant["provider"] or host_moved(core.router, grant):
         raise ReorgError("provider_changed", 409)
     row: dict[str, Any] = jobs.grant(
-        consent={"purpose": REORG, **{k: grant[k] for k in ("provider", "egress_host")}, "scope": consent.get("scope")},
+        consent={
+            "purpose": REORG,
+            **{k: grant[k] for k in ("provider", "egress_host")},
+            **{k: consent.get(k) for k in ("scope", "asked_times")},
+        },
         **options,
     )
     with auto._locked():

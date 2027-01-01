@@ -100,11 +100,11 @@ def _reply(ids):
 
 def _consent(reorg):
     view = reorg.preview()
-    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "asked_times")}
 
 
 def _consent_of(view):
-    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
+    return {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "asked_times")}
 
 
 def _job(jobs, reorg, **grant_kw):
@@ -398,6 +398,7 @@ def test_partial_overlap_refuses_the_held_sources_and_runs_only_the_new_ones(tmp
             "retryable": False,
             "resend_batches": 0,
             "asked_before": 0,
+            "asked_times": 0,
         }
         for sid in ids
     ], "its own grant has no tokens left"
@@ -668,7 +669,7 @@ def test_http_grant_job_cancel_and_status(monkeypatch, tmp_path):
     try:
         view = get("/v1/library/reorganize/preview")
         assert view["resend_batches"] == 0
-        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope")}
+        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "asked_times")}
         assert _post(f"{base}/v1/library/grants", {"consent": {**consent, "scope": "x"}})[0] == 409
         status, body = _post(f"{base}/v1/library/grants", {"consent": consent})
         assert status == 201
@@ -711,16 +712,14 @@ def test_the_money_cap_counts_the_whole_grant(tmp_path):
 
     router = FakeRouter()
     jobs, reorg, _s, _ids = _setup(tmp_path, router)
-    router.reply = json.dumps({"proposals": []})  # a source with a suggestion would not be sent a second time
+    router.reply = "not JSON"  # each answer that cannot be read makes the job ask once more
     tokens = estimate_tokens(reorg.build_request(reorg.catalogue()))
     grant = jobs.grant(consent=_consent(reorg), max_calls=3, max_cost_usd=tokens * 2.5 / 1_000_000,
                        price_per_mtok_usd=1.0)
-    states = []
-    for _ in range(3):
-        job = jobs.create(grant["id"])
-        done = jobs.process(job["id"])
-        states.append((done["state"], (done["reason"] or "").split(":")[0]))
-    assert states == [(SUCCEEDED, ""), (SUCCEEDED, ""), (WAITING_APPROVAL, "cost_budget")]
+    done = jobs.process(jobs.create(grant["id"])["id"])
+    assert (done["state"], len(router.calls)) == (FAILED, 2)
+    again = jobs.process(jobs.retry(done["id"])["id"])
+    assert (again["state"], again["reason"].split(":")[0]) == (WAITING_APPROVAL, "cost_budget")
     assert len(router.calls) == 2 and jobs.get_grant(grant["id"])["used_calls"] == 2
 
 

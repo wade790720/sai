@@ -253,6 +253,13 @@ class LibraryReorg:
                 out = out - ids if row.get("answered") else out | ids
         return out - self._suggested()
 
+    def times_asked(self, source_ids: set[str]) -> int:
+        """How many requests with any of these sources left, whatever came back. A standing request writes one ASKED
+        row, and one more with `answered` for the sources its answer left out: that one is no other request."""
+        rows = self._current().values()
+        standing = [r.get("source_ids") or [] for r in rows if r.get("status") == ASKED and not r.get("answered")]
+        return sum(1 for ids in (*self._requests().values(), *standing) if not source_ids.isdisjoint(ids))
+
     def _suggested(self) -> set[str]:
         return {str(row["source_id"]) for row in self._current().values() if row.get("source_id")}
 
@@ -480,6 +487,7 @@ class LibraryReorg:
             "count": len(ids),
             "head_chars": HEAD_CHARS,
             "scope": self.scope(ids),
+            "asked_times": self.times_asked(set(ids)),
             "excluded_ids": [item["id"] for item in self.library.list_sources() if item["id"] in excluded],
             "batch_size": BATCH_SIZE,
             "batches": batches,

@@ -124,7 +124,7 @@ def _library(tmp_path, count: int, router: ModelRouter) -> tuple[LibraryJobs, Li
 
 def _press_organise(jobs: LibraryJobs, reorg: LibraryReorg) -> dict[str, Any]:
     view = reorg.preview()
-    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "asked_times")}
     grant = jobs.grant(consent=consent, max_calls=view["max_calls"], ttl_hours=24)
     assert grant["max_calls"] == view["max_calls"]
     return jobs.process(jobs.create(grant["id"])["id"])
@@ -215,7 +215,7 @@ def test_a_used_up_grant_stops_the_run_before_any_call(tmp_path):
     sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     view = reorg.preview()
-    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "asked_times")}
     grant = jobs.grant(consent=consent, max_calls=1)
     done = jobs.process(jobs.create(grant["id"])["id"])
     assert done["state"] == WAITING_APPROVAL and done["reason"] == "calls_used_up"
@@ -307,7 +307,7 @@ def test_a_second_press_while_a_run_moves_gets_that_run_and_pays_nothing(tmp_pat
     sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
     jobs, reorg = _library(tmp_path, 20, _router(sim))
     view = reorg.preview()
-    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "asked_times")}
     first, second = (jobs.grant(consent=consent, max_calls=view["max_calls"]) for _ in range(2))
     job = jobs.create(first["id"])
     assert jobs.create(second["id"])["id"] == job["id"]
@@ -353,7 +353,7 @@ def test_two_presses_at_the_same_moment_make_one_run(tmp_path):
     sim = SimQwen({"deepseek-v4-pro": DEEPSEEK_V4_PRO})
     jobs, reorg = _library(tmp_path, 10, _router(sim))
     view = reorg.preview()
-    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope")}
+    consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "chain", "scope", "asked_times")}
     grants = [jobs.grant(consent=consent, max_calls=view["max_calls"]) for _ in range(2)]
     real = jobs._append
 

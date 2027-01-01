@@ -388,6 +388,60 @@ it('the consent can allow fewer calls than the preview, never more and never non
   expect(sent[0]).toMatchObject({ path: '/v1/library/grants', body: { max_calls: 1 } })
 })
 
+const agree = (el: HTMLElement) => click(el.querySelector('input[data-testid="v85-reorg-agree"], [data-testid="v85-reorg-agree"] input'))
+const timesLine = (el: HTMLElement, id = 'times') => el.querySelector(`[data-testid="v85-reorg-${id}"]`)?.textContent
+/** The runtime now answers the preview with this number. */
+function laterPreview(times: number) {
+  const rest = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const got = await rest(input, init)
+    return String(input).includes('/reorganize/preview') ? { ...got, json: async () => ({ ...await got.json(), asked_before: 1, asked_times: times }) } : got
+  }))
+}
+
+it.each(['grants', 'jobs'])('a consent another window outdated is refused (%s), and the screen shows the new number before it can be given again', async (refuses) => {
+  const el = await draw(0, { asked_before: 0, asked_times: 0 })
+  expect(timesLine(el)).toBeUndefined()
+  await agree(el)
+  const refused: [number, unknown] = [409, { ok: false, error: 'consent_mismatch' }]
+  const sent = answerPosts({ '/v1/library/grants': refuses === 'grants' ? refused : [201, { grant: { id: 'grant_1' } }], '/v1/library/jobs': refused })
+  laterPreview(3)
+  await click(el.querySelector('[data-testid="v85-reorg-go"]'))
+  expect(sent[0].body).toMatchObject({ consent: { scope: 's', asked_times: 0 } })
+  expect(timesLine(el)).toBe('這次的來源之前已經送出 3 次（一批算一次）。')
+  expect(el.querySelector('[role="alert"]')?.textContent).toBe('來源清單、模型服務或送出過的次數在你看過之後變了，所以沒有送出。請看過新的說明，再決定一次。')
+  expect(el.querySelector<HTMLButtonElement>('[data-testid="v85-reorg-go"]')?.disabled, 'the consent starts again').toBe(true)
+  await agree(el)
+  await click(el.querySelector('[data-testid="v85-reorg-go"]'))
+  expect(sent.filter((s) => s.path === '/v1/library/grants').at(-1)?.body).toMatchObject({ consent: { asked_times: 3 } })
+})
+
+it('重試 names the number it showed, and a refused one reads the job and the consent again', async () => {
+  const el = await draw(0, { asked_times: 1 }, [{ ...stopped, state: 'PARTIAL', reason: 'x', retryable: true, resend_batches: 1, asked_times: 1 }])
+  expect(timesLine(el, 'retry-times')).toContain('1 次')
+  const sent = answerPosts({ '/v1/library/jobs/ljob_old/retry': [409, { ok: false, error: 'consent_mismatch' }] })
+  const rest = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith('/jobs/ljob_old')
+    ? { ok: true, status: 200, json: async () => ({ job: { ...stopped, state: 'PARTIAL', reason: 'x', retryable: true, resend_batches: 1, asked_times: 2 } }) } : rest(input, init)))
+  laterPreview(2)
+  await click(retryButton(el))
+  expect(sent).toEqual([{ path: '/v1/library/jobs/ljob_old/retry', body: { asked_times: 1 } }])
+  expect([timesLine(el, 'retry-times'), timesLine(el)]).toEqual(['這個工作', '這次'].map((who) => `${who}的來源之前已經送出 2 次（一批算一次）。`))
+  expect(el.querySelector('[role="alert"]')?.textContent).toContain('所以沒有送出')
+})
+
+it.each(['RUNNING', 'SUCCEEDED'])('重試 on a job that is %s in another window says so and shows the job as it is now', async (state) => {
+  const el = await draw(0, {}, [{ ...stopped, state: 'PARTIAL', reason: 'x', retryable: true, asked_times: 1 }])
+  answerPosts({ '/v1/library/jobs/ljob_old/retry': [409, { ok: false, error: 'not_retryable' }] })
+  const rest = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith('/jobs/ljob_old')
+    ? { ok: true, status: 200, json: async () => ({ job: { ...stopped, state, reason: null, retryable: false } }) } : rest(input, init)))
+  await click(retryButton(el))
+  expect(el.querySelector('[data-testid="v85-reorg-job"]')?.getAttribute('data-state')).toBe(state)
+  expect(el.querySelector('[role="alert"]')?.textContent).toBe('這個工作已經在別的視窗接著跑或結束了，所以沒有再重試。畫面已經換成它現在的狀態。')
+  expect(retryButton(el)).toBeNull()
+})
+
 it('the paragraph rule of the consent card leaves error and note lines their own colour', () => {
   const css = readFileSync(join(__dirname, 'library.css'), 'utf8')
   const selectors = [...css.matchAll(/(?:^|})\s*([^{}]+)\{[^{}]*color:var\(--t2\)[^{}]*\}/g)].flatMap((m) => m[1].split(/,(?=\.v84r)/)).filter((s) => s.includes('.lconsent p'))

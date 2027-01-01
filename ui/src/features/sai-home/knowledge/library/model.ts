@@ -230,6 +230,8 @@ export interface LibraryJob {
   resend_batches?: number
   /** Sources a retry sends that a model was asked about before without giving a suggestion. */
   asked_before?: number
+  /** How many requests left before with a source that a retry sends. */
+  asked_times?: number
   result: { proposals: number; counts?: Record<string, number>; batches_done?: number; batches_failed?: number } | null
 }
 

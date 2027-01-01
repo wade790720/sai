@@ -121,7 +121,7 @@
     "reorgOverLimit": "{{count}} suggestion(s) needed a new region, but regions are already full, so they are not listed. There are at most 8 regions.",
     "reorgFailed": "No suggestions came back. Nothing was written.",
     "reorgConsentNeeded": "Agree to send first, then Sai can suggest.",
-    "reorgChanged": "The sources or the model service changed after you agreed, so nothing was sent. Read the new description and agree again.",
+    "reorgChanged": "The sources, the model service or the number of times they were sent changed after you read this, so nothing was sent. Read the new description and decide again.",
     "reorgNoModel": "No model service is available now, so the archive cannot be organized.",
     "unread": "Incomplete: about {{n}} more characters are inside this page's code, and Sai did not read them. Open the original for the full content.",
     "locator": {
@@ -209,6 +209,7 @@
       "retry": "Retry",
       "retryHeld": "Retry organize job {{job}}",
       "retryRefused": "Another organize job is working on these sources, so nothing was retried.",
+      "retryElsewhere": "This job already went on or ended in another window, so it was not retried again. The screen now shows its current state.",
       "joined": "This press joined the organize run already in progress; it is not billed twice.",
       "cancel": "Cancel",
       "progress": "{{done}} of {{total}} batches done",
@@ -710,6 +711,8 @@
     "reorgHeld": "{{count}} more sources belong to another organise job. This run leaves them out, and the batches and calls above do not include them:",
     "reorgHeldBy": "handled by organise job {{job}} ({{state}})",
     "reorgAskedBefore": "Sources a model was asked about before without giving a suggestion: {{count}}. Sending them again is billed again.",
+    "reorgAskedTimes": "Times sources of this run were sent before: {{count}} (one batch counts once).",
+    "reorgJobAskedTimes": "Times sources of this job were sent before: {{count}} (one batch counts once).",
     "reorgHeldLater": "A stopped job continues on the next organise press after every source of this run was asked once.",
     "import": {
       "pick": "Import files",

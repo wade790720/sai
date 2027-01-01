@@ -102,7 +102,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
   const [standing, setStanding] = useState<StandingState | null>(null)
   const [reach, setReach] = useState<EssenceReach | null>(null)
   const readReach = async () => setReach(await runtimeEssenceReach().catch(() => null))
-  const title = (id: string) => lib.source(id)?.title ?? id
+  const title = (id: string) => lib.source(id)?.title ?? t('library.reorgNoTitle')
   const run = async (covered = false) => {
     if (!covered && !agree) { setNeedAgree(true); return }
     setBusy(true); setError(null); setAsking(false)
@@ -157,7 +157,7 @@ function Essence({ regionId, placeKey, count, ctx }: { regionId: string; placeKe
   const has = essence && essence.logic?.length > 0
   const unreadRows = left.length ? left : (essence?.unread ?? [])
   const unreadNote = unreadRows.length > 0
-    ? <p className="why" data-testid="v85-essence-unread">{t('library.ess.unread', { titles: unreadRows.map((row) => row.title || row.id).join(i18n.language.startsWith('en') ? ', ' : '、') })}</p>
+    ? <p className="why" data-testid="v85-essence-unread">{t('library.ess.unread', { titles: unreadRows.map((row) => row.title || t('library.reorgNoTitle')).join(i18n.language.startsWith('en') ? ', ' : '、') })}</p>
     : null
   const coverage = essence && typeof essence.chars_total === 'number'
     ? <p className="why" data-testid="v85-essence-coverage">{t('library.ess.coverage', { read: essence.chars_read ?? 0, total: essence.chars_total })}</p>

@@ -189,7 +189,7 @@ def test_a_stopped_job_tells_the_new_service_only_what_the_new_consent_names(
         pressed = _new_job(core)
     else:
         view = jobs.preview()
-        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "chain")}
+        consent = {k: view[k] for k in ("purpose", "provider", "egress_host", "scope", "chain", "asked_times")}
         jobs._save(jobs.get(job["id"]), inputs={**job["inputs"], "scope": view["scope"]})
         pressed = jobs.retry(job["id"], grant_id=jobs.grant(consent=consent)["id"])
 

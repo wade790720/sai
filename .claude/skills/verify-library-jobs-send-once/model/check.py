@@ -128,6 +128,31 @@ def stuck(s: State, nexts: list[tuple[str, State]]) -> str | None:
     return None
 
 
+def consent_rule_broken(s: State, *, broken: str | None) -> str | None:
+    """What a press is told in this state, for each choice of batches whose sources the person placed or turned off
+    (`gone`). A refusal changes no row, so it is checked here and is no step [_outdated, _to_send]."""
+    if s.job not in (FAILED, PARTIAL, WAITING) and not (s.job == PENDING and s.waits):
+        return None
+    parts = {name: getattr(s, name) for name in ("batch", "rest") if getattr(s, name).status != ABSENT}
+    unfinished = {name for name, r in parts.items() if r.status not in (ANSWERED, DONE) and not r.saved}
+    held = unfinished | {name for name, r in parts.items() if owes(r) or r.saved}
+    left = sum(r.counted for r in parts.values())  # the requests that left, as asked_times counts them
+    for gone in ((), ("batch",), ("rest",)):
+        in_line, sends = held.difference(gone), unfinished.difference(gone)
+        if not in_line:
+            continue  # the preview names no source, so there is no press
+        checked = unfinished if broken == "refusal-asks-unfinished" else sends
+
+        def refused(seen: int, checked: set[str] = checked) -> bool:
+            return bool(checked) and left > seen and broken != "no-refusal"
+
+        if refused(left if sends else 0):
+            return f"FRESH_CONSENT_REFUSED gone={gone}: the consent of a new preview is refused, each time"
+        if any(parts[name].http for name in sends) and not refused(0):
+            return f"OLDER_CONSENT_SENDS gone={gone}: a consent from before the request sends the batch again"
+    return None
+
+
 def _writes(s: State, *, broken: str | None) -> Iterable[tuple[str, State]]:
     drop = broken == "drop-unread-answer"
     for part in ("batch", "rest"):
@@ -417,6 +442,8 @@ def explore(*, broken: str | None) -> tuple[bool, int, list[str] | None]:
         cur, path = q.popleft()
         if (bad := invariant(cur)) is not None:
             return False, len(seen), path + [bad]
+        if (bad := consent_rule_broken(cur, broken=broken)) is not None:
+            return False, len(seen), path + [bad]
         nexts = list(successors(cur, broken=broken))
         if (bad := stuck(cur, nexts)) is not None:
             return False, len(seen), path + [bad]
@@ -451,6 +478,8 @@ def main(argv: list[str] | None = None) -> int:
             "failed-write-drops-answer",
             "refused-row-drops-answer",
             "write-after-reset",
+            "refusal-asks-unfinished",
+            "no-refusal",
         ],
         help="Add an illegal resend; the check must catch it",
     )

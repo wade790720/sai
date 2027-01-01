@@ -227,7 +227,8 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             raise ReorgError("no_model")
         if not preview["source_ids"]:
             raise ReorgError("sources_busy", 409) if preview["busy"] else ReorgError("nothing_to_organize")
-        if any(consent.get(k) != preview[k] for k in ("provider", "egress_host", "scope")):
+        changed = any(consent.get(k) != preview[k] for k in ("provider", "egress_host", "scope"))
+        if changed or self._asked_since(consent.get("asked_times"), preview["asked_times"]):
             raise ReorgError("consent_mismatch", 409)
         # ADR-087: the grant covers this provider, any model in the chain the preview listed.
         # A consent that names only one model keeps that meaning.
@@ -265,6 +266,7 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             "workspace_id": self.library.workspace_id,
             "sources": sources,
             "scope": preview["scope"],
+            "asked_times": preview["asked_times"],
             "provider": preview["provider"],
             "model": models[0] if len(models) == 1 else None,
             "chain": models,
@@ -338,7 +340,10 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             wanted = [s for s in grant["sources"] if s["id"] not in out]
             held, holders = self._held({s["id"] for s in wanted})
             sources = [s for s in wanted if s["id"] not in held]
-            if jobs := self._resumed(holders, sources):
+            jobs = self._resumed(holders, sources)
+            if self._outdated(grant, jobs, sources):
+                raise ReorgError("consent_mismatch", 409)
+            if jobs:
                 for job in reversed(jobs[1:]):
                     self._go_on(job, grant)
                 return self._go_on(jobs[0], grant, sources)
@@ -409,9 +414,6 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             }
         )
 
-    def _standing_out(self) -> set[str]:
-        return self.auto_growth.queue().out() if self.auto_growth is not None else set()
-
     def job_sources(self, *, other_than: str | None = None) -> set[str]:
         """The sources of every organise job that waits to run or runs, without the job `other_than`."""
         return {
@@ -429,11 +431,6 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
             and holds(job)
             for job in self._jobs()
         )
-
-    def in_flight(self) -> set[str]:
-        """The sources nobody else may send now: a waiting or running job holds them, or a standing organise request
-        with them is out. A press and the standing run both ask here, under `_lock`, before they take a source."""
-        return self.job_sources() | self._standing_out()
 
     def get(self, job_id: str) -> dict[str, Any] | None:
         return copy.deepcopy(self._mine(self._latest(self.jobs_file).get(job_id)))
@@ -477,11 +474,11 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
                 return self._save(job, cancel_requested_at=_iso())
             return self._save(job, cancel_requested_at=_iso(), state=CANCELLED, reason="cancelled")
 
-    def retry(self, job_id: str, grant_id: str | None = None) -> dict[str, Any]:
+    def retry(self, job_id: str, grant_id: str | None = None, asked_times: Any = None) -> dict[str, Any]:
         """Owner retry of a FAILED, waiting or PARTIAL job. A resend uses another call from a grant.
 
         `grant_id` attaches a new Owner grant, for example when the old one is used up or
-        expired. It must cover the same sources (same scope).
+        expired. It must cover the same sources (same scope). `asked_times`: the count of `retry_offer` the person read.
         """
         with self._lock:
             job, grant = self.get(job_id), None
@@ -497,8 +494,10 @@ class LibraryJobs(_JobLoop, _Offers, _Answers):
                     raise ReorgError("not_found", 404)
                 if grant.get("purpose", PURPOSE) != PURPOSE:
                     raise ReorgError("grant_wrong_purpose", 409)
-                if grant["scope"] != job["inputs"]["scope"]:
+                if grant["scope"] != job["inputs"]["scope"] or self._outdated(grant, [job]):
                     raise ReorgError("consent_mismatch", 409)
+            if asked_times is not None and self._asked_since(asked_times, self.retry_offer(job)["asked_times"]):
+                raise ReorgError("consent_mismatch", 409)
             mine, newer = holds(job), True
             for other in self._jobs():
                 if other["id"] == job["id"]:
