@@ -392,7 +392,8 @@ nodes:
     problem: 引用（evidence）的正式模式已做好，預設關閉，要真實影子紀錄達到上線條件才會生效。路由不做：模型照使用者的供應商順序（Owner 2026-11-10）。Domain 配置只留影子。
     horizon: v2
     items:
-      - {text: "正式用於選模型與判斷引文（已決定，工單待開）", state: todo}
+      - {text: "判斷引文的正式模式已做好，預設關閉；Jev 不選模型（ADR-122）", state: done, ticket: SAI-314}
+      - {text: "真實影子紀錄達到上線條件", state: todo, ticket: SAI-314}
   - id: research
     title: 研究與網路搜尋
     layer: reasoning
